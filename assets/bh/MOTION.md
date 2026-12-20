@@ -9,7 +9,7 @@ Numeric positions from descent to interior are viewport heights from #next at a 
 | Element | Role | Starts | Duration | Motion | Relationship |
 | --- | --- | --- | --- | --- | --- |
 | Heading | Lead | First paint | 760 ms | Masked two-line reveal | The second line starts 85 ms later |
-| Gate and moon | Establish | First scroll | Sticky hero run | A push into the gate releases a red filament | Hero text clears before the lens moves through it |
+| Gate and moon | Establish | First scroll | Sticky hero run | Track the figure, circle the wet umbrella, fold its ribs and match the red paper crane | Hero text clears before the lens moves through it |
 | Crane | Lead | Skyline enters | Until the alley appears | Folded wings open in perspective, the camera banks and the paper folds back to a point | The filament terminates at the bird’s breast |
 | Descent | Lead | 0.58 heights | To 1.33 | Bank past the wires as the crane folds | Ember and skyline clear the frame |
 | Vending machine | Detail | 1.33 | To 2.78 | Move left to the drinks and the cold light on the cans | The camera rotates back to the paving |
@@ -66,7 +66,7 @@ Scrub both ways at the point where the red thread reaches the folds and when the
 
 PROPAGANDA demonstrates two uses for LINE. The first shot lets visitors edit an Open Hours order and see the distributor receipt. In the next shot a shopkeeper can try a guest reservation with a local logo and name. The route and transactions are illustrative. No order, logo, message or reservation leaves the page.
 
-One native scroll position drives nine reversible crossings. Keep both sets in memory. Load the ramen bar and café on approach to the first bar, then the florist and listening booth after position 4. Restaurant and café each render a scene batch plus steam. The two later rooms each use a single draw with a baked light-space shadow texture. Each room has an independent still. Discrete mouse-wheel pulses ease over a short interval. Direct seeks and touch drags keep native positioning.
+One native scroll position drives ten reversible crossings after the bar. Keep both sets in memory. Load the ramen bar and café on approach to the first bar, then the florist, listening booth and last coffee shop after position 4. Hotaru has a separate dish batch. The three hot drinks or dishes use independent steam draws. Two quiet rooms share the same approach to baked shadows. Each room has an independent still. Discrete mouse-wheel pulses ease over a short interval. Direct seeks and touch drags keep native positioning.
 
 ### Cue sheet
 
@@ -86,7 +86,16 @@ Positions are measured in sticky frame heights after #walk. Durations are scroll
 | Maple stamp, walk.css stamp | Support | Stamp earned | 230ms | Stamp lands once | Count changes immediately |
 | Flower shop | Lead | 12.26 | To 15.06 | Move left through a green frame at Z −18.95 | Tap the bouquet to step through pickup slots |
 | Record shop | Lead | 16.65 | To 19.45 | Face the deck at Z −22.12 | Press play to spin the label at 33⅓ rpm |
-| Gate | Lead | 19.45 | To 20.7 | Pull out to first light on the wet road | Dissolve to selected work |
+| Asagiri lane | Lead | 19.45 | To 21.28 | Leave the deck and approach the left door at Z −26.65 | Inside appears between the rails |
+| Morning booth | Lead | 21.28 | To 24.9 | Arc over the table to the notebook, square up with the display, push in | The virtual display loses focus before the live #work controls take over |
+| Return | Action | Footer home link | Up to 2550 ms | Start fast and coast to a stop | Wheel, touch, pointer or keyboard cancels the flight. Reduced motion returns directly |
+
+### Motion at rest
+
+- The hero uses a separate visibility-gated clock. The scarf, coat, maple leaves, atmospheric streaks and individual droplets keep moving without changing the scroll pose. Impact events drive stereo rain on paper. At close range the red surface shows fibre, moving water and drops leaving the ends of its 28 ribs.
+- At street level the view advances in scroll units. Weather, steam and passing light have their own time in seconds. A visible scene schedules a slower draw at rest. The stage releases its timer when it leaves the frame or the document is hidden. In the bar, one event controls the speed and direction of both the car lights and the stereo pass.
+- The model streams add 11,330 source triangles for Wagasa, 25,088 for the handset, 62,610 for the bowl and 48,440 for Asagiri. Counts describe the exports before instancing, reflection or steam. Invisible shops stay out of the active render except for a paired render at a doorway. Mobile pixel budgets and runtime quality reduction still apply.
+- foley.js uses filtered noise, tuned transients and moving stereo sources for the rain, steps, sliding doors, latch, bell, traffic and local interactions. It starts only when sound is enabled. No audio download or microphone is involved.
 
 The route control stays still so repeat taps land. Lettering and prices move with their surfaces, without separate entrance animations. The modal editor opens without moving the reading position. Reduced motion removes the pin and leaves all five primary demos in document order. The bar editor works locally, uses only a small bitmap in React state and never transmits an image, reservation, queue request or loyalty record.
 

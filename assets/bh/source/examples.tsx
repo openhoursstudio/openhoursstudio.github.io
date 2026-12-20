@@ -594,7 +594,7 @@ function Walk() {
         <span>05:50　/　KAEDE &amp; KETTLE</span>
         <span>06:10　/　花日和</span>
         <span>06:40　/　ONKEI RECORDS</span>
-        <span>07:00　/　{l("夜明け", "DAYBREAK")}</span>
+        <span>07:00　/　{l("純喫茶　朝霧", "ASAGIRI COFFEE")}</span>
       </div>
       <div
         className="walk-route"

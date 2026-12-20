@@ -1,0 +1,461 @@
+// The rain bed, droplets and contact sounds are generated locally. A single
+// Web Audio clock feeds this layer and the music. No camera-frame timers.
+const random = (a, b) => a + (b - a) * Math.random();
+const clamp = (x) => Math.min(1, Math.max(0, x));
+const smooth = (x, a, b) => {
+  const t = clamp((x - a) / (b - a));
+  return t * t * (3 - 2 * t);
+};
+
+// Synthesize a small set of impact responses once, then vary pitch, position
+// and amplitude. Each mode is a damped oscillator with its own decay time.
+function contacts(ctx) {
+  const sr = 24000;
+  function strike(duration, modes, noise = 0, softness = 0.49) {
+    const sample = ctx.createBuffer(1, Math.ceil(duration * sr), sr);
+    const a = sample.getChannelData(0);
+    let rough = 0;
+    if (noise)
+      for (let i = 0; i < Math.min(0.075 * sr, a.length); i++) {
+        rough += (random(-1, 1) - rough) * softness;
+        a[i] = rough * noise * Math.exp(-i / (sr * 0.009));
+      }
+    for (const [hz, level, decay] of modes) {
+      const damp = Math.exp(-1 / (sr * decay)),
+        feedback = 2 * damp * Math.cos((2 * Math.PI * hz) / sr);
+      let prev = 0,
+        last = level * Math.sin((2 * Math.PI * hz) / sr);
+      for (let i = 1; i < a.length; i++) {
+        a[i] += last;
+        const value = feedback * last - damp * damp * prev;
+        prev = last;
+        last = value;
+      }
+    }
+    for (let i = 0; i < a.length; i++)
+      a[i] *= Math.min(1, i / 15, (a.length - i - 1) / 90);
+    return sample;
+  }
+  return {
+    // Thin silk, the inner edge of the wooden rail, and heel on soaked stone.
+    canopy: strike(
+      0.066,
+      [
+        [342, 0.53, 0.008],
+        [718, 0.32, 0.005],
+        [1476, 0.15, 0.003],
+      ],
+      0.74,
+    ),
+    latch: strike(
+      0.29,
+      [
+        [139, 0.45, 0.039],
+        [323, 0.31, 0.023],
+        [788, 0.13, 0.01],
+        [1007, 0.12, 0.02],
+      ],
+      0.53,
+      0.39,
+    ),
+    step: strike(
+      0.22,
+      [
+        [83, 0.44, 0.037],
+        [143, 0.25, 0.023],
+        [360, 0.14, 0.012],
+      ],
+      0.68,
+      0.22,
+    ),
+    // Two close modes produce natural beating as the bell rings down.
+    bell: strike(
+      1.82,
+      [
+        [1150, 0.42, 0.3],
+        [1156, 0.28, 0.26],
+        [2382, 0.23, 0.158],
+        [3872, 0.1, 0.071],
+      ],
+      0.12,
+    ),
+    porcelain: strike(
+      0.54,
+      [
+        [1740, 0.37, 0.09],
+        [2810, 0.22, 0.059],
+        [4210, 0.17, 0.028],
+      ],
+      0.34,
+    ),
+    glass: strike(
+      1.04,
+      [
+        [948, 0.37, 0.21],
+        [1650, 0.18, 0.11],
+        [3885, 0.11, 0.08],
+      ],
+      0.18,
+    ),
+    click: strike(
+      0.11,
+      [
+        [658, 0.34, 0.015],
+        [1040, 0.14, 0.006],
+      ],
+      0.41,
+    ),
+    // An air bubble pinched off at impact rises sharply in pitch.
+    drop: (() => {
+      const s = strike(0.055, [], 0.35, 0.8),
+        a = s.getChannelData(0);
+      for (let i = 0; i < a.length; i++) {
+        const t = i / sr;
+        a[i] +=
+          Math.min(1, 2100 * t) *
+          0.46 *
+          Math.exp(-120 * t) *
+          Math.sin(2 * Math.PI * t * (1240 + 13700 * t));
+      }
+      return s;
+    })(),
+  };
+}
+
+export function createFoley(ctx, destination, noise) {
+  const samples = contacts(ctx);
+  const now = () => ctx.currentTime;
+  const gain = (level = 0) => {
+    const n = ctx.createGain();
+    n.gain.value = level;
+    return n;
+  };
+  const shape = (type, f, q) => {
+    const n = ctx.createBiquadFilter();
+    n.type = type;
+    n.frequency.value = f;
+    n.Q.value = q;
+    return n;
+  };
+  const field = gain(1);
+  field.connect(destination);
+  // Quiet wall reflections in the narrow street. No feedback loop.
+  for (const direction of [-1, 1]) {
+    const delay = ctx.createDelay(0.1),
+      pan = ctx.createStereoPanner();
+    delay.delayTime.value = direction < 0 ? 0.045 : 0.073;
+    pan.pan.value = direction * 0.75;
+    field
+      .connect(delay)
+      .connect(shape("lowpass", 2770, 0.4))
+      .connect(pan)
+      .connect(gain(0.105))
+      .connect(destination);
+  }
+  const live = new Set();
+  function send(source, amp, pan, time, length, shaper) {
+    const side = ctx.createStereoPanner();
+    if (typeof pan === "number") side.pan.value = pan;
+    else pan(side.pan);
+    if (shaper) source.connect(shaper).connect(amp);
+    else source.connect(amp);
+    amp.connect(side).connect(field);
+    live.add(source);
+    source.onended = () => {
+      source.disconnect();
+      shaper?.disconnect();
+      amp.disconnect();
+      side.disconnect();
+      live.delete(source);
+    };
+    source.start(time, source.loop ? random(0, noise.duration) : 0);
+    source.stop(time + length);
+  }
+  function hit(key, vol, pan = 0, pitch = 1, delay = 0) {
+    if (live.size >= 28) return;
+    const source = ctx.createBufferSource();
+    source.buffer = samples[key];
+    source.playbackRate.value = pitch * random(0.976, 1.025);
+    send(
+      source,
+      gain(vol),
+      pan,
+      now() + delay,
+      source.buffer.duration / source.playbackRate.value + 0.003,
+    );
+  }
+  function air(freq, q, vol, attack, duration, pan, delay = 0, end = freq) {
+    if (live.size >= 28) return;
+    const start = now() + delay,
+      amp = gain(),
+      n = ctx.createBufferSource();
+    const band = shape("bandpass", freq, q);
+    n.buffer = noise;
+    n.loop = true;
+    band.frequency.setValueAtTime(freq, start);
+    band.frequency.exponentialRampToValueAtTime(end, start + duration);
+    amp.gain.setValueAtTime(0, start);
+    amp.gain.linearRampToValueAtTime(vol, start + attack);
+    amp.gain.exponentialRampToValueAtTime(0.00003, start + duration);
+    send(n, amp, pan, start, duration + 0.01, band);
+  }
+  // Stereo pavement wash, lower distant city murmur and close steam all
+  // attenuate separately under cover. Unequal loop periods avoid fixed beats.
+  function bed(type, frequency, q, rate) {
+    const level = gain(),
+      band = shape(type, frequency, q);
+    band.connect(level).connect(destination);
+    for (const direction of [-1, 1]) {
+      const src = ctx.createBufferSource(),
+        side = ctx.createStereoPanner();
+      src.buffer = noise;
+      src.loop = true;
+      src.playbackRate.value = rate * (1 + 0.0197 * direction);
+      side.pan.value = direction * 0.91;
+      src.connect(side).connect(band);
+      src.start(0, random(0, noise.duration));
+    }
+    let old = -1;
+    return (value, tau = 0.16) => {
+      if (Math.abs(old - value) < 0.00015) return;
+      level.gain.setTargetAtTime(value, now(), tau);
+      old = value;
+    };
+  }
+  const wet = bed("bandpass", 2950, 0.56, 0.882),
+    city = bed("lowpass", 503, 0.64, 0.53);
+  const kettle = bed("bandpass", 4770, 1.32, 1.08),
+    rail = bed("bandpass", 617, 1.61, 0.71);
+  const engine = bed("lowpass", 143, 0.81, 0.39);
+  let lastScene = "",
+    lastPaper = 0,
+    nextDrop = 0,
+    nextDetail = 0,
+    nextStep = 0,
+    lastY = 0,
+    walked = 0,
+    foot = 1;
+  let lastDoor = null,
+    lastLatch = -10,
+    lastBell = -10,
+    slideTime = -10,
+    friction = 0;
+  function door({ slide, z }) {
+    const t = now();
+    const prev = lastDoor;
+    lastDoor = { slide, z, t };
+    if (!prev || prev.z !== z || t - prev.t > 0.38) return;
+    const delta = slide - prev.slide;
+    if (Math.abs(delta) < 0.0008) return;
+    const opening = delta > 0;
+    const speed = clamp((Math.abs(delta) / Math.max(0.016, t - prev.t)) * 0.34);
+    friction = 0.036 + 0.106 * speed;
+    slideTime = t;
+    // The stop thuds on contact, even for an interrupted reverse scrub.
+    if (
+      t - lastLatch > 0.19 &&
+      ((opening && slide > 0.97 && prev.slide <= 0.97) ||
+        (!opening && slide < 0.03 && prev.slide >= 0.03))
+    ) {
+      lastLatch = t;
+      hit(
+        "latch",
+        0.104 + speed * 0.048,
+        opening ? 0.38 : -0.09,
+        opening ? 0.91 : 1.04,
+      );
+      hit("click", 0.048, -0.22, 1.3, 0.039);
+    }
+    if (opening && slide > 0.34 && prev.slide <= 0.34 && t - lastBell > 1.3) {
+      lastBell = t;
+      const pitch = 1 + 0.1 * Math.sin(z * 1.57);
+      hit("bell", 0.065, 0.36, pitch);
+      hit("bell", 0.028, 0.24, pitch * 0.995, 0.113);
+    }
+  }
+  let lastPass = -10;
+  function traffic({ duration = 3.5, direction = 1 } = {}) {
+    const t = now(),
+      d = Math.max(1.2, Math.min(7, duration)),
+      sign = direction < 0 ? -1 : 1;
+    if (t - lastPass < d * 0.65) return;
+    lastPass = t;
+    // Wheel spray arriving at the window, then a second, lower pass from
+    // the rear axle. The pan and low engine sweep peak under the headlights.
+    const across = (pan) => {
+      pan.setValueAtTime(-sign * 0.9, t);
+      pan.linearRampToValueAtTime(sign * 0.85, t + d * 0.8);
+    };
+    air(895, 0.54, 0.097, d * 0.41, d, across, 0, 490);
+    air(2230, 0.84, 0.042, d * 0.39, d * 0.86, across, 0.105, 1740);
+    const motor = ctx.createOscillator(),
+      amp = gain();
+    const f = random(119, 143);
+    motor.frequency.setValueAtTime(f, t);
+    motor.frequency.exponentialRampToValueAtTime(f * 0.85, t + d * 0.59);
+    motor.frequency.linearRampToValueAtTime(f * 0.78, t + d);
+    amp.gain.setValueAtTime(0, t);
+    amp.gain.linearRampToValueAtTime(0.041, t + d * 0.42);
+    amp.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    send(motor, amp, across, t, d + 0.01);
+  }
+  let lastCue = -1;
+  function cue(kind) {
+    const t = now();
+    if (t - lastCue < 0.068) return;
+    lastCue = t;
+    if (kind === "drink") {
+      hit("click", 0.096, -0.32);
+      hit("latch", 0.145, -0.31, 1.42, 0.156);
+      hit("glass", 0.056, -0.27, 1.27, 0.172);
+      hit("latch", 0.048, -0.28, 1.61, 0.25);
+    } else if (kind === "stamp" || kind === "queue") {
+      hit("step", 0.153, 0.11, 1.36);
+      hit("latch", 0.117, 0.1, 0.95, 0.021);
+      air(1735, 0.84, 0.082, 0.022, 0.118, 0.24, 0.049, 3270);
+    } else if (kind === "petal") {
+      air(3760, 0.75, 0.071, 0.036, 0.223, 0.32, 0, 1460);
+      air(2440, 1.35, 0.061, 0.025, 0.17, -0.16, 0.057, 3970);
+    } else if (kind === "record") {
+      hit("click", 0.124, 0.2, 0.61);
+      air(3270, 0.78, 0.057, 0.003, 0.147, 0.28, 0.012, 1160);
+    } else if (kind === "dish") {
+      hit("click", 0.139, -0.29, 0.87);
+      hit("porcelain", 0.045, 0.28, 0.86, 0.075);
+    } else {
+      hit("click", 0.084, random(-0.12, 0.12), random(0.89, 1.09));
+    }
+  }
+  let lastStrike = -1;
+  function canopy(pan) {
+    const t = now();
+    if (t - lastStrike < 0.052) return;
+    lastStrike = t;
+    hit("canopy", random(0.042, 0.114), pan * 0.74, random(0.81, 1.66));
+    if (Math.random() < 0.66)
+      hit("drop", 0.03, pan * 0.59, random(1.37, 2.38), 0.019);
+  }
+  function tick(scene, { travel, position, hero, y, cinema }) {
+    const t = now(),
+      lane = scene === "lane",
+      gate = scene === "gate",
+      arrived = lastScene !== scene;
+    const step = Math.abs(y - lastY);
+    const street = lane ? 1 : 0;
+    const damp = 1 - smooth(position, 6, 21) * 0.73;
+    const near = gate
+      ? smooth(hero, 0.08, 0.68) * (1 - smooth(hero, 0.76, 0.98))
+      : 0;
+    const exposure = gate ? (1 - smooth(hero, 0.7, 1)) * 0.82 : street * damp;
+    const gust = 1 + 0.11 * Math.sin(t * 0.711) + 0.07 * Math.sin(t * 1.91);
+    const flame =
+      scene === "hotaru"
+        ? 1
+        : scene === "kissaten"
+          ? 0.48
+          : scene === "kaede"
+            ? 0.65
+            : 0;
+    const outside = gate || lane;
+    wet(0.061 * exposure * gust, 0.114);
+    city(outside ? 0.149 * gust : 0.025);
+    kettle(0.047 * flame + 0.013 * exposure);
+    engine(outside ? 0.19 : scene === "bar" ? 0.118 : 0.071);
+    rail(friction * (1 - smooth(t - slideTime, 0.042, 0.154)), 0.025);
+    if (arrived) {
+      nextDetail = t + random(0.46, 1.52);
+      walked = 0;
+    }
+    if (
+      cinema &&
+      gate &&
+      !arrived &&
+      hero > 0.8 &&
+      lastPaper <= 0.8 &&
+      step < 0.43
+    ) {
+      air(1960, 0.73, 0.081, 0.082, 0.378, -0.11, 0, 4870);
+      air(2740, 1.08, 0.054, 0.026, 0.29, 0.26, 0.115, 1110);
+    }
+    lastPaper = hero;
+    // Poisson-like intervals between large droplets; finer spray remains
+    // audible underneath. Water on the silk has a lower, drum-like body.
+    if (t >= nextDrop && exposure > 0.04) {
+      const fabric =
+        gate &&
+        hero < 0.73 &&
+        t - lastStrike > 0.38 &&
+        Math.random() < 0.54 + 0.41 * near;
+      const pan = random(-0.91, 0.91);
+      hit(
+        fabric ? "canopy" : "drop",
+        random(0.016, 0.09) *
+          exposure *
+          (1 + 0.65 * near) *
+          (t - lastStrike > 0.38 ? 1 : 0.49),
+        pan,
+        random(0.59, 1.8),
+      );
+      if (Math.random() < 0.44)
+        hit(
+          "drop",
+          0.034 * exposure,
+          pan * 0.89,
+          random(1.03, 2.52),
+          random(0.012, 0.076),
+        );
+      nextDrop = t + random(0.013, 0.126) / (1 + 0.63 * near);
+    }
+    if (
+      cinema &&
+      lane &&
+      !arrived &&
+      step < 0.5 &&
+      (position >= 0 || travel > 0.122)
+    ) {
+      walked += step;
+      if (walked > 0.225 && t > nextStep && step > 0.001) {
+        foot = -foot;
+        walked = 0;
+        nextStep = t + 0.284;
+        hit("step", random(0.149, 0.192), 0.155 * foot, random(0.89, 1.06));
+        air(1020, 0.53, 0.089, 0.012, 0.162, 0.22 * foot, 0.021, 2470);
+        hit("drop", 0.054 * damp, 0.33 * foot, random(0.68, 1.32), 0.072);
+      }
+    }
+    lastY = y;
+    if (t >= nextDetail) {
+      const pan = random(-0.67, 0.67);
+      if (scene === "bar") {
+        const pitch = random(0.8, 1.17);
+        hit("glass", 0.051, pan, pitch);
+        hit("glass", 0.024, pan - 0.13, pitch * 1.018, 0.085);
+      } else if (flame) {
+        hit("porcelain", 0.057, pan, random(0.7, 1.21));
+        if (scene === "hotaru")
+          air(3750, 1.2, 0.061, 0.15, 0.76, -pan, 0, 5040);
+      } else if (scene === "bloom") {
+        air(2240, 0.83, 0.052, 0.044, 0.27, pan, 0, 4050);
+        hit("drop", 0.032, pan, 1.68, 0.18);
+      } else if (scene === "vinyl") {
+        air(5800, 0.88, 0.068, 0.001, 0.039, pan);
+      }
+      nextDetail = t + random(2.84, 6.91);
+    }
+    lastScene = scene;
+  }
+  return {
+    door,
+    canopy,
+    traffic,
+    cue,
+    tick,
+    pause() {
+      lastScene = "";
+      lastDoor = null;
+      friction = 0;
+      lastPass = -10;
+      for (const src of live) src.stop(now() + 0.115);
+    },
+  };
+}

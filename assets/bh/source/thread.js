@@ -130,6 +130,8 @@ export function follow() {
     cta.focus({ preventScroll: true });
   });
   let endPose;
+  const pane = work.querySelector(".work"),
+    panel = work.querySelector(".desk-tools");
   const ring = q(".orbit"),
     links = [...document.querySelectorAll(".chapters a")];
   const chapters = links.map((a) => q(a.hash));
@@ -166,7 +168,9 @@ export function follow() {
       bird.clientWidth * Math.min(devicePixelRatio, 2),
     );
     lastPose = "";
-    positions = chapters.map((n) => n.getBoundingClientRect().top + scrollY);
+    positions = chapters.map((n) =>
+      n === work ? n.offsetTop : n.getBoundingClientRect().top + scrollY,
+    );
     const vista = q(".vista");
     const rect = bird.getBoundingClientRect(),
       top = vista.getBoundingClientRect().top;
@@ -229,7 +233,7 @@ export function follow() {
       sampled >= 0 &&
       now < wheelUntil &&
       Math.abs(sampled - y) < 0.48 * h &&
-      ((y > s && y < f - extent) || (y > doors && y < g - extent) || y > end)
+      ((y > s && y < f - extent) || (y > doors && y < g) || y > end)
     ) {
       at = y + (sampled - y) * Math.exp(-Math.min(now - previousTick, 52) / 56);
       if (Math.abs(at - y) > 0.45) update();
@@ -238,23 +242,51 @@ export function follow() {
     previousTick = now;
     sampled = at;
     const second = pinned
-      ? Math.max(
-          -1,
-          Math.min(last, ((at - doors) * last) / (g - doors - extent)),
-        )
+      ? Math.max(-1, Math.min(last, ((at - doors) * last) / (g - doors)))
       : -1;
     const units = pinned ? phase(at, s, f - extent) * 10.245 : 0;
-    const after = pinned ? Math.max(0, Math.min(y - f + extent, g - f)) : 0;
+    const after = pinned
+      ? Math.max(0, Math.min(y - f + extent, g - f + extent))
+      : 0;
     const pan = after > 0 ? "translate3d(0," + after + "px,0)" : "";
     if (vista.style.transform !== pan) vista.style.transform = pan;
-    const run =
-      units + (y > doors && y < g - extent ? after + at - y : after) / h;
+    const run = units + (y > doors && y < g ? after + at - y : after) / h;
     const shift = (a, b) => ease(phase(run, a, b));
     const alley = shift(0.583, 0.875),
       releaseBird = shift(0.67, 1.33),
       travel = Math.max(0, (run - 0.583) / 5.65);
     const inside = ease(phase(travel, 0.866, 0.951));
     positionInWalk(second, pinned, travel);
+    // Hand the physical display over to the live portfolio on the same axis.
+    const blend = pinned ? ease(phase(second, last - 0.272, last - 0.025)) : 1;
+    const inset = pinned ? Math.max(-extent, Math.min(0, y - g)) : 0;
+    const transform = inset
+      ? "translateY(" + inset + "px) scale(" + (1 - 0.032 * (1 - blend)) + ")"
+      : "";
+    if (pane.style.transform !== transform) pane.style.transform = transform;
+    if (pane.dataset.takeover !== String(blend)) {
+      pane.dataset.takeover = String(blend);
+      // The display shader pulls focus before the live text becomes readable.
+      pane.style.opacity = String(blend);
+      pane.style.pointerEvents = blend < 0.92 ? "none" : "";
+    }
+    const showPanel = y >= g - 0.02 * h && y < end - 0.88 * h;
+    if (panel.hidden === showPanel) panel.hidden = !showPanel;
+    if (showPanel) {
+      const on =
+        y >= dawn - 0.34 * h
+          ? "#process"
+          : y >= archive - 0.34 * h
+            ? "#archive"
+            : "#work";
+      if (panel.dataset.on !== on) {
+        panel.dataset.on = on;
+        for (const a of panel.querySelectorAll("a")) {
+          if (a.hash === on) a.setAttribute("aria-current", "location");
+          else a.removeAttribute("aria-current");
+        }
+      }
+    }
     if (pinned) {
       const settle = ease(phase(y, f - h * 1.63, f + h * 0.03));
       const room = inside + "/" + settle;
@@ -308,10 +340,15 @@ export function follow() {
       morning.style.setProperty("--face", face);
       morning.style.setProperty("--aperture", iris);
     }
-    const rise = phase(y, s - h * 0.67, s + h * 0.04),
+    const handoff = pinned && q(".hero").classList.contains("live-plaza");
+    const start = handoff ? s - h * 0.76 : s - h * 0.67;
+    const rise = phase(y, start, s + h * 0.04),
       exit = releaseBird;
-    const t = pinned ? phase(y, s - h * 0.67, s + h * 1.46) : 0.56;
-    const zoom = pinned ? ease(rise) * (1 - exit) : 1;
+    const t = pinned ? phase(y, start, s + h * 1.46) : 0.56;
+    const zoom = pinned
+      ? (handoff ? ease(phase(y, start, s - 0.045 * h)) : ease(rise)) *
+        (1 - exit)
+      : 1;
     const pose = [t, zoom].map((n) => n.toFixed(4)).join(":");
     if (lastPose !== pose) {
       const yaw = pinned
@@ -350,7 +387,27 @@ export function follow() {
       endPose = outro;
     }
     ctx.clearRect(0, 0, w, h);
+    const takingOff = handoff && y < s && y > start;
+    bird.style.opacity = takingOff ? "0" : "";
+    if (takingOff) {
+      const blend = ease(phase(y, s - 0.54 * h, s));
+      const rect = bird.getBoundingClientRect();
+      const cx = lerp(w * 0.5, rect.left + 0.5 * rect.width, blend),
+        cy = lerp(h * 0.5, rect.top + 0.5 * rect.height, blend);
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(-0.64 * (1 - blend));
+      ctx.drawImage(
+        bird,
+        -rect.width / 2,
+        -rect.height / 2,
+        rect.width,
+        rect.height,
+      );
+      ctx.restore();
+    }
     if (!motion || (y + h > end && q(".brief").open)) return;
+    if ((handoff && y < s) || (y >= g - h * 1.1 && y < g)) return;
     const anchor = (el) => {
       const [x, v] = center(el || q("#handset-demo"));
       return [x, v + y - Math.max(f, Math.min(f + limit, y))];

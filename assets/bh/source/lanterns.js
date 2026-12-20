@@ -1,7 +1,7 @@
 import { filmCamera } from "./dolly";
 import { shopTaps } from "./taps";
 import { secondShift } from "./second-shift";
-import { cuts, shot, streetTime } from "./route";
+import { cuts, shot, streetTime, last as routeEnd } from "./route";
 import { district } from "./yokocho";
 import * as T from "three/src/Three.js";
 
@@ -313,10 +313,10 @@ export async function enterAlley(stage) {
   scene.add(shades, bases, auras);
   const rain = new T.BufferGeometry(),
     lines = [];
-  for (let i = 1; i <= 740; i++) {
+  for (let i = 1; i <= 1150; i++) {
     const x = 2.16 * Math.sin(i * 717),
       y = 5 * ((i * 0.4139) % 1),
-      z = 8 - 24 * ((i * 0.618) % 1);
+      z = 9 - 41 * ((i * 0.618) % 1);
     lines.push(x, y, z, x, y, z);
   }
   rain.setAttribute("position", new T.Float32BufferAttribute(lines, 3));
@@ -392,7 +392,20 @@ export async function enterAlley(stage) {
   // Only live steam and a playing record need a clock. Never let a timer
   // compete with native scrolling or count towards the frame pressure test.
   let ambientTimer = 0,
-    restUntil = 0;
+    stamp = 0,
+    clock = 0,
+    traffic = null,
+    nextCar = 0;
+  let inFrame = false;
+  const living = { time: 0, car: 0, power: 0 };
+  world.living = living;
+  new IntersectionObserver(([entry]) => {
+    inFrame = entry.isIntersecting;
+    if (inFrame) {
+      stamp = 0;
+      schedule();
+    } else clearTimeout(ambientTimer);
+  }).observe(canvas);
   function refreshMusic() {
     last = -1;
     schedule();
@@ -416,14 +429,53 @@ export async function enterAlley(stage) {
     const x = Number(stage.dataset.walk ?? -1);
     const i = shot(x),
       still = last === progress;
-    if (!still) restUntil = now + 14500;
+    const onStreet = x < 0 ? progress < 0.956 : i % 2 === 1,
+      atBar = !onStreet && i === 0;
     const live =
-      x >= 0 &&
-      (((i === 2 || i === 4) && now < restUntil) ||
+      inFrame &&
+      x < routeEnd - 0.45 &&
+      (onStreet ||
+        atBar ||
+        i === 2 ||
+        i === 4 ||
+        i === 10 ||
         (i === 8 && document.body.dataset.sound === "on"));
     if (still && !live) return;
     if (live)
-      ambientTimer = setTimeout(schedule, limited || w <= 720 ? 50 : 34);
+      ambientTimer = setTimeout(
+        schedule,
+        still ? (limited || w <= 720 ? 58 : 36) : 205,
+      );
+    const secs = stamp ? Math.min(0.22, Math.max(0, (now - stamp) / 1000)) : 0;
+    stamp = now;
+    clock += secs;
+    living.time = clock;
+    living.idle = still ? Math.max(0, (now - lastTime) / 1000) : 0;
+    if (atBar && live) {
+      if (!nextCar) nextCar = clock + 1.6 + Math.random() * 1.1;
+      if (clock >= nextCar) {
+        const duration = 2.3 + Math.random() * 1.75;
+        traffic = {
+          start: clock,
+          duration,
+          direction: Math.random() < 0.72 ? 1 : -1,
+        };
+        nextCar = clock + duration + 3.1 + Math.random() * 6;
+        document.dispatchEvent(
+          new CustomEvent("car-pass", { detail: traffic }),
+        );
+      }
+      if (traffic) {
+        const u = (clock - traffic.start) / traffic.duration;
+        living.direction = traffic.direction;
+        living.car = traffic.direction === 1 ? -5.4 + 13.4 * u : 6.4 - 13.4 * u;
+        living.power = smooth(u / 0.15) * (1 - smooth((u - 0.77) / 0.23));
+      }
+    } else {
+      living.power = nextCar = 0;
+      traffic = null;
+    }
+    if (canvas.dataset.slider) canvas.dataset.slider = "";
     const dt = now - lastTime;
     if (dt >= 90) pressure = 0;
     if (!still && !limited && dt < 90 && lastTime > 0) {
@@ -442,14 +494,14 @@ export async function enterAlley(stage) {
     const weatherTime = x >= 0 ? streetTime(x) : progress;
     if (x >= 0 ? shot(x) % 2 : progress < 0.956) {
       main.position.set(1.33, 1.87, -5);
-      main.rotation.z = 0.0456 * Math.sin(weatherTime * 10.8);
+      main.rotation.z = 0.0456 * Math.sin(weatherTime * 10.8 + clock * 0.93);
       main.position.x += Math.sin(main.rotation.z) * 2.37;
       main.rotation.y =
         (mobile ? -0.04 : -0.32) +
         0.49 * (1 - smooth(weatherTime / 0.735)) -
         smooth((weatherTime - 0.82) / 0.136) * 0.35;
-      streaks.material.uniforms.travel.value = weatherTime;
-      sway(weatherTime);
+      streaks.material.uniforms.travel.value = clock * 0.91;
+      sway(weatherTime + clock * 0.049);
     }
     if (x >= 0) {
       const loaded = second.paint(x, mobile, now, live);

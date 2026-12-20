@@ -317,12 +317,12 @@ export function wetStreet(
     },
     paint(camera, t, focus, dawn = 0, portal = false) {
       if (t >= 0.956) {
-        if (room) room.paint(camera, t, focus);
+        if (room) room.paint(camera, t, focus, this.living);
         if ((!portal && t <= 1.17) || !room) curtain.paint(camera, t, !room);
         return !!room;
       }
       shadow.bake(uniforms.compact.value);
-      uniforms.travel.value = t;
+      uniforms.travel.value = (this.living?.time ?? 0) * 0.24;
       uniforms.dawn.value = dawn;
       // Reflected pose about y=0. All the above-ground geometry stays on the
       // visible side of this plane. Skip fine props and the water itself.

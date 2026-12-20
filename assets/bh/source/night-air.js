@@ -4,9 +4,9 @@ import * as T from "three/src/Three.js";
 // through paper and timber before it reaches the counter. Avoid evaluating
 // the moving light once the lens turns away.
 export const traffic = `
-uniform vec2 car;
+uniform vec3 car;
 vec3 windowLight(vec3 world){
-  float dz=world.z-car.x;
+  float dz=(world.z-car.x)*car.z;
   float dv=world.y-1.09;
   float head=exp(-3.*dz*dz-6.7*dv*dv);
   head+=.5*exp(-5.*(dz+.66)*(dz+.66)-9.*dv*dv);
@@ -22,7 +22,7 @@ vec3 shaft(vec3 p){
   float post=abs(mod(z+1.85,.93)-.465);
   float bars=abs(mod(z+1.85,.2325)-.11625);
   float grid=smoothstep(.03,.13,post)*(.38+.62*smoothstep(.012,.077,bars));
-  float ray=p.z-car.x-.63*reach;
+  float ray=(p.z-car.x)*car.z-.63*reach;
   return car.y*exp(-ray*ray*.88)*grid*vec3(.34,.69,1.)/(1.+.62*reach);
 }
 `;

@@ -1,7 +1,9 @@
 ﻿import * as T from "three/src/Three.js";
 
+import { makeRamen } from "./ramen";
+import { steamPlumes } from "./ramen-steam";
 // A standing noodle shop. Metres, +Y up, the front door faces +Z.
-// One fixed mesh for the room and food, plus backlit steam over both pots.
+// Two static batches and one instanced steam draw.
 function tickets() {
   const c = document.createElement("canvas");
   c.width = c.height = 1024;
@@ -55,6 +57,14 @@ function tickets() {
       y = 865 + Math.floor(i / 2) * 35;
     print(names[i], x + 172, y, 31);
     print("¥" + prices[i], x + 421, y, 31);
+  }
+  // Reserve the unused edge of the ticket art for spice jar lettering.
+  g.fillStyle = "#fff6da";
+  g.fillRect(0, 768, 120, 85);
+  for (let i = 0; i < 3; i++) {
+    const label = ["醤油", "辣油", "七味"][i];
+    print(label[0], 20 + 40 * i, 786, 33);
+    print(label[1], 20 + 40 * i, 826, 33);
   }
   const a = new T.CanvasTexture(c);
   a.colorSpace = T.SRGBColorSpace;
@@ -137,6 +147,25 @@ const material = (noise) =>
         base*=.7+.3*grain;
         gloss=.74;
         shininess=38.;
+        float strip=pow(max(0.,1.-abs(N.x+.29)),17.);
+        base+=vec3(.18,.15,.13)*strip;
+        base*=.91+.2*noise(p.xy*vec2(65.,810.));
+      }else if(k==12){
+        float theta=atan(N.x,N.z);
+        vec2 jar=vec2(.5+theta*1.04,(p.y-.938)/.042);
+        float i=round((mod(p.x-.365+.1,.624)-.1)/.088);
+        vec2 coord=vec2((i+clamp(jar.x,.025,.975))*40./1024.,.171+.081*clamp(jar.y,.02,.98));
+        vec3 mark=texture2D(paper,coord).rgb;
+        base*=.77+.22*grain;
+        if(abs(theta)<.48)base=mix(.58*mark,vec3(.44,.004,.002),step(.46,abs(jar.y-.5)));
+        gloss=.13;
+      }else if(k==13){
+        float a=atan(N.x,N.z);
+        float loop=abs(length(vec2(fract(4.456*a)-.5,(p.y-.972)*79.))-.36);
+        base=mix(base,vec3(.97,.562,.163),.59*(1.-smoothstep(.032,.086,loop)));
+        if(abs(abs(p.y-.971)-.021)<.0017)base=vec3(.61,.26,.061);
+        gloss=.58;
+        shininess=84.;
       }else if(k==4){
         base=texture2D(paper,st).rgb*base;
       }else if(k==5){
@@ -219,9 +248,24 @@ const material = (noise) =>
           c*=.14+.86*smoothstep(.04,.087,contact);
           float bottle=length(vec2(mod(p.x-.365+.312,.624)-.312,p.z-.092));
           c*=.21+.79*smoothstep(.055,.175,bottle);
-          c*=.31+.69*smoothstep(.085,.18,d);
+          c*=.28+.72*smoothstep(.078,.186,d);
+          c*=.58+.42*smoothstep(.012,.068,length(p.xz-vec2(.144,.407)));
+          c*=.57+.43*smoothstep(.022,.061,length(p.xz-vec2(.544,.113)));
+          c*=.56+.44*smoothstep(.052,.185,length(p.xz-vec2(.351,.392)));
+          float lamp=exp(-abs(p.x-.295)*37.-abs(p.z-.336)*4.);
+          c+=vec3(.045,.018,.005)*lamp*(.11+grain);
+          c*=.89+.37*noise(s*vec2(8.,212.))+.16*noise(s*vec2(37.,2810.));
+          c*=.47+.53*smoothstep(.035,.117,length(p.xz-vec2(.342,.365)));
+          c*=.32+.68*smoothstep(.017,.041,length((p.xz-vec2(.488,.374))*vec2(1.,.67)));
+          c*=.38+.62*smoothstep(.026,.079,length(p.xz-vec2(.453,.109)));
+          c*=.41+.59*smoothstep(.006,.021,length((p.xz-vec2(.496,.332))*vec2(1.,.168)));
+          c*=.43+.57*smoothstep(.007,.017,length((p.xz-vec2(.263,.469))*vec2(1.,.56)));
         }
         if(k==8||k==5)c*=.65+.35*smoothstep(.89,.99,p.y);
+        if(k==5&&p.z<.035&&p.z>-.13&&p.y>1.05){
+          float rim=fract((p.y-1.056)*40.);
+          c*=.53+.47*smoothstep(.06,.68,rim);
+        }
         if(k==6&&abs(p.y-.966)<.0001){
           float egg=length(bowl-vec2(-.036,.039));
           float pork=length(bowl-vec2(.045,-.007));
@@ -552,7 +596,7 @@ function shoyu({ add, box, cyl, orb, wheel }) {
 }
 const oneSize = [1, 1, 1];
 
-function kitchen({ box, cyl, wheel, sign }) {
+function kitchen({ box, cyl, wheel, sign }, dish) {
   const iron = 0x202129,
     steel = 0x748185,
     cedar = 0x974422,
@@ -586,6 +630,31 @@ function kitchen({ box, cyl, wheel, sign }) {
     ]);
   }
   sign(0.23, 1.528, -1.27, 1.52, 0.38, [0.01, 0.26, 0.98, 0.239]);
+  // Steel rail, suspended ladles and stacks arranged for the different stations.
+  cyl(0, 1.713, -0.53, [0.017, 4.52, 0.017], steel, 2, [0, 0, Math.PI * 0.5]);
+  for (let i = 0; i < 6; i++) {
+    const x = (i < 3 ? -0.63 : 1.04) + 0.114 * (i % 3);
+    const length = 0.259 + 0.037 * Math.sin(1.7 * i);
+    cyl(x, 1.711 - 0.5 * length, -0.528, [0.011, length, 0.011], steel, 2);
+    cyl(x, 1.687, -0.528, [0.017, 0.064, 0.017], iron, 5);
+    wheel(
+      x,
+      1.687 - length,
+      -0.514,
+      [
+        [0.001, 0],
+        [0.026, 0.007],
+        [0.041, 0.026],
+        [0.041, 0.032],
+        [0.033, 0.031],
+        [0.02, 0.016],
+        [0.001, 0.008],
+      ],
+      steel,
+      2,
+      13,
+    );
+  }
   for (let i = -3; i <= 3; i++) {
     const u = i * 0.624 + 0.32;
     box(u, 0.371, 0.594, [0.171, 0.034, 0.081], iron, 2);
@@ -607,14 +676,35 @@ function kitchen({ box, cyl, wheel, sign }) {
     cyl(u, 0.952, -0.721, [0.394, 0.284, 0.394], steel, 2);
     cyl(u, 1.094, -0.721, [0.416, 0.019, 0.416], 0xa6b8bf, 2);
     cyl(u, 1.105, -0.721, [0.388, 0.008, 0.388], 0x562b10);
-    for (let j = 0; j < 7; j++) {
-      const v = u + 0.124;
-      cyl(v, 1.086 + 0.025 * j, -0.046, [0.139, 0.025, 0.139], clay, 5);
+    for (const sign of [-1, 1]) {
+      box(u + sign * 0.214, 1.051, -0.721, [0.062, 0.018, 0.038], iron, 2);
+      box(u + sign * 0.238, 1.035, -0.721, [0.016, 0.031, 0.038], steel, 2);
+    }
+    const plates = [4, 3, 7, 5, 4, 7, 3][i + 3];
+    for (let j = 0; j < plates; j++) {
+      const v =
+        u + 0.124 + 0.058 * Math.sin(i * 1.52) + 0.004 * Math.sin(3.2 * j);
+      wheel(
+        v,
+        1.056 + 0.025 * j,
+        -0.046,
+        [
+          [0.042, 0],
+          [0.064, 0.029],
+          [0.069, 0.043],
+          [0.066, 0.045],
+          [0.051, 0.012],
+          [0.001, 0.012],
+        ],
+        clay,
+        5,
+        13,
+      );
       cyl(v, 1.099 + 0.025 * j, -0.046, [0.141, 0.003, 0.141], red, 5);
     }
     const a = u - 0.115;
-    cyl(a, 0.977, 0.108, [0.092, 0.153, 0.092], 0x6a2315, 5);
-    for (let j = 0; j < 18; j++) {
+    cyl(a, 0.977, 0.108, [0.092, 0.153, 0.092], 0x53221a, 13);
+    for (let j = 0; j < (i === 0 ? 18 : 12); j++) {
       cyl(
         a + 0.029 * Math.cos(2.4 * j),
         1.09,
@@ -626,6 +716,7 @@ function kitchen({ box, cyl, wheel, sign }) {
       );
     }
     for (let j = 0; j < 3; j++) {
+      if (dish && i === 0 && j < 2) continue;
       const x = u + 0.045 + j * 0.088;
       cyl(
         x,
@@ -637,7 +728,7 @@ function kitchen({ box, cyl, wheel, sign }) {
       );
       cyl(x, 1.005, 0.092, [0.072, 0.021, 0.072], j === 1 ? red : iron, 5);
       cyl(x, 1.022, 0.092, [0.031, 0.017, 0.031], iron, 5);
-      cyl(x, 0.959, 0.092, [0.0695, 0.042, 0.0695], 0xdb9449);
+      cyl(x, 0.959, 0.092, [0.0695, 0.042, 0.0695], 0xd1ae7b, 12);
     }
   }
   for (const x of [-1.22, 0.24, 1.53]) {
@@ -678,7 +769,7 @@ function kitchen({ box, cyl, wheel, sign }) {
   // Japanese meal-ticket machine beside the door.
   box(-1.06, 0.94, 1.406, [0.741, 1.84, 0.451], 0x91857c, 2);
   box(-1.06, 1.315, 1.64, [0.692, 1.036, 0.025], iron);
-  sign(-1.06, 1.737, 1.66, 0.645, 0.085, [0, 0.171, 1, 0.077]);
+  sign(-1.06, 1.737, 1.66, 0.645, 0.085, [0.132, 0.171, 0.736, 0.077]);
   for (let j = 0; j < 5; j++)
     for (let i = 0; i < 2; i++) {
       const x = -1.213 + i * 0.306,
@@ -706,56 +797,16 @@ function kitchen({ box, cyl, wheel, sign }) {
   box(-1.06, 0.663, 1.638, [0.313, 0.103, 0.015], iron);
   box(-1.06, 0.608, 1.654, [0.354, 0.016, 0.069], red, 5);
 }
-function vapour(noise, time) {
-  const cloud = new T.InstancedMesh(
-    new T.PlaneGeometry(1, 1),
-    new T.ShaderMaterial({
-      uniforms: { noiseMap: { value: noise }, time },
-      depthWrite: false,
-      blending: T.AdditiveBlending,
-      transparent: true,
-      vertexShader: `
-       varying vec2 st;
-       varying float seed;
-       void main(){
-         st=uv;
-         seed=instanceMatrix[3].x*56.;
-         gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);
-       }`,
-      fragmentShader: `
-       varying vec2 st;
-       varying float seed;
-       uniform sampler2D noiseMap;
-       uniform float time;
-       void main(){
-         float h=st.y;
-         vec2 uv=st*vec2(8.,11.)+vec2(seed,-time*32.);
-         float cloud=texture2D(noiseMap,uv/256.).r;
-         float bend=.047*sin(h*12.+seed-time*19.)+.12*sin(h*6.+seed*.3-time*13.);
-         float d=(st.x-.5-(bend+.21*(cloud-.5))*h)/(.05+h*.16);
-         float glow=exp(-d*d)*smoothstep(0.,.16,h)*(1.-smoothstep(.19,1.,h));
-         gl_FragColor=vec4(.98,.85,.77,glow*(.094+.97*cloud*cloud));
-       }`,
-    }),
-    8,
-  );
-  for (let i = 0; i < 8; i++) {
-    const m = new T.Matrix4();
-    if (i < 4)
-      m.makeScale(0.163, 0.237, 1).setPosition(
-        0.28 + i * 0.025,
-        1.09,
-        0.32 + i * 0.006,
-      );
-    else
-      m.makeScale(0.572, 0.67, 1).setPosition(
-        0.32 + (i - 5) * 0.624,
-        1.42,
-        -0.697,
-      );
-    cloud.setMatrixAt(i, m);
-  }
-  return cloud;
+function vapour(time) {
+  const jets = [
+    [0.276, 0.969, 0.32, 0.16, 0.242],
+    [0.313, 0.978, 0.36, 0.176, 0.216],
+    [0.341, 0.974, 0.315, 0.174, 0.26],
+    [0.363, 0.97, 0.347, 0.145, 0.212],
+  ];
+  for (let i = 0; i < 4; i++)
+    jets.push([0.32 + (i - 1) * 0.624, 1.085, -0.697, 0.546, 0.65]);
+  return steamPlumes(time, jets, [0.994, 0.878, 0.804], 0.418);
 }
 function route(mobile) {
   const m = mobile;
@@ -807,12 +858,15 @@ export async function hotaru(idle = () => Promise.resolve()) {
     noise = grain(),
     time = { value: 0 };
   scene.background = new T.Color(0x171217);
+  const dish = makeRamen(noise).catch(() => null);
   await idle();
-  kitchen(batch);
+  const bowl = await dish;
+  kitchen(batch, !!bowl);
   await idle();
-  shoyu(batch);
+  if (bowl) scene.add(bowl);
+  else shoyu(batch);
   await idle();
-  scene.add(new T.Mesh(batch.finish(), material(noise)), vapour(noise, time));
+  scene.add(new T.Mesh(batch.finish(), material(noise)), vapour(time));
   const cameraPose = new Float32Array(7),
     tracks = [route(false), route(true)];
   function pose(camera, t, mobile, elapsed = 0) {
@@ -843,7 +897,7 @@ export async function hotaru(idle = () => Promise.resolve()) {
     camera.rotateZ(0.014 * Math.sin(t * 13));
     camera.fov = cameraPose[6];
     camera.updateProjectionMatrix();
-    time.value = t + elapsed * 0.105;
+    time.value = elapsed;
   }
   return { scene, pose };
 }

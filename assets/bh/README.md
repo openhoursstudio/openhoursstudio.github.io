@@ -7,7 +7,7 @@ The web implementation is the current design reference. The earlier Figma artboa
 - The logo in torii.svg and favicon.svg combines a torii silhouette and the red point from the wordmark. The reference was the studio's Tokyo business card.
 - Near-black #030C11, ivory #FFF8EC, signal red #FF344E, cyan #62F5F2. The display, body and technical fonts are self-hosted Unbounded, Space Grotesk and IBM Plex Mono. Japanese uses the platform's Gothic family.
 - gate.webp and gate-mobile.webp are independent landscape and portrait compositions. bar.webp supplies the product fallback. The moving shot uses the custom Yoi model. sky3.webp, ramen.webp and coffee.webp extend the same palette to the skyline and concept cards. The alley and dawn shopfront complete the night shift. The eight original illustrations and two new material maps (shop-atlas.webp and stone.webp) are local WebPs. The portfolio screenshots are existing concept work.
-- The hero layers canvas rain and projected maple leaves over a night street. A scarlet trail links the gate to a folded paper crane, the midnight alley, the order and receipt, the work gallery, the morning reveal and the eclipse. GSAP drives camera timing and Three.js projects the crane geometry into a canvas. See the [shot ledger and direction references](MOTION.md). The footer mounts a shader only near the viewport. The motion control persists locally and reduced motion overrides it.
+- The animated hero loads the clean, AI-edited plaza.webp or plaza-mobile.webp and places a Blender model, instanced droplets and maple leaves over it. The original gate plates remain available when motion, decoding or WebGL2 is unavailable. A scarlet trail links the gate to a folded paper crane, the midnight alley, the order and receipt, the work gallery, the morning reveal and the eclipse. Native scrolling drives the camera, GSAP handles supporting animation and Three.js projects the crane geometry into a canvas. See the [shot ledger and direction references](MOTION.md). The footer mounts a shader only near the viewport. The motion control persists locally and reduced motion overrides it.
 
 ## Open Hours continuity
 
@@ -34,15 +34,22 @@ See [source notices](source/lib/NOTICES.txt), [package notices](source/lib/PACKA
 
 ## From PROPAGANDA to the record shop
 
-The live controls in handset.tsx use B350 sample data from the Open Hours buyer-site fixture. Tokyo starts at 24 × 1 case plus two singles for ¥6,100. Minato starts at 12 × 1 case plus two singles for ¥3,010. Edits take precedence over automatic scroll playback. The bottle image comes from the sample catalogue. No production service, customer account or LINE credential is used. handset-body.js constructs a model from [published 15 Pro dimensions](https://support.apple.com/en-us/111829) and aligns an accessible HTML screen to its pose. The same renderer moves to the booking example.
+The live controls in handset.tsx use B350 sample data from the Open Hours buyer-site fixture. Tokyo starts at 24 × 1 case plus two singles for ¥6,100. Minato starts at 12 × 1 case plus two singles for ¥3,010. Edits take precedence over automatic scroll playback. The bottle image comes from the sample catalogue. No production service, customer account or LINE credential is used. handset-body.js loads a custom 83-part Blender model based on [published 15 Pro dimensions](https://support.apple.com/en-us/111829) and aligns an accessible HTML screen to its pose. The same renderer moves to the booking example.
 
 The sound control starts a local Web Audio arrangement on user input and suspends in the background. Scroll speed adjusts tempo and each shop changes orchestration. Three arrangements share the same control and turntable state. [Kobra Sound](https://kobra.systems/components/sound) and [Motion spring follow](https://motion.dev/examples/js-spring-follow-cursor) informed the cues and reticle. The music is original. [Arc UI text reveal](https://uiarc.dev/components/text-reveal) informed the reversible character timing below Ember Eclipse. The closing type uses locally hosted Shippori Mincho 700 (Japanese line subset) and Cormorant Garamond 600 italic (Latin). See fonts/ for licenses. Extend the Japanese subset when changing the copy.
 
-Rebuild the doors from the repository root with Blender 5.3 in background mode. Keep the .blend outside the public directory.
+The last walk leads into a Japanese coffee shop, 純喫茶 朝霧. The screen switches to the actual portfolio, so links, filters and keyboard navigation work as usual. The two kissaten JPEGs are stills from the custom scene. The handset and notebook are independent studies. Their screens use the studio’s own content.
+
+### Rebuild the scene assets
+
+Run Blender 5.3 in background mode from the repository root. Keep the editable masters outside the public directory. The web shaders, procedural textures, movement and interaction are in source/, so a bare Blender viewport will look different from the site.
 
 ```powershell
-blender -b --factory-startup --python-exit-code 1 --python assets/bh/source/koshi.py -- ../beyond-temp/koshi
-Copy-Item ../beyond-temp/koshi/koshi.bin assets/bh/koshi.bin
+foreach ($part in 'koshi', 'wagasa', 'ramen', 'handset', 'kissaten') {
+  blender -b --factory-startup --python-exit-code 1 --python "assets/bh/source/$part.py" -- "../beyond-temp/$part"
+  if ($LASTEXITCODE) { throw "Blender failed for $part" }
+  Copy-Item -LiteralPath "../beyond-temp/$part/$part.bin" -Destination "assets/bh/$part.bin"
+}
 ```
 
 ## Development
@@ -55,13 +62,16 @@ npm.cmd --prefix assets/bh/source run build
 npm.cmd --prefix assets/bh/source test
 npm.cmd --prefix assets/bh/source run test:alley
 npm.cmd --prefix assets/bh/source run test:walk
+npm.cmd --prefix assets/bh/source run test:premiere
 ```
 
 Commit runtime/ including scene.js and its hashed ES modules together. The alley renderer loads separately on first scroll or when the skyline approaches. The first draw prewarms the scene before the descent when possible. Without WebGL2 the alley retains its background and story. The gallery chunk loads near #work and preserves the static links until React mounts. The chart module is only loaded on the demo page. night.js is a plain script so that navigation, the language toggle and motion controls can operate independently of React. Use HTTP for ES modules. A disk-only preview cannot show all interactions.
 
 Walk opens at #walk. Run `node assets/bh/source/walk.cjs https://YOUR-PREVIEW-HOST/` from the repository root to test an isolated preview. The check covers branding with a local test logo, slot selection, a simulated booking, tickets, stamps, reverse travel, language switches, short screens, reduced motion and blocked WebGL2. See [the motion guide](MOTION.md#five-stops-after-midnight) for the frame coordinates. All five shop demonstrations reset on reload. The check also exercises pickup, playback, both supplier carts and the contact reveal.
 
-The test drives Chrome at 320, 390, 768, 1024 and 1440 pixels. It checks language retention, motion preference, menu, crane poses, forward and reverse jumps, trail, 3D lantern arrival and reversal, clocks, archive filters, contact validation and email draft, keyboard gallery preview, shader, receipt, totals, quantity controls, page errors and unexpected requests. Physical device review remains separate.
+The premiere test accepts the same optional preview URL. It checks opt-in sound, umbrella impacts, idle motion, sliding doors, a car pass, the portfolio handoff, audio suspension and the decelerating home link. It measures the Web Audio graph and events. Listen on physical speakers separately.
+
+The smoke test drives Chrome at 320, 390, 768, 1024 and 1440 pixels. It checks language retention, motion preference, menu, crane poses, forward and reverse jumps, trail, 3D lantern arrival and reversal, clocks, archive filters, contact validation and email draft, keyboard gallery preview, shader, receipt, totals, quantity controls, page errors and unexpected requests. Physical device review remains separate.
 
 The alley test instruments the alley canvas in Chrome at 390×844 (touch, DPR 2) and 1280×800. It checks deferred textures, prewarming, the mirror pass, draw and triangle budgets, idle work, reverse travel, the overlapping door passes, indoor depth and mirror passes, missing model decoder, and context recovery when WEBGL_lose_context is supported. Run from a fresh page. The rAF figures describe the test machine, not sustained GPU throughput on a handset. Before release, scrub slowly and rapidly through #next on iOS Safari and Android Chrome, rotate, return from background, check motion off and inspect the frame timeline after several passes.
 

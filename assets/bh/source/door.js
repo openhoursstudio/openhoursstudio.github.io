@@ -82,7 +82,8 @@ export async function makeDoor(renderer, grain) {
     void main(){
       vec2 uv=gl_FragCoord.xy/pixels;
       float lead=pow(1.-slide,1.3);
-      vec2 pane=(uv-.5)*(.999-.23*lead)+.5;
+      // The room moves outwards as the eye approaches the jamb.
+      vec2 pane=(uv-.5)*(1.+.11*lead)+.5;
       vec3 light=texture2D(room,pane).rgb;
       float edge=smoothstep(.72,.86,abs(p.x));
       vec3 n=normalize(N),v=normalize(eye);
@@ -146,6 +147,12 @@ export async function makeDoor(renderer, grain) {
       uniforms.stain.value.set(stain).convertLinearToSRGB();
       uniforms.slide.value = fade(t, 0.16, 0.9);
       uniforms.blend.value = fade(t, 0, 0.2);
+      const el = renderer.domElement,
+        slide = uniforms.slide.value;
+      el.dataset.slider = slide.toFixed(3);
+      document.dispatchEvent(
+        new CustomEvent("slider", { detail: { slide, z } }),
+      );
       uniforms.sun.value = sun;
       renderer.autoClear = false;
       renderer.clearDepth();

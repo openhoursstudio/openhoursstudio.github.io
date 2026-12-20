@@ -112,6 +112,45 @@ function viewfinder() {
 function soundtrack() {
   const audio = window.AudioContext || window.webkitAudioContext;
   if (!audio) return;
+  const tower = document.querySelector(".journey");
+  const hero = tower?.querySelector(".hero");
+  let introSpan = 1;
+  // A motion-free layout places each room in normal flow. Keep the score
+  // attached to the visible example there as well as on the camera route.
+  const staticRooms = new Set();
+  const observer = new IntersectionObserver(
+    (entries) => {
+      for (const e of entries) {
+        if (e.isIntersecting) staticRooms.add(e.target.dataset.example);
+        else staticRooms.delete(e.target.dataset.example);
+      }
+    },
+    { rootMargin: "-37% 0px -37% 0px" },
+  );
+  const watchRooms = () =>
+    walk
+      .querySelectorAll("[data-example]")
+      .forEach((node) => observer.observe(node));
+  document.addEventListener("walkready", watchRooms);
+  watchRooms();
+  function scene() {
+    if (room === "walk")
+      return walk.classList.contains("running")
+        ? walk.dataset.view || "lane"
+        : staticRooms.values().next().value || "lane";
+    if (room === "lane" || room === "bar")
+      return +stage.dataset.travel >= 0.956 || scrollY >= keys[1]
+        ? "bar"
+        : "lane";
+    return room;
+  }
+  const camera = () => ({
+    travel: +stage.dataset.travel || 0,
+    position: Number(stage.dataset.walk ?? -1),
+    hero: Math.min(1, Math.max(0, scrollY / introSpan)),
+    y: scrollY / Math.max(1, innerHeight),
+    cinema: walk.classList.contains("running"),
+  });
   const toggle = element("button", "bh-score");
   toggle.type = "button";
   document.querySelector("header").after(toggle);
@@ -137,7 +176,7 @@ function soundtrack() {
   function locate() {
     const y = scrollY + innerHeight * 0.47;
     const [flight, product, tour, work, process, foot] = keys;
-    if (y < flight) room = "gate";
+    if (scrollY < flight) room = "gate";
     else if (y < product)
       room = Number(stage.dataset.travel) < 0.956 ? "lane" : "bar";
     else if (y < tour) room = "bar";
@@ -150,6 +189,11 @@ function soundtrack() {
       toggle.classList.toggle("docked", docked);
   }
   function measure() {
+    introSpan = Math.max(
+      1,
+      (tower?.offsetHeight || innerHeight * 2) -
+        0.41 * (hero?.clientHeight || innerHeight),
+    );
     keys = [".flight", "#product", "#walk", "#work", "#process", "footer"].map(
       (sel) => {
         const node = document.querySelector(sel);
@@ -187,15 +231,18 @@ function soundtrack() {
   function announce() {
     body.dataset.sound = playing ? "on" : "off";
     body.dataset.track = String(track);
-    toggle.setAttribute("aria-label", en() ? "Music" : "音楽");
+    toggle.setAttribute(
+      "aria-label",
+      en() ? "Music and sound effects" : "音楽と効果音",
+    );
     toggle.setAttribute("aria-pressed", String(playing));
     toggle.title = playing
       ? en()
-        ? "Pause music"
-        : "音楽を止める"
+        ? "Pause music and sound"
+        : "音楽と効果音を止める"
       : en()
-        ? "Play music"
-        : "音楽を再生";
+        ? "Play music and sound"
+        : "音楽と効果音を再生";
     tag.textContent = failed
       ? en()
         ? "Retry"
@@ -221,10 +268,8 @@ function soundtrack() {
     const token = ++revision;
     try {
       if (!ctx || ctx.state === "closed") {
-        ctx = new audio({ latencyHint: "playback" });
-        player = createScore(ctx, () =>
-          room === "walk" ? walk.dataset.view || "lane" : room,
-        );
+        ctx = new audio({ latencyHint: "interactive" });
+        player = createScore(ctx, scene, camera);
       }
       player.choose(track);
       const running = await player.start();
@@ -250,6 +295,15 @@ function soundtrack() {
     else if (!playing) start();
   }
   toggle.addEventListener("click", () => request(!wanted));
+  document.addEventListener("canopy-hit", (e) => {
+    if (playing) player.canopy(e.detail?.pan || 0);
+  });
+  document.addEventListener("slider", (e) => {
+    if (playing && e.detail) player.door(e.detail);
+  });
+  document.addEventListener("car-pass", (e) => {
+    if (playing) player.traffic(e.detail || {});
+  });
   document.addEventListener("vinyl-play", (e) =>
     request(typeof e.detail === "boolean" ? e.detail : !wanted),
   );
@@ -271,22 +325,22 @@ function soundtrack() {
   document.addEventListener("click", (e) => {
     const action = e.target.closest("button,a,summary");
     if (!action?.parentElement || action === toggle || !playing) return;
-    const row = Array.prototype.indexOf.call(
-      action.parentElement.children,
-      action,
-    );
-    player.cue(action.closest(".book,.stub,.member,.send") ? 5 : row % 5);
+    const kind = action.closest(".book,.send,.hold")
+      ? "confirm"
+      : action.closest(".vend-machine")
+        ? "drink"
+        : action.closest(".member,.stub")
+          ? "stamp"
+          : action.closest("[data-example=vinyl]")
+            ? "record"
+            : action.closest("[data-example=bloom]")
+              ? "petal"
+              : "click";
+    player.cue(5, kind);
   });
-  for (const [event, pitch] of [
-    ["drink", 1],
-    ["dish", 2],
-    ["stamp", 5],
-    ["queue", 5],
-    ["door", 0],
-    ["petal", 4],
-  ]) {
-    document.addEventListener("shop-" + event, (e) => {
-      if (playing) player.cue(pitch + ((Number(e.detail) || 0) % 3));
+  for (const kind of ["drink", "dish", "stamp", "queue", "petal"]) {
+    document.addEventListener("shop-" + kind, () => {
+      if (playing) player.cue(0, kind);
     });
   }
   announce();

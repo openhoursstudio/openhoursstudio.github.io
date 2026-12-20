@@ -21,6 +21,7 @@ const doors = [
   [1, -14.42, 0xeca462, 0x50321e],
   [-1, -18.95, 0xff9f86, 0x356856],
   [1, -22.12, 0xffab68, 0x202c41],
+  [-1, -26.65, 0xffcb82, 0x603825],
 ];
 function lane([side, z], next) {
   const path = [
@@ -81,7 +82,7 @@ export function secondShift(renderer, world, camera, canvas, invalidate) {
   const grain = turbulence();
   const cloth = threshold(renderer, grain);
   const sets = {};
-  const seconds = { 2: 0, 4: 0, 6: 0, 8: 0 };
+  const seconds = { 2: 0, 4: 0, 6: 0, 8: 0, 10: 0 };
   let stamp = 0,
     previous = -1;
   let door;
@@ -106,6 +107,7 @@ export function secondShift(renderer, world, camera, canvas, invalidate) {
     4: () => import("./kaede"),
     6: () => import("./bloom"),
     8: () => import("./vinyl"),
+    10: () => import("./kissaten"),
   };
   let first = false,
     late = false;
@@ -134,7 +136,7 @@ export function secondShift(renderer, world, camera, canvas, invalidate) {
     }
     if (x > 4 && !late) {
       late = true;
-      load([6, 8]);
+      load([6, 8, 10]);
     }
   }
   function roomShot(index, t, mobile, eye) {
@@ -177,20 +179,22 @@ export function secondShift(renderer, world, camera, canvas, invalidate) {
     if (!(i % 2)) {
       const ready = roomShot(i, t, mobile, camera);
       if (!ready) renderer.clear();
-      if (!door && t > 0.91)
+      if (!door && i < 10 && t > 0.91)
         cloth.paint(camera, 0.846 + 0.112 * fade(t, 0.91, 1));
       if (!door && i > 0 && t < 0.12)
         cloth.paint(camera, 0.958 + 0.205 * fade(t, 0, 0.12));
       return ready;
     }
     const j = (i - 1) / 2;
-    const focus = follow(lanes[j], t, camera);
+    // Slow the weight transfer at the lintel without freezing the turn.
+    const u = t - 0.054 * Math.sin(Math.PI * 2 * t);
+    const focus = follow(lanes[j], u, camera);
     if (mobile) {
       camera.fov += 7;
       camera.updateProjectionMatrix();
     }
-    const leaving = t < 0.31;
-    const amount = leaving ? 1 - t / 0.31 : (t - 0.675) / 0.325;
+    const leaving = u < 0.31;
+    const amount = leaving ? 1 - u / 0.31 : (u - 0.675) / 0.325;
     const destination = leaving ? j : j + 1;
     const sun = fade(x, 6, last);
     // Both spaces exist in the same frame only near the sill. One GPU

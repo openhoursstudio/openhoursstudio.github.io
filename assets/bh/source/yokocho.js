@@ -207,7 +207,8 @@ function build(scene, material) {
         )[i];
       const high = 6.2 + Math.cos(i * 25.8 + S) * 0.7;
       const feature =
-        (S < 0 && (i === 4 || i === 7)) || (S > 0 && (i === 6 || i === 8));
+        (S < 0 && (i === 4 || i === 7 || i === 9)) ||
+        (S > 0 && (i === 6 || i === 8));
       if (feature) shopDoor(town, details, S, z);
       if (S === 1 && i === 3) shopDoor(town, details, S, -3.75);
       box(
@@ -460,7 +461,7 @@ function build(scene, material) {
     }
     // Pole-mounted transformers and sagging overhead utility wires.
     for (let j = 0; j < 5; j++) {
-      const z = 5.7 - j * 7.7 + S * 1.1 + (j === 3 && S < 0 ? 1 : 0);
+      const z = 5.7 - j * 7.7 + S * 1.1 + (S < 0 && j >= 3 ? 1.87 : 0);
       rod([S * 2.04, 0, z], [S * 2.04, 7.36, z], 0.086, metal, 9);
       for (const y of [0.44, 0.7, 0.96])
         details.rod(
@@ -489,18 +490,18 @@ function build(scene, material) {
   }
   // Timber gateway at the old end of the street, a pair of rows of festival lights.
   for (const s of [-1, 1]) {
-    rod([s * 1.93, 0, -26.65], [s * 1.93, 4.76, -26.65], 0.14, 0x842718, 9);
-    box(s * 1.93, 0.44, -26.65, 0.38, 0.88, 0.38, metal);
+    rod([s * 1.93, 0, -29.61], [s * 1.93, 4.76, -29.61], 0.14, 0x842718, 9);
+    box(s * 1.93, 0.44, -29.61, 0.38, 0.88, 0.38, metal);
     details.rod(
-      [s * 1.93, 2.77, -26.65],
-      [s * 1.15, 3.54, -26.65],
+      [s * 1.93, 2.77, -29.61],
+      [s * 1.15, 3.54, -29.61],
       0.066,
       cedar,
     );
   }
-  box(0, 3.62, -26.65, 4.48, 0.18, 0.28, 0x912118);
-  box(0, 4.2, -26.65, 4.68, 0.37, 0.31, 0x89251b);
-  box(0, 4.44, -26.65, 4.8, 0.14, 0.49, 0x152531);
+  box(0, 3.62, -29.61, 4.48, 0.18, 0.28, 0x912118);
+  box(0, 4.2, -29.61, 4.68, 0.37, 0.31, 0x89251b);
+  box(0, 4.44, -29.61, 4.8, 0.14, 0.49, 0x152531);
   for (const z of [-26.5, -30.4]) {
     strand([-2.36, 3.76, z], [2.36, 3.76, z], 0.41, 0.016);
     for (let i = -5; i <= 5; i++) {

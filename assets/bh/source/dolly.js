@@ -31,15 +31,21 @@ export function follow(keys, t, camera) {
         Math.max(0, (t - keys[0][0]) / (keys[keys.length - 1][0] - keys[0][0])),
       ),
   );
-  const gait = t * 46.1;
-  const drift = 0.008 * scale * Math.sin(gait);
+  // Travel distance, not time, controls the footfall. A lateral rock
+  // every two strides and a subtler vertical impulse on each step.
+  const street = keys[0][0] === 0;
+  const gait = t * (street && keys[keys.length - 1][0] === 1 ? 17.95 : 31.6);
+  const drift = (street ? 0.019 : 0.005) * scale * Math.sin(gait);
   camera.position.x += drift;
   camera.position.y +=
-    scale * (0.003 * Math.cos(2 * gait) + 0.002 * Math.sin(23 * t));
+    scale *
+    ((street ? 0.01 : 0.002) * Math.cos(2 * gait) + 0.002 * Math.sin(23 * t));
   subject.fromArray(pose, 3);
   subject.x += drift * 0.36;
   camera.lookAt(subject);
-  camera.rotateZ(pose[7] + 0.0018 * scale * Math.sin(gait - 0.4));
+  camera.rotateZ(
+    pose[7] + (street ? 0.0038 : 0.0015) * scale * Math.sin(gait - 0.4),
+  );
   camera.fov = pose[6];
   camera.updateProjectionMatrix();
   return camera.position.distanceTo(subject);

@@ -1,3 +1,4 @@
+import { createFoley } from "./foley";
 // Beyond Hours • three original arrangements for the Tokyo walk.
 // A performance uses the audio clock, independent of the WebGL frame rate.
 // Bass note followed by a four-note voicing (Dmaj9 to E9sus in A major).
@@ -56,6 +57,7 @@ const layers = {
   kaede: [0.22, 1, 0.62, 0.006, 3950],
   bloom: [0.14, 0.8, 0.97, 0.003, 5450],
   vinyl: [1.1, 1, 0.98, 0.002, 5950],
+  kissaten: [0.19, 0.84, 0.61, 0.003, 3190],
   gallery: [0.64, 0.9, 0.71, 0.006, 3750],
   dawn: [0.08, 0.9, 0.65, 0.004, 3050],
   footer: [0.03, 0.7, 0.54, 0.011, 2140],
@@ -63,7 +65,7 @@ const layers = {
 const hz = (note) => 440 * 2 ** ((note - 69) / 12);
 const keyScale = [0, 2, 4, 7, 9, 12];
 
-export function createScore(ctx, locate) {
+export function createScore(ctx, locate, camera) {
   function bus(target, value = 1) {
     const node = ctx.createGain();
     node.gain.value = value;
@@ -81,7 +83,7 @@ export function createScore(ctx, locate) {
   filter.frequency.value = 2650;
   filter.Q.value = -2;
   filter.connect(guard);
-  const mix = bus(filter, 0.77);
+  const mix = bus(filter, 0.67);
   const voices = records.map((_, i) => bus(mix, i === 0 ? 1 : 0));
   // Two damped, offset echoes give the plucks a small stereo room.
   const space = bus(filter, 0.12);
@@ -124,14 +126,7 @@ export function createScore(ctx, locate) {
     cut.Q.value = quality;
     return cut;
   }
-  const hiss = filteredNoise(2050, 0.64);
-  const rain = bus(mix, 0);
-  hiss.connect(rain);
-  const field = ctx.createBufferSource();
-  field.buffer = tape;
-  field.loop = true;
-  field.connect(hiss);
-  field.start();
+  const foley = createFoley(ctx, guard, tape);
   const brushes = filteredNoise(5600, 0.81);
   brushes.connect(guard);
   function voice(node, start, level, attack, tail, target) {
@@ -183,7 +178,7 @@ export function createScore(ctx, locate) {
     const [pulse, volume, lead, air, brightness] = layers[scene] || layers.gate;
     if (scene !== previous) {
       filter.frequency.setTargetAtTime(brightness, at, 0.33);
-      rain.gain.setTargetAtTime(air, at, 0.52);
+      mix.gain.setTargetAtTime(0.704 - air * 3.1, at, 0.33);
       previous = scene;
     }
     const bar = Math.floor(counter / 8) % 8,
@@ -241,6 +236,7 @@ export function createScore(ctx, locate) {
   }
   function clock() {
     const now = ctx.currentTime;
+    foley.tick(locate(), camera());
     // Never replay stale transients after throttling or a long shader upload.
     if (next < now) next = now + 0.018;
     while (next < now + 0.22) playTick(next);
@@ -264,9 +260,13 @@ export function createScore(ctx, locate) {
       timer = 0;
       clearTimeout(suspend);
       fade(0, 0.026);
+      foley.pause();
       if (hidden) ctx.suspend().catch(() => {});
       else suspend = setTimeout(() => ctx.suspend().catch(() => {}), 156);
     },
+    traffic: foley.traffic,
+    door: foley.door,
+    canopy: foley.canopy,
     move(amount) {
       sensitivity = ctx.currentTime;
       velocity = amount;
@@ -285,7 +285,11 @@ export function createScore(ctx, locate) {
     },
     // The pitch answers the chosen row as in Kobra Sound. These tones use
     // the same scale as the current arrangement, including on record change.
-    cue(i) {
+    cue(i, kind) {
+      if (kind) {
+        foley.cue(kind);
+        if (kind !== "confirm") return;
+      }
       const now = ctx.currentTime;
       if (!timer || now - lastChoice < 0.11) return;
       lastChoice = now;

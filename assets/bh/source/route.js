@@ -1,6 +1,6 @@
 // Native scroll distance in stage heights. Cuts occur inside open doors.
-export const last = 20.7,
-  cuts = [1.94, 3.53, 6.26, 7.91, 10.7, 12.26, 15.06, 16.65, 19.45];
+export const last = 24.9,
+  cuts = [1.94, 3.53, 6.26, 7.91, 10.7, 12.26, 15.06, 16.65, 19.45, 21.28];
 export const stops = [0.65, 4.96, 9.34, 13.66, 18.05];
 export const place = [
   "bar",
@@ -13,6 +13,7 @@ export const place = [
   "lane",
   "vinyl",
   "lane",
+  "kissaten",
 ];
 export const unit = (x, a, b) => Math.max(0, Math.min(1, (x - a) / (b - a)));
 export const fade = (x, a, b) => {
@@ -92,7 +93,7 @@ export function positionInWalk(x, pinned, vendT) {
   }
   for (const [k, v] of [
     ["--sun", fade(x, 6.3, last)],
-    ["--outro", fade(x, last - 0.45, last)],
+    ["--outro", fade(x, last - 0.35, last) * 0.5],
   ]) {
     const value = v.toFixed(3);
     if (walk.style.getPropertyValue(k) !== value)

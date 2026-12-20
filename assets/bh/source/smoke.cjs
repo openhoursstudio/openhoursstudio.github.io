@@ -42,6 +42,7 @@ const origin = "http://127.0.0.1:8117/";
       await p.waitForSelector(".dot span");
       await p.evaluate(() => document.fonts.ready);
       await check("ja");
+      await p.waitForSelector(".hero.live-plaza");
       assert.equal(
         await p
           .locator(".intro h1")
@@ -54,7 +55,7 @@ const origin = "http://127.0.0.1:8117/";
             .locator(".city")
             .first()
             .evaluate((n) => getComputedStyle(n).backgroundImage)
-        ).includes(width <= 720 ? "gate-mobile.webp" : "gate.webp"),
+        ).includes(width <= 720 ? "plaza-mobile.webp" : "plaza.webp"),
       );
       if (width < 941) {
         const menu = p.locator(".burger");

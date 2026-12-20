@@ -215,7 +215,8 @@ void main(){
    if(car.y>0.){
      if(p.x>3.61 && kind==11.){
        vec3 passing=windowLight(p);
-       float body=smoothstep(.0,.44,car.x-p.z)*(1.-smoothstep(3.55,4.,car.x-p.z));
+       float along=(car.x-p.z)*car.z;
+       float body=car.y*smoothstep(.0,.44,along)*(1.-smoothstep(3.55,4.,along));
        c*=1.-body*.65*(1.-smoothstep(1.38,1.69,p.y));
        c+=passing*(.88+.22*grit);
      }else if(p.x>-.6){
@@ -356,7 +357,7 @@ export async function makeRoom(renderer, noise) {
     compact: { value: false },
     noise: { value: noise },
     printMap: { value: labels() },
-    car: { value: new T.Vector2() },
+    car: { value: new T.Vector3(0, 0, 1) },
     time: { value: 0 },
     mirror: { value: false },
   };
@@ -440,15 +441,21 @@ export async function makeRoom(renderer, noise) {
       uniforms.compact.value = props.compact.value = compact;
       uniforms.pixel.value.set(1 / w, 1 / h);
     },
-    paint(camera, t, focus) {
-      props.time.value = t;
+    paint(camera, t, focus, life) {
+      props.time.value = t + (life?.time ?? 0) * 0.053;
       air.count = props.compact.value ? 10 : 15;
       const front = (t - 1.157) * 54;
       props.car.value.set(
         front,
         T.MathUtils.smoothstep(t, 1.05, 1.116) *
           (1 - T.MathUtils.smoothstep(t, 1.255, 1.32)),
+        1,
       );
+      if (life)
+        props.car.value.y *= 1 - T.MathUtils.smoothstep(life.idle, 0.12, 0.76);
+      if (life && life.power > props.car.value.y) {
+        props.car.value.set(life.car, life.power, life.direction);
+      }
       uniforms.focus.value = focus;
       uniforms.near.value = camera.near;
       uniforms.far.value = camera.far;

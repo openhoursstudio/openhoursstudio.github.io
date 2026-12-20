@@ -125,16 +125,17 @@ export function streetPrint() {
   for (const [i, title, bg, ink] of [
     [0, "花 日 和", "#643d38", "#ffe9c9"],
     [1, "ONKEI   RECORDS", "#16233b", "#ffc892"],
+    [3, "純喫茶　朝霧", "#34281f", "#ffe7b3"],
     [2, "P R O P A G A N D A", "#551a20", "#ffc989"],
   ]) {
-    const y = 512 + i * 134;
+    const y = i === 3 ? 914 : 512 + i * 134;
     g.fillStyle = bg;
     g.fillRect(0, y, 1024, 134);
     g.strokeStyle = g.fillStyle = ink;
     g.lineWidth = 2;
     g.strokeRect(12, y + 7, 1000, 120);
     g.font = i === 0 ? '700 92px "Yu Mincho",serif' : "700 76px Georgia,serif";
-    g.fillText(title, 512, y + 68, 940);
+    g.fillText(title, 512, y + (i === 3 ? 55 : 68), 940);
   }
   const map = new T.CanvasTexture(c);
   map.colorSpace = T.SRGBColorSpace;
@@ -173,11 +174,13 @@ export function shopDoor(town, details, side, z) {
     2.588,
     2.378,
     0.415,
-    z < -16
-      ? uv(0, cafe ? 646 : 512, 1024, 134)
-      : z > -6
-        ? uv(0, 780, 1024, 134)
-        : uv(512, cafe ? 96 : 0, 512, 96),
+    z < -25
+      ? uv(0, 914, 1024, 110)
+      : z < -16
+        ? uv(0, cafe ? 646 : 512, 1024, 134)
+        : z > -6
+          ? uv(0, 780, 1024, 134)
+          : uv(512, cafe ? 96 : 0, 512, 96),
   );
   // Inset sliding doors and a heavy threshold behind separated noren strips.
   town.box(side * 2.664, 0.18, z, 0.68, 0.06, 1.91, 0x817773);

@@ -182,45 +182,160 @@ function enclosure() {
     varying vec3 p,n,eye;
     varying float kind;
     float strip(float u,float width){return exp(-abs(u)*width);}
+    // Long paper softbox, shoji bars and lantern accents. Reflection travel
+    // comes from the changing view direction, including across flat planes.
+    vec3 studio(vec3 r,float gloss){
+      float a=r.x+.34*r.y;
+      float warm=.11+r.y*.12;
+      vec3 light=vec3(.078,.082,.09)+vec3(.11,.076,.035)*warm;
+      light+=vec3(.42,.34,.29)*strip(r.y-.52,4.6);
+      float windows=1.-.91*gloss*step(.85,fract((r.y-r.x*.3)*7.));
+      light+=vec3(2.4,2.4,2.28)*strip(a+.52,11.+19.*gloss)*windows;
+      light+=vec3(.6,1.22,1.65)*strip(r.x-r.y*.57-.73,13.+22.*gloss);
+      light+=vec3(1.,.276,.082)*strip(r.y+.62-.17*r.x,8.+6.*gloss);
+      light+=vec3(1.37,.94,.62)*strip(r.y+.34*r.x-.18,17.+19.*gloss);
+      return light;
+    }
+    float grain(vec2 a){
+      vec3 h=fract(vec3(a.xyx)*vec3(.1027,.1031,.0973));
+      h+=dot(h,h.yzx+33.33);
+      return fract((h.x+h.y)*h.z);
+    }
+    // Reflective studio inlay, tracing the two symmetric halves of torii.svg.
+    float mark(vec2 xy){
+      vec2 b=vec2(abs(xy.x)*4.35,29.-xy.y*4.35);
+      float x=b.x,y=b.y;
+      float roof=max(max(9.-.125*x-y,y-18.+.11538*x),x-32.+.6*(y-5.));
+      float crossbar=max(max(23.-y,y-31.),x-25.+.375*(y-23.));
+      float posts=max(max(17.5-y,y-54.),abs(x-10.-(y-23.)*.157)-4.96);
+      float disk=length(b-vec2(0.,41.))-5.;
+      float d=min(min(roof,crossbar),min(posts,disk));
+      float aa=max(.12,.48*max(fwidth(b.x),fwidth(b.y)));
+      return 1.-smoothstep(-aa,aa,d);
+    }
+    vec3 optics(vec3 R,float rim,float radius,vec2 v,vec3 light){
+       // Three planes of moving coating ghosts over a recessed entrance pupil.
+       float r=length(v);
+       vec2 iris=v-(.153-.1*radius)*R.xy;
+       float d=length(iris);
+       float arc=clamp(.65+.88*dot(v,vec2(-.76,.52)),0.,1.);
+       float shade=clamp(1.15-.65*r,0.,1.);
+       float baffle=.53+.45*cos(d*131.)*(1.-smoothstep(.012,.076,fwidth(d)));
+       vec3 c=vec3(.004,.006,.009)+vec3(.015,.021,.027)*baffle;
+       c+=vec3(.048,.11,.134)*arc*strip(r-.863,33.);
+       c+=vec3(.026,.049,.083)*strip(r-.946,60.);
+       c+=vec3(.081,.091,.119)*strip(d-radius,65.);
+       c*=.14+.86*smoothstep(radius-.094,radius-.026,d);
+       c+=vec3(.027,.059,.081)*strip(d-.7,12.)*arc;
+       vec2 a=v-.22*R.xy-vec2(-.18,.06)*radius*2.;
+       vec2 b=v+.12*R.xy+vec2(-.106,.094);
+       c+=vec3(.073,.139,.174)*strip(length(a)-(.28+radius*.59),47.)*arc;
+       c+=vec3(.069,.048,.173)*strip(length(b)-.715*radius,43.)*(1.-arc);
+       c+=vec3(.021,.017,.19)*strip(length(b)-.248,21.);
+       vec2 glint=v+R.xy*.47-vec2(.075,.24);
+       vec2 point=glint*vec2(.78,1.3);
+       c+=vec3(.61,.765,.93)*exp(-dot(point,point)*312.);
+       c+=vec3(.097,.05,.22)*exp(-dot(b,b)*365.);
+       c+=vec3(.052,.13,.17)*strip(v.x-v.y-.41,.86)*shade*.18;
+       return c*.69+light*(.009+.081*rim*rim);
+    }
     void main(){
       vec3 N=normalize(n),V=normalize(eye),R=reflect(-V,N);
       float rim=1.-clamp(dot(N,V),0.,1.);
-      float fibre=fract(sin(dot(floor(p.xy*vec2(98.,260.)),vec2(14.51,7.87)))*47.03);
-      float sweep=R.x+R.y*.27-.21;
-      vec3 film=vec3(.11,.092,.073);
-      film+=vec3(.42,.31,.19)*strip(R.y-.35,3.8);
-      film+=vec3(3.2,2.48,1.64)*strip(R.y+.41*R.x-.61,23.);
-      film+=vec3(.68,1.47,1.78)*strip(R.x+R.y*.42+.59,12.);
-      film+=vec3(1.,.24,.06)*strip(R.y+.57,8.);
-      film+=vec3(.45,.66,.82)*strip(sweep,12.);
-      vec3 metal=film*(.68+fibre*.12)+(.19+.26*rim)*vec3(.87,.75,.66);
+      float fibre=grain(floor(vec2(p.x+p.y*.34,p.z)*vec2(.27,23.)));
+      float fleck=grain(floor(p.xy*15.));
       int k=int(kind+.5);
+      vec3 film=studio(R,(k==0||k==2)?0.:1.);
+      vec3 metal=vec3(.91,.855,.785)*(.128+.48*film)*(.945+.112*fibre);
       vec3 col=metal;
-      if(k==1)col=vec3(.004)+film*(.022+.13*rim);
-      if(k==2)col=vec3(.16,.144,.137)*(.62+.36*fibre+.32*N.y)+film*.21;
-      if(k==3)col=vec3(.003)+film*.009;
-      if(k==4)col=metal*.34;
-      if(k==5)col=metal*.42;
-      if(k==6)col=vec3(.006,.013,.024)+film*vec3(.033,.13,.23)*(.35+strip(sweep-.12,22.));
-      if(k==6 && abs(p.z)>7.96){
-        vec2 centre=p.x<13.?vec2(4.92,50.08):vec2(21.1,p.y>50.?59.42:40.87);
-        vec2 v=(p.xy-centre)/5.15;
-        float d=length(v);
-        float baffle=smoothstep(.35,.91,d)*(.58+.42*cos(97.*d));
-        float halfLight=smoothstep(-.05,.48,v.y+.13*R.x);
-        col*=.52+.48*halfLight;
-        col+=vec3(.11,.22,.33)*baffle*halfLight;
-        col+=vec3(.15,.55,.73)*strip(length(v-vec2(.08,.04))-.76,27.)*halfLight;
-        col+=vec3(.25,.22,.63)*strip(length(v+vec2(.14,.11))-.54,21.)*(1.-halfLight);
-        col*=smoothstep(.2,.48,d);
+      if(k==1)col=vec3(.0017,.002,.003)+film*(.014+.082*rim);
+      else if(k==2){
+        float top=clamp(.54+p.y*.0063,0.,1.);
+        float sweep=strip(N.x+N.y*.48-.1+.0041*p.y-.003*p.x,4.3);
+        vec2 delta=max(abs(p.xy-vec2(12.56,49.39))-vec2(10.39,11.39),vec2(0.));
+        float occlusion=1.-.35*exp(-.76*max(0.,length(delta)-9.17));
+        col=mix(vec3(.18,.157,.142),vec3(.357,.322,.283),top)*(.948+.099*fleck);
+        col+=vec3(.18,.188,.19)*sweep+film*(.021+.17*rim);
+        col=mix(col,vec3(.056,.05,.045)+film*.31,mark(p.xy));
+        col*=occlusion;
       }
-      if(k==7)col=vec3(.007,.005,.024)+film*vec3(.072,.027,.161);
-      if(k==8)col=vec3(.91,.814,.704)+film*.07;
-      gl_FragColor=vec4(col,1.);
+      else if(k==3)col=vec3(.002)+film*.004;
+      else if(k==4)col=metal*.31;
+      else if(k==5){
+        float nearest=min(length(p.xy-vec2(4.92,50.08)),length(p.xy-vec2(21.1,p.y>50.?59.42:40.87)));
+        float shadow=1.-.67*exp(-.96*max(0.,nearest-8.5));
+        col=(vec3(.29,.267,.228)+metal*.205+film*(.05+.28*rim))*shadow;
+      }
+      else if(k==6||k==7){
+        if(p.z< -7.88){
+          bool tele=p.x<13.;
+          vec2 centre=tele?vec2(4.92,50.08):vec2(21.1,p.y>50.?59.42:40.87);
+          col=optics(R,rim,tele?.405:p.y>50.?.492:.566,(p.xy-centre)/5.61,film);
+        } else {
+          vec2 v=(p.xy-vec2(5.04,36.98))*.32;
+          col=vec3(.015,.014,.017)+film*.031+vec3(.028,.021,.064)*strip(length(v)-.59,28.);
+        }
+      }
+      else if(k==8){
+        vec2 v=p.xy-vec2(5.04,63.15);
+        float micro=.5+.5*cos(length(v)*27.)*(1.-smoothstep(.036,.16,fwidth(length(v))));
+        col=vec3(.91,.842,.72)*(.76+.08*micro+.24*exp(-dot(v,v)*.38))+film*.056;
+      }
+      else if(k==9)col=film*.79+vec3(.11,.098,.089);
+      else if(k==10)col=vec3(.002,.003,.004)+film*(.012+.091*rim);
+      else if(k==11)col=vec3(.71,.431,.135)*(.42+film);
+      else if(k==12)col=vec3(.011+.012*fleck)+film*.014;
+      // Preserve edge roll-off on high-intensity studio strips.
+      gl_FragColor=vec4(col/(1.+col*.54),1.);
       #include <colorspace_fragment>
     }`,
     }),
   );
+}
+
+// The Blender master uses millimetres. BHP1 stores each smooth normal in
+// three signed octets, position at 2.5 micrometre precision and one finish
+// index. Load after approach, retaining the procedural chassis on failure.
+async function study() {
+  if (typeof DecompressionStream === "undefined") return;
+  const response = await fetch("assets/bh/handset.bin");
+  if (!response.ok || !response.body) return;
+  const unpacked = response.body.pipeThrough(new DecompressionStream("gzip"));
+  const v = new DataView(await new Response(unpacked).arrayBuffer());
+  if (v.byteLength < 12 || v.getUint32(0) !== 0x42485031) return;
+  const count = v.getUint32(4, true),
+    n = v.getUint32(8, true);
+  if (
+    !count ||
+    !n ||
+    n % 3 !== 0 ||
+    count >= 65536 ||
+    v.byteLength !== 12 + count * 10 + n * 2
+  )
+    return;
+  const points = new Float32Array(count * 3),
+    normal = new Int8Array(count * 3),
+    parts = new Uint8Array(count),
+    indices = new Uint16Array(n);
+  let off = 12;
+  for (let i = 0; i < count; i++, off += 10) {
+    for (let j = 0; j < 3; j++) {
+      points[3 * i + j] = v.getInt16(off + 2 * j, true) / 400;
+      normal[3 * i + j] = v.getInt8(off + 6 + j);
+    }
+    parts[i] = v.getUint8(off + 9);
+  }
+  for (let i = 0; i < n; i++) {
+    const idx = v.getUint16(off + i * 2, true);
+    if (idx >= count) return;
+    indices[i] = idx;
+  }
+  const geometry = new T.BufferGeometry();
+  geometry.setAttribute("position", new T.BufferAttribute(points, 3));
+  geometry.setAttribute("normal", new T.BufferAttribute(normal, 3, true));
+  geometry.setAttribute("part", new T.BufferAttribute(parts, 1));
+  geometry.setIndex(new T.BufferAttribute(indices, 1));
+  return geometry;
 }
 
 // The DOM screen and the metal case use the same camera. CSS has +Y down,
@@ -317,5 +432,19 @@ export function phoneRig() {
     host.style.setProperty("--hs-glint", 24 + Math.sin(rad) * 34 + "%");
     host.classList.add("hs-gl");
   }
+  canvas.dataset.chassis = "instant";
+  study()
+    .then((complete) => {
+      if (!complete) return;
+      const fallback = mesh.geometry;
+      mesh.geometry = complete;
+      fallback.dispose();
+      canvas.dataset.chassis = "blender";
+      last = "";
+      document.dispatchEvent(new Event("hs-recover"));
+    })
+    .catch(() => {
+      /* The procedural model and the real control surface stay active. */
+    });
   return { paint, park };
 }

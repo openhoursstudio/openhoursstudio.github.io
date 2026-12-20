@@ -5,7 +5,8 @@
     "build": "node build.cjs",
     "test": "node smoke.cjs",
     "test:alley": "node alley.cjs",
-    "test:walk": "node walk.cjs"
+    "test:walk": "node walk.cjs",
+    "test:premiere": "node premiere.cjs"
   },
   "devDependencies": {
     "border-beam": "1.4.1",

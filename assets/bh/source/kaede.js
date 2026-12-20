@@ -1,5 +1,6 @@
 ﻿import * as T from "three/src/Three.js";
 
+import { steamPlumes } from "./ramen-steam";
 // A hand-poured rosetta. Layer the crema in the direction of the pour, then
 // cut a fine stream through it. The art sits on the liquid, beneath the lip.
 function crema(random) {
@@ -690,29 +691,18 @@ export async function kaede(idle = () => Promise.resolve()) {
   });
   await idle();
   scene.add(new T.Mesh(counter(random), material));
-  // Scroll-driven steam, with a parallax shift as the camera passes the cup.
-  const steam = new T.Mesh(
-    new T.PlaneGeometry(0.14, 0.155),
-    new T.ShaderMaterial({
-      uniforms,
-      transparent: true,
-      blending: T.AdditiveBlending,
-      depthWrite: false,
-      side: T.DoubleSide,
-      vertexShader: `varying vec2 st;void main(){st=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-      fragmentShader: `varying vec2 st; uniform float time;
-    void main(){
-      float y=st.y,x=st.x-.5-.073*sin(y*8.-time*20.);
-      float a=0.;
-      for(int i=0;i<3;i++){
-         float u=x+.115*float(i-1)+.039*sin(y*13.+float(i)*3.-17.*time);
-         a+=exp(-u*u*390./(.39+3.*y))*(.62+.38*sin(float(i)+y*16.-time*35.));
-      }
-      gl_FragColor=vec4(1.,.91,.73,a*.46*(1.-y)*smoothstep(0.,.12,y));
-    }`,
-    }),
+  // The coffee stays warm between scroll gestures. Offset each wisp and
+  // pivot the complete cluster with the camera to preserve its silhouette.
+  const steam = steamPlumes(
+    uniforms.time,
+    [
+      [-0.018, 0.076, -0.004, 0.112, 0.156],
+      [0.003, 0.076, 0.008, 0.142, 0.209],
+      [0.02, 0.076, 0.003, 0.121, 0.147],
+    ],
+    [1, 0.965, 0.889],
+    0.518,
   );
-  steam.position.y = 0.151;
   scene.add(steam);
   // Interpolate around the coffee in polar coordinates. A logarithmic dolly
   // avoids a sudden scale change in the final centimetres of the approach.
@@ -725,7 +715,7 @@ export async function kaede(idle = () => Promise.resolve()) {
     return t * t * (3 - 2 * t);
   }
   function pose(camera, t, mobile, elapsed = 0) {
-    uniforms.time.value = t + elapsed * 0.087;
+    uniforms.time.value = elapsed;
     const enter = ease(t / 0.45),
       exit = ease((t - 0.69) / 0.31),
       focus = enter - exit;

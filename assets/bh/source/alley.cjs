@@ -134,11 +134,19 @@ async function run(browser, width, height) {
       const raf = () =>
         new Promise((resolve) => requestAnimationFrame(resolve));
       window.alleyPerf.atmosphere = 0;
-      const { draws, mirrors } = window.alleyPerf;
+      // Ignore the previous view's ambient tick. Sample from the actual
+      // camera event before its WebGL draw, not from the scroll request.
+      const stage = document.querySelector(".passage");
+      let { draws, mirrors } = window.alleyPerf;
+      const snapshot = () => {
+        ({ draws, mirrors } = window.alleyPerf);
+      };
+      stage.addEventListener("travel", snapshot, { capture: true, once: true });
       window.seekAlley(t);
       await raf();
       await raf();
       await raf();
+      stage.removeEventListener("travel", snapshot, true);
       const room = document.querySelector(".room");
       const style = getComputedStyle(room);
       return {
@@ -304,7 +312,8 @@ async function withoutDecoder(browser) {
       timeout: 10000,
     });
     await p.goto(origin + "?lang=ja#next");
-    await p.waitForSelector(".dot span");
+    // The hero status dot can already be hidden on a deep link.
+    await p.waitForSelector(".dot span", { state: "attached" });
     await p.evaluate(() =>
       scrollTo({
         top: document.querySelector(".flight").offsetTop + innerHeight * 7.5,

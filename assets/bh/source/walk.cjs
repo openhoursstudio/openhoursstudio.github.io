@@ -157,8 +157,8 @@ async function exercise(
     await p.waitForFunction(() => document.body.dataset.sound === "off");
     if (live) {
       for (const step of [
-        20.4, 19.45, 18.05, 16.65, 15.06, 13.66, 12.26, 11.4, 10.7, 9.34, 7.91,
-        7, 6.26, 4.96, 3.53, 2.77, 1.94, 0.65,
+        24.75, 22.94, 21.28, 20.4, 19.45, 18.05, 16.65, 15.06, 13.66, 12.26,
+        11.4, 10.7, 9.34, 7.91, 7, 6.26, 4.96, 3.53, 2.77, 1.94, 0.65,
       ]) {
         await at(step);
         const state = await p.evaluate(() => {
@@ -200,7 +200,7 @@ async function exercise(
     );
     if (live && !blocked) {
       await p.waitForSelector(
-        ".paper-lights[data-rail=ready][data-bloom=ready][data-vinyl=ready]",
+        ".paper-lights[data-rail=ready][data-bloom=ready][data-vinyl=ready][data-kissaten=ready]",
         { state: "attached" },
       );
     }
