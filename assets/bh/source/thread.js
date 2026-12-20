@@ -175,7 +175,7 @@ export function follow() {
     const pinned = sky.classList.contains("night-run");
     const vista = q(".vista");
     const extent = vista.offsetHeight;
-    const units = pinned ? phase(y, s, f - extent) * 8.55 : 0;
+    const units = pinned ? phase(y, s, f - extent) * 10.245 : 0;
     const after = pinned ? Math.max(0, Math.min(y - f + extent, g - f)) : 0;
     const pan = after > 0 ? "translate3d(0," + after + "px,0)" : "";
     if (vista.style.transform !== pan) vista.style.transform = pan;

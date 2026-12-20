@@ -594,6 +594,62 @@ for x in [-0.59, 2.21]:
             ink,
             24,
         )
+
+egg = material("Dashimaki", "efa325", 15, 0.41)
+negi = material("Negi", "88ba3e", 16)
+dish = material("Oribe", "215249", 17, 0.19)
+kitchen = random.Random(921)
+
+
+def slice_roll(x, z, j):
+    # Slightly flattened rolled egg with a browned skin and separate cut UVs.
+    v = []
+    f = []
+    uv = []
+    n = 16
+    for length, radius in [(-0.033, 0.88), (-0.029, 1), (0.029, 1), (0.033, 0.89)]:
+        for i in range(n):
+            angle = tau * i / n
+            a, b = cos(angle), sin(angle)
+            ax = a / (max(0.01, abs(a)) ** 0.35)
+            by = b / (max(0.01, abs(b)) ** 0.41)
+            v.append(
+                (
+                    x + 0.024 * radius * ax + 0.003 * by,
+                    1.067 + 0.020 * radius * by,
+                    z + length + 0.002 * ax * j,
+                )
+            )
+    for k in range(3):
+        for i in range(n):
+            a = k * n + i
+            b = k * n + (i + 1) % n
+            f.append((a, b, b + n, a + n))
+    f.extend([tuple(reversed(range(n))), tuple(range(3 * n, 4 * n))])
+    for face in f:
+        for idx in face:
+            u, y, _ = v[idx]
+            uv.append((0.5 + (u - x) / 0.056, 0.5 + (y - 1.067) / 0.044))
+    obj = make("Tamago", v, f, egg, uv, True)
+    for poly in list(obj.data.polygons)[-2:]:
+        poly.use_smooth = False
+    for k in range(4):
+        dx = kitchen.uniform(-0.012, 0.013)
+        dz = kitchen.uniform(-0.022, 0.021)
+        lathe(
+            "Negi",
+            x + dx,
+            1.085,
+            z + dz,
+            [(0, 0.005), (0.004, 0.005), (0.004, 0.003)],
+            negi,
+            7,
+            False,
+            lean=kitchen.uniform(-0.65, 0.65),
+            caps=False,
+        )
+
+
 for x in [0.255, -1.37, 1.454]:
     z = 0.21
     lathe(
@@ -602,11 +658,11 @@ for x in [0.255, -1.37, 1.454]:
         1.03,
         z,
         [(0, 0.062), (0.011, 0.068), (0.028, 0.12), (0.031, 0.118), (0.018, 0.066)],
-        ink,
+        dish,
         32,
     )
     for j in [-1, 0, 1]:
-        box("Tamago", x + j * 0.046, 1.068, z, 0.042, 0.034, 0.071, hinoki, 0.006)
+        slice_roll(x + j * 0.049, z + 0.008 * j, j)
     box("Rest", x + 0.079, 1.039, z + 0.155, 0.026, 0.018, 0.052, ceramic, 0.004)
     for j in (0, 1):
         box("Hashi", x, 1.05, z + 0.148 + 0.012 * j, 0.242, 0.006, 0.006, walnut, 0.001)
@@ -781,7 +837,8 @@ def export_web():
             "Moulding",
             "Grid",
             "Hashi",
-            "Chopstick",
+            "Bamboo",
+            "Negi",
             "Kumiko",
             "Rafter",
             "Slat",

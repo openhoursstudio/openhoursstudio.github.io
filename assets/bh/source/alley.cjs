@@ -25,6 +25,8 @@ function probe() {
           // Allocating a new target can bind it several times without drawing.
           if (active && active !== last) state.mirrors++;
           last = active;
+          if (key === "drawElementsInstanced" && args[1] === 11 * 7 * 6)
+            state.atmosphere = args.at(-1);
           state.draws++;
           if (args[0] === this.TRIANGLES)
             state.triangles +=
@@ -73,7 +75,7 @@ async function run(browser, width, height) {
       scrollTo({
         top:
           s.offsetTop +
-          ((0.583 + t * 5.65) / 8.55) *
+          ((0.583 + t * 5.65) / 10.245) *
             (s.offsetHeight - s.querySelector(".vista").offsetHeight),
         behavior: "instant",
       });
@@ -131,6 +133,7 @@ async function run(browser, width, height) {
     p.evaluate(async (t) => {
       const raf = () =>
         new Promise((resolve) => requestAnimationFrame(resolve));
+      window.alleyPerf.atmosphere = 0;
       const { draws, mirrors } = window.alleyPerf;
       window.seekAlley(t);
       await raf();
@@ -150,6 +153,7 @@ async function run(browser, width, height) {
           .display,
         draws: window.alleyPerf.draws - draws,
         mirrors: window.alleyPerf.mirrors - mirrors,
+        atmosphere: window.alleyPerf.atmosphere,
         quality: document.querySelector(".paper-lights").dataset.quality,
         x: document.documentElement.scrollWidth,
       };
@@ -176,7 +180,7 @@ async function run(browser, width, height) {
   const insideFrames = bar.mirrors / 2;
   const perRender = Math.round((bar.triangles * 48) / insideFrames);
   assert.ok(perRender < 85000);
-  assert.ok((bar.draws * 48) / insideFrames <= (touch ? 5 : 6));
+  assert.equal((bar.draws * 48) / insideFrames, 5);
   console.log("Indoor triangles per render", perRender);
   const bytes = await p.evaluate(() =>
     performance
@@ -188,11 +192,48 @@ async function run(browser, width, height) {
   assert.ok(
     bytes.every((n) => n > 0) && bytes.reduce((sum, n) => sum + n, 0) < 750000,
   );
-  const close = await scrub(1.417);
+  // Sample the lower-right paper window. A headlight must cross it in
+  // both directions. Count bright blue pixels to exclude warm pendants.
+  const shoji = async (t) => {
+    await scrub(t);
+    const png = await p.screenshot({
+      scale: "css",
+      clip: {
+        x: Math.floor(width * 0.53),
+        y: Math.floor(height * 0.45),
+        width: Math.floor(width * 0.41),
+        height: Math.floor(height * 0.31),
+      },
+    });
+    return p.evaluate(async (data) => {
+      const bitmap = await createImageBitmap(
+        await (await fetch("data:image/png;base64," + data)).blob(),
+      );
+      const ctx = document.createElement("canvas").getContext("2d");
+      ctx.drawImage(bitmap, 0, 0, 140, 100);
+      bitmap.close();
+      const pixels = ctx.getImageData(0, 0, 140, 100).data;
+      let bright = 0;
+      for (let i = 0; i < pixels.length; i += 4)
+        if (pixels[i + 2] > 146 && pixels[i + 2] > pixels[i] + 19) bright++;
+      return bright;
+    }, png.toString("base64"));
+  };
+  const before = await shoji(1.128),
+    beam = await shoji(1.156),
+    after = await shoji(1.232),
+    reverse = await shoji(1.156);
+  console.log("Shoji", { before, beam, after, reverse });
+  assert.ok(beam > Math.max(before, after) + 36);
+  assert.ok(Math.abs(reverse - beam) < beam * 0.1 + 5);
+  const plate = await scrub(1.566);
+  assert.equal(plate.atmosphere, plate.quality === "full" ? 15 : 10);
+  assert.equal(plate.draws, 5);
+  const close = await scrub(1.717);
   assert.equal(close.inside, true);
-  assert.equal(close.draws, close.quality === "full" ? 6 : 5);
+  assert.equal(close.draws, 5);
   await scrub(0.313);
-  assert.deepEqual(await scrub(1.417), close);
+  assert.deepEqual(await scrub(1.717), close);
   assert.ok(bar.mirrors >= 84 && bar.draws >= 4 && bar.draws <= 9);
   assert.ok(bar.triangles < 100000);
   assert.equal(bar.idle, 0);
@@ -238,7 +279,7 @@ async function run(browser, width, height) {
     assert.equal(slow[0], "eco");
     assert.ok(slow[1] * slow[2] <= 310000);
     assert.equal((await scrub(0.31)).inside, false);
-    const recovered = await scrub(1.42);
+    const recovered = await scrub(1.72);
     assert.equal(recovered.inside, true);
     assert.equal(recovered.draws, 5);
   }

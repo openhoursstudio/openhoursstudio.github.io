@@ -58,12 +58,16 @@ export function threshold(renderer, grain) {
       // The top edge is restrained, while the two free hems bend into the room.
       float arc=sin(1.48*lift);
       float wind=sin(4.2*lift+t*14.+side)*arc;
+      // A gust runs across both halves, with delayed return at the free edge.
+      float gust=sin(28.*(t-.91)-2.3*lift+.37*side)*smoothstep(.85,.96,t);
+      float curl=sin(51.*(t-.95)-4.*lift+2.7*u+side);
+      wind+=lift*(.94*gust+.26*curl);
       float phase=u*19.+lift*.86+side*.16+wind*.44+open*arc*2.;
       float wave=sin(phase)+.36*sin(phase*1.97+1.55);
-      float depth=1.+.013*wave+.19*open*arc-.18*open;
-      float seam=side*(open*(1.67+.36*arc+wind*.08)-.003);
+      float depth=1.+.013*wave+.024*wind*open+.19*open*arc-.18*open;
+      float seam=side*(open*(1.67+.36*arc+wind*.126)-.003);
       float x=side*u*1.45+seam+2.72*(1.-slide)+.054*wind*open;
-      float y=(uv.y-.5)*2.65+(.008+.042*open)*wave*lift+.039*wind*open+.15*(1.-slide);
+      float y=(uv.y-.5)*2.65+(.008+.042*open)*wave*lift+.061*wind*open+.15*(1.-slide);
       gl_Position=vec4(x,y,0.,depth);
       cloth=vec2(side*u*1.45*ratio,(uv.y-.5)*2.65);
       fold=wave;facing=cos(phase)+.71*cos(phase*1.97+1.55);

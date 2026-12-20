@@ -108,7 +108,7 @@ summary:focus-visible {
   height: auto;
 }
 .studio.play .night-run {
-  height: 955svh;
+  height: 1124.5svh;
   min-height: 6300px;
   z-index: 1;
 }
@@ -928,7 +928,7 @@ summary:after {
 .night-run + .feature .room-track {
   display: block;
   position: absolute;
-  inset: -415svh 0 0;
+  inset: -584.5svh 0 0;
   pointer-events: none;
   z-index: -1;
   opacity: var(--interior, 0);

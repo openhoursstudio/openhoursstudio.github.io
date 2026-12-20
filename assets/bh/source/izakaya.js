@@ -1,3 +1,4 @@
+import { nightAir, traffic } from "./night-air.js";
 import { optics } from "./optics.js";
 import * as T from "three/src/Three.js";
 
@@ -12,36 +13,58 @@ async function geometry() {
   const view = new DataView(bytes);
   if (view.getUint32(0) !== 0x594f4931) throw Error("Invalid model");
   let cursor = 4;
-  const batch = () => {
-    const count = view.getUint32(cursor, true),
-      indices = view.getUint32(cursor + 4, true);
-    cursor += 8;
+  // Concatenate the opaque room batches directly into the final attributes.
+  // Their common material can draw them in one pass. The mirror only needs
+  // the last index interval, so it shares the vertex buffers without a copy.
+  let reflectStart = 0;
+  const batch = (parts = 1) => {
+    let count = 0,
+      indices = 0;
+    for (let i = 0, at = cursor; i < parts; i++) {
+      const n = view.getUint32(at, true),
+        m = view.getUint32(at + 4, true);
+      at += 8 + n * 16 + m * 4;
+      if (at > bytes.byteLength) throw Error("Truncated Yoi batch");
+      count += n;
+      indices += m;
+    }
+    const index = new Uint32Array(indices);
     const mesh = new T.BufferGeometry(),
       point = new Float32Array(count * 3),
       normal = new Int8Array(count * 3),
       uv = new Uint8Array(count * 2),
       data = new Uint8Array(count * 4);
-    for (let i = 0; i < count; i++, cursor += 16) {
-      for (let k = 0; k < 3; k++) {
-        point[i * 3 + k] = view.getInt16(cursor + 2 * k, true) / 4000;
-        normal[i * 3 + k] = view.getInt8(cursor + 6 + k);
+    for (let part = 0, base = 0, start = 0; part < parts; part++) {
+      const n = view.getUint32(cursor, true),
+        m = view.getUint32(cursor + 4, true);
+      cursor += 8;
+      if (part === 1) reflectStart = start;
+      for (let i = base; i < base + n; i++, cursor += 16) {
+        for (let k = 0; k < 3; k++) {
+          point[i * 3 + k] = view.getInt16(cursor + 2 * k, true) / 4000;
+          normal[i * 3 + k] = view.getInt8(cursor + 6 + k);
+        }
+        for (let k = 0; k < 2; k++)
+          uv[i * 2 + k] = view.getUint8(cursor + 9 + k);
+        for (let k = 0; k < 4; k++)
+          data[i * 4 + k] = view.getUint8(cursor + 11 + k);
       }
-      for (let k = 0; k < 2; k++) uv[i * 2 + k] = view.getUint8(cursor + 9 + k);
-      for (let k = 0; k < 4; k++)
-        data[i * 4 + k] = view.getUint8(cursor + 11 + k);
+      const source = new Uint32Array(bytes, cursor, m);
+      if (base === 0) index.set(source);
+      else for (let j = 0; j < m; j++) index[start + j] = source[j] + base;
+      cursor += m * 4;
+      start += m;
+      base += n;
     }
     mesh.setAttribute("position", new T.BufferAttribute(point, 3));
     mesh.setAttribute("normal", new T.BufferAttribute(normal, 3, true));
     mesh.setAttribute("uv", new T.BufferAttribute(uv, 2, true));
     mesh.setAttribute("ink", new T.BufferAttribute(data, 4));
-    mesh.setIndex(
-      new T.BufferAttribute(new Uint32Array(bytes, cursor, indices), 1),
-    );
-    cursor += indices * 4;
+    mesh.setIndex(new T.BufferAttribute(index, 1));
     mesh.computeBoundingSphere();
     return mesh;
   };
-  const result = [batch(), batch(), batch(), batch()];
+  const result = [batch(), batch(), batch(2), reflectStart];
   if (cursor !== bytes.byteLength) throw Error("Bad batch lengths");
   return result;
 }
@@ -73,6 +96,7 @@ uniform bool mirror,outside;
 float disk(vec2 v,float scale){return exp(-dot(v,v)*scale);}
 float strip(float x,float w){return 1.-smoothstep(w,w*1.6,abs(x));}
 ${optics}
+${traffic}
 void main(){
  if(mirror && p.y<1.028)discard;
  vec3 N=normalize(n),V=normalize(cameraPosition-p),R=reflect(-V,N);
@@ -130,6 +154,30 @@ void main(){
    else c=coldGlass(N,V,distanceToEye);
  }else if(kind==12.){
    c=albedo*(.32+.51*lamp+.42*abs(dot(N,L)));
+ }else if(kind==15.){
+   vec2 cut=(st-.5)*vec2(2.15,2.14);
+   cut.x-=.113*cut.y;
+   float r=pow(pow(abs(cut.x),2.85)+pow(abs(cut.y),2.85),1./2.85);
+   float crinkle=texture2D(noise,p.xy*28.+p.z*8.).r;
+   float fleck=texture2D(noise,p.xz*32.).r;
+   float roll=.5+.5*cos(r*32.+crinkle*4.8+.65*sin(17.*cut.x)+atan(cut.y,cut.x+.0001));
+   float skin=1.-smoothstep(.64,.99,abs(N.z));
+   vec3 fold=mix(vec3(.91,.42,.071),vec3(1.,.83,.34),.51+.49*roll);
+   vec3 toast=mix(vec3(.72,.22,.036),vec3(1.09,.71,.143),smoothstep(.19,.62,fleck));
+   c=mix(fold,toast,skin)*(.52+.28*key+.31*max(0.,N.y)+.169*crinkle);
+   c*=.39+.61*smoothstep(1.047,1.066,p.y);
+   c*=.81+.21*smoothstep(.86,.99,1.-abs(cut.x)*.17);
+   c+=glow*.23*smoothstep(.71,.91,fleck);
+ }else if(kind==16.){
+   c=base*(.63+.39*max(N.y,0.)+.21*key);
+ }else if(kind==17.){
+   vec2 d=vec2(p.x-(p.x<0.?-1.37:(p.x<1.?.255:1.454)),p.z-.21);
+   float r=length(d);
+   float glaze=texture2D(noise,p.xz*27.).r;
+   c=base*(.41+glaze*.53)+.37*reflection;
+   c+=vec3(.69,.41,.13)*strip(r-.113,.0016);
+   c+=vec3(.74,.67,.42)*smoothstep(.77,.85,glaze);
+   c*=.27+.73*smoothstep(.04,.087,length(d*vec2(.82,1.53)));
  }else if(kind==14.){
    float ribs=.81+.19*pow(abs(sin(atan(N.x,N.z)*16.)),4.);
    c=mix(vec3(.9,.22,.016),vec3(1.58,1.13,.62),exp(-abs(p.y-1.113)*28.))*ribs;
@@ -164,6 +212,16 @@ void main(){
    float bay=mod(p.x+.33,.66)-.33;
    c*=1.-.26*shelf*(1.-smoothstep(.01,.4,abs(abs(bay)-.33)));
    c*=1.-shelf*.37*(1.-poolLight);
+   if(car.y>0.){
+     if(p.x>3.61 && kind==11.){
+       vec3 passing=windowLight(p);
+       float body=smoothstep(.0,.44,car.x-p.z)*(1.-smoothstep(3.55,4.,car.x-p.z));
+       c*=1.-body*.65*(1.-smoothstep(1.38,1.69,p.y));
+       c+=passing*(.88+.22*grit);
+     }else if(p.x>-.6){
+       c+=shaft(p)*(.25+.55*max(N.x,0.)+edge*.38);
+     }
+   }
    if(p.y<.03){
      vec2 foot=vec2(mod(p.x,.902)-.451,p.z-.957);
      c+=vec3(.18,.059,.013)*disk(vec2(lane,p.z-.53),2.6);
@@ -205,6 +263,7 @@ const lacquer = `
 varying vec3 p,n,base;
 uniform mat4 reflectionVP;
 uniform sampler2D noise,reflected,lightMap;
+${traffic}
 float pool(vec2 v,float k){return exp(-dot(v,v)*k);}
 void main(){
  vec3 V=normalize(cameraPosition-p);
@@ -226,6 +285,7 @@ void main(){
  wood+=vec3(.54,.25,.041)*pool(light,23.)*(1.-smoothstep(1.61,1.9,abs(p.x)));
  wood+=vec3(1.,.34,.055)*pool((p.xz-vec2(.623,.364))*vec2(1.85,.94),82.)*(.25+.64*fibre);
  vec3 c=wood*(baked*baked*1.21)+image*(.22+.46*fresnel)*(.32+.68*baked.r);
+ if(car.y>0.)c+=shaft(p)*(.41+.41*fibre)*baked;
  if(n.y<.9)c=wood*.48+vec3(.48,.22,.07)*max(0.,n.y);
  gl_FragColor=vec4(c,1.);
 }`;
@@ -284,17 +344,19 @@ void main(){
 }`;
 
 export async function makeRoom(renderer, noise) {
-  const [[machine, board, low, high], light, shadow] = await Promise.all([
-    geometry(),
-    new T.TextureLoader().loadAsync("assets/bh/counter-light.webp"),
-    new T.TextureLoader().loadAsync("assets/bh/counter-shadow.webp"),
-  ]);
+  const [[machine, board, opaque, reflectStart], light, shadow] =
+    await Promise.all([
+      geometry(),
+      new T.TextureLoader().loadAsync("assets/bh/counter-light.webp"),
+      new T.TextureLoader().loadAsync("assets/bh/counter-shadow.webp"),
+    ]);
   light.wrapS = T.RepeatWrapping;
   const props = {
     panorama: { value: light },
     compact: { value: false },
     noise: { value: noise },
     printMap: { value: labels() },
+    car: { value: new T.Vector2() },
     time: { value: 0 },
     mirror: { value: false },
   };
@@ -322,7 +384,7 @@ export async function makeRoom(renderer, noise) {
   const vp = new T.Matrix4(),
     look = new T.Vector3();
   const material = surface(false);
-  const upper = new T.Mesh(high, material);
+  const upper = new T.Mesh(opaque, material);
   upper.layers.enable(1);
   const bar = new T.Mesh(
     board,
@@ -331,57 +393,15 @@ export async function makeRoom(renderer, noise) {
         noise: { value: noise },
         reflected: { value: reflected.texture },
         lightMap: { value: shadow },
+        car: props.car,
         reflectionVP: { value: vp },
       },
       vertexShader: vertex,
       fragmentShader: lacquer,
     }),
   );
-  room.add(upper, new T.Mesh(low, material), bar);
-  // One instanced draw, depth-tested against the ceiling, shades and props.
-  // Keep the five pools local instead of fogging the whole screen.
-  const air = new T.InstancedMesh(
-    new T.PlaneGeometry(1.11, 1),
-    new T.ShaderMaterial({
-      uniforms: { time: props.time, noise: props.noise },
-      transparent: true,
-      blending: T.AdditiveBlending,
-      depthWrite: false,
-      vertexShader: `
-      varying vec2 uv0;
-      varying float seed;
-      void main(){
-        seed=instanceMatrix[3].x;
-        uv0=uv;
-        vec4 mv=viewMatrix*instanceMatrix[3];
-        mv.xy+=position.xy;
-        gl_Position=projectionMatrix*mv;
-      }`,
-      fragmentShader: `
-      varying vec2 uv0;
-      varying float seed;
-      uniform sampler2D noise;
-      uniform float time;
-      void main(){
-        float fall=1.-uv0.y;
-        float offset=(uv0.x-.5)/(.12+.37*fall);
-        float beam=exp(-offset*offset*2.7)*smoothstep(.0,.11,fall)*(1.-smoothstep(.17,1.,fall));
-        float mist=texture2D(noise,vec2(.27,.44)*uv0+vec2(seed+time*.43,-time*.86)).r;
-        gl_FragColor=vec4(1.,.51,.19,beam*(.051+.143*mist));
-      }`,
-    }),
-    5,
-  );
-  for (let i = 0; i < 5; i++)
-    air.setMatrixAt(
-      i,
-      new T.Matrix4().makeTranslation(
-        (i - 2) * 1.32,
-        1.28 + 0.095 * (i % 2),
-        -0.43,
-      ),
-    );
-  room.add(air);
+  const air = nightAir(props);
+  room.add(upper, bar, air);
   const uniforms = {
     lamps: { value: lamps },
     plate: { value: plate.texture },
@@ -422,7 +442,13 @@ export async function makeRoom(renderer, noise) {
     },
     paint(camera, t, focus) {
       props.time.value = t;
-      air.visible = !props.compact.value;
+      air.count = props.compact.value ? 10 : 15;
+      const front = (t - 1.157) * 54;
+      props.car.value.set(
+        front,
+        T.MathUtils.smoothstep(t, 1.05, 1.116) *
+          (1 - T.MathUtils.smoothstep(t, 1.255, 1.32)),
+      );
       uniforms.focus.value = focus;
       uniforms.near.value = camera.near;
       uniforms.far.value = camera.far;
@@ -453,7 +479,9 @@ export async function makeRoom(renderer, noise) {
       vp.multiplyMatrices(second.projectionMatrix, second.matrixWorldInverse);
       props.mirror.value = true;
       renderer.setRenderTarget(reflected);
+      opaque.setDrawRange(reflectStart, opaque.index.count - reflectStart);
       renderer.render(room, second);
+      opaque.setDrawRange(0, opaque.index.count);
       props.mirror.value = false;
       renderer.setRenderTarget(plate);
       renderer.render(room, camera);
