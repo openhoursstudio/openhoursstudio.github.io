@@ -6,7 +6,7 @@ The web implementation is the current design reference. The earlier Figma artboa
 
 - The logo in torii.svg and favicon.svg combines a torii silhouette and the red point from the wordmark. The reference was the studio's Tokyo business card.
 - Near-black #030C11, ivory #FFF8EC, signal red #FF344E, cyan #62F5F2. The display, body and technical fonts are self-hosted Unbounded, Space Grotesk and IBM Plex Mono. Japanese uses the platform's Gothic family.
-- gate.webp and gate-mobile.webp are independent landscape and portrait compositions. bar.webp carries the product story. sky3.webp, ramen.webp and coffee.webp extend the same palette to the skyline and concept cards. The alley and dawn shopfront complete the night shift. The eight original illustrations and two new material maps (shop-atlas.webp and stone.webp) are local WebPs. The portfolio screenshots are existing concept work.
+- gate.webp and gate-mobile.webp are independent landscape and portrait compositions. bar.webp supplies the product fallback. The moving shot uses the custom Yoi model. sky3.webp, ramen.webp and coffee.webp extend the same palette to the skyline and concept cards. The alley and dawn shopfront complete the night shift. The eight original illustrations and two new material maps (shop-atlas.webp and stone.webp) are local WebPs. The portfolio screenshots are existing concept work.
 - The hero layers canvas rain and projected maple leaves over a night street. A scarlet trail links the gate to a folded paper crane, the midnight alley, the order and receipt, the work gallery, the morning reveal and the eclipse. GSAP drives camera timing and Three.js projects the crane geometry into a canvas. See the [shot ledger and direction references](MOTION.md). The footer mounts a shader only near the viewport. The motion control persists locally and reduced motion overrides it.
 
 ## Open Hours continuity
@@ -47,4 +47,17 @@ Commit runtime/ including scene.js and its hashed ES modules together. The alley
 
 The test drives Chrome at 320, 390, 768, 1024 and 1440 pixels. It checks language retention, motion preference, menu, crane poses, forward and reverse jumps, trail, 3D lantern arrival and reversal, clocks, archive filters, contact validation and email draft, keyboard gallery preview, shader, receipt, totals, quantity controls, page errors and unexpected requests. Physical device review remains separate.
 
-The alley test instruments the alley canvas in Chrome at 390×844 (touch, DPR 2) and 1280×800. It checks deferred textures, prewarming, the mirror pass, draw and triangle budgets, idle work, reverse travel, a single curtain draw when the street is hidden, the pinned bar and context recovery when WEBGL_lose_context is supported. Run from a fresh page. The rAF figures describe the test machine, not sustained GPU throughput on a handset. Before release, scrub slowly and rapidly through #next on iOS Safari and Android Chrome, rotate, return from background, check motion off and inspect the frame timeline after several passes.
+The alley test instruments the alley canvas in Chrome at 390×844 (touch, DPR 2) and 1280×800. It checks deferred textures, prewarming, the mirror pass, draw and triangle budgets, idle work, reverse travel, the curtain over both scenes, indoor depth and mirror passes, missing model decoder, and context recovery when WEBGL_lose_context is supported. Run from a fresh page. The rAF figures describe the test machine, not sustained GPU throughput on a handset. Before release, scrub slowly and rapidly through #next on iOS Safari and Android Chrome, rotate, return from background, check motion off and inspect the frame timeline after several passes.
+
+## Rebuild the Yoi scene
+
+Serving the checked-in site needs no Blender installation. To edit the generated geometry, change source/izakaya.py. Run these optional commands from the repository root with the dependencies above, Chrome with Japanese fonts and Blender 5.3 on PATH. Use a fresh output directory for the masters. Rebuilding replaces yoi.bin and any same-named outputs.
+
+```powershell
+node assets/bh/source/print.cjs ../Yoi-review
+blender -b --factory-startup --python-exit-code 1 --python assets/bh/source/izakaya.py -- ../Yoi-review
+```
+
+printing.js draws the label atlas for the browser and the export. Yoi.blend packs the atlas, lights and camera. Yoi.glb carries the geometry and base materials. The generator opens that GLB in a fresh scene and checks object count, triangle count and bounds. Web lighting, focus, camera movement and reflections are implemented in JS. Standalone file edits are not automatically fed back to the web asset.
+
+The browser fetches only assets/bh/yoi.bin for the new geometry. Serve its gzip bytes as an opaque binary without adding a Content-Encoding header for the inner compression. The YOI1 payload has four batches in order (machine, counter, main pass only, reflected props). Each has two little-endian uint32 counts, 16 bytes per vertex and uint32 indices. Positions are signed 16-bit in 0.25 mm increments, then three signed byte normals, two UV bytes, a surface slot, RGB and a pad byte. Keep the decoder and exporter aligned. The web build is needed for JS changes only.

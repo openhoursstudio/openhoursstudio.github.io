@@ -173,13 +173,17 @@ export function follow() {
     }
     const motion = document.body.classList.contains("play");
     const pinned = sky.classList.contains("night-run");
-    const run = pinned
-      ? phase(y, s, f - q(".vista").offsetHeight) * (3.37 / 2.65)
-      : 0;
+    const vista = q(".vista");
+    const extent = vista.offsetHeight;
+    const units = pinned ? phase(y, s, f - extent) * 8.55 : 0;
+    const after = pinned ? Math.max(0, Math.min(y - f + extent, g - f)) : 0;
+    const pan = after > 0 ? "translate3d(0," + after + "px,0)" : "";
+    if (vista.style.transform !== pan) vista.style.transform = pan;
+    const run = units + after / h;
     const shift = (a, b) => ease(phase(run, a, b));
-    const alley = shift(0.22, 0.33),
-      releaseBird = shift(0.253, 0.502),
-      travel = Math.max(0, (run - 0.22) / 0.78);
+    const alley = shift(0.583, 0.875),
+      releaseBird = shift(0.67, 1.33),
+      travel = Math.max(0, (run - 0.583) / 5.65);
     const inside = ease(phase(travel, 0.866, 0.951));
     if (pinned) {
       const settle = ease(phase(y, f - h * 1.63, f + h * 0.03));
@@ -188,26 +192,26 @@ export function follow() {
         lastRoom = room;
         product.style.setProperty("--interior", inside);
         product.style.setProperty("--room-scale", 1.17 - 0.17 * settle);
-        product.style.setProperty("--shade", 0.16 + 0.84 * settle);
+        product.style.setProperty("--shade", 0.07 + 0.93 * settle);
       }
     }
     const vars = {
       "--street": alley,
-      "--words": shift(0.51, 0.686) * (1 - shift(0.806, 0.886)),
-      "--rise": 24 * (1 - shift(0.51, 0.686)) + "px",
+      "--words": shift(4.38, 4.78) * (1 - shift(5.19, 5.55)),
+      "--rise": 24 * (1 - shift(4.38, 4.78)) + "px",
       "--lens": 1 + travel * 0.28,
-      "--services": 1 - shift(0.18, 0.32),
-      "--lift": -42 * shift(0.18, 0.32) + "px",
+      "--services": 1 - shift(0.477, 0.848),
+      "--lift": -42 * shift(0.477, 0.848) + "px",
       "--wing": 1 - 0.85 * releaseBird,
       "--bx": -Math.sin(releaseBird * Math.PI) * w * 0.11 + "px",
       "--by": -h * 0.21 * releaseBird + "px",
-      "--sky": run > 0.5 ? "hidden" : "visible",
+      "--sky": run > 1.325 ? "hidden" : "visible",
       "--outside": 1 - inside,
       "--aperture-mask":
-        run >= 0.445
+        run >= 1.18
           ? "none"
           : "linear-gradient(175deg,black var(--reveal), transparent calc(var(--reveal) + 32%))",
-      "--reveal": -33 + shift(0.215, 0.442) * 134 + "%",
+      "--reveal": -33 + shift(0.57, 1.17) * 134 + "%",
     };
     if (sky.dataset.run !== String(run)) {
       sky.dataset.run = run;
@@ -216,7 +220,7 @@ export function follow() {
         sky.style.setProperty(name, value);
       street.dispatchEvent(new Event("travel"));
     }
-    const offstage = run > 0.32;
+    const offstage = run > 0.848;
     if (copy.inert !== offstage) copy.inert = offstage;
     // The vignette and both hands share the same instant, in either direction.
     const clock = pinned ? phase(y, dawn - 0.62 * h, dawn + 0.57 * h) : 1;
@@ -232,7 +236,7 @@ export function follow() {
     }
     const rise = phase(y, s - h * 0.67, s + h * 0.04),
       exit = releaseBird;
-    const t = pinned ? phase(y, s - h * 0.67, s + (f - s) * 0.4) : 0.56;
+    const t = pinned ? phase(y, s - h * 0.67, s + h * 1.46) : 0.56;
     const zoom = pinned ? ease(rise) * (1 - exit) : 1;
     const pose = [t, zoom].map((n) => n.toFixed(4)).join(":");
     if (lastPose !== pose) {

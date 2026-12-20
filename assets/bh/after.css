@@ -108,8 +108,8 @@ summary:focus-visible {
   height: auto;
 }
 .studio.play .night-run {
-  height: 437svh;
-  min-height: calc(2440px + 72svh);
+  height: 955svh;
+  min-height: 6300px;
   z-index: 1;
 }
 .studio.play .night-run .vista {
@@ -928,7 +928,7 @@ summary:after {
 .night-run + .feature .room-track {
   display: block;
   position: absolute;
-  inset: -195svh 0 0;
+  inset: -415svh 0 0;
   pointer-events: none;
   z-index: -1;
   opacity: var(--interior, 0);
@@ -1066,4 +1066,34 @@ summary:after {
 }
 .studio.play .room {
   mask-image: linear-gradient(black 68%, transparent 100%);
+}
+
+/* Carry the same WebGL lens beneath the phone and receipt. */
+.studio.play .night-run + .feature {
+  z-index: 2;
+}
+.night-run:has(.paper-lights.painted) + .feature .room {
+  background: transparent;
+}
+.night-run:has(.paper-lights.painted) + .feature .room:before {
+  display: none;
+}
+.night-run .passage:has(.inside):after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(transparent 75%, #030c11);
+}
+
+/* Without the model decoder the curtain still renders over the poster. */
+.night-run .paper-lights.painted:not([data-bar="ready"]) {
+  background: #030c11 url(bar.webp) 62% center / cover no-repeat;
+}
+@media (max-width: 720px) {
+  .night-run + .feature .room:after {
+    background:
+      linear-gradient(180deg, #030c11e0 0%, #030c11a3 34%, transparent 64%),
+      linear-gradient(0deg, #030c11, transparent 46%);
+  }
 }

@@ -33,6 +33,9 @@ export function streetShadows(scene, renderer) {
       lightTexel: { value: new T.Vector2() },
       travel: { value: 0 },
     },
+    invalidate() {
+      stale = true;
+    },
     bake(compact) {
       if (!stale) return;
       const w = compact ? 384 : 704,

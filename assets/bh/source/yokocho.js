@@ -305,7 +305,9 @@ function build(scene, material) {
         const signX =
             S === 1 && i === 3 ? 2.44 : S * (1.85 + 0.22 * Math.sin(7 * i)),
           signY =
-            S === 1 && i === 3 ? 3.72 : 2.99 + 0.47 * Math.sin(12 * i + S),
+            (S === 1 && i === 3) || (S === -1 && i === 1)
+              ? 3.72
+              : 2.99 + 0.47 * Math.sin(12 * i + S),
           sz = z - 1.12;
         const ix = (i * 3 + (S === 1 ? 3 : 0)) % 8;
         lights.push([

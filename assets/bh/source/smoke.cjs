@@ -106,7 +106,7 @@ const origin = "http://127.0.0.1:8117/";
         first,
       );
 
-      await chapter("#next", 1.94);
+      await chapter("#next", 4.93);
       await p.waitForSelector(".paper-lights.painted");
       await p.waitForFunction(
         () =>
@@ -119,7 +119,7 @@ const origin = "http://127.0.0.1:8117/";
       await p.waitForFunction(
         () => !document.querySelector(".flight-copy").inert,
       );
-      await chapter("#next", 1.94);
+      await chapter("#next", 4.93);
       await p.waitForFunction(
         (val) => document.querySelector(".passage").dataset.travel === val,
         atLantern,

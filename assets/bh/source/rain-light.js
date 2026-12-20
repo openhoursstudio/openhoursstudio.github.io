@@ -1,3 +1,4 @@
+import { makeRoom } from "./izakaya";
 import { shadeFunctions } from "./weather";
 import { threshold } from "./noren";
 import * as T from "three/src/Three.js";
@@ -165,6 +166,7 @@ export function wetStreet(
 ) {
   const mirror = new T.PerspectiveCamera();
   const curtain = threshold(renderer, stone);
+  let room, dimensions;
   mirror.layers.set(1);
   scene.traverse((o) => o.layers.enable(1));
   const target = new T.WebGLRenderTarget(1, 1, {
@@ -248,7 +250,17 @@ export function wetStreet(
   scene.add(floor);
   return {
     warm: curtain.warm,
+    async prepareBar(camera) {
+      const built = await makeRoom(renderer, noise);
+      await built.warm(camera.clone());
+      if (dimensions) built.resize(...dimensions);
+      scene.add(built.vending);
+      shadow.invalidate();
+      room = built;
+    },
     resize(w, h, compact) {
+      dimensions = [w, h, compact];
+      room?.resize(...dimensions);
       const scale = compact ? 0.29 : 0.43;
       target.setSize(
         Math.max(96, Math.round(w * scale)),
@@ -258,10 +270,11 @@ export function wetStreet(
       for (const beam of beams.children)
         beam.material.uniforms.compact.value = compact;
     },
-    paint(camera, t) {
+    paint(camera, t, focus) {
       if (t >= 0.956) {
-        curtain.paint(camera, t);
-        return;
+        if (room) room.paint(camera, t, focus);
+        if (t <= 1.17 || !room) curtain.paint(camera, t, !room);
+        return !!room;
       }
       shadow.bake(uniforms.compact.value);
       uniforms.travel.value = t;

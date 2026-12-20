@@ -1,3 +1,4 @@
+import { filmCamera } from "./dolly";
 import { district } from "./yokocho";
 import * as T from "three/src/Three.js";
 
@@ -397,42 +398,21 @@ export async function enterAlley(stage) {
     lastTime = now;
     const mobile = w <= 720,
       aspect = w / h;
-    const approach = smooth(progress / 0.735),
-      depart = smooth((progress - 0.767) / 0.218);
-    const lead = Math.sin(approach * Math.PI),
-      dive = 1 - smooth(progress / 0.335);
-    const rest = mobile ? 6.35 : 4.08,
-      depth = rest + 10 * (1 - approach) - depart * (rest - 0.55);
-    main.position.set(1.33, 1.87, -5);
     camera.aspect = aspect;
-    camera.fov = 42 + 11 * (1 - approach) + 2 * lead;
-    camera.position.set(
-      -0.68 * lead +
-        approach * (mobile ? 1.33 : 1.33 - Math.min(1.52, aspect * 0.735)) +
-        depart * (mobile ? -0.48 : 0.46),
-      1.41 +
-        3.42 * dive -
-        0.56 * lead +
-        (mobile ? -0.61 : 0.44) * approach +
-        depart * 0.17,
-      -5 + depth,
-    );
-    camera.rotation.set(
-      -0.44 * dive - 0.084 * (1 - approach) - 0.046 * lead,
-      0.097 * lead - depart * 0.32,
-      -0.095 * dive + 0.038 * lead - 0.044 * depart,
-      "YXZ",
-    );
-    camera.updateProjectionMatrix();
+    const focus = filmCamera(camera, progress, mobile);
+    main.position.set(1.33, 1.87, -5);
     main.rotation.z = 0.0456 * Math.sin(progress * 10.8);
     main.position.x = 1.33 + Math.sin(main.rotation.z) * 2.37;
     main.rotation.y =
-      (mobile ? -0.04 : -0.32) + 0.49 * (1 - approach) - depart * 0.64;
+      (mobile ? -0.04 : -0.32) +
+      0.49 * (1 - smooth(progress / 0.735)) -
+      smooth((progress - 0.82) / 0.136) * 0.35;
     if (progress < 0.956) {
       streaks.material.uniforms.travel.value = progress;
       sway(progress);
     }
-    world.paint(camera, progress);
+    const indoor = world.paint(camera, progress, focus);
+    canvas.classList.toggle("inside", !!indoor);
     canvas.classList.add("painted");
   }
   function schedule() {
@@ -441,7 +421,7 @@ export async function enterAlley(stage) {
   canvas.addEventListener("webglcontextlost", (e) => {
     e.preventDefault();
     hasContext = false;
-    canvas.classList.remove("painted");
+    canvas.classList.remove("painted", "inside");
   });
   canvas.addEventListener("webglcontextrestored", () => {
     last = -1;
@@ -453,6 +433,20 @@ export async function enterAlley(stage) {
   camera.layers.enable(1);
   await Promise.all([renderer.compileAsync(scene, camera), world.warm(camera)]);
   camera.layers.disable(1);
+  world
+    .prepareBar(camera)
+    .then(() => {
+      canvas.dataset.bar = "ready";
+      last = -1;
+      schedule();
+    })
+    .catch((err) => {
+      console.warn(
+        "Bar fallback",
+        err,
+      ); /* Keep the plate on devices without the model decoder. */
+    });
+
   // Finish allocation while approaching the skyline. A deep link uses the
   // current pose immediately instead of drawing an unrelated entry frame.
   if (!Number(stage.dataset.travel)) {

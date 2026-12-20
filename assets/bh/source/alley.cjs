@@ -6,6 +6,8 @@ const origin = "http://127.0.0.1:8117/";
 
 function probe() {
   const state = (window.alleyPerf = { draws: 0, triangles: 0, mirrors: 0 });
+  let active = null,
+    last = null;
   for (const key of [
     "drawArrays",
     "drawElements",
@@ -18,8 +20,11 @@ function probe() {
     proto[key] = function (...args) {
       if (this.canvas.classList?.contains("paper-lights")) {
         if (key === "bindFramebuffer") {
-          if (args[1]) state.mirrors++;
+          active = args[1];
         } else {
+          // Allocating a new target can bind it several times without drawing.
+          if (active && active !== last) state.mirrors++;
+          last = active;
           state.draws++;
           if (args[0] === this.TRIANGLES)
             state.triangles +=
@@ -68,47 +73,53 @@ async function run(browser, width, height) {
       scrollTo({
         top:
           s.offsetTop +
-          (0.22 + t * 0.78) *
-            (2.65 / 3.37) *
+          ((0.583 + t * 5.65) / 8.55) *
             (s.offsetHeight - s.querySelector(".vista").offsetHeight),
         behavior: "instant",
       });
     window.seekAlley(0.32);
   });
   await p.waitForSelector(".paper-lights.painted");
-  const report = await p.evaluate(async () => {
-    const el = document.querySelector(".paper-lights");
-    const wait = () => new Promise((r) => requestAnimationFrame(r));
-    const stats = window.alleyPerf;
-    const sizes = [el.width, el.height];
-    await wait();
-    await wait();
-    let prev = await wait();
-    const d = [];
-    stats.draws = stats.triangles = stats.mirrors = 0;
-    for (let i = 0; i < 48; i++) {
-      window.seekAlley(0.24 + (i < 36 ? i : 70 - i) * 0.015);
-      const t = await wait();
-      d.push(t - prev);
-      prev = t;
-    }
-    await wait();
-    await wait();
-    await wait();
-    const counts = { ...stats };
-    for (let i = 0; i < 6; i++) await wait();
-    d.sort((a, b) => a - b);
-    return {
-      sizes,
-      quality: el.dataset.quality,
-      medianMs: Math.round(d[24] * 10) / 10,
-      p90Ms: Math.round(d[43] * 10) / 10,
-      draws: counts.draws / 48,
-      triangles: Math.round(counts.triangles / 48),
-      mirrors: counts.mirrors,
-      idle: stats.draws - counts.draws,
-    };
-  });
+  await p.waitForFunction(
+    () => document.querySelector(".paper-lights").dataset.bar === "ready",
+  );
+  const measure = (start) =>
+    p.evaluate(async (first) => {
+      const el = document.querySelector(".paper-lights");
+      const wait = () => new Promise((r) => requestAnimationFrame(r));
+      const stats = window.alleyPerf;
+      const sizes = [el.width, el.height];
+      await wait();
+      await wait();
+      let prev = await wait();
+      const d = [];
+      stats.draws = stats.triangles = stats.mirrors = 0;
+      for (let i = 0; i < 48; i++) {
+        window.seekAlley(
+          first + (i < 36 ? i : 70 - i) * (first > 1 ? 0.009 : 0.015),
+        );
+        const t = await wait();
+        d.push(t - prev);
+        prev = t;
+      }
+      await wait();
+      await wait();
+      await wait();
+      const counts = { ...stats };
+      for (let i = 0; i < 6; i++) await wait();
+      d.sort((a, b) => a - b);
+      return {
+        sizes,
+        quality: el.dataset.quality,
+        medianMs: Math.round(d[24] * 10) / 10,
+        p90Ms: Math.round(d[43] * 10) / 10,
+        draws: counts.draws / 48,
+        triangles: Math.round(counts.triangles / 48),
+        mirrors: counts.mirrors,
+        idle: stats.draws - counts.draws,
+      };
+    }, start);
+  const report = await measure(0.24);
   console.log(width, report);
   assert.ok(report.sizes[0] * report.sizes[1] <= (touch ? 530000 : 1460000));
   assert.ok(report.mirrors >= 42 && report.draws > 5 && report.draws < 32);
@@ -131,6 +142,10 @@ async function run(browser, width, height) {
         top: Math.round(room.getBoundingClientRect().top),
         scale: style.getPropertyValue("--room-scale"),
         interior: Number(style.getPropertyValue("--interior")),
+        still: getComputedStyle(room, "::before").display,
+        inside: document
+          .querySelector(".paper-lights")
+          .classList.contains("inside"),
         oldPlate: getComputedStyle(document.querySelector(".pin .city"))
           .display,
         draws: window.alleyPerf.draws - draws,
@@ -140,16 +155,25 @@ async function run(browser, width, height) {
     }, t);
   const crossing = await scrub(1.11);
   assert.equal(crossing.top, 0);
+  assert.equal(crossing.still, "none");
+  assert.equal(crossing.inside, true);
   assert.equal(crossing.interior, 1);
   assert.equal(crossing.oldPlate, "none");
-  assert.equal(crossing.mirrors, 0);
-  assert.equal(crossing.draws, 1);
+  assert.equal(crossing.mirrors, 2);
+  assert.ok(crossing.draws >= 5 && crossing.draws <= 9);
   assert.equal(crossing.x, width);
   const behind = await scrub(0.916);
   assert.equal(behind.mirrors, 1);
+  assert.equal(behind.still, "none");
+  assert.equal(behind.inside, false);
   const returned = await scrub(1.11);
   assert.deepEqual(returned, crossing);
   assert.equal((await scrub(1.325)).top, 0);
+  const bar = await measure(1.18);
+  console.log("Inside", width, bar);
+  assert.ok(bar.mirrors >= 84 && bar.draws >= 4 && bar.draws <= 9);
+  assert.ok(bar.triangles < 100000);
+  assert.equal(bar.idle, 0);
   await scrub(0.62);
   console.log("threshold reversal passed");
   const loss = await p.evaluate(() => {
@@ -165,14 +189,55 @@ async function run(browser, width, height) {
     await p.waitForTimeout(140);
     await p.evaluate(() => window.alleyLoss.restoreContext());
     await p.waitForSelector(".paper-lights.painted");
-    await p.evaluate(() => window.seekAlley(0.7));
+    await p.evaluate(() => window.seekAlley(0.77));
     await p.waitForFunction(
       () => getComputedStyle(document.querySelector(".late")).opacity > 0.95,
     );
+    const interior = await scrub(1.37);
+    assert.equal(interior.inside, true);
+    assert.equal(interior.mirrors, 2);
     console.log("context restored");
   }
   assert.deepEqual(errors, []);
   await p.close();
+}
+async function withoutDecoder(browser) {
+  const p = await browser.newPage({
+    viewport: { width: 375, height: 812 },
+    isMobile: true,
+    hasTouch: true,
+  });
+  try {
+    const errors = [];
+    p.on("pageerror", (err) => errors.push(err.message));
+    await p.addInitScript(() => {
+      window.DecompressionStream = undefined;
+    });
+    const fallback = p.waitForEvent("console", {
+      predicate: (m) => m.text().includes("Bar fallback"),
+      timeout: 10000,
+    });
+    await p.goto(origin + "?lang=ja#next");
+    await p.waitForSelector(".dot span");
+    await p.evaluate(() =>
+      scrollTo({
+        top: document.querySelector(".flight").offsetTop + innerHeight * 7.5,
+        behavior: "instant",
+      }),
+    );
+    await fallback;
+    await p.waitForSelector(".paper-lights.painted:not(.inside)");
+    assert.match(
+      await p
+        .locator(".paper-lights")
+        .evaluate((el) => getComputedStyle(el).backgroundImage),
+      /bar\.webp/,
+    );
+    assert.deepEqual(errors, []);
+    console.log("Model decoder fallback passed");
+  } finally {
+    await p.close();
+  }
 }
 (async () => {
   const b = await chromium.launch({
@@ -182,6 +247,7 @@ async function run(browser, width, height) {
   try {
     await run(b, 390, 844);
     await run(b, 1280, 800);
+    await withoutDecoder(b);
   } finally {
     await b.close();
   }

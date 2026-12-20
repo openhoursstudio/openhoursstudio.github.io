@@ -51,8 +51,8 @@ export function threshold(renderer, grain) {
     varying float fold, facing, innerEdge;
     void main(){
       float side=gl_InstanceID==0?-1.:1.;
-      float slide=smoothstep(.78,.951,t);
-      float open=smoothstep(.966,1.34,t);
+      float slide=smoothstep(.846,.951,t);
+      float open=smoothstep(.966,1.154,t);
       float lift=1.-uv.y;
       float u=uv.x;
       // The top edge is restrained, while the two free hems bend into the room.
@@ -105,11 +105,11 @@ export function threshold(renderer, grain) {
     warm(camera) {
       return renderer.compileAsync(scene, camera);
     },
-    paint(camera, t) {
-      if (t <= 0.78) return;
+    paint(camera, t, clear = false) {
+      if (t <= 0.846) return;
       uniforms.t.value = t;
       uniforms.ratio.value = camera.aspect;
-      renderer.autoClear = t >= 0.956;
+      renderer.autoClear = clear;
       renderer.render(scene, camera);
       renderer.autoClear = true;
     },

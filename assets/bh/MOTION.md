@@ -4,15 +4,18 @@ A visitor moves from a stained-red moon above a wet street to a folded crane ove
 
 ## Shot ledger
 
+Numeric positions from descent to interior are viewport heights from #next at a stable viewport size.
+
 | Element | Role | Starts | Duration | Motion | Relationship |
 | --- | --- | --- | --- | --- | --- |
 | Heading | Lead | First paint | 760 ms | Masked two-line reveal | The second line starts 85 ms later |
 | Gate and moon | Establish | First scroll | Sticky hero run | A push into the gate releases a red filament | Hero text clears before the lens moves through it |
 | Crane | Lead | Skyline enters | Until the alley appears | Folded wings open in perspective, the camera banks and the paper folds back to a point | The filament terminates at the bird’s breast |
-| Descent | Lead | 17% of pin | To 38% | Crane folds as the lens descends past the power lines | The skyline recedes under a feathered reveal |
-| Alley | Lead | Descent | Until 76% | Sweep low over puddles and rise beside the lit open sign | Lantern settles above copy on mobile |
-| Noren | Lead | 65% | To 100% | The camera turns into the indigo cloth, then the two hems part | The crest fully covers the switch to the bar |
-| Interior | Support | Cloth covers the lens | Until the phone lands | A single bar image spans both sections | Darken behind the product copy |
+| Descent | Lead | 0.58 heights | To 1.33 | Bank past the wires as the crane folds | Ember and skyline clear the frame |
+| Vending machine | Detail | 1.33 | To 2.78 | Move left to the drinks and the cold light on the cans | The camera rotates back to the paving |
+| Rain and lantern | Lead | 2.78 | To 5.36 | Follow the reflections inches above the wet stone, then rise beside 営業中 | Keep the words below the shade on mobile |
+| Noren | Transition | 5.36 | To 7.19 | Pass through the indigo cloth | The crest hides the switch at 5.98 heights |
+| Interior | Lead | 5.98 | To 8.65 | Truck past the lanterns and pull focus from the back bar to the chilled glass | The phone enters as the camera draws away |
 | Order | Lead | Bar enters | Product pin | Phone tilts into position, the signal leaves the shop and arrives at the receipt | Receipt acknowledgement follows delivery |
 | Work | Lead | Gallery enters | Card traversal | Travel along the frame, reveal the concept artwork | Preview control switches to the actual desktop and phone layouts |
 | Archive | Browse | Work exit | Native scrolling | Filterable 23-project shelf and six live clocks | Use arrow keys, controls or touch |
@@ -27,20 +30,21 @@ A visitor moves from a stained-red moon above a wet street to a folded crane ove
 
 ## Midnight to morning
 
-- One scroll coordinate drives street visibility, the folds, the WebGL camera, the typography and the opening iris. The street uses the fraction of travel inside the pinned vista. Its camera moves forward ten units while banking off axis, holds, then turns toward the shop. The portrait variant raises the lantern above the copy.
+- One scroll coordinate drives street visibility, the folds, the WebGL camera, the typography and the opening iris. The street uses the fraction of travel inside the pinned vista. The eye advances about thirteen metres along the street axis, with a detour to the vending machine. The portrait variant raises the lantern above the copy.
 - The alley is a modeled street in metres. Two static geometry batches in yokocho.js hold 22 storefronts, street signs, cables, utility poles, curb drains, bamboo, crates and the far gateway. A four-panel atlas supplies the recessed facades. Sign lettering is drawn into a local canvas atlas. The surrounding 22 shades use shared instanced meshes. The large 営業中 shade is a separate ribbed lathe with a procedural washi and ink map. Its cord pivots at the support. Rain is one line batch.
 - Four bounded volumes in rain-light.js integrate scattered light from the street lamps along the viewing ray. These are local light shafts with depth rejection and distance haze, without full-scene volumetric shadows. The wet road projects a second view mirrored about y=0. Stone relief, puddles and rain ripples perturb the projected UVs. The mirror omits trim, rain and light shafts, using a low-poly proxy for the main lantern. New geometry below street level would require a clip plane.
 - On narrow or coarse-pointer devices the camera buffer is capped at 530k pixels and 1.32 DPR. The reflection uses 29% of each dimension with three filtered taps, and scattering uses five samples. The larger preset caps at 1.46M pixels and 1.55 DPR, with a 43% reflection, five taps and nine samples. Sustained slow steps reduce both buffer axes to 76% and select compact shading. Scroll drives rain, pose, ripples and the return trip. There is no independent animation loop in the alley.
-- Load the renderer when scrolling starts or the vista is nearby. Only the camera and math modules are shared with the crane. The canvas covers the fallback after a successful frame, returns to artwork on context loss, then repaints on restoration. The skyline, bar interior and dawn storefront use still artwork.
+- Load the renderer when scrolling starts or the vista is nearby. Only the camera and math modules are shared with the crane. The canvas covers the fallback after a successful frame, returns to artwork on context loss, then repaints on restoration. The skyline and dawn storefront use still artwork. The bar photograph remains available for motion-off, missing model support and context loss.
 - Without WebGL the artwork and text remain. Pausing motion or using a short viewport separates the services and alley into static blocks. The clock aperture opens on a photograph of the raised noren. No video player or remote assets are required.
 
 ## Lighting and the shop threshold
 
-- The 437svh flight gives the curtain an extra 72svh. The existing camera clock continues beyond 1.0 to roughly 1.35. In thread.js this is derived from the actual sticky travel so a drag, fling, keyboard jump and reversal land on the same poses. Keep the ratio in alley.cjs in sync when changing the pin.
+- The 955svh flight includes 855svh of sticky travel. thread.js maps this to travel = (run - 0.583) / 5.65, then carries the vista under the product. dolly.js samples nonuniform cubic Hermite curves for the eye, subject, lens angle and bank. The portrait curve keeps both the lettering and the glass in frame. Keep the ratio in alley.cjs in sync when changing the pin.
 - weather.js bakes the fixed geometry on layer 2 to a 16-bit depth texture once, then again after context restoration. The map is 384×1536 in compact mode or 704×2816 on the larger preset. Four filtered comparisons shade the road and shop surfaces. The main lantern has a separate analytical soft shadow. The timber, glass and wet paving share a seeded noise field. Five instanced steam plumes rise along the street.
 - The 22 smaller lanterns swing from their fittings with a different phase per cord. Main lantern shading uses an ink texture, paper grain, edge light and a cap falloff. Rain, leaves, steam and ripples follow the scroll pose. Stopping holds the shot and the WebGL renderer sleeps.
-- noren.js uses two subdivided panels with a shared vertex deformation and a canvas crest derived from torii.svg. At travel 0.956 the cloth covers the viewport and the outdoor render and mirror stop. The same transparent canvas opens onto one sticky bar plate. No second WebGL context or frame sequence. Without WebGL, the still alley dissolves directly into the bar.
-- On the 21-second review recordings inspect 7–9 s for cable clearance, then 12–16 s for folds and the crest. Reverse as the logo parts and check that the interior stays aligned. On a cold jump to #next the still may appear while the renderer initializes.
+- noren.js uses two subdivided panels with a shared vertex deformation and a canvas crest derived from torii.svg. At travel 0.956 the cloth covers the viewport and the outdoor render and mirror stop. The same canvas starts drawing the room behind the cloth. The lamps, shelf, counter and drink have separate depths. No second WebGL context or frame sequence. Without WebGL, the still alley dissolves directly into the bar.
+- izakaya.js shades the bar in display space. A reflected camera draws the near props into a small texture. The distant row uses silhouettes in that pass. The main render includes all bottles and writes depth. A final lens pass uses the distance to the subject and a mip chain for focus, plus screen-space spill from five pendants. Compact uses six lens taps and 29% mirror dimensions, desktop ten taps and 42%. The contact shadows are analytic.
+- The 689-frame, 24 fps review captures start at #next plus 0.25 heights. Inspect the machine at 4–6 s, street at 7–14 s, crest at 15–17 s, lager at 22–24 s and receipt at 27–28 s. Test reversal separately. Capture pacing is scripted. On cold entry a poster may appear until the renderer initializes.
 
 ## Static elements
 
