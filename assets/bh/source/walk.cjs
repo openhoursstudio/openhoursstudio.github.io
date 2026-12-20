@@ -70,6 +70,10 @@ async function exercise(
       timeout: 60000,
     });
     await button(".rename").waitFor();
+    // Independent imports can arrive in either order on a cold network.
+    await button(".bh-score").waitFor();
+    assert.equal(await button(".mini-cover strong").innerText(), "PROPAGANDA");
+    assert.equal(await p.evaluate(() => document.body.dataset.sound), "off");
     if (live && !blocked) {
       await p.waitForSelector(
         ".paper-lights[data-bar=ready][data-hotaru=ready][data-kaede=ready]",
@@ -124,7 +128,7 @@ async function exercise(
     await button(".stub button").click();
     assert.equal(await button(".stub strong").innerText(), "042");
     if (live) {
-      await button(".walk-route button").last().click();
+      await button(".walk-route button").nth(2).click();
       await button(".member").waitFor();
     }
     if (live && !blocked) await tap(mobile ? 0.5 : 0.68, mobile ? 0.29 : 0.48);
@@ -136,9 +140,25 @@ async function exercise(
     assert.equal(await button(".stamps svg").count(), 5);
     await button(".member button").click();
     assert.equal(await button(".stamps svg").count(), 0);
+    if (live) await button(".walk-route button").nth(3).click();
+    await button('[data-example="bloom"] [role=group] button').nth(1).click();
+    await button(".hold").click();
+    assert.match(await button(".hold").innerText(), /15:00/);
+    await button(".hold").click();
+    if (live) await button(".walk-route button").nth(4).click();
+    await button('[data-example="vinyl"] [role=group] button').last().click();
+    await button(".spin").click();
+    await p.waitForFunction(
+      () =>
+        document.body.dataset.sound === "on" &&
+        document.body.dataset.track === "2",
+    );
+    await button(".spin").click();
+    await p.waitForFunction(() => document.body.dataset.sound === "off");
     if (live) {
       for (const step of [
-        11.4, 10.7, 9.34, 7.91, 7, 6.26, 4.96, 3.53, 2.77, 1.94, 0.65,
+        20.4, 19.45, 18.05, 16.65, 15.06, 13.66, 12.26, 11.4, 10.7, 9.34, 7.91,
+        7, 6.26, 4.96, 3.53, 2.77, 1.94, 0.65,
       ]) {
         await at(step);
         const state = await p.evaluate(() => {
@@ -177,6 +197,68 @@ async function exercise(
     assert.equal(
       await p.evaluate(() => document.documentElement.scrollWidth),
       width,
+    );
+    if (live && !blocked) {
+      await p.waitForSelector(
+        ".paper-lights[data-rail=ready][data-bloom=ready][data-vinyl=ready]",
+        { state: "attached" },
+      );
+    }
+    await p.evaluate(() =>
+      scrollTo({
+        top: document.getElementById("product").offsetTop,
+        behavior: "instant",
+      }),
+    );
+    const dealer = button("#handset-demo .hs-dealers button"),
+      send = button("#handset-demo .send");
+    await dealer.first().click();
+    const preview = async (units, yen, code, subtotal) => {
+      await send.click();
+      const text = await button(".hs-stub").innerText();
+      assert.ok(text.includes(code) && text.includes(subtotal), text);
+      assert.match(
+        await button(".hs-total b").innerText(),
+        new RegExp("^" + units + "\\D"),
+      );
+      assert.equal(
+        await button(".hs-total [aria-live],.hs-total strong").textContent(),
+        "¥" + yen,
+      );
+      await send.click();
+    };
+    await preview(26, "6,100", "1024", "¥5,600");
+    await button(".hs-unit button").last().click();
+    await dealer.last().click();
+    await preview(14, "3,010", "1025", "¥2,550");
+    await dealer.first().click();
+    await preview(27, "6,350", "1024", "¥750");
+    const close = async (t) =>
+      p.evaluate((t) => {
+        const end = document.querySelector("footer");
+        scrollTo({ top: end.offsetTop + t * innerHeight, behavior: "instant" });
+        return new Promise((r) =>
+          requestAnimationFrame(() =>
+            requestAnimationFrame(() =>
+              r([
+                ...["--distance", "--write", "--ask"].map(
+                  (k) =>
+                    +document
+                      .querySelector(".final-reel")
+                      .style.getPropertyValue(k),
+                ),
+                document.documentElement.scrollWidth,
+              ]),
+            ),
+          ),
+        );
+      }, t);
+    const zoom = await close(0),
+      final = await close(1.09);
+    if (live) assert.ok(zoom[0] > 2 && zoom[1] === 0, JSON.stringify(zoom));
+    assert.ok(
+      final[0] === 1 && final[1] === 1 && final[2] > 0.99 && final[3] === width,
+      JSON.stringify(final),
     );
     assert.deepEqual(errors, []);
     console.log("OK", width, height, lang, { reduced, blocked });

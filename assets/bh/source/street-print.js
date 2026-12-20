@@ -63,9 +63,10 @@ function ironwork(g) {
 
 export function streetPrint() {
   const c = document.createElement("canvas");
-  c.width = 1024;
-  c.height = 512;
+  c.width = 2048;
+  c.height = 2048;
   const g = c.getContext("2d");
+  g.scale(2, 2);
   ironwork(g);
   g.textAlign = "center";
   g.textBaseline = "middle";
@@ -121,6 +122,20 @@ export function streetPrint() {
   g.font = "bold 18px monospace";
   g.fillText("H O T", 844, 488);
   g.fillText("C O L D", 964, 488);
+  for (const [i, title, bg, ink] of [
+    [0, "花 日 和", "#643d38", "#ffe9c9"],
+    [1, "ONKEI   RECORDS", "#16233b", "#ffc892"],
+    [2, "P R O P A G A N D A", "#551a20", "#ffc989"],
+  ]) {
+    const y = 512 + i * 134;
+    g.fillStyle = bg;
+    g.fillRect(0, y, 1024, 134);
+    g.strokeStyle = g.fillStyle = ink;
+    g.lineWidth = 2;
+    g.strokeRect(12, y + 7, 1000, 120);
+    g.font = i === 0 ? '700 92px "Yu Mincho",serif' : "700 76px Georgia,serif";
+    g.fillText(title, 512, y + 68, 940);
+  }
   const map = new T.CanvasTexture(c);
   map.colorSpace = T.SRGBColorSpace;
   map.anisotropy = 2;
@@ -129,9 +144,9 @@ export function streetPrint() {
 
 const uv = (x, y, w, h) => [
   (x + 1) / 1024,
-  1 - (y + h - 1) / 512,
+  1 - (y + h - 1) / 1024,
   (x + w - 1) / 1024,
-  1 - (y + 1) / 512,
+  1 - (y + 1) / 1024,
 ];
 
 export function shopDoor(town, details, side, z) {
@@ -152,7 +167,18 @@ export function shopDoor(town, details, side, z) {
   };
   const timber = cafe ? 0x684636 : 0x54211b;
   town.box(side * 2.67, 2.48, z, 0.15, 0.46, 2.48, timber);
-  panel(0, 2.271, 2.588, 2.378, 0.415, uv(512, cafe ? 96 : 0, 512, 96));
+  panel(
+    0,
+    2.271,
+    2.588,
+    2.378,
+    0.415,
+    z < -16
+      ? uv(0, cafe ? 646 : 512, 1024, 134)
+      : z > -6
+        ? uv(0, 780, 1024, 134)
+        : uv(512, cafe ? 96 : 0, 512, 96),
+  );
   // Inset sliding doors and a heavy threshold behind separated noren strips.
   town.box(side * 2.664, 0.18, z, 0.68, 0.06, 1.91, 0x817773);
   for (const s of [-1, 1]) {
@@ -175,6 +201,7 @@ export function shopDoor(town, details, side, z) {
       0xebb969,
     );
   }
+  if (z < -16 || z > -6) return;
   town.rod(
     [side * 2.491, 2.202, z - 1.026],
     [side * 2.491, 2.202, z + 1.026],

@@ -87,7 +87,9 @@ const alley = (m) => [
     42,
     -0.017,
   ],
-  [0.956, 1.34, 1.57, -2.47, 2.92, 1.45, -4.04, 48, -0.008],
+  [0.901, 0.57, 1.56, -2.99, 2.69, 1.72, -3.85, 56, 0.006],
+  [0.925, 1.08, 1.53, -3.6, 3.45, 1.57, -3.75, 58, 0.003],
+  [0.956, 2.28, 1.49, -3.75, 4, 1.49, -3.75, m ? 67 : 60, 0],
 ];
 // Open on the shoji. Let the car cross behind the slats before moving
 // laterally to the dish, then ease the height down to the glass.

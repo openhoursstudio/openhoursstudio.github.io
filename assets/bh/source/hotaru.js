@@ -146,18 +146,24 @@ const material = (noise) =>
         float rough=noise(s*812.);
         base*=.5+.72*oil+.47*rough;
         N=normalize(N+vec3(oil-.5,0.,rough-.5)*.083);
-        gloss=.83;shininess=165.;
+        vec2 cell=fract(p.xz*210.)-.5;
+        float bead=smoothstep(.15,.16,length(cell))* (1.-smoothstep(.17,.21,length(cell)));
+        base+=vec3(.39,.21,.048)*bead*smoothstep(.53,.79,oil);
+        gloss=.89;shininess=165.;
       }else if(k==7){
         float marbling=noise(s*615.);
         vec2 q=st*2.-1.;
         float r=length(q);
-        float fat=sin(21.*r+atan(q.y,q.x)+marbling*1.5);
+        float stria=noise(s*vec2(1280.,4020.));
+        float fat=sin(21.*r+atan(q.y,q.x)+marbling*1.5+.72*stria+noise(s*132.));
+        base*=.86+.25*stria;
+        N=normalize(N+.087*vec3(marbling-.5,0.,stria-.5));
         base=mix(base,vec3(1.,.75,.48),smoothstep(.55,.9,fat)*.73);
         base*=1.-.73*smoothstep(.83,1.,r);
         base*=.78+.41*marbling;
         gloss=.22;
       }else if(k==8){
-        gloss=.44;shininess=98.;
+        gloss=.54;shininess=116.;base*=.94+.08*grain;
         if(p.y>.973&&p.y<.987){
           float a=atan(bowl.y,bowl.x)*5.72958;
           float b=(p.y-.973)/.014;
@@ -728,7 +734,7 @@ function vapour(noise, time) {
          float bend=.047*sin(h*12.+seed-time*19.)+.12*sin(h*6.+seed*.3-time*13.);
          float d=(st.x-.5-(bend+.21*(cloud-.5))*h)/(.05+h*.16);
          float glow=exp(-d*d)*smoothstep(0.,.16,h)*(1.-smoothstep(.19,1.,h));
-         gl_FragColor=vec4(.98,.85,.77,glow*(.063+.64*cloud*cloud));
+         gl_FragColor=vec4(.98,.85,.77,glow*(.094+.97*cloud*cloud));
        }`,
     }),
     8,
@@ -795,7 +801,7 @@ function route(mobile) {
   ];
   return keys;
 }
-export async function hotaru(idle=()=>Promise.resolve()) {
+export async function hotaru(idle = () => Promise.resolve()) {
   const scene = new T.Scene(),
     batch = counter(),
     noise = grain(),
@@ -809,7 +815,7 @@ export async function hotaru(idle=()=>Promise.resolve()) {
   scene.add(new T.Mesh(batch.finish(), material(noise)), vapour(noise, time));
   const cameraPose = new Float32Array(7),
     tracks = [route(false), route(true)];
-  function pose(camera, t, mobile) {
+  function pose(camera, t, mobile, elapsed = 0) {
     const keys = tracks[+mobile];
     let i = 0;
     while (i < keys.length - 2 && keys[i + 1][0] < t) i++;
@@ -837,7 +843,7 @@ export async function hotaru(idle=()=>Promise.resolve()) {
     camera.rotateZ(0.014 * Math.sin(t * 13));
     camera.fov = cameraPose[6];
     camera.updateProjectionMatrix();
-    time.value = t;
+    time.value = t + elapsed * 0.105;
   }
   return { scene, pose };
 }

@@ -32,6 +32,19 @@ The six clocks in the archive show local time, linking to concept work. They mak
 
 See [source notices](source/lib/NOTICES.txt), [package notices](source/lib/PACKAGES.txt) and the font licenses in fonts/. Keep bundled headers. Registry components under source/lib are local copies adapted for a static site, with local imports and scoped CSS.
 
+## From PROPAGANDA to the record shop
+
+The live controls in handset.tsx use B350 sample data from the Open Hours buyer-site fixture. Tokyo starts at 24 × 1 case plus two singles for ¥6,100. Minato starts at 12 × 1 case plus two singles for ¥3,010. Edits take precedence over automatic scroll playback. The bottle image comes from the sample catalogue. No production service, customer account or LINE credential is used. handset-body.js constructs a model from [published 15 Pro dimensions](https://support.apple.com/en-us/111829) and aligns an accessible HTML screen to its pose. The same renderer moves to the booking example.
+
+The sound control starts a local Web Audio arrangement on user input and suspends in the background. Scroll speed adjusts tempo and each shop changes orchestration. Three arrangements share the same control and turntable state. [Kobra Sound](https://kobra.systems/components/sound) and [Motion spring follow](https://motion.dev/examples/js-spring-follow-cursor) informed the cues and reticle. The music is original. [Arc UI text reveal](https://uiarc.dev/components/text-reveal) informed the reversible character timing below Ember Eclipse. The closing type uses locally hosted Shippori Mincho 700 (Japanese line subset) and Cormorant Garamond 600 italic (Latin). See fonts/ for licenses. Extend the Japanese subset when changing the copy.
+
+Rebuild the doors from the repository root with Blender 5.3 in background mode. Keep the .blend outside the public directory.
+
+```powershell
+blender -b --factory-startup --python-exit-code 1 --python assets/bh/source/koshi.py -- ../beyond-temp/koshi
+Copy-Item ../beyond-temp/koshi/koshi.bin assets/bh/koshi.bin
+```
+
 ## Development
 
 Serve the repository root with `python -m http.server 8117 --bind 127.0.0.1`. No build is needed for Pages. After changing files in source/, run the following from the root with Node and Chrome installed.
@@ -46,11 +59,11 @@ npm.cmd --prefix assets/bh/source run test:walk
 
 Commit runtime/ including scene.js and its hashed ES modules together. The alley renderer loads separately on first scroll or when the skyline approaches. The first draw prewarms the scene before the descent when possible. Without WebGL2 the alley retains its background and story. The gallery chunk loads near #work and preserves the static links until React mounts. The chart module is only loaded on the demo page. night.js is a plain script so that navigation, the language toggle and motion controls can operate independently of React. Use HTTP for ES modules. A disk-only preview cannot show all interactions.
 
-Walk opens at #walk. Run `node assets/bh/source/walk.cjs https://YOUR-PREVIEW-HOST/` from the repository root to test an isolated preview. The check covers branding with a local test logo, slot selection, a simulated booking, tickets, stamps, reverse travel, language switches, short screens, reduced motion and blocked WebGL2. See [the motion guide](MOTION.md#three-stops-after-midnight) for the frame coordinates. All three examples are fictional and reset on reload.
+Walk opens at #walk. Run `node assets/bh/source/walk.cjs https://YOUR-PREVIEW-HOST/` from the repository root to test an isolated preview. The check covers branding with a local test logo, slot selection, a simulated booking, tickets, stamps, reverse travel, language switches, short screens, reduced motion and blocked WebGL2. See [the motion guide](MOTION.md#five-stops-after-midnight) for the frame coordinates. All five shop demonstrations reset on reload. The check also exercises pickup, playback, both supplier carts and the contact reveal.
 
 The test drives Chrome at 320, 390, 768, 1024 and 1440 pixels. It checks language retention, motion preference, menu, crane poses, forward and reverse jumps, trail, 3D lantern arrival and reversal, clocks, archive filters, contact validation and email draft, keyboard gallery preview, shader, receipt, totals, quantity controls, page errors and unexpected requests. Physical device review remains separate.
 
-The alley test instruments the alley canvas in Chrome at 390×844 (touch, DPR 2) and 1280×800. It checks deferred textures, prewarming, the mirror pass, draw and triangle budgets, idle work, reverse travel, the curtain over both scenes, indoor depth and mirror passes, missing model decoder, and context recovery when WEBGL_lose_context is supported. Run from a fresh page. The rAF figures describe the test machine, not sustained GPU throughput on a handset. Before release, scrub slowly and rapidly through #next on iOS Safari and Android Chrome, rotate, return from background, check motion off and inspect the frame timeline after several passes.
+The alley test instruments the alley canvas in Chrome at 390×844 (touch, DPR 2) and 1280×800. It checks deferred textures, prewarming, the mirror pass, draw and triangle budgets, idle work, reverse travel, the overlapping door passes, indoor depth and mirror passes, missing model decoder, and context recovery when WEBGL_lose_context is supported. Run from a fresh page. The rAF figures describe the test machine, not sustained GPU throughput on a handset. Before release, scrub slowly and rapidly through #next on iOS Safari and Android Chrome, rotate, return from background, check motion off and inspect the frame timeline after several passes.
 
 ## Rebuild the Yoi scene
 

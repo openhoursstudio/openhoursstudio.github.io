@@ -675,7 +675,7 @@ const fragmentShader = `
    gl_FragColor=vec4(col,1.);
  }`;
 
-export async function kaede(idle=()=>Promise.resolve()) {
+export async function kaede(idle = () => Promise.resolve()) {
   let seed = 4881;
   const random = () =>
     (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
@@ -708,7 +708,7 @@ export async function kaede(idle=()=>Promise.resolve()) {
          float u=x+.115*float(i-1)+.039*sin(y*13.+float(i)*3.-17.*time);
          a+=exp(-u*u*390./(.39+3.*y))*(.62+.38*sin(float(i)+y*16.-time*35.));
       }
-      gl_FragColor=vec4(1.,.91,.73,a*.31*(1.-y)*smoothstep(0.,.12,y));
+      gl_FragColor=vec4(1.,.91,.73,a*.46*(1.-y)*smoothstep(0.,.12,y));
     }`,
     }),
   );
@@ -724,8 +724,8 @@ export async function kaede(idle=()=>Promise.resolve()) {
     t = Math.max(0, Math.min(1, t));
     return t * t * (3 - 2 * t);
   }
-  function pose(camera, t, mobile) {
-    uniforms.time.value = t;
+  function pose(camera, t, mobile, elapsed = 0) {
+    uniforms.time.value = t + elapsed * 0.087;
     const enter = ease(t / 0.45),
       exit = ease((t - 0.69) / 0.31),
       focus = enter - exit;

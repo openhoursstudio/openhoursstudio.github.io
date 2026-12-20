@@ -51,5 +51,19 @@ export function shopTaps(canvas, camera, stage) {
     else if (u > 8.85 && u < 9.96 && ray.intersectsSphere(cup)) send("stamp");
     else if (u > 2.96 && u < 3.36 && x > 0.1 && x < 0.9) send("door", 1);
     else if (u > 7.38 && u < 7.76 && x > 0.1 && x < 0.9) send("door", 2);
+    else if (u > 11.78 && u < 12.15) send("door", 3);
+    else if (u > 16.12 && u < 16.51) send("door", 4);
+    else if (
+      u > 13.12 &&
+      u < 14.26 &&
+      ray.intersectsSphere(new T.Sphere(new T.Vector3(0, 0.37, 0), 0.24))
+    )
+      send("petal");
+    else if (
+      u > 17.55 &&
+      u < 18.62 &&
+      ray.intersectsSphere(new T.Sphere(new T.Vector3(0, 0.092, 0), 0.16))
+    )
+      send("play");
   });
 }

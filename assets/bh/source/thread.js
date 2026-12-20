@@ -99,6 +99,37 @@ export function follow() {
     walk = q(".walk"),
     work = q("#work"),
     footer = q("footer");
+  const reel = q(".final-reel");
+  // Character boundaries are fixed for the two closing lines. Preserve each full
+  // sentence for readers, selection and motion-free layouts.
+  for (const line of reel.querySelectorAll("h2>span")) {
+    const chars = Array.from(line.textContent);
+    line.setAttribute("aria-label", line.textContent);
+    line.replaceChildren(
+      ...chars.map((letter, i) => {
+        const part = document.createElement("span");
+        part.setAttribute("aria-hidden", "true");
+        part.textContent = letter;
+        part.style.setProperty(
+          "--when",
+          String((0.74 * i) / Math.max(1, chars.length - 1)),
+        );
+        return part;
+      }),
+    );
+  }
+  const cue = q(".reel-cue");
+  cue.addEventListener("click", (event) => {
+    event.preventDefault();
+    const cta = q("#enquiry-link");
+    window.scrollTo({
+      top:
+        footer.offsetTop + reel.offsetHeight - q(".final-frame").offsetHeight,
+      behavior: document.body.classList.contains("play") ? "smooth" : "instant",
+    });
+    cta.focus({ preventScroll: true });
+  });
+  let endPose;
   const ring = q(".orbit"),
     links = [...document.querySelectorAll(".chapters a")];
   const chapters = links.map((a) => q(a.hash));
@@ -156,7 +187,20 @@ export function follow() {
         (city.offsetHeight - photo[1] * scale) * 0.5,
     ];
   }
-  function render() {
+  // Ease discrete wheel ticks only. A drag, keyboard navigation or deep
+  // link must stay locked to its true document position.
+  let wheelUntil = 0,
+    sampled = -1,
+    previousTick = 0;
+  window.addEventListener(
+    "wheel",
+    (e) => {
+      if (Math.abs(e.deltaY) > 42 || e.deltaMode !== 0)
+        wheelUntil = performance.now() + 360;
+    },
+    { passive: true },
+  );
+  function render(now) {
     frame = 0;
     if (dirty) layout();
     const y = Math.max(0, scrollY),
@@ -179,17 +223,32 @@ export function follow() {
     const vista = q(".vista");
     const extent = vista.offsetHeight;
 
+    let at = y;
+    if (
+      pinned &&
+      sampled >= 0 &&
+      now < wheelUntil &&
+      Math.abs(sampled - y) < 0.48 * h &&
+      ((y > s && y < f - extent) || (y > doors && y < g - extent) || y > end)
+    ) {
+      at = y + (sampled - y) * Math.exp(-Math.min(now - previousTick, 52) / 56);
+      if (Math.abs(at - y) > 0.45) update();
+      else at = y;
+    }
+    previousTick = now;
+    sampled = at;
     const second = pinned
       ? Math.max(
           -1,
-          Math.min(last, ((y - doors) * last) / (g - doors - extent)),
+          Math.min(last, ((at - doors) * last) / (g - doors - extent)),
         )
       : -1;
-    const units = pinned ? phase(y, s, f - extent) * 10.245 : 0;
+    const units = pinned ? phase(at, s, f - extent) * 10.245 : 0;
     const after = pinned ? Math.max(0, Math.min(y - f + extent, g - f)) : 0;
     const pan = after > 0 ? "translate3d(0," + after + "px,0)" : "";
     if (vista.style.transform !== pan) vista.style.transform = pan;
-    const run = units + after / h;
+    const run =
+      units + (y > doors && y < g - extent ? after + at - y : after) / h;
     const shift = (a, b) => ease(phase(run, a, b));
     const alley = shift(0.583, 0.875),
       releaseBird = shift(0.67, 1.33),
@@ -268,10 +327,32 @@ export function follow() {
       ring.style.opacity = String(zoom * (1 - alley));
       lastPose = pose;
     }
+    const outro = pinned
+      ? phase(at, end - 0.37 * h, end + reel.offsetHeight - h)
+      : 1;
+    if (outro !== endPose) {
+      // A hold on the last line keeps the enquiry accessible on a short flick.
+      const settle = ease(phase(outro, 0.04, 0.69));
+      reel.style.setProperty(
+        "--distance",
+        String(Math.exp((1 - settle) * 1.48)),
+      );
+      reel.style.setProperty("--sink", (1 - settle) * 17 + "svh");
+      reel.style.setProperty("--write", phase(outro, 0.43, 0.89).toFixed(4));
+      reel.style.setProperty(
+        "--ask",
+        ease(phase(outro, 0.73, 0.96)).toFixed(4),
+      );
+      cue.hidden = outro > 0.52;
+      cue.style.opacity = String(1 - ease(phase(outro, 0.31, 0.52)));
+      const lines = q(".final-lines");
+      lines.style.pointerEvents = outro < 0.75 ? "none" : "auto";
+      endPose = outro;
+    }
     ctx.clearRect(0, 0, w, h);
     if (!motion || (y + h > end && q(".brief").open)) return;
     const anchor = (el) => {
-      const [x, v] = center(el);
+      const [x, v] = center(el || q("#handset-demo"));
       return [x, v + y - Math.max(f, Math.min(f + limit, y))];
     };
     const pinH = q(".pin").offsetHeight,
@@ -280,9 +361,7 @@ export function follow() {
       receiveTime = f + limit * 0.82;
     const [phoneX, phoneY] = anchor(q(".send")),
       [receiptX, receiptY] = anchor(q(".arrival"));
-    const [ex, ey] = center(q("#eclipse")),
-      rad =
-        Math.min(q("#eclipse").offsetWidth, q("#eclipse").offsetHeight) * 0.29;
+
     const right = w * (mini ? 0.95 : 0.955),
       rail = w * (mini ? 0.031 : 0.035);
     const landing = max - 0.065 * h;
@@ -304,7 +383,13 @@ export function follow() {
       [f - h * 1.32, mini ? w * 0.5 : w * 0.73, h * (mini ? 0.29 : 0.46), 0, 0],
       [f - h * 0.67, right, h * 0.56, w * 0.02, 1],
       [f - h * 0.15, right, h * 0.83, 0, 1],
-      [sendTime, phoneX + q(".send").offsetWidth * 0.29, phoneY, 0, 1],
+      [
+        sendTime,
+        phoneX + (q(".send") || q("#handset-demo")).offsetWidth * 0.29,
+        phoneY,
+        0,
+        1,
+      ],
       [receiveTime, receiptX, receiptY, -9, 1],
       [receiveTime + 0.1 * h, receiptX + 3, receiptY - 38, 0, 1],
       [doors - h * 0.19, right, h * 0.6, 0, 0],
@@ -321,8 +406,8 @@ export function follow() {
       [release - 0.2 * h, rail, h * 0.58, 0, 0],
       [release, rail, Math.min(0.62 * h, end - release), 0, 0.78],
       [toContact, w * 0.55, end - toContact + 0.035 * h, 0, 1],
-      [landing, ex - rad, ey + (y - max), w * 0.04, 1],
-      [max, ex - rad, ey + (y - max), 0, 0],
+      [end, w * 0.5, h * 0.41, w * 0.04, 0],
+      [max, w * 0.5, h * 0.31, 0, 0],
     ];
     // Short viewports may collapse a pin. Only keep ascending stops.
     const path = [];

@@ -20,7 +20,10 @@ function go(i: number) {
       film.querySelector<HTMLElement>(".walk-frame").offsetHeight) *
       stops[i]) /
       last;
-  window.scrollTo({ top: y, behavior: "instant" });
+  window.scrollTo({
+    top: y,
+    behavior: document.body.classList.contains("play") ? "smooth" : "instant",
+  });
 }
 function useTap(kind: string, fn: (index: number) => void) {
   useEffect(() => {
@@ -81,7 +84,7 @@ const palettes = [
 ];
 function Mini() {
   const l = useText();
-  const [name, rename] = useState("宵 YOI"),
+  const [name, rename] = useState("PROPAGANDA"),
     [color, pick] = useState(0),
     [slot, choose] = useState("19:30"),
     [reserved, book] = useState(false);
@@ -131,7 +134,7 @@ function Mini() {
       style={{ "--dye": colors[0] } as React.CSSProperties}
     >
       <div className="shop-copy">
-        <small>01　/　LINE MINI APP</small>
+        <small>01　/　LINE MINI APP　·　{l("デモ", "DEMO")}</small>
         <h2>
           {l("お店の名前で、", "Your brand,")}
           <br />
@@ -247,7 +250,7 @@ function Mini() {
           method="dialog"
           onSubmit={(e) => {
             if ((e.nativeEvent as SubmitEvent).submitter?.value === "apply") {
-              rename(input.current.value.trim() || "宵 YOI");
+              rename(input.current.value.trim() || "PROPAGANDA");
               saveLogo(draft);
               book(false);
             }
@@ -449,22 +452,149 @@ function Cafe() {
     </article>
   );
 }
+function Bloom() {
+  const l = useText();
+  const [slot, pick] = useState(0),
+    [held, hold] = useState(false);
+  const times = ["11:30", "15:00", "18:00"];
+  useTap("petal", () => {
+    if (!held) pick((i) => (i + 1) % 3);
+  });
+  return (
+    <article data-example="bloom">
+      <div className="shop-copy">
+        <small>04　/　HANABIYORI　·　{l("デモ", "DEMO")}</small>
+        <h2>
+          {l("花束を、", "Fresh flowers,")}
+          <br />
+          {l("帰り道に。", "on your way.")}
+        </h2>
+        <p>
+          {l(
+            "LINEで花束を予約。受け取りの時間に合わせて、お店に注文票が届きます。",
+            "Choose a pickup time in LINE. The florist gets a ticket for your bouquet.",
+          )}
+        </p>
+        <div className="shop-ticket">
+          <div role="group" aria-label={l("受取時間", "Pickup time")}>
+            {times.map((s, i) => (
+              <button
+                type="button"
+                key={s}
+                onClick={() => pick(i)}
+                disabled={held}
+                aria-pressed={i === slot}
+              >
+                {s}
+              </button>
+            ))}
+          </div>
+          <button type="button" className="hold" onClick={() => hold(!held)}>
+            <span aria-live="polite">
+              {held
+                ? "№ 08　/　" + times[slot]
+                : l("季節の花束", "Seasonal bouquet")}
+            </span>
+            <b>
+              {held
+                ? l("予約を取り消す", "Cancel pickup")
+                : l("予約を試す", "Try pickup")}{" "}
+              {held ? "×" : "→"}
+            </b>
+          </button>
+        </div>
+      </div>
+    </article>
+  );
+}
+function Vinyl() {
+  const l = useText();
+  const [{ playing, track }, set] = useState({
+    playing: document.body.dataset.sound === "on",
+    track: Number(document.body.dataset.track || 0),
+  });
+  const toggle = () => document.dispatchEvent(new CustomEvent("vinyl-play"));
+  useTap("play", toggle);
+  useEffect(() => {
+    const read = (e: CustomEvent) => set(e.detail);
+    document.addEventListener("vinyl-state", read);
+    return () => document.removeEventListener("vinyl-state", read);
+  }, []);
+  return (
+    <article data-example="vinyl">
+      <div className="shop-copy">
+        <small>05　/　ONKEI RECORDS　·　{l("デモ", "DEMO")}</small>
+        <h2>
+          {l("音で選ぶ、", "Find your")}
+          <br />
+          {l("今日の一枚。", "next record.")}
+        </h2>
+        <p>
+          {l(
+            "試聴できるオンラインストア。気になる曲を選ぶと、この街の音楽も変わります。",
+            "A listening booth for an online record shop. Pick a track to change the music on this street.",
+          )}
+        </p>
+        <div className="shop-ticket">
+          <div role="group" aria-label={l("曲を選ぶ", "Select a track")}>
+            {["Tokyo Rain", "Paper Moon", "First Train"].map((s, i) => (
+              <button
+                key={i}
+                type="button"
+                aria-pressed={i === track}
+                onClick={() =>
+                  document.dispatchEvent(
+                    new CustomEvent("vinyl-track", { detail: i }),
+                  )
+                }
+              >
+                {s}
+              </button>
+            ))}
+          </div>
+          <button
+            className="spin"
+            type="button"
+            onClick={toggle}
+            aria-pressed={playing}
+          >
+            <span>ONK – 00{1 + track}</span>
+            <b>
+              {playing ? l("一時停止", "Pause") : l("試聴する", "Play track")}{" "}
+              {playing ? "Ⅱ" : "▷"}
+            </b>
+          </button>
+        </div>
+      </div>
+    </article>
+  );
+}
 function Walk() {
   useTap("door", go);
   const l = useText();
   useEffect(() => {
     document.dispatchEvent(new Event("walkready"));
   }, []);
-  const names = [l("酒場", "Bar"), l("ラーメン", "Ramen"), l("喫茶", "Coffee")];
+  const names = [
+    l("酒場", "Bar"),
+    l("ラーメン", "Ramen"),
+    l("喫茶", "Café"),
+    l("花屋", "Florist"),
+    l("音盤", "Vinyl"),
+  ];
   return (
     <>
       <Mini />
       <Noodles />
       <Cafe />
+      <Bloom />
+      <Vinyl />
       <div className="walk-next" aria-hidden="true">
         <span>00:40　/　麺屋ほたる</span>
         <span>05:50　/　KAEDE &amp; KETTLE</span>
-        <span>06:10　/　{l("夜明け", "DAYBREAK")}</span>
+        <span>06:10　/　花日和</span>
+        <span>06:40　/　ONKEI RECORDS</span>
+        <span>07:00　/　{l("夜明け", "DAYBREAK")}</span>
       </div>
       <div
         className="walk-route"

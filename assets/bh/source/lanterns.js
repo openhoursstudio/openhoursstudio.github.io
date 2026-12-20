@@ -191,9 +191,11 @@ function fittings() {
 }
 export async function enterAlley(stage) {
   const canvas = stage.querySelector(".paper-lights");
+  // Multisampling at lower pixel densities, native pixels at UHD.
+  const antialias = innerWidth * innerHeight * devicePixelRatio ** 2 < 3400000;
   const gl = canvas.getContext("webgl2", {
     alpha: true,
-    antialias: false,
+    antialias,
     powerPreference: "low-power",
   });
   if (!gl) return;
@@ -201,7 +203,7 @@ export async function enterAlley(stage) {
     canvas,
     context: gl,
     alpha: true,
-    antialias: false,
+    antialias,
   });
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(42, 1, 0.06, 68);
@@ -357,7 +359,7 @@ export async function enterAlley(stage) {
   );
   shopTaps(canvas, camera, stage);
   const second = secondShift(renderer, world, camera, canvas, () => {
-    if (Number(stage.dataset.walk) >= 0) {
+    if (Number(stage.dataset.travel) > 0.8) {
       last = -1;
       schedule();
     }
@@ -369,10 +371,17 @@ export async function enterAlley(stage) {
     width = w;
     height = h;
     const compact = w <= 720 || matchMedia("(pointer:coarse)").matches;
-    const budget = compact ? 530000 : 1460000;
+    const cinema = !compact && w * devicePixelRatio >= 1920 && !limited;
+    const budget = compact
+      ? limited
+        ? 530000
+        : 810000
+      : cinema
+        ? 3840 * 2160
+        : 1460000;
     const ratio =
       Math.min(
-        compact ? 1.32 : 1.55,
+        compact ? 1.58 : cinema ? 2 : 1.55,
         devicePixelRatio,
         Math.sqrt(budget / (w * h)),
       ) * (limited ? 0.76 : 1);
@@ -380,7 +389,17 @@ export async function enterAlley(stage) {
     world.resize(canvas.width, canvas.height, compact || limited);
     canvas.dataset.quality = limited ? "eco" : compact ? "compact" : "full";
   }
+  // Only live steam and a playing record need a clock. Never let a timer
+  // compete with native scrolling or count towards the frame pressure test.
+  let ambientTimer = 0,
+    restUntil = 0;
+  function refreshMusic() {
+    last = -1;
+    schedule();
+  }
+  document.addEventListener("vinyl-state", refreshMusic);
   function draw(now, preparing = false) {
+    clearTimeout(ambientTimer);
     frame = 0;
     if (!hasContext || document.hidden) return;
     const w = canvas.clientWidth,
@@ -394,10 +413,20 @@ export async function enterAlley(stage) {
       last = -1;
       lastTime = 0;
     }
-    if (last === progress) return;
+    const x = Number(stage.dataset.walk ?? -1);
+    const i = shot(x),
+      still = last === progress;
+    if (!still) restUntil = now + 14500;
+    const live =
+      x >= 0 &&
+      (((i === 2 || i === 4) && now < restUntil) ||
+        (i === 8 && document.body.dataset.sound === "on"));
+    if (still && !live) return;
+    if (live)
+      ambientTimer = setTimeout(schedule, limited || w <= 720 ? 50 : 34);
     const dt = now - lastTime;
     if (dt >= 90) pressure = 0;
-    if (!limited && dt < 90 && lastTime > 0) {
+    if (!still && !limited && dt < 90 && lastTime > 0) {
       pressure = Math.max(0, pressure + (dt > 29 ? 1 : -0.7));
       if (pressure >= 6) {
         limited = true;
@@ -405,12 +434,11 @@ export async function enterAlley(stage) {
       }
     }
     last = progress;
-    lastTime = now;
+    if (!still) lastTime = now;
     const mobile = w <= 720,
       aspect = w / h;
     camera.aspect = aspect;
-    const x = Number(stage.dataset.walk ?? -1);
-    if (progress > 1.3) second.prepare();
+    if (progress > 1.3) second.prepare(x);
     const weatherTime = x >= 0 ? streetTime(x) : progress;
     if (x >= 0 ? shot(x) % 2 : progress < 0.956) {
       main.position.set(1.33, 1.87, -5);
@@ -424,7 +452,7 @@ export async function enterAlley(stage) {
       sway(weatherTime);
     }
     if (x >= 0) {
-      const loaded = second.paint(x, mobile);
+      const loaded = second.paint(x, mobile, now, live);
       canvas.classList.toggle("inside", x < cuts[0] && !!loaded);
       canvas.classList.toggle("shop-still", !loaded);
       canvas.classList.add("painted");
@@ -432,7 +460,7 @@ export async function enterAlley(stage) {
     }
     canvas.classList.remove("shop-still");
     const focus = filmCamera(camera, progress, mobile);
-    const indoor = world.paint(camera, progress, focus);
+    const indoor = second.firstDoor(progress, mobile, focus);
     canvas.classList.toggle("inside", !!indoor);
     canvas.classList.add("painted");
   }

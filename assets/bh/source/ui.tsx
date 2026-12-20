@@ -30,7 +30,7 @@ function refresh() {
         size={0.29}
         speed={0.5}
         flames={0.55}
-        interactive={false}
+        interactive={!!document.querySelector(".walk")}
       />
     ) : null,
   );
@@ -40,7 +40,7 @@ new IntersectionObserver(
     visible = entry.isIntersecting;
     refresh();
   },
-  { rootMargin: "100px" },
+  { rootMargin: "510px" },
 ).observe(eclipse);
 document.addEventListener("motion", refresh);
 document.addEventListener("visibilitychange", refresh);
@@ -61,6 +61,8 @@ if (cases) {
 
 const street = document.querySelector(".passage");
 if (street) {
+  import("./ambience");
+  import("./handset");
   import("./examples").catch(() => {
     // The static LINE case studies are always reachable.
   });

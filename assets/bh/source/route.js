@@ -1,14 +1,25 @@
-// Path in stage heights. Each swap lies inside the fully opaque noren seam.
-export const last = 11.8,
-  cuts = [1.94, 3.53, 6.26, 7.91, 10.7];
-export const stops = [0.65, 4.96, 9.34];
-export const place = ["bar", "lane", "hotaru", "lane", "kaede", "lane"];
+// Native scroll distance in stage heights. Cuts occur inside open doors.
+export const last = 20.7,
+  cuts = [1.94, 3.53, 6.26, 7.91, 10.7, 12.26, 15.06, 16.65, 19.45];
+export const stops = [0.65, 4.96, 9.34, 13.66, 18.05];
+export const place = [
+  "bar",
+  "lane",
+  "hotaru",
+  "lane",
+  "kaede",
+  "lane",
+  "bloom",
+  "lane",
+  "vinyl",
+  "lane",
+];
 export const unit = (x, a, b) => Math.max(0, Math.min(1, (x - a) / (b - a)));
 export const fade = (x, a, b) => {
   const u = unit(x, a, b);
   return u * u * (3 - 2 * u);
 };
-export const streetTime = (x) => 0.25 + 0.05 * x;
+export const streetTime = (x) => 0.24 + 0.029 * x;
 export const shot = (x) => cuts.reduce((n, edge) => n + (x >= edge), 0);
 export const phaseAt = (x, i) => unit(x, cuts[i - 1] ?? 0, cuts[i] ?? last);
 
@@ -46,7 +57,7 @@ export function positionInWalk(x, pinned, vendT) {
   );
   if (walk.dataset.view !== label) walk.dataset.view = label;
   walk.classList.toggle("running", pinned);
-  const at = x < cuts[0] ? 0 : x < cuts[2] ? 1 : 2;
+  const at = Math.min(stops.length - 1, Math.ceil(shot(x) / 2));
   if (
     walk.dataset.stop !== String(at) ||
     !walk.querySelector(".walk-route [aria-current]")
@@ -67,7 +78,7 @@ export function positionInWalk(x, pinned, vendT) {
   }
   update(
     walk.querySelector(".walk-route"),
-    pinned ? fade(x, -0.45, 0.02) * (1 - fade(x, 10.1, 10.55)) : 0,
+    pinned ? fade(x, -0.45, 0.02) * (1 - fade(x, 19.02, 19.36)) : 0,
   );
   const edge = walk.querySelector(".walk-next");
   if (edge) {
@@ -81,7 +92,7 @@ export function positionInWalk(x, pinned, vendT) {
   }
   for (const [k, v] of [
     ["--sun", fade(x, 6.3, last)],
-    ["--outro", fade(x, 11.3, last)],
+    ["--outro", fade(x, last - 0.45, last)],
   ]) {
     const value = v.toFixed(3);
     if (walk.style.getPropertyValue(k) !== value)

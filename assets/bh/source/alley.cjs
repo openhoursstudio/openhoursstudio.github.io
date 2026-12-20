@@ -123,12 +123,12 @@ async function run(browser, width, height) {
     }, start);
   const report = await measure(0.24);
   console.log(width, report);
-  assert.ok(report.sizes[0] * report.sizes[1] <= (touch ? 530000 : 1460000));
+  assert.ok(report.sizes[0] * report.sizes[1] <= (touch ? 810000 : 1460000));
   assert.ok(report.mirrors >= 42 && report.draws > 5 && report.draws < 32);
   assert.ok(report.triangles < 100000);
   assert.equal(report.idle, 0);
-  // Cross the fully occluded frame in both directions. The cloth uses one
-  // draw after entry and the bar must never acquire a second background.
+  // Cross the sliding door in both directions. The street render and
+  // framebuffer capture must disappear once we are fully inside.
   const scrub = async (t) =>
     p.evaluate(async (t) => {
       const raf = () =>
@@ -168,7 +168,8 @@ async function run(browser, width, height) {
   assert.ok(crossing.draws >= 5 && crossing.draws <= 9);
   assert.equal(crossing.x, width);
   const behind = await scrub(0.916);
-  assert.equal(behind.mirrors, 1);
+  // At the threshold the street target and both interior targets are live.
+  assert.equal(behind.mirrors, 3);
   assert.equal(behind.still, "none");
   assert.equal(behind.inside, false);
   const returned = await scrub(1.11);

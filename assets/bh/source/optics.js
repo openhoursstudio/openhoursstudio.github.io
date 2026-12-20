@@ -54,14 +54,15 @@ vec3 coldGlass(vec3 N,vec3 V,float dist) {
   float facing=abs(dot(radial,normalize(V.xz+vec2(.0001))));
   float border=1.-smoothstep(.13,.36,facing);
   vec3 shine=reflection*(.35+F)+pow(reflection,vec3(3.))*.13;
+  vec3 colour=vec3(0.);
   if(kind==6.) {
     vec2 coord=mix(uv,p.xz,step(.83,normal.y));
     float pores=texture2D(noise,coord*38.).r;
     float froth=texture2D(noise,coord*9.).r;
     vec3 ivory=mix(vec3(.86,.61,.35),vec3(1.,.96,.84),smoothstep(1.23,1.258,p.y));
     float micro=smoothstep(.22,.62,texture2D(noise,coord*128.).r);
-    return ivory*(.67+.12*pores+.15*froth+.1*normal.y-.23*border+.1*micro)+shine*.28;
-  }
+    colour=ivory*(.67+.12*pores+.15*froth+.1*normal.y-.23*border+.1*micro)+shine*.28;
+  } else {
   // Two Snell interfaces through the local circular cross-section. The
   // liquid and thick clear foot have different optical paths and IORs.
   float ior=kind==13.?1.51:1.34;
@@ -75,8 +76,8 @@ vec3 coldGlass(vec3 N,vec3 V,float dist) {
   if(kind==13.) {
     float groove=pow(.5+.5*cos(p.y*584.+.7*normal.y),3.);
     vec3 baseGlass=mix(behind*vec3(.26,.41,.58),vec3(.65,.53,.38),step(1.19,p.y));
-    return baseGlass+.62*shine+.17*reflection+groove*vec3(.27,.2,.1)+vec3(.04,.04,.05);
-  }
+    colour=baseGlass+.62*shine+.17*reflection+groove*vec3(.27,.2,.1)+vec3(.04,.04,.05);
+  } else {
   float depth=clamp(chord*.5,0.,1.);
   float height=smoothstep(1.06,1.24,p.y);
   vec3 absorption=exp(-vec3(1.,1.72,5.75)*depth);
@@ -103,7 +104,10 @@ vec3 coldGlass(vec3 N,vec3 V,float dist) {
   vec2 crest=vec2(a*.69,(p.y-1.159)*12.)+.5;
   float ink=texture2D(printMap,(vec2(3.,0.)+clamp(crest,.005,.995))*.25).a;
   c=mix(c,vec3(1.,.917,.73)*(.69+.31*mu),ink*.79);
-  return c+shine*(.51-.34*ink)+F*vec3(.24,.28,.32);
+  colour=c+shine*(.51-.34*ink)+F*vec3(.24,.28,.32);
+  }
+  }
+  return colour;
 }
 
 vec3 bottleGlass(vec3 N,vec3 V,float dist) {

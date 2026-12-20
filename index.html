@@ -15,6 +15,10 @@
 <link rel="stylesheet" href="assets/bh/cinema.css">
 <link rel="stylesheet" href="assets/bh/after.css">
 <link rel="stylesheet" href="assets/bh/walk.css">
+<link rel="stylesheet" href="assets/bh/handset.css">
+<link rel="stylesheet" href="assets/bh/ambience.css">
+<link rel="stylesheet" href="assets/bh/runtime/ui.css">
+<link rel="stylesheet" href="assets/bh/encore.css">
 <script type="module" src="assets/bh/runtime/ui.js"></script>
 <link rel="preload" href="assets/bh/gate-mobile.webp" media="(max-width:720px)" as="image" fetchpriority="high">
 </head>
@@ -88,26 +92,12 @@
  <div class="pin">
   <div class="city" aria-hidden="true"></div>
   <div class="product-intro">
-   <p class="label">02　/　STUDIO PRODUCT</p>
+   <p class="label">02　/　PROPAGANDA · DEMO</p>
    <h2>Open Hours</h2>
-   <p><span data-en="One case and two bottles. The bar orders in LINE, and the supplier sees the same 26 bottles.">閉店後に、LINEでビールを1ケースと2本。卸の受注画面には、合計26本の注文が届きます。</span></p>
+   <p><span data-en="After closing, PROPAGANDA orders in LINE. Change the quantities to see the supplier’s receipt.">閉店後のPROPAGANDAからLINEで発注。数量を変えて、卸に届く明細を確認できます。</span></p>
    <a class="action" href="products/orders/index.html#next"><span data-en="Try the demo">デモを試す</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 19 19 5M5 5h14v14"/></svg></a>
   </div>
-  <div class="devices">
-   <div class="phone">
-    <div class="phone-bar"><img src="assets/bh/torii.svg" width="27" height="24" alt=""> Open Hours</div>
-    <div class="thumb"></div>
-    <small>LINE　/　<span data-en="Sample">サンプル</span></small>
-    <b><span data-en="Beer 350 ml">ビール 350 ml</span></b>
-    <p><span data-en="2 bottles + 1 case (24)">2本 ＋ 1ケース（24本入）</span></p>
-    <div class="shop-price"><small>#BH–1024</small><strong>¥6,100</strong></div>
-    <div class="send"><span data-en="Submitted">発注済み</span>　↗</div>
-   </div>
-   <div class="receipt"><small><i class="arrival"></i><span data-en="Distributor desk">卸の受注画面</span></small>
-    <b>#BH–1024</b><p><span data-en="Beer 350 ml　×　26">ビール 350 ml　×　26本</span></p><strong>¥6,100</strong>
-    <em><span data-en="Received">受付済み</span>　✓</em>
-   </div>
-  </div>
+  <div id="handset-demo"><span class="send"></span><span class="arrival"></span></div>
  </div>
 </section>
 <section class="walk" id="walk" aria-label="お店のデモ / Shop demos">
@@ -270,11 +260,15 @@
 </section>
 </main>
 <footer id="contact">
+ <div class="final-reel"><div class="final-frame">
  <div id="eclipse" aria-hidden="true"></div>
- <p class="label">CONTACT　 /　 BEYOND HOURS</p>
- <h2><span data-en="What can we build?">つくりたいものを、<br>聞かせてください。</span></h2>
- <a class="action" href="contact/index.html"><span data-en="Start a project">制作を相談する</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 19 19 5M5 5h14v14"/></svg></a>
+ <a class="reel-cue" href="#enquiry-link"><span data-en="Contact the studio">制作のご相談</span> ↓</a>
+ <div class="final-lines">
+ <p class="label">07:00　 /　 BEYOND HOURS</p>
+ <h2><span lang="ja">お店の、次の物語を。</span><span lang="en">Your next chapter.</span></h2>
+ <a class="action" id="enquiry-link" href="contact/index.html"><span data-en="Start a project">制作を相談する</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 19 19 5M5 5h14v14"/></svg></a>
  <a class="mail" href="mailto:hmohammadjavad48@gmail.com">hmohammadjavad48@gmail.com</a>
+ </div></div></div>
  <details class="brief"><summary><span data-en="Prepare an enquiry here">このページで相談内容を作成</span></summary><form class="enquiry" data-enquiry="" data-mail="hmohammadjavad48@gmail.com" novalidate="">
 <ol aria-hidden="true" class="dots"><li class="on"></li><li></li><li></li></ol>
 <fieldset data-step="1">

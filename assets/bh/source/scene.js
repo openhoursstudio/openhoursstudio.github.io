@@ -177,32 +177,6 @@ function scrub() {
         { scale: 1.16, yPercent: 4 },
         { scale: 1, yPercent: -4, ease: "none", duration: 1 },
       );
-      const story = gsap.timeline({
-        onUpdate: () => document.dispatchEvent(new Event("orderpose")),
-        scrollTrigger: {
-          trigger: ".feature",
-          start: "top 70%",
-          end: "bottom bottom",
-          scrub: 0.16,
-        },
-      });
-      story
-        .from(".phone", {
-          rotateY: -50,
-          rotateX: 14,
-          z: -360,
-          y: 120,
-          opacity: 0,
-          duration: 1,
-        })
-        .to(".phone", { rotateY: 11, z: 12, duration: 0.65 })
-        .from(".send", { opacity: 0, y: 8, duration: 0.25 }, 1)
-        .from(
-          ".receipt",
-          { opacity: 0, x: 75, rotateY: 30, z: -160, duration: 0.58 },
-          1.26,
-        )
-        .from(".receipt em", { opacity: 0, duration: 0.4 }, 1.76);
       gsap.from(".opening", {
         y: 40,
         opacity: 0.2,
@@ -245,26 +219,6 @@ function scrub() {
           trigger: ".pair",
           start: "top 100%",
           end: "top 62%",
-          scrub: true,
-        },
-      });
-      gsap.from("footer > h2", {
-        opacity: 0.28,
-        y: 25,
-        duration: 1,
-        scrollTrigger: {
-          trigger: "footer",
-          start: "top 88%",
-          end: "top 72%",
-          scrub: true,
-        },
-      });
-      gsap.from("#eclipse", {
-        scale: 0.64,
-        scrollTrigger: {
-          trigger: "footer",
-          start: "top bottom",
-          end: "bottom bottom",
           scrub: true,
         },
       });

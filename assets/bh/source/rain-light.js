@@ -230,7 +230,7 @@ export function wetStreet(
      vec2 lid=vec2(ground.x-.075,mod(ground.z+3.46,8.6)-4.3);
      float dist=length(lid);
      float ironwork=1.-smoothstep(.343,.354,dist);
-     vec2 reliefUV=clamp(lid*vec2(.64,-1.28)+vec2(.25,.5),vec2(.006),vec2(.494,.994));
+     vec2 reliefUV=clamp(lid*vec2(.64,-.64)+vec2(.25,.25),vec2(.006,.003),vec2(.494,.497));
      float relief=texture2D(iron,reliefUV).r*ironwork;
      vec2 bevel=clamp(vec2(dFdx(relief),dFdy(relief)),vec2(-.5),vec2(.5));
      float close=1.-smoothstep(3.,10.,distance(cameraPosition,ground));
@@ -315,10 +315,10 @@ export function wetStreet(
       for (const beam of beams.children)
         beam.material.uniforms.compact.value = compact;
     },
-    paint(camera, t, focus, dawn = 0) {
+    paint(camera, t, focus, dawn = 0, portal = false) {
       if (t >= 0.956) {
         if (room) room.paint(camera, t, focus);
-        if (t <= 1.17 || !room) curtain.paint(camera, t, !room);
+        if ((!portal && t <= 1.17) || !room) curtain.paint(camera, t, !room);
         return !!room;
       }
       shadow.bake(uniforms.compact.value);
@@ -347,7 +347,7 @@ export function wetStreet(
       floor.visible = detail.visible = beams.visible = true;
 
       renderer.render(scene, camera);
-      curtain.paint(camera, t);
+      if (!portal) curtain.paint(camera, t);
     },
   };
 }
