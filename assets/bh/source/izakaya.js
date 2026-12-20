@@ -1,3 +1,4 @@
+import { plate as lightPlate } from "./roji";
 import { nightAir, traffic } from "./night-air.js";
 import { optics } from "./optics.js";
 import * as T from "three/src/Three.js";
@@ -5,6 +6,7 @@ import * as T from "three/src/Three.js";
 // Blender corner normals and UV seams survive quantization. One 16-byte vertex
 // plus a uint index per triangle corner, grouped by the passes in izakaya.py.
 async function geometry() {
+  const baked = lightPlate("bounce");
   const response = await fetch("assets/bh/yoi.bin");
   if (!response.ok) throw Error("Bar model unavailable");
   const bytes = await new Response(
@@ -66,6 +68,31 @@ async function geometry() {
   };
   const result = [batch(), batch(), batch(2), reflectStart];
   if (cursor !== bytes.byteLength) throw Error("Bad batch lengths");
+  // Relighting is optional and follows the exact packed vertex order.
+  const cooked = await baked;
+  const valid =
+    cooked?.byteLength >= 16 &&
+    new DataView(cooked).getUint32(0, true) === bytes.byteLength &&
+    cooked.byteLength ===
+      16 +
+        2 *
+          (result[0].attributes.position.count +
+            result[1].attributes.position.count +
+            result[2].attributes.position.count);
+  let start = 4;
+  for (const geo of result.slice(0, 3)) {
+    const count = geo.attributes.position.count;
+    const visibility = valid
+      ? new Uint8Array(cooked, start, 2 * count)
+      : new Uint8Array(count * 2);
+    if (!valid)
+      for (let i = 0; i < visibility.length; i += 2) visibility[i] = 255;
+    geo.setAttribute(
+      "visibilityField",
+      new T.BufferAttribute(visibility, 2, true),
+    );
+    start += count * 2;
+  }
   return result;
 }
 
@@ -77,11 +104,13 @@ function labels() {
 }
 const vertex = `
 attribute vec4 ink;
+attribute vec2 visibilityField;
+varying vec2 ambient;
 varying vec3 p,n,base;
 varying vec2 st;
 flat varying float kind;
 void main(){
- p=position; n=normal; base=ink.yzw/255.; st=uv; kind=ink.x;
+ ambient=visibilityField;p=position; n=normal; base=ink.yzw/255.; st=uv; kind=ink.x;
  gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);
 }`;
 
@@ -90,7 +119,8 @@ const fragment = `
 varying vec3 p,n,base;
 varying vec2 st;
 flat varying float kind;
-uniform sampler2D noise,printMap;
+uniform sampler2D noise,printMap,sumi;
+varying vec2 ambient;
 uniform float time;
 uniform bool mirror,outside;
 float disk(vec2 v,float scale){return exp(-dot(v,v)*scale);}
@@ -140,8 +170,9 @@ void main(){
    c+=.07*reflection;
  }else if(kind==1.){
    vec2 grain=mix(wood,wood.yx,step(.6,abs(N.y)));
-   float fibre=texture2D(noise,grain*vec2(.8,13.)+rot*.21).r;
-   c*=.53+.67*fibre+.16*grit;
+   float fibre=texture2D(sumi,grain*vec2(.59,2.1)+rot*.034).a;
+   c*=.28+1.01*fibre+.18*grit;
+   c+=glow*.052*strip(R.y-.27,.026)*fibre;
    c+=glow*.19*sheen*(.51+rot)+edge*.085*teal;
  }else if(kind==3.){
    c=albedo*(.14*irradiance+reflection*1.36+vec3(.17)*edge+.11*rot);
@@ -185,7 +216,8 @@ void main(){
    c+=reflection*(kind==7.?.54:.19)+edge*.09;
    c*=.81+.38*grit;
  }else if(kind==9. || (kind==11. && p.z>-.95 && abs(p.x)<3.)){
-   float ribs=.8+.2*sin(p.y*277.);
+   float paper=texture2D(sumi,vec2(p.x+p.z,p.y)*vec2(2.4,1.71)).b;
+   float ribs=.805+.112*sin(p.y*277.+paper*.86)+.084*paper;
    float flame=1.-smoothstep(.0,.32,abs(p.y-(kind==9.?2.11:2.205)));
    c=mix(base*.44,base*1.18+glow*.4,flame)*ribs*(.84+.29*grit);
    if(kind==9. && N.z>0.){
@@ -198,7 +230,15 @@ void main(){
    if(!outside && p.x< -3.5)c=vec3(.084,.42,.49)*(.48+.59*rot);
  }else if(kind==11.){
    c=base*(shelf>.5?(.12+.69*hot):.44);
-   if(p.x>3.55)c=vec3(.084,.52,.62)*(.25+.74*rot)*(.51+.49*wash);
+   if(p.x>3.55){
+     vec2 glass=p.zy+vec2(R.z,R.y)*.035;
+     float mist=texture2D(sumi,glass*vec2(.63,.26)).b;
+     float water=moisture(glass,26.,V.z).x;
+     c=vec3(.084,.46,.58)*(.15+.65*rot+.26*mist)*(.51+.49*wash);
+     c+=vec3(.04,.148,.19)*water;
+     vec2 reflection=vec2(p.z+.43,p.y-2.06)-vec2(V.z,V.y)*.8;
+     c+=vec3(.49,.12,.02)*disk(reflection,4.)*(.46+.39*mist);
+   }
    // Silhouettes in the soft reflection stand in for the back row of bottles.
    if(mirror && shelf>.5){
      float bay=mod(p.x+.33,.66)-.33;
@@ -230,6 +270,11 @@ void main(){
    }
    if(p.z>.47 && p.z<.64)c+=glow*.34*exp(-abs(p.y-.863)*11.)*(.66+.34*rot);
    c*=1.-.38*shelf*exp(-abs(shelfBand-.14)*12.);
+   // Occlusion and the aperture to the shoji are integrated offline in Blender.
+   float aperture=ambient.y;
+   float strength=kind==9. || kind==14. || kind==11. ? .19 : .61;
+   c*=mix(1.,ambient.x,strength);
+   c+=vec3(.083,.32,.399)*aperture*(.42+.5*edge)*(.87+.22*grit);
    float fade=1.-smoothstep(2.7,4.0,abs(p.x))*.64;
    c*=fade*(.76+.24*smoothstep(.02,.85,p.y));
    c+=vec3(.86,.073,.013)*disk(vec2(p.x-2.7,p.y-1.61),.91)*.27;
@@ -255,6 +300,7 @@ void main(){
      c+=vec3(.93,.18,.07)*disk(vec2(streak+.41,pane.y*1.38-.12),11.)*.22;
      c+=.55*rain;
    }
+   c*=.53+.47*ambient.x;
    c=mix(c,vec3(.014,.093,.122),smoothstep(3.,16.,distanceToEye));
  }
  gl_FragColor=vec4(c,1.);
@@ -263,7 +309,7 @@ void main(){
 const lacquer = `
 varying vec3 p,n,base;
 uniform mat4 reflectionVP;
-uniform sampler2D noise,reflected,lightMap;
+uniform sampler2D noise,reflected,lightMap,sumi;
 ${traffic}
 float pool(vec2 v,float k){return exp(-dot(v,v)*k);}
 void main(){
@@ -272,12 +318,15 @@ void main(){
  float age=texture2D(noise,p.xz*vec2(.45,1.3)).r;
  float line=texture2D(noise,p.xz*vec2(.54,18.)+.31*age).r;
  float fibre=texture2D(noise,p.xz*vec2(1.7,44.)+.91*line).r;
- float ripple=.0035*line+.0017*fibre;
+ float board=fract(p.z*3.47+.62);
+ float cedar=texture2D(sumi,p.xz*vec2(.48,2.2)+vec2(.11*floor(p.z*3.47+.62),line*.006)).a;
+ float gloss=texture2D(sumi,p.xz*vec2(.81,3.8)).b;
+ float ripple=.0035*line+.0017*fibre+.002*(cedar-.52);
  vec3 baked=texture2D(lightMap,vec2(p.x/6.+.5,(.5-p.z)/1.1)).rgb;
  vec4 q=reflectionVP*vec4(p,1.);
  vec2 uv=q.xy/q.w*.5+.5+vec2(.4,1.)*(ripple-.0026);
  vec3 image=texture2D(reflected,uv).rgb*.58;
- vec2 spread=vec2(.001,.002+ripple*1.25);
+ vec2 spread=vec2(.001,.003+ripple*1.4+.0047*gloss);
  image+=.21*(texture2D(reflected,uv+spread).rgb+texture2D(reflected,uv-spread).rgb);
  vec3 wood=vec3(.47,.149,.045)*(.27+line*.41+.24*age+.2*fibre);
  vec2 d=vec2(mod(p.x+.66,1.32)-.66,p.z+.22);
@@ -285,7 +334,10 @@ void main(){
  vec2 light=vec2(mod(p.x+.056+.748,1.496)-.748,p.z+.23);
  wood+=vec3(.54,.25,.041)*pool(light,23.)*(1.-smoothstep(1.61,1.9,abs(p.x)));
  wood+=vec3(1.,.34,.055)*pool((p.xz-vec2(.623,.364))*vec2(1.85,.94),82.)*(.25+.64*fibre);
- vec3 c=wood*(baked*baked*1.21)+image*(.22+.46*fresnel)*(.32+.68*baked.r);
+ wood*=.64+.77*cedar;
+ wood*=.69+.31*smoothstep(.0,.011,min(board,1.-board));
+ vec3 c=wood*(baked*baked*1.18)+image*(.165+.46*fresnel)*(.28+.72*baked.r);
+ c+=vec3(.97,.63,.36)*pow(max(0.,dot(reflect(-V,n),normalize(vec3(-d.x,1.09,-p.z-.43)))),48.)*(.18+.32*cedar)*baked;
  if(car.y>0.)c+=shaft(p)*(.41+.41*fibre)*baked;
  if(n.y<.9)c=wood*.48+vec3(.48,.22,.07)*max(0.,n.y);
  gl_FragColor=vec4(c,1.);
@@ -336,7 +388,11 @@ void main(){
  c+=vec3(1.,.23,.035)*.224*mist;
  vec2 q=v-.5;
  float shadow=1.-smoothstep(.072,.55,dot(q,q))*.56;
- c=pow(max(c,vec3(.0)),vec3(1.13,1.095,1.04))*shadow;
+ c=pow(max(c,vec3(.0)),vec3(1.11,1.105,1.05))*shadow;
+ // Preserve hot paper highlights but roll off the red channel in the mids.
+ float luma=dot(c,vec3(.23,.68,.09));
+ c=mix(c,vec3(luma),.09);
+ c+=vec3(-.011,.013,.024)*(1.-smoothstep(.0,.37,luma));
  c+=vec3(.005,.019,.023)*(1.-smoothstep(.0,.34,c.r));
  c-=.8*max(c-.86,vec3(0.))*smoothstep(.86,1.42,c);
  float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
@@ -344,7 +400,7 @@ void main(){
  gl_FragColor=vec4(c,1.);
 }`;
 
-export async function makeRoom(renderer, noise) {
+export async function makeRoom(renderer, noise, sumi) {
   const [[machine, board, opaque, reflectStart], light, shadow] =
     await Promise.all([
       geometry(),
@@ -354,6 +410,7 @@ export async function makeRoom(renderer, noise) {
   light.wrapS = T.RepeatWrapping;
   const props = {
     panorama: { value: light },
+    sumi,
     compact: { value: false },
     noise: { value: noise },
     printMap: { value: labels() },
@@ -394,6 +451,7 @@ export async function makeRoom(renderer, noise) {
         noise: { value: noise },
         reflected: { value: reflected.texture },
         lightMap: { value: shadow },
+        sumi,
         car: props.car,
         reflectionVP: { value: vp },
       },

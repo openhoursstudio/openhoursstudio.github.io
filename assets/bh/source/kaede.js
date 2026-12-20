@@ -1,4 +1,5 @@
-﻿import * as T from "three/src/Three.js";
+import { dress } from "./machiya";
+import * as T from "three/src/Three.js";
 
 import { steamPlumes } from "./ramen-steam";
 // A hand-poured rosetta. Layer the crema in the direction of the pour, then
@@ -85,7 +86,7 @@ function crema(random) {
 
 // A single, indexed batch. Static objects share the same window projection
 // and reflection model. World coordinates are metres from the saucer.
-function counter(random) {
+function counter(random, dressed) {
   const pos = [],
     nrm = [],
     albedo = [],
@@ -200,12 +201,14 @@ function counter(random) {
   }
   for (let j = 0; j < 4; j++) {
     const y = -0.2 + j * 0.39;
-    box(0, y, -1.773, 4.87, 0.05, 0.29, oak, 2);
-    box(0, y + 0.034, -1.867, 4.78, 0.008, 0.01, 0xff9f50, 3);
+    if (!dressed || j >= 2) box(0, y, -1.773, 4.87, 0.05, 0.29, oak, 2);
+    if (!dressed || j >= 2)
+      box(0, y + 0.034, -1.867, 4.78, 0.008, 0.01, 0xff9f50, 3);
     for (let i = -11; i < 12; i++) {
       const x = i * 0.201;
       if (random() < 0.18) continue;
       const h = 0.125 + 0.1 * random();
+      if (dressed && (j < 2 || Math.abs(x) < 1.9)) continue;
       pot(
         x,
         y + 0.025,
@@ -257,8 +260,8 @@ function counter(random) {
         [0.161, 0.04],
         [0, 0.04],
       ],
-      0x774024,
-      1,
+      0x713620,
+      9,
       24,
     );
     for (const s of [-1, 1])
@@ -528,16 +531,16 @@ function counter(random) {
     add(
       bean,
       x - 0.0012,
-      0.00018,
+      0.00028,
       z + 0.00027,
       0x552413,
       8,
       0,
       r,
       0,
-      0.0078,
-      0.00009,
-      0.0044,
+      0.0083,
+      0.00016,
+      0.0048,
     );
     for (const dir of [-1, 1])
       add(
@@ -606,11 +609,21 @@ const fragmentShader = `
    float fleck=hash(floor(a*1800.));
    if(k>2.5&&k<3.5){
       col*=1.13;
-      if(p.x>2.41)col*=vec3(.99,.84,.59)+vec3(.07,.17,.41)*smoothstep(-.25,1.66,p.y)+.034*noise(p.zy*90.);
+      if(p.x>2.41){
+        vec2 q=p.zy-v.zy*.45;
+        float garden=noise(q*3.1)+.57*noise(q*9.5)+.19*noise(q*26.);
+        float shade=smoothstep(.82,1.46,garden+.18*(.52-q.y));
+        col=mix(vec3(1.,.876,.65)+vec3(.05,.1,.24)*smoothstep(.0,1.66,p.y),vec3(.43,.51,.28),shade);
+      }
    }
    else{
-     if(k>7.5){
-        col*=.6+.4*smoothstep(.15,.43,abs(st.y-.5));
+     if(k>8.5){
+        float r=length(vec2(mod(p.x+.28,.65)-.325,p.z-.79));
+        col*=.83+.18*fleck+.06*noise(a*262.);
+        col*=.58+.42*smoothstep(.0007,.003,abs(r-.149));
+        spec=.069;
+     }else if(k>7.5){
+        col*=.17+.54*smoothstep(.16,.44,abs(st.y-.5));
      }else if(k>6.5){
         float stamp=1.-smoothstep(.146,.153,length(st-vec2(.5,.71)));
         float ink=step(abs(st.x-.5),.264)*(step(abs(st.y-.39),.036)+step(abs(st.y-.26),.018));
@@ -631,6 +644,9 @@ const fragmentShader = `
         col*=.67+grain*.36;
         spec=.024+grain*.022;
         if(abs(p.y)<.0001){
+          col*=.44+.56*smoothstep(.025,.073,length((p.xz-vec2(.176,.008))*vec2(1.,.416)));
+          col*=.36+.64*smoothstep(.107,.197,length((p.xz-vec2(.772,-.11))*vec2(1.,.85)));
+          col*=.52+.48*smoothstep(.255,.391,length(vec2(abs(p.x)-1.38,p.z+.125)));
           float seam=abs(fract((p.z+.55)/.123)-.5);
           col*=.67+.33*smoothstep(.0,.012,seam);
           col+=.062*(noise(board*vec2(53.,2410.))-.5);
@@ -660,6 +676,16 @@ const fragmentShader = `
      light+=vec3(1.,.77,.5)*max(0.,dot(L,N))*sun*shadow*1.21;
      light+=vec3(.3,.15,.07)*max(-N.y,0.);
      if(k<.5 && p.y<.006 && p.y>0.)spec=.18;
+     if(p.y<-.31){
+       float seat=length(vec2(mod(p.x+.28,.65)-.325,p.z-.79));
+       if(p.y<-.89){
+         vec2 foot=abs(vec2(mod(p.x+.28,.65)-.325,p.z-.79))-vec2(.131,.13);
+         ao*=.29+.71*smoothstep(.012,.061,length(foot));
+         ao*=.48+.52*smoothstep(.042,.213,seat);
+       }
+       if(p.z<.57)ao*=.64+.36*smoothstep(.21,.62,p.z);
+     }
+     if(p.z<-1.62||p.y>1.62)ao*=.51+.49*smoothstep(1.34,2.4,-p.z);
      col*=light*ao;
      float f=1.-clamp(dot(N,v),0.,1.);
      vec2 reflected=p.zy+R.zy*(2.4-p.x)/max(.01,R.x);
@@ -670,7 +696,7 @@ const fragmentShader = `
      col+=spec*vec3(1.,.87,.65)*(.42*windowLight+.33*f*f+.84*pow(max(0.,dot(R,L)),74.));
      col+=spec*vec3(.22,.15,.06)*smoothstep(.962,.992,abs(R.y-.1))*smoothstep(.5,.8,R.z);
    }
-   col+=vec3(.113,.066,.029)*smoothstep(.04,3.,d);
+   col+=vec3(.061,.035,.017)*smoothstep(.04,3.,d);
    col+=vec3(.23,.14,.054)*pow(max(0.,dot(-v,L)),3.);
    col+=.025*(hash(gl_FragCoord.xy)-.5);
    gl_FragColor=vec4(col,1.);
@@ -689,8 +715,11 @@ export async function kaede(idle = () => Promise.resolve()) {
     fragmentShader,
     side: T.DoubleSide,
   });
+  const setPromise = dress(false, uniforms.time).catch(() => null);
   await idle();
-  scene.add(new T.Mesh(counter(random), material));
+  const set = await setPromise;
+  if (set) scene.add(set);
+  scene.add(new T.Mesh(counter(random, !!set), material));
   // The coffee stays warm between scroll gestures. Offset each wisp and
   // pivot the complete cluster with the camera to preserve its silhouette.
   const steam = steamPlumes(

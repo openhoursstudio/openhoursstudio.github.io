@@ -64,6 +64,12 @@ function shade(hero) {
       g.fillRect(x, 0, 4, 960);
     }
   }
+  // Overlapping strips of washi stop short of the rolled edges.
+  for (let i = 0; i < 38; i++) {
+    const x = (i * 117.3) % 1536;
+    g.fillStyle = "rgba(68,12,4," + (0.022 + 0.021 * Math.cos(i * 7)) + ")";
+    g.fillRect(x, 21, 21 + 27 * Math.sin(i), 916);
+  }
   for (let y = 0; y < 960; y += 24) {
     g.fillStyle = "#3101087f";
     g.fillRect(0, y, 1536, 3);
@@ -117,12 +123,22 @@ function shade(hero) {
       vec3 n=normalize(viewNormal);
       float side=clamp(dot(n,normalize(eye)),0.,1.);
       float rim=pow(1.-side,3.);
-      float rib=sin(251.3274*st.y);
+      float tension=.32*sin(st.x*135.+st.y*2.7)+.22*sin(st.x*32.+1.2);
+      float rib=sin(251.3274*st.y+tension);
       float lip=smoothstep(.0,.109,min(st.y,1.-st.y));
-      float backlight=.67+.69*side*side+.061*rib;
+      float backlight=.54+.73*side*side+.067*rib+.033*sin(st.x*115.+11.*st.y);
+      // Raised paper absorbs moisture under each bamboo ridge.
+      vec2 uv=st*vec2(188.,90.);
+      vec2 cell=floor(uv);
+      vec2 seed=fract(sin(vec2(dot(cell,vec2(9.43,27.7)),dot(cell,vec2(21.3,9.12))))*7312.);
+      vec2 q=fract(uv)-.5+(seed-.5)*.49;
+      float wet=step(.82,seed.x)*(1.-smoothstep(.046,.2,length(q)))*(1.-smoothstep(.001,.006,fwidth(st.y)));
       vec3 c=wash*vec3(1.,.79,.65)*backlight*(.26+.74*lip);
       c+=vec3(.074,.36,.44)*rim*max(.0,-n.x)*(.55+.16*rib);
       c+=vec3(.86,.21,.068)*rim*max(.0,n.x);
+      c*=1.-.39*wet;
+      c+=vec3(.72,.93,1.)*wet*smoothstep(.02,.079,q.y)*(.24+.67*rim);
+      c*=.93+.07*smoothstep(.04,.31,side);
       gl_FragColor=vec4(c,1.);
       #include <colorspace_fragment>
     }`,
@@ -389,7 +405,7 @@ export async function enterAlley(stage) {
     world.resize(canvas.width, canvas.height, compact || limited);
     canvas.dataset.quality = limited ? "eco" : compact ? "compact" : "full";
   }
-  // Only live steam and a playing record need a clock. Never let a timer
+  // Active weather, steam and the record share a clock. Never let a timer
   // compete with native scrolling or count towards the frame pressure test.
   let ambientTimer = 0,
     stamp = 0,

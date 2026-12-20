@@ -2,6 +2,15 @@
 
 A visitor moves from a stained-red moon above a wet street to a folded crane over Tokyo, descends through a lantern-lit alley, follows the closing order to a supplier and browses the portfolio. A clock reveals the shop opening at sunrise before the studio contact link. Japanese is primary. A business owner must be able to skip directly to work or contact.
 
+## Light continuity through the street
+
+- Start low on the wet pavement. The sakura cover, baskets, pipes and umbrella stand give scale to the reflected lanterns. Use the Sumi texture for relief, surface variation and cedar. Use the cheaper reflection mesh and limit the street's indexed geometry to depth bands around the eye.
+- Meet the lantern at the doorway. The bar's baked visibility holds the shelving in shadow while the shoji catches the moving cool light. Preserve the threshold in both directions.
+- Hotaru and Kaede share the Machiya shader. Their Blender sets frame the bowl and coffee. Keep the counter props clear of the vertical mobile copy. Hanabiyori and Onkei share a small library of curved geometry for floral and mechanical details.
+- Return to a warmer sky. At the final booth two separately sampled light directions keep the window and the lamp distinct. Save the optical background buffer for desktop. Mobile renders the room and steam directly.
+
+Test on phones before claiming a frame rate. Check fast reversals at each door, sustained scrolling after warm-up, resuming from the lock screen and reduced motion. The compact test counts draw calls and triangles averaged per sampled animation tick on the street canvas. It does not measure phone thermals or GPU time.
+
 ## Shot ledger
 
 Numeric positions from descent to interior are viewport heights from #next at a stable viewport size.

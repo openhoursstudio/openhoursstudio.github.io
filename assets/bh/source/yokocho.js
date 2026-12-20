@@ -1,6 +1,7 @@
 import { streetShadows, turbulence, vents } from "./weather";
 import * as T from "three/src/Three.js";
-import { streetMaterial, wetStreet, shafts } from "./rain-light";
+import { plate, grainPlate, streetLife } from "./roji";
+import { streetMaterial, wetStreet, shafts, haze } from "./rain-light";
 import { machinePrint, shopDoor, streetPrint } from "./street-print";
 import { skyline } from "./horizon";
 
@@ -512,8 +513,8 @@ function build(scene, material) {
         [x, y + 0.16, z],
         0.115,
         i % 2 ? 0xff330b : 0xff9b58,
-        8,
-        3,
+        10,
+        7,
       );
       details.box(x, y + 0.18, z, 0.12, 0.098, 0.12, metal);
       details.box(x, y - 0.162, z, 0.12, 0.034, 0.12, metal);
@@ -566,11 +567,12 @@ const sources = [
 ];
 export async function district(scene, renderer) {
   const loader = new T.TextureLoader();
-  const [windows, stone] = await Promise.all(
-    ["shop-atlas", "stone"].map((name) =>
-      loader.loadAsync("assets/bh/" + name + ".webp"),
-    ),
-  );
+  const [windows, stone, relief, roji] = await Promise.all([
+    loader.loadAsync("assets/bh/shop-atlas.webp"),
+    loader.loadAsync("assets/bh/stone.webp"),
+    plate("sumi"),
+    plate("roji"),
+  ]);
   windows.colorSpace = T.SRGBColorSpace;
   windows.anisotropy = 4;
   stone.wrapS = stone.wrapT = T.RepeatWrapping;
@@ -581,6 +583,7 @@ export async function district(scene, renderer) {
   const shadow = streetShadows(scene, renderer);
   const noise = turbulence();
   shadow.uniforms.dawn = { value: 0 };
+  shadow.uniforms.sumi = { value: grainPlate(relief) };
   scene.add(skyline(batch, shadow.uniforms.dawn, noise));
   const print = streetPrint();
   const material = streetMaterial(
@@ -606,6 +609,8 @@ export async function district(scene, renderer) {
     print,
     machinePrint(batch(material)),
   );
+  if (streetLife(scene, roji, shadow.uniforms, haze))
+    renderer.domElement.dataset.craft = relief ? "ready" : "base";
   scene.add(vents(noise, shadow.uniforms.travel));
   return world;
 }

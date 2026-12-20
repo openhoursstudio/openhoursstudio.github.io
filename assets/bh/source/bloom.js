@@ -1,4 +1,5 @@
 import * as T from "three/src/Three.js";
+import { counterStudy } from "./counter-study";
 import { workshop } from "./interior-workshop";
 
 function type() {
@@ -76,7 +77,7 @@ function blade(leaf = false) {
 }
 export async function bloom(idle = () => Promise.resolve()) {
   const kit = workshop(101);
-  const { box, sign, cyl, pipe, vase, orb, add, random } = kit;
+  const { box, sign, cyl, pipe, vase, add, random } = kit;
   const oak = 0xa4734b,
     iron = 0x30443f,
     tile = 0xe6d7b6,
@@ -84,36 +85,40 @@ export async function bloom(idle = () => Promise.resolve()) {
   const greens = [0x3c774e, 0x498052, 0x588254, 0x5ca478, 0x2d5239, 0x38694c];
   const colors = [0xff8a78, 0xffded0, 0xfab684, 0xfa7662, 0xf3b8b2, 0xffe5b4];
   const green = () => greens[Math.floor(random() * greens.length)];
-  const petal = blade(),
-    leaf = blade(true);
-  const shape = new T.SphereGeometry(1, 6, 4);
+  const shapes = await counterStudy();
+  const petal = shapes[3] || blade(),
+    leaf = shapes[4] || blade(true);
+  const smallLeaf = blade(true);
+  const shape = new T.SphereGeometry(1, 5, 3);
   const orient = new T.Euler(0, 0, 0, "YXZ"),
     axis = new T.Quaternion(),
     twist = new T.Quaternion();
   function peony(x, y, z, r, c, tilt, turn, fine = true) {
     axis.setFromEuler(orient.set(tilt, turn, 0));
     // Golden-angle phyllotaxis. Older outer petals fold away first.
-    const count = fine ? 31 : 6;
+    const count = fine ? 28 : 7;
     for (let i = 0; i < count; i++) {
       const u = i / count,
         a = 2.399963 * i;
-      const spread = r * (1.07 - 0.66 * u) * (1 + 0.11 * random());
+      const spread = r * (1.04 - 0.641 * u) * (1 + 0.12 * random());
       twist.setFromEuler(
         orient.set(
-          0.29 - u * 1.72 + 0.091 * random(),
+          0.21 - u * 1.55 + 0.134 * random(),
           a,
           0.14 * Math.sin(i * 7),
         ),
       );
       orient.setFromQuaternion(twist.premultiply(axis));
       add(
-        petal,
+        fine
+          ? shapes[(i + Math.floor(Math.abs(tilt * 7))) % 3] || petal
+          : petal,
         x,
         y,
         z,
         c,
         7,
-        spread * 1.08,
+        spread * (fine ? 1.05 : 1.18),
         spread * (0.88 + 0.23 * random()),
         spread,
         orient.x,
@@ -125,7 +130,7 @@ export async function bloom(idle = () => Promise.resolve()) {
     for (let i = 0; i < 17; i++) {
       const offset = new T.Vector3(
         (random() - 0.5) * r * 0.38,
-        r * (0.39 + random() * 0.11),
+        r * (0.49 + random() * 0.1),
         (random() - 0.5) * r * 0.38,
       ).applyQuaternion(axis);
       add(
@@ -135,9 +140,9 @@ export async function bloom(idle = () => Promise.resolve()) {
         z + offset.z,
         0xffbb33,
         0,
-        r * 0.039,
-        r * 0.049,
-        r * 0.039,
+        r * 0.021,
+        r * 0.037,
+        r * 0.021,
       );
     }
   }
@@ -228,6 +233,25 @@ export async function bloom(idle = () => Promise.resolve()) {
     );
     cyl(x, 1.615, -0.64, 0.276, 0.008, 0xffedb2, 8);
   }
+  // Left wall packaging bench and soft paper rolls.
+  box(-2.31, 0.026, 0.64, 0.65, 0.082, 4.2, oak, 1);
+  box(-2.37, -0.42, 0.64, 0.48, 0.89, 4.17, 0x385544);
+  for (let i = 0; i < 5; i++) {
+    const y = 0.38 + i * 0.178;
+    cyl(-2.47, y, -0.35, 0.014, 2.1, bronze, 2, 12, Math.PI * 0.5);
+    for (let j = 0; j < 3; j++)
+      cyl(
+        -2.47,
+        y,
+        -1.02 + j * 0.68,
+        0.049 + ((i + j) % 3) * 0.006,
+        0.61,
+        [0xeed6aa, 0xb75435, 0x779983, 0xd3a963, 0xede7d4][(i + j) % 5],
+        5,
+        18,
+        Math.PI * 0.5,
+      );
+  }
   box(0, -0.028, -1.59, 4.68, 0.083, 0.46, oak, 1);
   box(0, -0.48, -1.67, 4.5, 0.83, 0.26, 0x5d714a, 1);
   await idle();
@@ -239,6 +263,7 @@ export async function bloom(idle = () => Promise.resolve()) {
       : (i < 14 ? -1 : 1) * (0.51 + (i % 4) * 0.337);
     const z = back ? -1.51 : -0.24 + random() * 0.31;
     const h = 0.14 + random() * 0.19;
+    const facets = back ? 12 : 24;
     vase(
       x,
       0.001,
@@ -251,10 +276,13 @@ export async function bloom(idle = () => Promise.resolve()) {
         [0.105, h + 0.02],
         [0.074, 0.12],
       ],
-      i % 2 ? 0x685846 : iron,
+      i % 2 ? 0x6a6153 : iron,
       2,
-      15,
+      facets,
     );
+    // Stainless rolled lip and the shadowed waterline inside the bucket.
+    cyl(x, h + 0.014, z, 0.122, 0.0036, 0xb79264, 2, facets);
+    cyl(x, h + 0.017, z, 0.116, 0.0039, 0x151d1a, 0, facets);
     for (let j = 0; j < 8; j++) {
       const a = 2.399 * j;
       const dx = Math.cos(a) * 0.12,
@@ -262,14 +290,14 @@ export async function bloom(idle = () => Promise.resolve()) {
       const height = h + 0.088 + random() * 0.156;
       const e = height - h;
       add(
-        leaf,
+        back ? smallLeaf : leaf,
         x + dx * 0.53,
         h * 0.8,
         z + dz * 0.53,
         green(),
         6,
-        0.079,
-        height - h * 0.67,
+        0.083,
+        height - h * 0.6,
         0.107,
         0.63,
         a,
@@ -314,7 +342,7 @@ export async function bloom(idle = () => Promise.resolve()) {
       [0.052, 0.205],
       [0.056, 0.174],
     ],
-    0x386554,
+    0x286955,
     3,
     56,
   );
@@ -330,8 +358,8 @@ export async function bloom(idle = () => Promise.resolve()) {
       s = 0.134 + random() * 0.136;
     branch(
       Math.cos(a) * s,
-      0.248 + random() * 0.24,
-      Math.sin(a) * s,
+      0.258 + random() * (Math.sin(a) > 0.12 ? 0.03 : 0.24),
+      Math.sin(a) * s * 0.9,
       4,
       0.079 + random() * 0.024,
     );
@@ -357,18 +385,20 @@ export async function bloom(idle = () => Promise.resolve()) {
       4,
     );
     for (let j = 0; j < 6; j++)
-      orb(
+      add(
+        shape,
         x + 0.028 * random(),
         y + 0.019 * random(),
         z + 0.03 * random(),
+        0xf7de9b,
+        0,
         0.005,
         0.006,
         0.005,
-        0xf7de9b,
       );
   }
   await idle();
-  stem(-0.037, 0.417, 0.112, 0.103, 0xff7668, 1.06, -0.2);
+  stem(-0.037, 0.417, 0.112, 0.103, 0xfa5364, 1.09, -0.16);
   stem(0.111, 0.365, 0.066, 0.094, 0xffdfae, 1.06, 0.53);
   stem(-0.156, 0.335, 0.059, 0.074, 0xf9a07c, 0.98, -0.76);
   stem(0.086, 0.489, -0.039, 0.084, 0xfcacb3, 0.71, 0.12);
@@ -393,19 +423,71 @@ export async function bloom(idle = () => Promise.resolve()) {
     const a = random() * 3.14,
       d = 0.19 + random() * 0.23;
     add(
-      petal,
+      shapes[i % 3] || petal,
       d * Math.cos(a),
-      0.002,
+      0.00055,
       d * Math.sin(a),
       colors[i % 5],
       7,
       0.021,
-      0.015,
+      0.011,
       0.037,
-      0,
+      0.079,
       i * 3.81,
       0,
     );
   }
+  // Recessed walnut price-card block with brass clip.
+  box(-0.112, 0.009, 0.177, 0.118, 0.017, 0.041, 0x67432a, 1, 0, -0.19);
+  cyl(-0.112, 0.038, 0.181, 0.0044, 0.061, 0xffcf78, 2, 12);
+  box(-0.112, 0.051, 0.19, 0.04, 0.008, 0.015, 0xffcc72, 2, 0, -0.19);
+  // Inside edge of a pair of steel ikebana shears catches the window strip.
+  for (const s of [-1, 1]) {
+    const handle = new T.TorusGeometry(0.022, 0.0038, 6, 26);
+    add(
+      handle,
+      0.349,
+      0.0044,
+      0.137 + s * 0.026,
+      0x201e1c,
+      3,
+      1.37,
+      0.97,
+      1,
+      -Math.PI / 2,
+      0,
+      0.17 * s,
+    );
+    pipe(
+      [
+        [0.326, 0.004, 0.137 + s * 0.042],
+        [0.311, 0.005, 0.137 + s * 0.039],
+        [0.277, 0.005, 0.137],
+        [0.255, 0.005, 0.137 - s * 0.006],
+      ],
+      0.0048,
+      0x35312e,
+      2,
+      10,
+      7,
+    );
+    const knife = new T.ConeGeometry(0.009, 0.087, 9);
+    add(
+      knife,
+      0.232,
+      0.006 + s * 0.0014,
+      0.137 - s * 0.011,
+      0x9ca4a7,
+      2,
+      0.29,
+      1,
+      1,
+      0.0,
+      -s * 0.21,
+      Math.PI * 0.5,
+    );
+  }
+  cyl(0.277, 0.009, 0.137, 0.007, 0.006, bronze, 2, 18);
+  box(0.277, 0.012, 0.137, 0.009, 0.001, 0.001, iron, 0, 0, 0.72);
   return kit.finish(idle, type(), true);
 }

@@ -1,9 +1,10 @@
-﻿import * as T from "three/src/Three.js";
+import { dress } from "./machiya";
+import * as T from "three/src/Three.js";
 
 import { makeRamen } from "./ramen";
 import { steamPlumes } from "./ramen-steam";
 // A standing noodle shop. Metres, +Y up, the front door faces +Z.
-// Two static batches and one instanced steam draw.
+// Three static batches and one instanced steam draw.
 function tickets() {
   const c = document.createElement("canvas");
   c.width = c.height = 1024;
@@ -202,7 +203,11 @@ const material = (noise) =>
           base=mix(base,vec3(.69,.016,.009),1.-smoothstep(.043,.094,lines));
         }
       }else if(k==9){
-        vec2 tile=fract(s*vec2(6.,12.));
+        vec2 tile=p.y>.2?p.xy*vec2(5.,10.):s*vec2(4.,4.);
+        tile.x+=.5*mod(floor(tile.y),2.);
+        base*=.85+.22*noise(floor(tile)*91.)+.03*grain;
+        tile=fract(tile);
+        base+=vec3(.12,.098,.064)*(1.-smoothstep(.02,.076,tile.y));
         base*=.48+.52*smoothstep(.0,.045,min(min(tile.x,1.-tile.x),min(tile.y,1.-tile.y)));
         gloss=.21;
       }else if(k==10){
@@ -231,19 +236,35 @@ const material = (noise) =>
       shine+=vec3(.85,.58,.36)*pow(1.-sat(dot(v,N)),4.)*(.24+warm);
       c=(c+gloss*shine)*ao;
       if(k==3)c=base;
+      if(k==2&&p.z<-.21){
+        c+=base*vec3(.41,.34,.244)*(.24+.76*sat(N.z))*(.84+.16*grain);
+        c+=vec3(.19,.168,.117)*pow(sat(1.-abs(N.x+.018)),28.);
+      }
       if(k==11){
         float band=sin(353.*p.y);
         float i=1.-(.6*pow(max(0.,1.-abs(dot(N,v))),1.7)+.67*pow(abs(p.y-1.609)*4.,2.));
         c=base*(.48+i*.62+.12*band)+vec3(.3,.102,.017)*i*i;
       }
-      if(k==4)c+=base*.51;
+      if(k==4)c+=base*.46;
       if(k==6)c*=.48+.52*smoothstep(.006,.021,.086-d);
       c=mix(c,vec3(.047,.031,.028),smoothstep(.62,5.6,depth)*.63);
       // Falloff from the downlight onto the cedar, dark slate shadows at the far seats.
       if(k!=3&&k!=4&&k!=11){
         float pool=exp(-19.*d*d);
-        c*=mix(vec3(.135,.178,.249),vec3(.76,.67,.67),pool);
+        c*=mix(vec3(.346,.282,.289),vec3(.76,.67,.67),pool);
+        // Task lights above the kitchen pass and the concealed foot rail wash.
+        float pass=exp(-abs(p.z+.795)*1.12-abs(p.y-1.228)*2.1);
+        if(k==9&&p.z<-.81)c*=.56+.44*smoothstep(1.07,1.66,p.y);
+        c+=base*vec3(.56,.331,.17)*pass;
+        c+=vec3(.295,.148,.054)*pass*gloss*smoothstep(.72,.999,abs(r.y));
+        c+=base*vec3(.5,.205,.048)*exp(-abs(p.z-.47)*7.-abs(p.y-.773)*6.);
+        if(p.y<.03)c*=.31+.69*smoothstep(.121,.359,length(vec2(mod(p.x-.008,.624)-.312,p.z-.959)));
+
         if(k==1&&abs(p.y-.9)<.001){
+          float towel=length(vec2(max(0.,abs(mod(p.x-.008,.624)-.312)-.057),p.z-.418));
+          if(abs(p.x-.32)>.35)c*=.238+.762*smoothstep(.007,.039,towel);
+          float plant=min(length(p.xz-vec2(1.624,.27)),length(p.xz-vec2(-1.418,.218)));
+          c*=.21+.79*smoothstep(.043,.112,plant);
           float contact=length(vec2(mod(p.x-.205+.312,.624)-.312,p.z-.108));
           c*=.14+.86*smoothstep(.04,.087,contact);
           float bottle=length(vec2(mod(p.x-.365+.312,.624)-.312,p.z-.092));
@@ -262,6 +283,12 @@ const material = (noise) =>
           c*=.43+.57*smoothstep(.007,.017,length((p.xz-vec2(.263,.469))*vec2(1.,.56)));
         }
         if(k==8||k==5)c*=.65+.35*smoothstep(.89,.99,p.y);
+        if(k==5&&p.y<.70&&p.z>.706){
+          float seat=length(vec2(mod(p.x-.008,.624)-.312,p.z-.959));
+          c+=vec3(.228,.057,.032)*(.68+.32*grain)*(.41+.59*sat(N.y));
+          c*=.77+.23*smoothstep(.0,.004,abs(seat-.137));
+          c+=vec3(.18,.086,.041)*pow(sat(1.-dot(v,N)),4.);
+        }
         if(k==5&&p.z<.035&&p.z>-.13&&p.y>1.05){
           float rim=fract((p.y-1.056)*40.);
           c*=.53+.47*smoothstep(.06,.68,rim);
@@ -596,7 +623,7 @@ function shoyu({ add, box, cyl, orb, wheel }) {
 }
 const oneSize = [1, 1, 1];
 
-function kitchen({ box, cyl, wheel, sign }, dish) {
+function kitchen({ box, cyl, wheel, sign }, dish, dressed) {
   const iron = 0x202129,
     steel = 0x748185,
     cedar = 0x974422,
@@ -629,7 +656,7 @@ function kitchen({ box, cyl, wheel, sign }, dish) {
       0.492,
     ]);
   }
-  sign(0.23, 1.528, -1.27, 1.52, 0.38, [0.01, 0.26, 0.98, 0.239]);
+  if (!dressed) sign(0.23, 1.528, -1.27, 1.52, 0.38, [0.01, 0.26, 0.98, 0.239]);
   // Steel rail, suspended ladles and stacks arranged for the different stations.
   cyl(0, 1.713, -0.53, [0.017, 4.52, 0.017], steel, 2, [0, 0, Math.PI * 0.5]);
   for (let i = 0; i < 6; i++) {
@@ -657,7 +684,7 @@ function kitchen({ box, cyl, wheel, sign }, dish) {
   }
   for (let i = -3; i <= 3; i++) {
     const u = i * 0.624 + 0.32;
-    box(u, 0.371, 0.594, [0.171, 0.034, 0.081], iron, 2);
+    if (!dressed) box(u, 0.371, 0.594, [0.171, 0.034, 0.081], iron, 2);
     cyl(u, 0.322, 0.959, [0.075, 0.596, 0.075], steel, 2);
     cyl(u, 0.034, 0.959, [0.281, 0.04, 0.281], steel, 2);
     cyl(u, 0.64, 0.959, [0.307, 0.087, 0.307], 0x770807, 5);
@@ -858,10 +885,12 @@ export async function hotaru(idle = () => Promise.resolve()) {
     noise = grain(),
     time = { value: 0 };
   scene.background = new T.Color(0x171217);
+  const setPromise = dress(true, time).catch(() => null);
   const dish = makeRamen(noise).catch(() => null);
   await idle();
-  const bowl = await dish;
-  kitchen(batch, !!bowl);
+  const [bowl, set] = await Promise.all([dish, setPromise]);
+  if (set) scene.add(set);
+  kitchen(batch, !!bowl, !!set);
   await idle();
   if (bowl) scene.add(bowl);
   else shoyu(batch);

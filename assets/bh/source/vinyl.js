@@ -1,4 +1,5 @@
 import * as T from "three/src/Three.js";
+import { counterStudy } from "./counter-study";
 import { workshop } from "./interior-workshop";
 
 function type() {
@@ -15,27 +16,39 @@ function type() {
   };
   g.fillStyle = "#101821";
   g.fillRect(0, 0, 1024, 1024);
-  // Screen-printed record centre with a rising sun and fine black rules.
-  g.fillStyle = "#ef692c";
-  g.fillRect(512, 512, 512, 512);
-  g.fillStyle = "#ffc249";
-  g.fillRect(512, 512, 512, 229);
-  for (let j = 0; j < 20; j++) {
-    g.fillStyle = "#a63218";
-    g.fillRect(512, 705 + j * 4, 512, 1 + j * 0.075);
+  // Three screen prints share the label tile. Changing tracks changes the
+  // crop, so there's no texture upload when the listener switches records.
+  for (const [i, title] of [
+    "TOKYO RAIN",
+    "PAPER MOON",
+    "FIRST TRAIN",
+  ].entries()) {
+    g.save();
+    g.translate(512 + (i % 2) * 256, 512 + Math.floor(i / 2) * 256);
+    g.scale(0.5, 0.5);
+    g.translate(-512, -512);
+    g.fillStyle = ["#ef692c", "#648aca", "#5cd2aa"][i];
+    g.fillRect(512, 512, 512, 512);
+    g.fillStyle = ["#ffc249", "#f4e3ca", "#ff9071"][i];
+    g.fillRect(512, 512, 512, 229);
+    for (let j = 0; j < 20; j++) {
+      g.fillStyle = ["#a63218", "#334984", "#266757"][i];
+      g.fillRect(512, 705 + j * 4, 512, 1 + j * 0.075);
+    }
+    for (const r of [231, 221, 81, 75]) {
+      g.strokeStyle = "#34221d";
+      g.beginPath();
+      g.arc(768, 768, r, 0, 6.29);
+      g.stroke();
+    }
+    say(768, 669, "音景", 95, "#231b20", "serif");
+    say(768, 696, "O N K E I     R E C O R D S", 13, "#231b20");
+    say(768, 897, title, 27, "#2b1517");
+    say(768, 923, "33⅓   •   ONK – 00" + (i + 1), 16, "#2b1517");
+    say(603, 775, "A", 41, "#231b20");
+    say(927, 770, "STEREO", 18, "#231b20");
+    g.restore();
   }
-  for (const r of [231, 221, 81, 75]) {
-    g.strokeStyle = "#34221d";
-    g.beginPath();
-    g.arc(768, 768, r, 0, 6.29);
-    g.stroke();
-  }
-  say(768, 669, "音景", 95, "#231b20", "serif");
-  say(768, 696, "O N K E I     R E C O R D S", 13, "#231b20");
-  say(768, 897, "TOKYO   /   33⅓", 21, "#2b1517");
-  say(768, 923, "SIDE  A   •   001", 14, "#2b1517");
-  say(603, 775, "A", 41, "#231b20");
-  say(927, 770, "STEREO", 18, "#231b20");
   // Both channels of an amber needle meter.
   g.fillStyle = "#ffc167";
   g.fillRect(0, 512, 512, 512);
@@ -55,12 +68,12 @@ function type() {
   }
   say(256, 787, "VU", 50, "#46210d");
   say(256, 843, "O N K E I", 22, "#46210d");
-  g.beginPath();
-  g.moveTo(256, 993);
-  g.lineTo(365, 603);
-  g.strokeStyle = "#23130c";
-  g.lineWidth = 6;
-  g.stroke();
+  // Moving needles are shaded in the same pass as the illuminated scale.
+  // Debossed type sits in the unused margin of the VU dial tile.
+  g.fillStyle = "#15191e";
+  g.fillRect(0, 512, 512, 70);
+  say(114, 556, "ONKEI", 40, "#e8cf99", "serif");
+  say(342, 555, "DIRECT DRIVE   •   33⅓", 19, "#d1c9ad");
   // Two local album sleeves. Every mark is original.
   for (let i = 0; i < 2; i++) {
     const x = i * 512;
@@ -73,6 +86,12 @@ function type() {
       g.stroke();
     }
     say(x + 256, 389, i ? "音景" : "ONKEI", 88, "#f8eaca", "serif");
+    // Narrow obi strip with the shop's reissue catalogue number.
+    g.fillStyle = i ? "#10272c" : "#f5c769";
+    g.fillRect(x + 8, 0, 62, 512);
+    for (const [j, glyph] of [...(i ? "東京夜景" : "音景レコード")].entries())
+      say(x + 40, 59 + j * 51, glyph, 40, i ? "#fbeac4" : "#291a11", "serif");
+    say(x + 39, 482, i ? "B/02" : "A/01", 15, i ? "#fbeac4" : "#291a11");
     say(
       x + 256,
       451,
@@ -84,6 +103,7 @@ function type() {
   return c;
 }
 export async function vinyl(idle = () => Promise.resolve()) {
+  const study = counterStudy();
   const kit = workshop(397);
   const { add, box, sign, cyl, pipe, vase, orb, random } = kit;
   const walnut = 0x8c4a26,
@@ -164,8 +184,49 @@ export async function vinyl(idle = () => Promise.resolve()) {
   // Phono preamp and two original record jackets.
   for (const s of [-1, 1]) {
     const x = s * 0.48;
+    box(x, 0.008, -0.36, 0.213, 0.015, 0.076, walnut, 1);
+    cyl(x, 0.094, -0.378, 0.005, 0.174, brass, 2, 14);
+    box(x, 0.149, -0.364, 0.216, 0.011, 0.036, brass, 2);
     box(x, 0.302, -0.39, 0.31, 0.31, 0.035, iron, 1, -0.143);
     sign(x, 0.302, -0.37, 0.306, 0.306, s === 1 ? 12 : 13, -0.143);
+  }
+  // Twelve-inch sleeves stacked beside the monitoring deck.
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 5; i++) {
+      const tilt = (0.043 * i + 0.11 * Math.sin(4 * i)) * s;
+      box(
+        s * 0.834,
+        0.009 + i * 0.012,
+        0.127,
+        0.322,
+        0.012,
+        0.322,
+        i % 2 ? cream : iron,
+        5,
+        0,
+        tilt,
+      );
+      sign(
+        s * 0.834,
+        0.0158 + i * 0.012,
+        0.127,
+        0.321,
+        0.321,
+        i % 2 ? 12 : 13,
+        -half,
+        tilt,
+      );
+    }
+    const bx = 1.309 * s;
+    box(bx, 0.089, 0.009, 0.603, 0.178, 0.447, walnut, 1);
+    box(bx, 0.178, 0.009, 0.591, 0.006, 0.42, ebony);
+    for (let j = 0; j < 23; j++) {
+      const a = 0.27 - j * 0.015;
+      const z = -0.158 + j * 0.014;
+      box(bx, 0.238, z, 0.313, 0.309, 0.007, j % 3 ? 0x785848 : cream, 5, a);
+      if (j === 22)
+        sign(bx, 0.238, z + 0.005, 0.309, 0.305, s === 1 ? 12 : 13, a);
+    }
   }
   box(0.41, 0.069, -0.066, 0.328, 0.13, 0.35, walnut, 1);
   box(0.411, 0.072, 0.118, 0.322, 0.113, 0.02, iron, 2);
@@ -200,6 +261,9 @@ export async function vinyl(idle = () => Promise.resolve()) {
     cyl(x + s * 0.021, 0.184, 0.023, 0.059, 0.04, walnut, 1, 42, 0, 0, half);
     cyl(x + s * 0.042, 0.184, 0.023, 0.052, 0.007, brass, 2, 42, 0, 0, half);
     cyl(x + s * 0.046, 0.184, 0.023, 0.049, 0.004, iron, 2, 40, 0, 0, half);
+    cyl(x + s * 0.014, 0.258, 0.019, 0.009, 0.034, iron, 2, 12);
+    cyl(x + s * 0.014, 0.274, 0.019, 0.0096, 0.006, brass, 2, 12);
+    box(x + s * 0.014, 0.261, 0.019, 0.012, 0.013, 0.047, iron, 2);
     pipe(
       [
         [x + s * 0.031, 0.186, -0.042],
@@ -225,9 +289,12 @@ export async function vinyl(idle = () => Promise.resolve()) {
       3,
       26,
     );
+  cyl(hx - 0.1, 0.109, 0.002, 0.006, 0.034, brass, 2, 16);
+  cyl(hx - 0.1, 0.096, 0.002, 0.005, 0.021, ebony, 3, 16);
   pipe(
     [
       [hx - 0.1, 0.119, 0],
+      [hx - 0.101, 0.072, 0.013],
       [hx - 0.132, 0.014, 0.138],
       [hx - 0.15, 0.008, 0.28],
       [hx - 0.067, 0.008, 0.342],
@@ -243,13 +310,33 @@ export async function vinyl(idle = () => Promise.resolve()) {
     55,
   );
   await idle();
+  // A printed listening guide sits below the pitch slider and cable.
+  box(0.166, 0.0013, 0.354, 0.138, 0.002, 0.152, cream, 5, 0, -0.154);
+  sign(0.166, 0.00244, 0.354, 0.134, 0.148, 12, -half, -0.154);
   // Machined plinth, rubber isolators and 12-inch 33⅓ record. Counter-top
   // coordinates keep the disc at x=z=0, exactly on its interaction proxy.
   for (const x of [-0.141, 0.178])
     for (const z of [-0.129, 0.129]) cyl(x, 0.012, z, 0.034, 0.022, ebony, 3);
-  box(0.024, 0.043, 0, 0.446, 0.057, 0.354, walnut, 1);
-  box(0.024, 0.073, 0, 0.441, 0.004, 0.347, brass, 2);
-  box(0.024, 0.077, 0, 0.44, 0.005, 0.347, iron, 3);
+  const shapes = await study;
+  if (shapes[5]) {
+    add(shapes[5], 0.024, 0.043, 0, 0x743c21, 1);
+    add(shapes[6], 0.024, 0.073, 0, brass, 2);
+    add(shapes[7], 0.024, 0.077, 0, 0x191c21, 3);
+  } else {
+    box(0.024, 0.043, 0, 0.446, 0.057, 0.354, walnut, 1);
+    box(0.024, 0.073, 0, 0.441, 0.004, 0.347, brass, 2);
+    box(0.024, 0.077, 0, 0.44, 0.005, 0.347, iron, 3);
+  }
+  sign(0.163, 0.07975, 0.157, 0.082, 0.011, 14, -half);
+  sign(0.024, 0.043, 0.17735, 0.102, 0.013, 14);
+  // Shallow knurl bands above the isolators. The platter itself stays
+  // concentric with the bearing, so no additional animated draw is needed.
+  for (const [r, y, h, c] of [
+    [0.162, 0.082, 0.0008, brass],
+    [0.161, 0.0898, 0.00065, steel],
+    [0.155, 0.0941, 0.00072, steel],
+  ])
+    cyl(0, y, 0, r, h, c, 2, 112);
   for (const [r, y, h, c, k] of [
     [0.165, 0.081, 0.006, ebony, 0],
     [0.16, 0.085, 0.009, steel, 2],
@@ -260,8 +347,11 @@ export async function vinyl(idle = () => Promise.resolve()) {
   ])
     cyl(0, y, 0, r, h, c, k, 112);
   sign(0, 0.09865, 0, 0.106, 0.106, 11, -half);
-  cyl(0, 0.103, 0, 0.004, 0.011, steel, 2);
-  cyl(0, 0.107, 0, 0.0036, 0.003, cream, 2);
+  if (shapes[8]) add(shapes[8], 0, 0.09865, 0, steel, 2);
+  else {
+    cyl(0, 0.103, 0, 0.004, 0.011, steel, 2);
+    cyl(0, 0.107, 0, 0.0036, 0.003, cream, 2);
+  }
   for (let i = 0; i < 142; i++) {
     const a = (i / 142) * Math.PI * 2;
     box(
@@ -296,6 +386,8 @@ export async function vinyl(idle = () => Promise.resolve()) {
   cyl(-0.158, 0.085, 0.133, 0.019, 0.012, steel, 2);
   cyl(-0.158, 0.092, 0.133, 0.016, 0.005, ebony, 3);
   cyl(-0.158, 0.095, 0.133, 0.014, 0.002, amber, 8);
+  cyl(-0.158, 0.0962, 0.133, 0.0123, 0.00072, iron, 3, 44);
+  cyl(-0.158, 0.097, 0.133, 0.009, 0.001, steel, 2, 44);
   for (let j = 0; j < 2; j++)
     box(-0.124 + 0.023 * j, 0.082, 0.147, 0.019, 0.004, 0.014, steel, 2);
   for (let j = 0; j < 22; j++)
@@ -320,6 +412,39 @@ export async function vinyl(idle = () => Promise.resolve()) {
     [0.141, 0.019, 0.018, bronze],
   ])
     cyl(0.182, y, -0.094, r, h, c, 2, 42);
+  // Pivot bearing, counterweight ribs and a graduated tracking-force dial.
+  for (let j = 0; j < 36; j++) {
+    const theta = (j * Math.PI) / 18;
+    box(
+      0.182 + 0.0294 * Math.sin(theta),
+      0.125,
+      -0.094 + 0.0294 * Math.cos(theta),
+      0.00091,
+      j % 3 ? 0.004 : 0.01,
+      0.0007,
+      cream,
+      0,
+      0,
+      theta,
+    );
+  }
+  for (let j = 0; j < 5; j++)
+    cyl(
+      0.196 - j * 0.0023,
+      0.148,
+      -0.152 + j * 0.00854,
+      0.0194,
+      0.001,
+      iron,
+      2,
+      32,
+      half,
+      -0.26,
+    );
+  cyl(0.182, 0.15, -0.094, 0.0128, 0.0032, iron, 3, 36);
+  cyl(0.182, 0.152, -0.094, 0.0076, 0.0023, steel, 2, 36);
+  cyl(0.182, 0.154, -0.094, 0.0046, 0.0023, brass, 2, 36);
+  box(0.182, 0.1552, -0.094, 0.007, 0.0008, 0.0009, iron, 0, 0, -0.7);
   cyl(0.191, 0.148, -0.132, 0.019, 0.046, steel, 2, 38, half, -0.26);
   cyl(0.196, 0.148, -0.152, 0.0198, 0.006, ebony, 3, 38, half, -0.26);
   pipe(
@@ -335,9 +460,35 @@ export async function vinyl(idle = () => Promise.resolve()) {
     31,
     11,
   );
+  for (let i = 0; i < 5; i++)
+    cyl(
+      0.109 - i * 0.0005,
+      0.12,
+      0.064 + i * 0.0022,
+      0.0061,
+      0.0017,
+      i % 2 ? steel : ebony,
+      2,
+      24,
+      half,
+      -0.17,
+    );
   box(0.106, 0.119, 0.086, 0.023, 0.009, 0.038, ebony, 2, 0, -0.17);
   box(0.104, 0.111, 0.094, 0.018, 0.009, 0.022, 0xd78f32, 2, 0, -0.17);
   cyl(0.103, 0.103, 0.098, 0.0011, 0.009, steel, 2, 8);
+  for (let j = 0; j < 3; j++)
+    box(
+      0.106 - j * 0.00072,
+      0.1237,
+      0.088 + j * 0.004,
+      0.015,
+      0.0004,
+      0.0016,
+      0x333333,
+      3,
+      0,
+      -0.17,
+    );
   for (const x of [0.1, 0.112])
     cyl(x, 0.124, 0.082, 0.002, 0.002, steel, 2, 10);
   pipe(

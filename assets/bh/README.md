@@ -2,6 +2,26 @@
 
 The web implementation is the current design reference. The earlier Figma artboards predate the change of direction. Japanese is the default. Use the header or append `?lang=en` to preview English. The Open Hours product is at `/products/orders/`. Its interactive example never submits an order or talks to LINE.
 
+## Wet street and six interiors
+
+Use Blender 5.3 from the repository root. Keep the editable studies outside the public directory. They contain model geometry and material studies. The web shaders, signs, animation, lighting and cameras complete the look in the browser.
+
+```powershell
+$dest = '../beyond-temp/studies'
+foreach ($name in 'roji', 'pavers', 'light-study', 'counter-study', 'machiya', 'kissaten') {
+    blender -t 4 -b --factory-startup --python-exit-code 1 --python "assets/bh/source/$name.py" -- $dest
+    if ($LASTEXITCODE) { throw "Blender failed for $name" }
+}
+foreach ($asset in 'roji','bounce','sumi','counter-study','hotaru-set','kaede-set','kissaten') {
+    Copy-Item -LiteralPath "$dest/$asset.bin" -Destination "assets/bh/$asset.bin"
+}
+npm.cmd --prefix assets/bh/source run build
+```
+
+Regenerate `bounce.bin` with `light-study.py` whenever the Blender export of `yoi.bin` changes. It samples the checked-in geometry in vertex order. Keep the compressed streams as plain binary files. The browser decodes the inner gzip layer. Rebuild the runtime together with the streams when changing a binary layout.
+
+With Chrome available and the local site running on port 8117, run `npm.cmd --prefix assets/bh/source run test:materials`. It traverses two street positions and six interiors at 390 × 844 and DPR 3, then corrupts six optional detail streams locally and checks the base route. Pass a preview root with a trailing slash as the argument to `node assets/bh/source/materials.cjs` for the intact-stream test only. The seven measured assets total 1,185,860 bytes including the replacement café. This is a subset of the site's transfer size.
+
 ## Art direction
 
 - The logo in torii.svg and favicon.svg combines a torii silhouette and the red point from the wordmark. The reference was the studio's Tokyo business card.

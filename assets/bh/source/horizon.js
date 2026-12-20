@@ -32,6 +32,7 @@ export function skyline(batch, dawn, noise) {
           vec3 sky=mix(vec3(.032,.132,.209),vec3(.94,.395,.19),
             exp(-abs(p.y-2.85)*.31)*(.65+.39*strand));
           sky+=vec3(.9,.53,.27)*rim;
+          sky+=vec3(.59,.181,.045)*exp(-abs(sun.y)*2.)*exp(-abs(sun.x)*.46);
           sky+=vec3(.6,.81,1.)*(1.-smoothstep(.546,.612,r));
           c=mix(vec3(.004,.027,.059)+haze*vec3(.0,.076,.095),sky,light);
           c=mix(c,vec3(.002,.011,.021),smoothstep(10.,28.,p.y));
@@ -44,9 +45,14 @@ export function skyline(batch, dawn, noise) {
           vec2 win=1.-smoothstep(vec2(.31,.259)-aa,vec2(.31,.259)+aa,w);
           float farField=smoothstep(-18.,3.,cameraPosition.z);
           float lamps=win.x*win.y*step(.61+light*.15,seed)*(1.-farField*.8);
+          lamps*=.35+.59*seed;
           c=vec3(.004,.014,.025)+depth*vec3(.009,.051,.07);
           c+=light*(vec3(.044,.014,.009)+depth*vec3(.27,.094,.048));
           if(part<1.5){
+            float column=fract(sin(147.38*index.x+floor(p.z*2.))*226.6);
+            float blinds=smoothstep(.33,.51,w.y)*.45;
+            float terrace=step(.73,fract(grid.y*.5+.27));
+            c*=.81+.21*column-.19*blinds+.038*terrace;
             c+=vec3(.015,.032,.055)*win.x*win.y;
             c+=mix(vec3(.125,.482,.68),vec3(1.,.51,.18),step(.77,seed))*lamps*(.66-.42*depth);
             c+=vec3(.071,.047,.015)*light*step(.949,fract(grid.x*.125));
@@ -54,6 +60,8 @@ export function skyline(batch, dawn, noise) {
           c=mix(c,vec3(.005,.074,.096)+light*vec3(.27,.072,.028),
             min(1.,haze*.63+depth*.18));
         }
+        float halo=length(p.xy-vec2(.48,2.9));
+        c+=vec3(.55,.189,.042)*exp(-halo*1.52)*light;
         float ground=1.-smoothstep(.1,2.4,p.y);
         c+=ground*light*vec3(.21,.084,.032)*exp(-abs(p.x-.24)*.88);
         c=mix(c,vec3(.006,.091,.119),

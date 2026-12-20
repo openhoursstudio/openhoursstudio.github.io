@@ -5,7 +5,7 @@ import * as T from "three/src/Three.js";
 
 // Linear-light rendering in both the reflection target and the color pass.
 // Fog shifts from near-black to teal, keeping an atmospheric depth cue.
-const haze =
+export const haze =
   shadeFunctions +
   `
 uniform float dawn;
@@ -48,7 +48,7 @@ export function streetMaterial(shops, signs, grain, noise, light, print) {
     varying vec3 vPos,vNormal,vTint;
     varying vec2 vUV;
     varying float style;
-    uniform sampler2D shops,signs,grain,noise,decals;
+    uniform sampler2D shops,signs,grain,noise,decals,sumi;
     void main(){
       vec3 p=vPos,n=normalize(vNormal);
       vec3 c;
@@ -59,7 +59,12 @@ export function streetMaterial(shops, signs, grain, noise, light, print) {
       vec3 toLamp=lampCentre()-p;
       float bounce=max(0.,dot(n,normalize(toLamp)))/(.54+dot(toLamp,toLamp));
       float shade=visibility(p+n*.024);
-      if(style>4.5){
+      if(style>6.5){
+        float ribs=sin(p.y*306.)*(1.-smoothstep(.004,.012,fwidth(p.y)));
+        float warmth=.59+.71*max(0.,dot(n,v))+.104*ribs;
+        c=vTint*warmth*(.69+.38*texture2D(grain,p.xy*3.).r);
+        c+=vec3(.39,.094,.018)*vTint.g;
+      }else if(style>4.5){
         c=texture2D(decals,vUV).rgb;
         if(style>5.5){
           c=c*1.48+vec3(.012,.035,.064);
@@ -78,12 +83,25 @@ export function streetMaterial(shops, signs, grain, noise, light, print) {
         float pulse=.95+.05*sin(17.*travel+p.z);
         vec2 edge=min(vUV,1.-vUV);
         c=texture2D(signs,vUV).rgb*(1.46*pulse+.12*shade);
-        c*=.77+.23*smoothstep(.01,.12,edge.y);
+        float side=fract(vUV.x*8.);
+        float lip=smoothstep(.01,.12,edge.y)*smoothstep(.0,.121,min(side,1.-side));
+        c*=.39+.51*lip+.13*cos((vUV.y-.5)*5.97);
+        c+=vec3(.11,.043,.016)*pow(1.-abs(n.z),2.);
       }else if(style>.5){
         float top=fract(vUV.y*2.);
         float inset=smoothstep(.0,.13,min(top,1.-top));
         vec3 shop=texture2D(shops,vUV).rgb;
         c=shop*vec3(1.,.68,.54)*(.52+1.12*smoothstep(.15,1.24,p.y))*(.48+.38*inset+.14*shade);
+        // Moist panes carry dim sliding reflections from across the lane.
+        float bay=fract(vUV.x*2.);
+        vec3 ray=reflect(-v,n);
+        vec2 wetUV=p.zy*vec2(1.7,.73);
+        float wet=texture2D(sumi,wetUV).b;
+        float level=sin(p.z*1.72+ray.z*3.1+wet*.13);
+        float glint=exp(-19.*abs(level-.36));
+        c*=.63+.29*inset+.17*wet;
+        c*=.47+.53*smoothstep(.02,.096,min(bay,1.-bay));
+        c+=vec3(.026,.109,.147)*glint*(.27+rim*.81);
         c+=vec3(.002,.047,.061)*frost*rim;
         c+=vec3(.38,.048,.014)*bounce*(.11+.95*rim);
       }else{
@@ -91,20 +109,32 @@ export function streetMaterial(shops, signs, grain, noise, light, print) {
         float wood=step(vTint.b*1.41,vTint.r);
         vec2 grainUV=mix(st,st.yx,step(.6,abs(n.y)));
         float age=texture2D(noise,st*.92).r;
-        float fibre=texture2D(noise,grainUV*vec2(4.3,.24)+age*.139).r;
+        float fibre=texture2D(sumi,grainUV.yx*vec2(.61,2.1)+age*.017).a;
         float rough=texture2D(grain,st*vec2(.72,.19)).r;
         vec3 l=normalize(vec3(-sign(p.x)*.83,1.,.51));
         float highlight=pow(max(0.,dot(n,normalize(l+v))),mix(46.,18.,wood));
-        float ao=.21+.79*smoothstep(.03,1.3,p.y);
+        float ao=.24+.76*smoothstep(.01,1.15,p.y);
+        float sill=smoothstep(1.85,2.54,abs(p.x));
+        vec3 toward=vec3(sign(p.x)*2.65-p.x,2.77-p.y,0.);
+        float shop=1./(.31+dot(toward,toward));
+        float spill=shop*max(0.,dot(n,normalize(toward))+.18);
+        float seam=abs(mod(p.z-(p.x>0.?8.68:8.)+1.925,3.85)-1.925);
+        ao*=1.-sill*.38*smoothstep(1.43,1.83,seam);
+        ao*=1.-sill*.32*(1.-smoothstep(.0,.33,abs(p.y-2.95)));
         vec3 light=vec3(.071,.107,.144)+vec3(.11,.52,.67)*max(0.,dot(l,n))*(.32+frost);
         light+=vec3(1.,.096,.037)*(.11+lamp)*max(0.,dot(n,normalize(vec3(-sign(p.x)*.7,-.53,1.))));
-        float patina=mix(.22+rough*2.,.13+1.23*fibre+.44*age,wood);
+        light+=vec3(1.,.317,.081)*(.55*spill+.21*shop)*sill;
+        float patina=mix(.21+rough*2.,.09+1.47*fibre+.24*age,wood);
         c=vTint*light*patina*ao*(.42+.58*shade);
         c+=highlight*vec3(.12,.43,.58)*rough*(.23+.77*shade);
         c+=vec3(.55,.06,.02)*pow(max(0.,dot(n,normalize(v+vec3(-.2,.24,-.6)))),16.)*rough*lamp;
-        c+=vec3(.058,.136,.152)*rim*(.36+.6*age)*(.3+.7*shade);
+        c+=vec3(.03,.095,.124)*rim*(.36+.6*age)*(.3+.7*shade);
         c+=vec3(.93,.18,.045)*bounce*(.29*vTint+.038*rough);
       }
+      // Preserve the warm key and soften clipped lightbox whites before haze.
+      float hot=max(0.,max(c.r,max(c.g,c.b))-.72);
+      c*=1./(1.+.41*hot);
+      c*=.74+.26*smoothstep(.03,.55,p.y);
       gl_FragColor=vec4(mist(c,p),1.);
       #include <colorspace_fragment>
     }`,
@@ -216,7 +246,7 @@ export function wetStreet(
       `
    varying vec3 ground;
    varying vec4 projected;
-   uniform sampler2D pavement,image,noise,iron;
+   uniform sampler2D pavement,image,noise,iron,sumi;
    uniform bool compact;
    void main(){
      vec2 st=ground.xz*.52;
@@ -224,13 +254,17 @@ export function wetStreet(
      vec2 slope=vec2(texture2D(pavement,st+vec2(.002,0.)).r,texture2D(pavement,st+vec2(0.,.002)).r)-height;
      float damp=texture2D(noise,st*.23+.46).r;
      float aggregate=texture2D(pavement,st*3.47+damp*.072).r;
-     float pool=smoothstep(.29,.62,damp*.77+height*.62+aggregate*.1);
+     vec3 pebble=texture2D(sumi,ground.xz*.78+vec2(.036,.021)*damp).rgb;
+     vec2 micro=pebble.rg-.5;
+     float pooling=texture2D(noise,vec2(.36,.22)*ground.xz+.81).r;
+     float pool=smoothstep(.365,.66,damp*.49+pooling*.48+.11*height-.13*pebble.b);
+     float roughWet=clamp(.19+.61*pebble.b+.25*aggregate-.41*pool,.03,.87);
      // Relief and the chipped lip of a cast iron cover, repeated along the
      // sewer axis. Keep the UV derivatives continuous at the rim.
      vec2 lid=vec2(ground.x-.075,mod(ground.z+3.46,8.6)-4.3);
      float dist=length(lid);
      float ironwork=1.-smoothstep(.343,.354,dist);
-     vec2 reliefUV=clamp(lid*vec2(.64,-.64)+vec2(.25,.25),vec2(.006,.003),vec2(.494,.497));
+     vec2 reliefUV=clamp(lid*vec2(.64,-.64)+vec2(.25,.75),vec2(.006,.503),vec2(.494,.997));
      float relief=texture2D(iron,reliefUV).r*ironwork;
      vec2 bevel=clamp(vec2(dFdx(relief),dFdy(relief)),vec2(-.5),vec2(.5));
      float close=1.-smoothstep(3.,10.,distance(cameraPosition,ground));
@@ -238,16 +272,17 @@ export function wetStreet(
      float water=texture2D(pavement,st*vec2(.53,2.4)+travel*.048).r;
      vec2 grid=ground.xz*1.7;
      vec2 cell=floor(grid);
-     float phase=fract(dot(cell,vec2(.235,.797))+travel*7.);
+     float phase=fract(dot(cell,vec2(.235,.797))+travel*(4.2+1.22*sin(cell.x+cell.y)));
      vec2 ripple=fract(grid)-.5+.09*sin(cell.yx*6.71+cell);
      float attenuation=close*(1.-ironwork);
      float r=length(ripple);
      float wave=attenuation*sin(89.*(r-phase*.39))*(1.-phase)*(1.-smoothstep(.02,.09,abs(r-phase*.42)));
-     vec2 bend=(slope+wave*ripple*.61)*vec2(.046,.18)*(1.-.78*pool);
+     vec2 bend=(slope+wave*ripple*.98)*vec2(.071,.207)*(1.-.63*pool);
+     bend+=micro*vec2(.079,.23)*roughWet*close;
      bend+=bevel*.056*close;
      bend.y+=(water-.31)*.049;
      vec2 uv=projected.xy/projected.w*.5+.5+bend;
-     vec2 offset=vec2(.001,.008+abs(water-.27)*.036);
+     vec2 offset=vec2(.002,.002+roughWet*.043+abs(water-.27)*.018);
      vec3 reflectance=texture2D(image,uv).rgb*.5;
      reflectance+=(texture2D(image,uv+offset).rgb+texture2D(image,uv-offset).rgb)*.25;
      if(!compact){
@@ -255,11 +290,17 @@ export function wetStreet(
      }
      float grazing=1.-normalize(cameraPosition-ground).y;
      float grit=mix(height,aggregate,.34);
-     float wet=(.096+grazing*.32+pool*.44)*smoothstep(.075,.35,grit);
+     float wet=(.135+grazing*.35+pool*.46)*smoothstep(.045,.315,grit);
+     wet*=1.-.67*roughWet;
      float edge=1.-smoothstep(1.975,2.34,abs(ground.x));
      vec3 c=vec3(.022,.035,.045)*height*height+reflectance*wet;
      float sheen=pow(max(0.,1.-abs(ground.x-.45*sin(ground.z))*.42),4.);
-     c+=vec3(.012,.17,.19)*sheen*height*height;
+     c+=vec3(.012,.118,.185)*sheen*height*height;
+     // Red shop spill on the side of walking traffic, broken by the stones.
+     vec2 lampside=vec2(abs(ground.x)-1.71,mod(ground.z-2.12*sign(ground.x),3.85)-1.925);
+     float splash=exp(-dot(lampside,lampside)*1.58);
+     c+=vec3(.205,.042,.008)*splash*(.18+grit+micro.x*.48);
+     c*=.57+.68*pebble.b+.17*pool;
      float lamps=sin(.433*(ground.z-2.3)+1.57);
      float spot=pow(max(0.,lamps*lamps),5.)/(1.+3.*pow(abs(ground.x-lamps*1.24),2.));
      c+=vec3(.018,.19,.24)*spot*height*height;
@@ -274,16 +315,21 @@ export function wetStreet(
      // Blue drink-case spill, a broken paint edge and dark expansion joints.
      vec2 vendor=(ground.xz-vec2(-1.95,2.83))*vec2(.84,1.17);
      c+=vec3(.04,.21,.33)*grit/((1.+dot(vendor,vendor))*(1.+dot(vendor,vendor)));
-     float wear=smoothstep(.084,.37,grit+damp*.24);
+     float wear=smoothstep(.12,.49,grit+damp*.19+micro.x*.29-pebble.b*.074);
      float line=abs(abs(ground.x)-1.81+(aggregate-.28)*.023+(damp-.55)*.018);
      float aa=min(.047,fwidth(line)*.7);
      float paint=(1.-smoothstep(.054-aa,.059+aa,line))*wear;
      float joint=abs(mod(ground.z+.26+height*.021+damp*.064,5.51)-2.755);
      c*=1.-.62*(1.-smoothstep(.002,.016,joint))*close;
      c*=mix(1.,.53+1.6*aggregate,close*(1.-pool*.62));
-     c+=vec3(.145,.195,.204)*paint*(.44+grit+spot*1.26);
+     c+=vec3(.187,.207,.19)*paint*(.32+grit+spot*1.26+.27*splash);
      c=mix(c,c*(.112+.89*relief)+vec3(.064,.094,.1)*relief*(.37+grit),ironwork);
      c+=vec3(.31,.44,.49)*max(0.,dot(bevel,vec2(.5,-.88)))*close;
+     // Contact shadows beneath the parked wheels and damp curb.
+     vec2 cycle=vec2(abs(ground.x)-1.78,ground.z+(ground.x<0.?1.34:10.51));
+     cycle.y=abs(cycle.y)-.54;
+     float contact=exp(-44.*dot(cycle,cycle))+.52*exp(-dot(cycle*vec2(3.71,1.31),cycle*vec2(3.71,1.31)));
+     c*=1.-.576*contact;
      c*=.14+.86*edge;
      gl_FragColor=vec4(mist(c,ground),1.);
      #include <colorspace_fragment>
@@ -296,7 +342,7 @@ export function wetStreet(
   return {
     warm: curtain.warm,
     async prepareBar(camera) {
-      const built = await makeRoom(renderer, noise);
+      const built = await makeRoom(renderer, noise, shadow.uniforms.sumi);
       await built.warm(camera.clone());
       if (dimensions) built.resize(...dimensions);
       scene.add(built.vending, priceTags);
