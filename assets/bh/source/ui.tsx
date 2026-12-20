@@ -44,3 +44,17 @@ new IntersectionObserver(
 ).observe(eclipse);
 document.addEventListener("motion", refresh);
 document.addEventListener("visibilitychange", refresh);
+const cases = document.getElementById("cases");
+if (cases) {
+  const preload = new IntersectionObserver(
+    ([entry]) => {
+      if (!entry.isIntersecting) return;
+      preload.disconnect();
+      import("./gallery").catch(() => {
+        /* The static portfolio links remain usable. */
+      });
+    },
+    { rootMargin: "1400px 0px" },
+  );
+  preload.observe(cases);
+}

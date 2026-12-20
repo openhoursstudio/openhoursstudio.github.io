@@ -6,19 +6,19 @@ The web implementation is the current design reference. The earlier Figma artboa
 
 - The logo in torii.svg and favicon.svg combines a torii silhouette and the red point from the wordmark. The reference was the studio's Tokyo business card.
 - Near-black #030C11, ivory #FFF8EC, signal red #FF344E, cyan #62F5F2. The display, body and technical fonts are self-hosted Unbounded, Space Grotesk and IBM Plex Mono. Japanese uses the platform's Gothic family.
-- gate.webp and gate-mobile.webp are independent landscape and portrait compositions. bar.webp carries the product story. All three are original generated illustrations, encoded as WebP. The portfolio screenshots are existing concept work.
-- The hero layers canvas rain and projected maple leaves over a night street. Leaving the gate reveals a phone and supplier receipt in CSS perspective. GSAP drives scroll and Three.js supplies the rotation math. The footer mounts a shader only near the viewport. The motion control persists locally and reduced motion overrides it.
+- gate.webp and gate-mobile.webp are independent landscape and portrait compositions. bar.webp carries the product story. sky3.webp, ramen.webp and coffee.webp extend the same palette to the skyline and concept cards. The six original illustrations are encoded as WebP. The portfolio screenshots are existing concept work.
+- The hero layers canvas rain and projected maple leaves over a night street. A scarlet trail links the gate to a folded paper crane, the order and receipt, the work gallery and the eclipse. GSAP drives camera timing and Three.js projects the crane geometry into a canvas. See the [shot ledger and direction references](MOTION.md). The footer mounts a shader only near the viewport. The motion control persists locally and reduced motion overrides it.
 
 ## Component map
 
 | Origin | Role |
 | --- | --- |
-| [affectUI](https://www.affectui.com/r/separator.json) | Separator in the order sample |
+| [affectUI](https://www.affectui.com/r/separator.json) | Separator in the order sample and [Card](https://www.affectui.com/r/card.json) for the portfolio |
 | [HorizonX Drops](https://horizonx.so/r/ember-eclipse.json) | Ember Eclipse in the contact section |
 | [Libraries.dev](https://libraries.dev/llms/border-beam.md) | border-beam around the receipt action |
 | [Bencho](https://github.com/cabralorenzo/bencho/tree/main/blocks/image-accordion) | Accordion spring adapted for quantity feedback |
 | [BoardUI](https://www.boardui.com/r/status-dot.json) | Tokyo clock dot with studio colors |
-| [beUI](https://beui.dev/r/expanding-arrow-button.json) | Expanding arrow action, adapted to keep the keyboard label visible |
+| [beUI](https://beui.dev/r/expanding-arrow-button.json) | Expanding arrow action and [TiltCard](https://beui.dev/r/tilt-card.json) with touch and reduced-motion guards |
 | [Transitions.dev](https://github.com/Jakubantalik/transitions.dev/blob/main/cli/free/texts-reveal.md) | Texts Reveal timing and blur adapted to CSS keyframes |
 | [Arc UI](https://uiarc.dev/r/animated-counter.json) | Localized rolling yen amount |
 | [Kobra](https://kobra.systems/r/morphing-icons.json) | Menu icon extracted from the free morphing icons |
@@ -36,6 +36,6 @@ npm.cmd --prefix assets/bh/source run build
 npm.cmd --prefix assets/bh/source test
 ```
 
-Commit the generated scene.min.js and runtime/ files. The chart module is only loaded on the demo page. night.js is a plain script so that navigation, the language toggle and motion controls can operate independently of React. Use HTTP for ES modules. A disk-only preview cannot show all interactions.
+Commit the generated scene.min.js and runtime/ files. The gallery chunk loads near #work and preserves the static links until React mounts. The chart module is only loaded on the demo page. night.js is a plain script so that navigation, the language toggle and motion controls can operate independently of React. Use HTTP for ES modules. A disk-only preview cannot show all interactions.
 
-The test drives Chrome at 320, 390, 768, 1024 and 1440 pixels. It checks language retention, motion preference, menu, story, shader, receipt, totals, quantity controls, page errors and unexpected requests. Physical device review remains separate.
+The test drives Chrome at 320, 390, 768, 1024 and 1440 pixels. It checks language retention, motion preference, menu, crane poses, forward and reverse jumps, trail, keyboard gallery preview, shader, receipt, totals, quantity controls, page errors and unexpected requests. Physical device review remains separate.

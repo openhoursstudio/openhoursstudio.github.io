@@ -1,0 +1,267 @@
+import { renderCrane } from "./crane";
+const clamp = (t) => Math.max(0, Math.min(1, t));
+const phase = (n, a, b) => clamp((n - a) / (b - a));
+const ease = (t) => t * t * (3 - 2 * t);
+const lerp = (a, b, t) => a + (b - a) * t;
+const q = (s) => document.querySelector(s);
+const center = (el) => {
+  const b = el.getBoundingClientRect();
+  return [b.left + b.width / 2, b.top + b.height / 2];
+};
+function glow(ctx, x, y, r, color) {
+  const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+  g.addColorStop(0, "#fff5cd");
+  g.addColorStop(0.065, "#ffb088");
+  g.addColorStop(0.18, color);
+  g.addColorStop(1, "#ed061000");
+  ctx.fillStyle = g;
+  ctx.fillRect(x - r, y - r, 2 * r, 2 * r);
+}
+
+// Store times as document coordinates and positions in CSS pixels. A short
+// tail samples the same curve as its leading point, so reverse scrolling,
+// fast navigation and history restoration never leave particles behind.
+function at(keys, y) {
+  let i = 0;
+  while (i < keys.length - 2 && y > keys[i + 1][0]) i++;
+  const a = keys[i],
+    b = keys[i + 1],
+    t = phase(y, a[0], b[0]),
+    u = ease(t);
+  const dx = b[1] - a[1],
+    dy = b[2] - a[2];
+  return [
+    a[1] + u * dx + Math.sin(Math.PI * t) ** 2 * (b[3] || 0),
+    a[2] + (0.4 * t + 0.6 * u) * dy,
+    lerp(a[4] ?? 1, b[4] ?? 1, u),
+  ];
+}
+function lightTrail(ctx, keys, y, h) {
+  const [x0, y0, alpha] = at(keys, y);
+  if (alpha <= 0.005) return;
+  const trail = new Path2D();
+  let size = h * 0.21;
+  for (let i = 0; i < 38; i++) {
+    const t = i / 37;
+    const [x, v] = at(keys, y - t * size);
+    if (i === 0) trail.moveTo(x, v);
+    else trail.lineTo(x, v);
+  }
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  const [tailX, tailY] = at(keys, y - size);
+  const dist = Math.hypot(x0 - tailX, y0 - tailY);
+  if (dist > 1) {
+    for (const [color, width] of [
+      ["#fc081221", 19],
+      ["#ff0a2055", 8],
+      ["#ff1739", 2.4],
+      ["#ffcb94", 0.87],
+    ]) {
+      const fade = ctx.createLinearGradient(x0, y0, tailX, tailY);
+      fade.addColorStop(0, color);
+      fade.addColorStop(1, "#ff000000");
+      ctx.strokeStyle = fade;
+      ctx.lineWidth = width;
+      ctx.stroke(trail);
+    }
+    for (let i = 1; i < 17; i++) {
+      const k = i / 17,
+        [x, v] = at(keys, y - k * size);
+      ctx.fillStyle = "rgba(255,83,54," + (1 - k) * 0.9 + ")";
+      ctx.beginPath();
+      ctx.arc(
+        x + Math.sin(8 * i + y * 0.009) * k * 27,
+        v + Math.cos(i * 13) * k * 15,
+        1.3 - k * 0.7,
+        0,
+        Math.PI * 2,
+      );
+      ctx.fill();
+    }
+  }
+  glow(ctx, x0, y0, 28, "#ff121dc4");
+  ctx.restore();
+}
+
+export function follow() {
+  const canvas = q("#thread"),
+    bird = q("#crane");
+  if (!canvas || !bird) return;
+  const ctx = canvas.getContext("2d"),
+    paper = bird.getContext("2d");
+  const hero = q(".journey"),
+    sky = q(".flight"),
+    product = q(".feature"),
+    work = q("#work"),
+    footer = q("footer");
+  const ring = q(".orbit"),
+    links = [...document.querySelectorAll(".chapters a")];
+  const chapters = [hero, sky, product, work, footer];
+  let frame,
+    lastPose = "",
+    lastChapter = -1,
+    dirty = true,
+    w,
+    h,
+    dpr,
+    positions,
+    craneX,
+    craneY,
+    moon;
+  function layout() {
+    dirty = false;
+    w = document.documentElement.clientWidth;
+    h = innerHeight;
+    dpr = Math.min(devicePixelRatio, 1.6);
+    canvas.width = w * dpr;
+    canvas.height = h * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    bird.width = bird.height = Math.min(
+      1200,
+      bird.clientWidth * Math.min(devicePixelRatio, 2),
+    );
+    lastPose = "";
+    positions = chapters.map((n) => n.getBoundingClientRect().top + scrollY);
+    const vista = q(".vista");
+    const rect = bird.getBoundingClientRect(),
+      top = vista.getBoundingClientRect().top;
+    craneX = rect.left + rect.width / 2;
+    craneY = rect.top - top + rect.height * 0.54;
+    const mobile = w <= 720,
+      city = q(".hero .city");
+    const photo = mobile ? [1122, 1402, 0.5, 0.31] : [1672, 941, 0.735, 0.205];
+    const scale = Math.max(
+      city.offsetWidth / photo[0],
+      city.offsetHeight / photo[1],
+    );
+    moon = [
+      photo[0] * scale * photo[2] +
+        (w - photo[0] * scale) * (mobile ? 0.5 : w <= 940 ? 0.63 : 0.62),
+      city.offsetTop +
+        photo[1] * scale * photo[3] +
+        (city.offsetHeight - photo[1] * scale) * 0.5,
+    ];
+  }
+  function render() {
+    frame = 0;
+    if (dirty) layout();
+    const y = Math.max(0, scrollY),
+      max = document.documentElement.scrollHeight - h;
+    const [, s, f, g, end] = positions,
+      mini = w <= 720;
+    const index =
+      y >= max - 2
+        ? 4
+        : positions.reduce((idx, p, i) => (y + h * 0.45 >= p ? i : idx), 0);
+    if (index !== lastChapter) {
+      links.forEach((a, i) => {
+        if (index === i) a.setAttribute("aria-current", "location");
+        else a.removeAttribute("aria-current");
+      });
+      lastChapter = index;
+    }
+    const motion = document.body.classList.contains("play");
+    const rise = phase(y, s - h * 0.67, s + h * 0.04),
+      exit = phase(y, f - h * 1.14, f - h * 0.51);
+    const t = motion ? phase(y, s - h * 0.67, f - h * 0.51) : 0.56;
+    const zoom = motion ? ease(rise) * (1 - ease(exit)) : 1;
+    const pose = [t, zoom].map((n) => n.toFixed(4)).join(":");
+    if (lastPose !== pose) {
+      const yaw = motion
+        ? (0.62 - ease(rise)) * 0.48 + Math.sin(t * 5) * 0.24 - exit * 1.25
+        : 0;
+      renderCrane(paper, t, zoom, yaw);
+      ring.style.transform =
+        "scale(" +
+        (motion ? 0.68 + 0.32 * zoom : 1) +
+        ") rotate(" +
+        (motion ? t * 140 : 0) +
+        "deg)";
+      ring.style.opacity = String(zoom);
+      lastPose = pose;
+    }
+    ctx.clearRect(0, 0, w, h);
+    if (!motion) return;
+    const anchor = (el) => {
+      const [x, v] = center(el);
+      return [x, v + y - Math.max(f, Math.min(f + limit, y))];
+    };
+    const pinH = q(".pin").offsetHeight,
+      limit = Math.max(0, g - f - pinH);
+    const sendTime = f + limit * 0.37,
+      receiveTime = f + limit * 0.82;
+    const [phoneX, phoneY] = anchor(q(".send")),
+      [receiptX, receiptY] = anchor(q(".arrival"));
+    const [ex, ey] = center(q("#eclipse")),
+      rad =
+        Math.min(q("#eclipse").offsetWidth, q("#eclipse").offsetHeight) * 0.29;
+    const right = w * (mini ? 0.95 : 0.955),
+      rail = w * (mini ? 0.031 : 0.035);
+    const landing = max - 0.065 * h;
+    const toContact = Math.min(end - 0.38 * h, landing - 0.2 * h);
+    const release = Math.min(end - 0.62 * h, toContact - 0.18 * h);
+    const reveal = phase(y, g - h * 0.61, g + h * 0.16);
+    if (y >= g - h * 1.1 || work.style.getPropertyValue("--sweep")) {
+      const value = String(reveal.toFixed(3));
+      if (work.style.getPropertyValue("--sweep") !== value)
+        work.style.setProperty("--sweep", value);
+    }
+    const keys = [
+      [0, ...moon, 0, 0],
+      [0.08 * h, moon[0], moon[1] + h * 0.04, 0, 1],
+      [s - h, mini ? w * 0.48 : w * 0.732, h * 0.64, w * 0.072],
+      [s - h * 0.52, craneX - 20, mini ? h * 0.8 : h * 0.84, -w * 0.12],
+      [s, craneX, craneY, w * 0.095, 0.13],
+      [s + h * 0.15, craneX, craneY, 0, 0],
+      [f - h * 1.05, craneX, craneY, 0, 0],
+      [f - h * 0.67, right, h * 0.56, w * 0.02, 1],
+      [f - h * 0.15, right, h * 0.83, 0, 1],
+      [sendTime, phoneX + q(".send").offsetWidth * 0.29, phoneY, 0, 1],
+      [receiveTime, receiptX, receiptY, -9, 1],
+      [receiveTime + 0.1 * h, receiptX + 3, receiptY - 38, 0, 1],
+      [g - h * 0.73, right, h * 0.36, 0, 0.86],
+      [g - h * 0.51, w * 0.56, h * 0.34, 0, 0.92],
+      [g - h * 0.31, rail, h * 0.16, 0, 1],
+      [Math.min(g + h * 0.14, release - 0.09 * h), rail, h * 0.36, 0, 0.86],
+      [release, rail, Math.min(0.62 * h, end - release), 0, 0.78],
+      [toContact, w * 0.55, end - toContact + 0.035 * h, 0, 1],
+      [landing, ex - rad, ey + (y - max), w * 0.04, 1],
+      [max, ex - rad, ey + (y - max), 0, 0],
+    ];
+    // Short viewports may collapse a pin. Only keep ascending stops.
+    const path = [];
+    for (const key of keys) {
+      if (path.length && path[path.length - 1][0] >= key[0]) continue;
+      path.push(key);
+    }
+    lightTrail(
+      ctx,
+      path,
+      y,
+      h *
+        (1 -
+          0.5 *
+            ease(phase(y, g - h * 0.73, g - h * 0.5)) *
+            (1 - ease(phase(y, g, g + h * 0.16)))),
+    );
+  }
+  function update() {
+    if (!frame) frame = requestAnimationFrame(render);
+  }
+  function refresh() {
+    dirty = true;
+    update();
+  }
+  const ro = new ResizeObserver(refresh);
+  [document.body, sky, work, footer, bird].forEach((el) => ro.observe(el));
+  window.addEventListener("scroll", update, { passive: true });
+  window.addEventListener("resize", refresh);
+  document.addEventListener("langchange", refresh);
+  document.addEventListener("motion", refresh);
+  document.addEventListener("orderpose", update);
+  document.fonts.ready.then(refresh);
+  refresh();
+}

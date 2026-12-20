@@ -1,4 +1,5 @@
-﻿import { gsap } from "gsap";
+import { follow } from "./thread";
+import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { Vector3, Euler } from "three";
 gsap.registerPlugin(ScrollTrigger);
@@ -111,8 +112,9 @@ function scrub() {
       },
     });
     intro
-      .to(".intro", { y: -45, autoAlpha: 0, duration: 0.75 }, 0)
-      .to(".hero .city", { scale: 1.55, duration: 1, ease: "power2.in" }, 0)
+      .to(".down", { "--turn": "320deg", duration: 1, ease: "none" }, 0)
+      .to(".intro", { y: -53, autoAlpha: 0, duration: 0.65 }, 0)
+      .to(".hero .city", { scale: 1.63, duration: 1, ease: "power2.in" }, 0)
       .to(".hero .city", { opacity: 0.76, duration: 0.35 }, 0.65)
       .to("#weather", { opacity: 0, duration: 0.3 }, 0.7);
     gsap.to(".hero", {
@@ -125,24 +127,50 @@ function scrub() {
       },
     });
     if (document.querySelector(".feature")) {
+      const clouds = gsap.timeline({
+        scrollTrigger: {
+          trigger: ".flight",
+          start: "top bottom",
+          end: "bottom top",
+          scrub: true,
+        },
+      });
+      clouds.fromTo(
+        ".horizon",
+        { scale: 1.16, yPercent: 4 },
+        { scale: 1, yPercent: -4, ease: "none", duration: 1 },
+      );
+      gsap.from(".flight-copy > *", {
+        opacity: 0,
+        y: 30,
+        stagger: 0.08,
+        duration: 0.75,
+        ease: "power3.out",
+        scrollTrigger: {
+          trigger: ".flight-copy",
+          start: "top 94%",
+          once: true,
+        },
+      });
       const story = gsap.timeline({
+        onUpdate: () => document.dispatchEvent(new Event("orderpose")),
         scrollTrigger: {
           trigger: ".feature",
           start: "top 70%",
           end: "bottom bottom",
-          scrub: 0.3,
+          scrub: 0.16,
         },
       });
       story
         .from(".phone", {
-          rotateY: -56,
+          rotateY: -50,
           rotateX: 14,
           z: -360,
           y: 120,
           opacity: 0,
           duration: 1,
         })
-        .to(".phone", { rotateY: 15, z: 12, duration: 0.65 })
+        .to(".phone", { rotateY: 11, z: 12, duration: 0.65 })
         .from(".send", { opacity: 0, y: 8, duration: 0.25 }, 1)
         .from(
           ".receipt",
@@ -150,12 +178,37 @@ function scrub() {
           1.26,
         )
         .from(".receipt em", { opacity: 0, duration: 0.4 }, 1.76);
-      gsap.from(".project", {
-        y: 36,
-        opacity: 0,
-        duration: 0.6,
-        stagger: 0.13,
-        scrollTrigger: { trigger: ".pair", start: "top 95%", once: true },
+      gsap.from(".pair", {
+        y: 50,
+        opacity: 0.08,
+        duration: 1,
+        ease: "power2.out",
+        scrollTrigger: {
+          trigger: ".pair",
+          start: "top 100%",
+          end: "top 62%",
+          scrub: true,
+        },
+      });
+      gsap.from("footer > h2", {
+        opacity: 0.28,
+        y: 25,
+        duration: 1,
+        scrollTrigger: {
+          trigger: "footer",
+          start: "top 88%",
+          end: "top 61%",
+          scrub: true,
+        },
+      });
+      gsap.from("#eclipse", {
+        scale: 0.64,
+        scrollTrigger: {
+          trigger: "footer",
+          start: "top bottom",
+          end: "bottom bottom",
+          scrub: true,
+        },
       });
     }
   });
@@ -163,3 +216,23 @@ function scrub() {
 }
 scrub();
 document.addEventListener("motion", scrub);
+
+follow();
+const hero = document.querySelector(".studio .hero");
+if (hero) {
+  const reset = () => {
+    hero.style.removeProperty("--mx");
+    hero.style.removeProperty("--my");
+  };
+  hero.addEventListener("pointermove", (e) => {
+    if (!motion() || e.pointerType !== "mouse" || scrollY > 10) return;
+    hero.style.setProperty("--mx", (e.clientX / innerWidth - 0.5) * 8 + "px");
+    hero.style.setProperty("--my", (e.clientY / innerHeight - 0.5) * 5 + "px");
+  });
+  hero.addEventListener("pointerleave", reset);
+  document.addEventListener("motion", reset);
+  document.fonts.ready.then(() => ScrollTrigger.refresh());
+  document.addEventListener("langchange", () =>
+    requestAnimationFrame(() => ScrollTrigger.refresh()),
+  );
+}

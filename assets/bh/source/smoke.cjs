@@ -66,7 +66,65 @@ const origin = "http://127.0.0.1:8117/";
         await p.keyboard.press("Escape");
         assert.equal(await menu.getAttribute("aria-expanded"), "false");
       }
+      const chapter = async (hash, offset = 0) => {
+        await p.evaluate(
+          ([hash, offset]) =>
+            window.scrollTo({
+              top:
+                document.querySelector(hash).offsetTop + offset * innerHeight,
+              behavior: "instant",
+            }),
+          [hash, offset],
+        );
+        await p.waitForFunction(
+          (hash) =>
+            document
+              .querySelector(".chapters [aria-current]")
+              ?.getAttribute("href") === hash,
+          hash,
+        );
+      };
+      const painted = async (id) =>
+        p.waitForFunction((id) => {
+          const el = document.getElementById(id);
+          const pixels = el
+            .getContext("2d")
+            .getImageData(0, 0, el.width, el.height).data;
+          for (let i = 3; i < pixels.length; i += 4 * 13)
+            if (pixels[i] > 80) return true;
+          return false;
+        }, id);
+      await chapter("#next", 0.25);
+      await painted("crane");
+      const first = await p.locator("#crane").evaluate((n) => n.toDataURL());
+      await chapter("#next", 0.48);
+      await p.waitForFunction(
+        (old) => document.querySelector("#crane").toDataURL() !== old,
+        first,
+      );
+      await chapter("#work");
+      await painted("thread");
+      await p.waitForSelector(".case.ui-crd .tilt");
+      assert.equal(await p.locator(".case.ui-crd .tilt").count(), 2);
+      const photo = p.locator(".switch-art").first();
+      await photo.focus();
+      await p.keyboard.press("Enter");
+      await p.waitForSelector(".switch-art[aria-pressed=true]");
+      await p.waitForFunction(() =>
+        [...document.querySelectorAll(".case img")].every(
+          (i) => i.complete && i.naturalWidth > 0,
+        ),
+      );
+      assert.equal(
+        await p.locator(".switch-art").last().getAttribute("aria-pressed"),
+        "false",
+      );
+      await chapter("#top");
       await p.locator(".lang").click();
+      await p.waitForFunction(() =>
+        document.querySelector(".switch-art").innerText.includes("Show photo"),
+      );
+      assert.equal(await photo.getAttribute("aria-pressed"), "true");
       await check("en");
       await p.locator(".motion").click();
       assert.equal(
@@ -126,6 +184,12 @@ const origin = "http://127.0.0.1:8117/";
         "none",
       );
       assert.equal(await p.locator("body.play").count(), 0);
+      await p.locator("#thread").waitFor({ state: "hidden" });
+      await chapter("#next");
+      await painted("crane");
+      await p.locator(".switch-art").last().click();
+      await p.locator(".case:nth-child(2) [data-preview=true]").waitFor();
+      await check("ja");
       await p.close();
       console.log(width + " px passed");
     }
