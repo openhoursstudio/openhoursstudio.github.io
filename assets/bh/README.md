@@ -1,36 +1,41 @@
-﻿# Beyond Hours Studio
+﻿# Beyond Hours Studio · Tokyo after dark
 
-Japanese is the default. The existing language switch and saved preference also apply to the two new layouts. Append `?lang=ja` or `?lang=en` to preview a specific language.
+The web implementation is the current design reference. The earlier Figma artboards predate the change of direction. Japanese is the default. Use the header or append `?lang=en` to preview English. The Open Hours product is at `/products/orders/`. Its interactive example never submits an order or talks to LINE.
 
-Brand and editable BH seal · node 4:2
+## Art direction
 
-| Figma frames | Desktop | Mobile |
-| --- | --- | --- |
-| Studio JA | 1440 · node 5:8 | 390 · node 5:112 |
-| Product JA | 1440 · node 5:63 | 390 · node 5:163 |
-| Studio EN | 1440 · node 5:208 | 390 · node 5:312 |
-| Product EN | 1440 · node 5:263 | 390 · node 5:363 |
+- The logo in torii.svg and favicon.svg combines a torii silhouette and the red point from the wordmark. The reference was the studio's Tokyo business card.
+- Near-black #030C11, ivory #FFF8EC, signal red #FF344E, cyan #62F5F2. The display, body and technical fonts are self-hosted Unbounded, Space Grotesk and IBM Plex Mono. Japanese uses the platform's Gothic family.
+- gate.webp and gate-mobile.webp are independent landscape and portrait compositions. bar.webp carries the product story. All three are original generated illustrations, encoded as WebP. The portfolio screenshots are existing concept work.
+- The hero layers canvas rain and projected maple leaves over a night street. Leaving the gate reveals a phone and supplier receipt in CSS perspective. GSAP drives scroll and Three.js supplies the rotation math. The footer mounts a shader only near the viewport. The motion control persists locally and reduced motion overrides it.
 
-## Motion and assets
+## Component map
 
-The seal turns toward the reader, travels to the work section and leaves the flat mark. The crate rotates as the visitor reaches the Open Hours product. The example order illustrates a handoff and never sends customer data. Figma uses rendered poses and scrolling frames. The browser implements the 3D motion and mobile menu. Dedicated menu overlays in Figma remain pending due to the Starter tool limit.
+| Origin | Role |
+| --- | --- |
+| [affectUI](https://www.affectui.com/r/separator.json) | Separator in the order sample |
+| [HorizonX Drops](https://horizonx.so/r/ember-eclipse.json) | Ember Eclipse in the contact section |
+| [Libraries.dev](https://libraries.dev/llms/border-beam.md) | border-beam around the receipt action |
+| [Bencho](https://github.com/cabralorenzo/bencho/tree/main/blocks/image-accordion) | Accordion spring adapted for quantity feedback |
+| [BoardUI](https://www.boardui.com/r/status-dot.json) | Tokyo clock dot with studio colors |
+| [beUI](https://beui.dev/r/expanding-arrow-button.json) | Expanding arrow action, adapted to keep the keyboard label visible |
+| [Transitions.dev](https://github.com/Jakubantalik/transitions.dev/blob/main/cli/free/texts-reveal.md) | Texts Reveal timing and blur adapted to CSS keyframes |
+| [Arc UI](https://uiarc.dev/r/animated-counter.json) | Localized rolling yen amount |
+| [Kobra](https://kobra.systems/r/morphing-icons.json) | Menu icon extracted from the free morphing icons |
+| [EvilCharts](https://evilcharts.com/r/recharts-bar-chart.json) | Recharts breakdown of case and single bottle counts |
 
-- Paper #F5EFE2, ink #1B2024, indigo #203650, seal #AB392B.
-- Original vector in seal.svg. The extrusion in scene.js uses the same path. Keep favicon.svg aligned.
-- mist.png is an original generated background. stamp.png and crate.png are transparent model renders. The two share JPGs are browser captures. Existing project screenshots show concept sites.
-- Reduced motion skips WebGL setup. Static posters remain available without a canvas. Use the scroll shortcut to skip the animation.
-- Three.js includes the [MIT notice](THREE-LICENSE.txt). GSAP and ScrollTrigger retain their [standard license](https://gsap.com/standard-license/) headers in the bundle.
+See [source notices](source/lib/NOTICES.txt), [package notices](source/lib/PACKAGES.txt) and the font licenses in fonts/. Keep bundled headers. Registry components under source/lib are local copies adapted for a static site, with local imports and scoped CSS.
 
-## Rebuild only when changing the models
+## Development
 
-The static site serves the checked-in bundle. From the repository root in PowerShell, use a temporary dependency directory outside the site.
+Serve the repository root with `python -m http.server 8117 --bind 127.0.0.1`. No build is needed for Pages. After changing files in source/, run the following from the root with Node and Chrome installed.
 
 ```powershell
-$deps = Join-Path $env:TEMP 'bh-scene-deps'
-npm.cmd install --prefix $deps three@0.187.0 gsap@3.15.1 esbuild@0.28.2
-$env:NODE_PATH = Join-Path $deps 'node_modules'
-& "$env:NODE_PATH/.bin/esbuild.cmd" assets/bh/scene.js --bundle --minify --outfile=assets/bh/scene.min.js
-python -m http.server 8117 --bind 127.0.0.1
+npm.cmd --prefix assets/bh/source ci --ignore-scripts
+npm.cmd --prefix assets/bh/source run build
+npm.cmd --prefix assets/bh/source test
 ```
 
-Check the first scene, the transition to work and the product at phone and desktop sizes. Also test language changes, Escape in the mobile menu and reduced motion.
+Commit the generated scene.min.js and runtime/ files. The chart module is only loaded on the demo page. night.js is a plain script so that navigation, the language toggle and motion controls can operate independently of React. Use HTTP for ES modules. A disk-only preview cannot show all interactions.
+
+The test drives Chrome at 320, 390, 768, 1024 and 1440 pixels. It checks language retention, motion preference, menu, story, shader, receipt, totals, quantity controls, page errors and unexpected requests. Physical device review remains separate.

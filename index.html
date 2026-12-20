@@ -4,62 +4,93 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Beyond Hours Studio｜日本のお店のウェブ制作とアプリ開発</title>
 <meta name="description" content="日本のお店のためのウェブサイト制作と、LINEを使った業務アプリの開発。制作事例と自社プロダクトをご紹介します。">
-<meta name="theme-color" content="#F5EFE2">
+<meta name="theme-color" content="#030c11">
 <link rel="canonical" href="https://openhoursstudio.github.io/">
 <meta property="og:url" content="https://openhoursstudio.github.io/"><meta property="og:title" content="Beyond Hours Studio｜日本のお店のウェブ制作とアプリ開発">
 <meta property="og:description" content="日本のお店のためのウェブサイト制作と、LINEを使った業務アプリの開発。制作事例と自社プロダクトをご紹介します。"><meta property="og:type" content="website">
 <meta property="og:image" content="https://openhoursstudio.github.io/assets/bh/studio-share.jpg">
-<link rel="icon" href="assets/bh/seal.svg">
+<link rel="icon" href="assets/bh/torii.svg">
+<link rel="preload" href="assets/bh/gate.webp" media="(min-width:721px)" as="image" fetchpriority="high">
 <link rel="stylesheet" href="assets/bh/site.css">
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Bodoni+Moda:wght@500&family=Noto+Serif+JP:wght@600&display=swap" rel="stylesheet">
+<script type="module" src="assets/bh/runtime/ui.js"></script>
+<link rel="preload" href="assets/bh/gate-mobile.webp" media="(max-width:720px)" as="image" fetchpriority="high">
 </head>
 <body data-base="ja" data-key="ohs-ja" data-title-en="Beyond Hours Studio · Websites and apps for shops in Japan" class="studio">
+
 <header>
-<a class="brand" href="index.html"><img src="assets/bh/seal.svg" width="44" height="44" alt=""><b>Beyond Hours<small>STUDIO</small></b></a>
-<nav id="links">
-<a href="work/index.html"><span data-en="Work">制作事例</span></a>
-<a href="services/index.html"><span data-en="Services">サービス</span></a>
-<a href="products/orders/index.html"><span data-en="Products">プロダクト</span></a>
-<a href="about/index.html"><span data-en="Studio">スタジオ</span></a>
-<a href="contact/index.html"><span data-en="Contact">お問い合わせ</span></a>
-</nav>
-<button type="button" class="lang" data-lang-toggle aria-label="日本語 / English"><span>JP</span> / <span>EN</span></button>
-<a class="action" href="contact/index.html"><span data-en="Contact">ご相談</span><i>↗</i></a>
-<button type="button" class="burger" aria-controls="links" aria-expanded="false" aria-label="メニュー / Menu"><i></i><i></i></button>
+ <a class="brand" href="index.html"><img src="assets/bh/torii.svg" alt="" width="45" height="42"><b>BEYOND HOURS<small>STUDIO</small></b></a>
+ <nav id="links">
+ <a class="" href="#work"><span data-en="Work">制作実績</span></a>
+ <a class="" href="services/index.html"><span data-en="Services">サービス</span></a>
+ <a class="" href="products/orders/index.html"><span data-en="Products">プロダクト</span></a>
+ <a class="" href="about/index.html"><span data-en="Studio">私たちについて</span></a>
+ <a class="" href="contact/index.html"><span data-en="Contact">お問い合わせ</span></a>
+ </nav>
+ <button type="button" class="lang" data-lang-toggle aria-label="日本語 / English"><span>JP</span> <i>/</i> <span>EN</span></button>
+ <a class="action" href="contact/index.html"><span data-en="Get in touch">お問い合わせ</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 19 19 5M5 5h14v14"/></svg></a>
+ <button type="button" aria-controls="links" class="burger" aria-expanded="false" aria-label="メニュー / Menu"><i></i><i></i></button>
 </header>
 <main>
 <section class="journey">
-<div class="hero">
-<div class="intro">
-<p class="label">DESIGN & DEVELOPMENT　 ·　 JAPAN</p>
-<h1 data-html data-en="Beyond the&lt;br&gt;shopfront.">お店の先に、<br>新しい時間を。</h1>
-<p><span data-en="Websites and custom software for shops in Japan.">日本のお店のための、ウェブ制作と業務アプリ開発。</span></p>
-<a class="action" href="contact/index.html"><span data-en="Start a project">制作を相談する</span><i>↗</i></a>
-</div>
-<div class="art"><div class="model" data-model="seal" aria-hidden="true"><img src="assets/bh/stamp.png" alt=""></div><span lang="ja">東京・日本</span></div>
-<a class="down" href="#next">↓　SCROLL</a>
-</div>
+ <div class="hero">
+  <div class="city" aria-hidden="true"></div>
+  <canvas id="weather" aria-hidden="true"></canvas>
+  <div class="intro">
+   <p class="label">SOFTWARE DEVELOPMENT STUDIO</p>
+   <h1>BEYOND<br>HOURS<span>.</span></h1>
+   <p class="desc"><span data-en="Websites and custom software for businesses in Japan.">日本のお店のための、ウェブ制作とシステム開発。</span></p>
+   <div class="buttons"><a class="action" href="#work"><span data-en="Explore work">制作実績を見る</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 19 19 5M5 5h14v14"/></svg></a><a class="" href="services/index.html"><span data-en="Our services">サービスを見る</span></a></div>
+  </div>
+  <div class="instrument">
+    <a class="down" href="#next"><i>↓</i> SCROLL</a>
+    <div class="time"><span class="dot"></span>TOKYO, JP <time></time> JST</div>
+    <button class="motion" type="button" aria-label="アニメーション / Motion" aria-pressed="true" hidden><span></span></button>
+  </div>
+ </div>
 </section>
-<section class="work" id="next">
-<p class="label"><img src="assets/bh/seal.svg" alt="" width="34" height="34"> SELECTED WORK</p>
-<h2><span data-en="A site of their own.">お店の個性を、かたちに。</span></h2>
-<div class="pair"><a href="work/hotaru/index.html"><img src="assets/shots/hotaru-desk.webp" alt="" width="1200" height="750"><h3><span data-en="Menya Hotaru">麺屋ほたる</span></h3><span data-en="Concept website">コンセプトサイト</span>　↗</a><a href="work/kaede-kettle/index.html"><img src="assets/shots/kaede-kettle-desk.webp" alt="" width="1200" height="750"><h3>Kaede & Kettle</h3><span data-en="Concept website">コンセプトサイト</span>　↗</a></div>
-<p class="services"><a href="services/index.html#websites"><span data-en="Websites">ウェブ制作</span></a>　/　<a href="services/index.html#photos"><span data-en="Photography">店舗撮影</span></a>　/　<a href="sectors/line/index.html"><span data-en="LINE apps">LINEアプリ</span></a></p>
+
+<section class="feature" id="next">
+ <div class="pin">
+  <div class="city" aria-hidden="true"></div>
+  <div class="product-intro">
+   <p class="label">01　/　STUDIO PRODUCT</p>
+   <h2>Open Hours</h2>
+   <p><span data-en="Order in LINE. See the same order at the distributor’s desk.">いつものLINEから発注。卸の画面に、そのまま届く。</span></p>
+   <a class="action" href="products/orders/index.html#next"><span data-en="Try the demo">デモを試す</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 19 19 5M5 5h14v14"/></svg></a>
+  </div>
+  <div class="devices">
+   <div class="phone">
+    <strong>Open Hours</strong>
+    <div class="thumb"></div>
+    <small>LINE　/　<span data-en="Sample">サンプル</span></small>
+    <b><span data-en="Beer 350 ml">ビール 350 ml</span></b>
+    <p><span data-en="2 bottles + 1 case (24)">2本 ＋ 1ケース（24本入）</span></p>
+    <strong>¥6,100</strong>
+    <div class="send"><span data-en="Submitted">発注済み</span>　↗</div>
+   </div>
+   <div class="receipt"><small>●　<span data-en="Distributor desk">卸の受注画面</span></small>
+    <b>#BH–1024</b><p><span data-en="Beer 350 ml　×　26">ビール 350 ml　×　26本</span></p><strong>¥6,100</strong>
+    <em><span data-en="Received">受付済み</span>　✓</em>
+   </div>
+  </div>
+ </div>
 </section>
-<section class="feature"><div><p class="label">STUDIO PRODUCT　 /　 01</p><h2>Open Hours</h2><p><span data-en="LINE ordering for bars and their suppliers.">飲食店のLINE発注と、卸の受注管理をひとつに。</span></p></div>
-<div class="model" data-model="case" aria-hidden="true"><img src="assets/bh/crate.png" alt=""></div><a class="action" href="products/orders/index.html"><span data-en="Explore orders">製品を見る</span><i>↗</i></a></section>
+<section class="work" id="work">
+ <p class="label">02　/　SELECTED WORK</p>
+ <h2><span data-en="Selected work">制作実績</span></h2>
+ <div class="pair"><a class="project" href="work/hotaru/index.html"><div><img loading="lazy" src="assets/shots/hotaru-desk.webp" width="1200" height="750" alt=""></div><h3><span data-en="Menya Hotaru">麺屋ほたる</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 19 19 5M5 5h14v14"/></svg></h3><span data-en="Website · Concept">ウェブサイト・コンセプト</span></a><a class="project" href="work/kaede-kettle/index.html"><div><img loading="lazy" src="assets/shots/kaede-kettle-desk.webp" width="1200" height="750" alt=""></div><h3><span data-en="Kaede & Kettle">Kaede & Kettle</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 19 19 5M5 5h14v14"/></svg></h3><span data-en="Website · Concept">ウェブサイト・コンセプト</span></a></div>
+ <a class="action" href="work/index.html"><span data-en="View all work">すべての事例を見る</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 19 19 5M5 5h14v14"/></svg></a>
+</section>
 </main>
-<footer><h2><a href="contact/index.html"><span data-en="Get in touch">ご相談はこちら</span></a></h2>
-<a href="mailto:hmohammadjavad48@gmail.com">hmohammadjavad48@gmail.com　↗</a>
-<div>© Beyond Hours Studio <a href="journal/index.html"><span data-en="Journal">読みもの</span></a> <a href="faq/index.html"><span data-en="FAQ">よくある質問</span></a> <a href="privacy/index.html"><span data-en="Privacy">プライバシー</span></a> <a href="terms/index.html"><span data-en="Terms">利用規約</span></a> <a href="#">↑ TOP</a></div>
+<footer>
+ <div id="eclipse" aria-hidden="true"></div>
+ <p class="label">CONTACT　 /　 BEYOND HOURS</p>
+ <h2><span data-en="What can we build?">つくりたいものを、<br>聞かせてください。</span></h2>
+ <a class="action" href="contact/index.html"><span data-en="Start a project">制作を相談する</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 19 19 5M5 5h14v14"/></svg></a>
+ <a class="mail" href="mailto:hmohammadjavad48@gmail.com">hmohammadjavad48@gmail.com</a>
+ <div class="foot"><a class="brand" href="index.html"><img src="assets/bh/torii.svg" alt="" width="45" height="42"><b>BEYOND HOURS<small>STUDIO</small></b></a><a class="" href="journal/index.html"><span data-en="Journal">読みもの</span></a> <a class="" href="faq/index.html"><span data-en="FAQ">よくある質問</span></a> <a class="" href="privacy/index.html"><span data-en="Privacy">プライバシー</span></a> <a class="" href="terms/index.html"><span data-en="Terms">利用規約</span></a> <a href="#">↑ TOP</a></div>
 </footer>
 <script src="assets/concept.js"></script>
-<script>
-const menu=document.querySelector('.burger'),nav=document.querySelector('nav');
-function toggle(open){menu.setAttribute('aria-expanded',String(open));nav.classList.toggle('open',open)}
-menu.onclick=()=>toggle(!nav.classList.contains('open'));
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&nav.classList.contains('open')){toggle(false);menu.focus()}});
-document.addEventListener('click',e=>{if(!e.target.closest('header'))toggle(false)});
-</script>
+<script defer src="assets/bh/night.js"></script>
 <script defer src="assets/bh/scene.min.js"></script>
 </body></html>

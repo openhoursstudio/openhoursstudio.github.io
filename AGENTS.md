@@ -26,7 +26,7 @@ Beyond Hours Studio serves small businesses in Japan. Open Hours is its LINE ord
 | Path | What it is |
 |---|---|
 | `index.html` | Home |
-| `products/orders/`, `assets/bh/` | Open Hours product and Beyond Hours identity. See [Figma and optional scene rebuild](assets/bh/README.md). |
+| `products/orders/`, `assets/bh/` | Open Hours product and Beyond Hours identity. See [Current design and optional scene rebuild](assets/bh/README.md). |
 | `about/`, `contact/`, `privacy/`, `terms/`, `404.html` | Studio pages |
 | `services/` (+ `websites/`, `google-maps/`, `photos/`, `care/`) | Services and prices |
 | `sectors/` (+ `cafes/`, `restaurants/`, `beauty/`, `shops/`) | Pages per type of business |

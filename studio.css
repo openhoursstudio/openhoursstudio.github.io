@@ -910,3 +910,27 @@ html:not([lang="ja"]) .lx-home h3 { font: 700 26px/1.2 var(--display); letter-sp
 .clocks {display:flex;justify-content:center}
 @media(max-width:1150px){.top .avail-mini,.top .logo small{display:none}.top .logo{font-size:18px}}
 @media(max-width:540px){.top .btn{display:none}.top{gap:7px;padding-inline:12px}.top .logo{font-size:17px}.bh-icon{width:26px;height:26px}}
+
+/* Tokyo night • shared studio pages */
+@font-face{font-family:BH;src:url(assets/bh/fonts/unbounded-latin-800-normal.woff2);font-weight:800;font-display:swap}
+@font-face{font-family:Space;src:url(assets/bh/fonts/space-grotesk-latin-wght-normal.woff2);font-weight:300 700;font-display:swap}
+:root {
+ color-scheme:dark; --paper:#030c11;--paper-2:#0a1820;--card:#0d2028;
+ --ink:#fff8ec;--ink-2:#cfdee3;--muted:#a3b6c0;--amber:#62f5f2;--amber-2:#61dfdd;
+ --sky:#112932;--ok:#60f6aa;--line:#b6e4ff30;
+ --display:Space, sans-serif;--body:Space,'Zen Kaku Gothic New',system-ui,sans-serif;--jp-display:var(--jp);
+}
+.top{background:#030c11f5}
+.logo,.top .logo{font:800 clamp(12px,1.1vw,17px)/1.2 BH,sans-serif;text-transform:uppercase;letter-spacing:-.03em}
+.logo small{font-size:9px}
+.top .btn,.dock,.btn:not(.ghost):not(.light){border-radius:5px;background:#ff344e;color:#030c11}
+.contact-card,.plan.star,.band-in,.big-clock .clock.solo,.city-cols article:first-child,.jart,.foot,.svc-ic {background:#08191f;color:var(--ink);border:1px solid var(--line)}
+.contact-card h2,.foot .logo,.foot .foot-mark,.band-in h2,.plan.star :is(h3,.price),.band-line{color:var(--ink)}
+.plan.star{border-color:var(--amber)}
+.badge,.btn.light,.steps li:before{color:#030c11}
+.steps li:before{background:var(--amber)}
+.band-in::before{background:radial-gradient(circle,#ff344e30,transparent 70%)}
+.enquiry{border:1px solid var(--line)}
+.top .btn:hover,.btn:not(.ghost):not(.light):hover,.dock:hover{background:#ff6574;color:var(--paper)}
+:focus-visible{outline-color:#62f5f2}
+@media(max-width:540px){.top .logo{font-size:11px}}

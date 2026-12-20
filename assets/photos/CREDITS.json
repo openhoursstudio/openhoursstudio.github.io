@@ -1,12 +1,7 @@
 [
- {
-  "file": "../bh/mist.png",
-  "title": "Indigo mountains on warm washi",
-  "creator": "Beyond Hours Studio",
-  "source": "OpenAI image generation for this project",
-  "license": "project artwork",
-  "landing": null
- },
+ {"file":"../bh/gate.webp","title":"Tokyo torii at night","creator":"Beyond Hours Studio","source":"OpenAI image generation for this site","license":"project artwork","landing":null},
+ {"file":"../bh/gate-mobile.webp","title":"Torii at night, portrait","creator":"Beyond Hours Studio","source":"OpenAI image generation for this site","license":"project artwork","landing":null},
+ {"file":"../bh/bar.webp","title":"Izakaya counter","creator":"Beyond Hours Studio","source":"OpenAI image generation for this site","license":"project artwork","landing":null},
  {
   "file": "cafe-espresso-machine.webp",
   "title": "Dials lights coffee machine",
