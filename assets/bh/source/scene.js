@@ -1,7 +1,8 @@
 import { follow } from "./thread";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { Vector3, Euler } from "three";
+import { Vector3 } from "three/src/math/Vector3.js";
+import { Euler } from "three/src/math/Euler.js";
 gsap.registerPlugin(ScrollTrigger);
 const canvas = document.querySelector("#weather"),
   ctx = canvas.getContext("2d");

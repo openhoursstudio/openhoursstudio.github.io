@@ -6,7 +6,7 @@ The web implementation is the current design reference. The earlier Figma artboa
 
 - The logo in torii.svg and favicon.svg combines a torii silhouette and the red point from the wordmark. The reference was the studio's Tokyo business card.
 - Near-black #030C11, ivory #FFF8EC, signal red #FF344E, cyan #62F5F2. The display, body and technical fonts are self-hosted Unbounded, Space Grotesk and IBM Plex Mono. Japanese uses the platform's Gothic family.
-- gate.webp and gate-mobile.webp are independent landscape and portrait compositions. bar.webp carries the product story. sky3.webp, ramen.webp and coffee.webp extend the same palette to the skyline and concept cards. The alley and dawn shopfront complete the night shift. The eight original illustrations are encoded as WebP. The portfolio screenshots are existing concept work.
+- gate.webp and gate-mobile.webp are independent landscape and portrait compositions. bar.webp carries the product story. sky3.webp, ramen.webp and coffee.webp extend the same palette to the skyline and concept cards. The alley and dawn shopfront complete the night shift. The eight original illustrations and two new material maps (shop-atlas.webp and stone.webp) are local WebPs. The portfolio screenshots are existing concept work.
 - The hero layers canvas rain and projected maple leaves over a night street. A scarlet trail links the gate to a folded paper crane, the midnight alley, the order and receipt, the work gallery, the morning reveal and the eclipse. GSAP drives camera timing and Three.js projects the crane geometry into a canvas. See the [shot ledger and direction references](MOTION.md). The footer mounts a shader only near the viewport. The motion control persists locally and reduced motion overrides it.
 
 ## Open Hours continuity
@@ -40,8 +40,11 @@ Serve the repository root with `python -m http.server 8117 --bind 127.0.0.1`. No
 npm.cmd --prefix assets/bh/source ci --ignore-scripts
 npm.cmd --prefix assets/bh/source run build
 npm.cmd --prefix assets/bh/source test
+npm.cmd --prefix assets/bh/source run test:alley
 ```
 
-Commit the generated scene.min.js and runtime/ files. The alley renderer loads separately near the skyline. Without WebGL2 the alley retains its background and story. The gallery chunk loads near #work and preserves the static links until React mounts. The chart module is only loaded on the demo page. night.js is a plain script so that navigation, the language toggle and motion controls can operate independently of React. Use HTTP for ES modules. A disk-only preview cannot show all interactions.
+Commit runtime/ including scene.js and its hashed ES modules together. The alley renderer loads separately near the skyline. Without WebGL2 the alley retains its background and story. The gallery chunk loads near #work and preserves the static links until React mounts. The chart module is only loaded on the demo page. night.js is a plain script so that navigation, the language toggle and motion controls can operate independently of React. Use HTTP for ES modules. A disk-only preview cannot show all interactions.
 
 The test drives Chrome at 320, 390, 768, 1024 and 1440 pixels. It checks language retention, motion preference, menu, crane poses, forward and reverse jumps, trail, 3D lantern arrival and reversal, clocks, archive filters, contact validation and email draft, keyboard gallery preview, shader, receipt, totals, quantity controls, page errors and unexpected requests. Physical device review remains separate.
+
+The alley test instruments the alley canvas in Chrome at 390×844 (touch, DPR 2) and 1280×800. It checks deferred textures, the mirror pass, draw and triangle budgets, idle work, reverse travel and context recovery when WEBGL_lose_context is supported. Run from a fresh page. The rAF figures describe the test machine, not sustained GPU throughput on a handset. Before release, scrub slowly and rapidly through #next on iOS Safari and Android Chrome, rotate, return from background, check motion off and inspect the frame timeline after several passes.

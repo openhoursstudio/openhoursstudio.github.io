@@ -1,4 +1,4 @@
-﻿const esbuild = require("esbuild"),
+const esbuild = require("esbuild"),
   path = require("node:path"),
   fs = require("node:fs");
 const common = {
@@ -9,14 +9,9 @@ const common = {
   legalComments: "inline",
   define: { "process.env.NODE_ENV": '"production"' },
 };
-esbuild.buildSync({
-  ...common,
-  entryPoints: ["scene.js"],
-  outfile: "../scene.min.js",
-});
 const result = esbuild.buildSync({
   ...common,
-  entryPoints: ["ui.tsx", "demo.tsx"],
+  entryPoints: ["ui.tsx", "demo.tsx", "scene.js"],
   splitting: true,
   format: "esm",
   outdir: "../runtime",

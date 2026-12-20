@@ -61,14 +61,19 @@ if (cases) {
 
 const street = document.querySelector(".passage");
 if (street) {
-  let loaded = false;
+  let loaded = false,
+    nearby = false;
   function prepare() {
     if (
+      nearby &&
       !loaded &&
       document.body.classList.contains("play") &&
       innerHeight > 660
     ) {
       loaded = true;
+      incoming.disconnect();
+      document.removeEventListener("motion", prepare);
+      window.removeEventListener("resize", prepare);
       import("./lanterns")
         .then(({ enterAlley }) => enterAlley(street))
         .catch(() => {
@@ -78,9 +83,10 @@ if (street) {
   }
   const incoming = new IntersectionObserver(
     ([entry]) => {
-      if (entry.isIntersecting) prepare();
+      nearby = entry.isIntersecting;
+      prepare();
     },
-    { rootMargin: "1400px 0px" },
+    { rootMargin: "320px 0px" },
   );
   incoming.observe(street);
   document.addEventListener("motion", prepare);

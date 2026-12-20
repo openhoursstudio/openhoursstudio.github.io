@@ -20,6 +20,9 @@ const origin = "http://127.0.0.1:8117/";
         locale: "en-US",
       });
       p.setDefaultTimeout(9000);
+      p.on("console", (msg) => {
+        if (msg.type() === "error") errors.push(msg.text().slice(0, 400));
+      });
       p.on("pageerror", (err) => errors.push(err.message));
       p.on("response", (r) => {
         if (r.status() >= 400) errors.push(r.url());

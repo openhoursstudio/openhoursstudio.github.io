@@ -3,7 +3,8 @@
   "private": true,
   "scripts": {
     "build": "node build.cjs",
-    "test": "node smoke.cjs"
+    "test": "node smoke.cjs",
+    "test:alley": "node alley.cjs"
   },
   "devDependencies": {
     "border-beam": "1.4.1",

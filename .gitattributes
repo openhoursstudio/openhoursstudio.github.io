@@ -1,3 +1,2 @@
 ﻿# Bundled WebGL includes upstream shader strings. Preserve their original whitespace.
-assets/bh/scene.min.js -whitespace linguist-generated=true
 assets/bh/runtime/* -whitespace linguist-generated=true

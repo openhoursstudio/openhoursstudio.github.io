@@ -1,4 +1,7 @@
-﻿import { PerspectiveCamera, Vector3, Euler, Quaternion } from "three";
+﻿import { PerspectiveCamera } from "three/src/cameras/PerspectiveCamera.js";
+import { Vector3 } from "three/src/math/Vector3.js";
+import { Euler } from "three/src/math/Euler.js";
+import { Quaternion } from "three/src/math/Quaternion.js";
 
 // Paper facets are in local hinge coordinates. Use a painter's pass for these
 // convex folds so low-power phones can draw the bird even without WebGL.

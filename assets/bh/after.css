@@ -131,7 +131,10 @@ summary:focus-visible {
   transform: translateY(var(--rise, 22px));
 }
 .night-run .paper-lights {
-  opacity: var(--light, 0);
+  opacity: 0;
+}
+.night-run .paper-lights.painted {
+  opacity: calc(1 - var(--bar-view, 0));
 }
 .studio .night-run .flight-copy {
   opacity: var(--services, 1);
@@ -899,10 +902,12 @@ summary:after {
   pointer-events: none;
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg, #030c1175, transparent 58%);
+  background: linear-gradient(90deg, #01070af5, #020a10da 31%, transparent 64%);
+  opacity: var(--words, 0);
   z-index: 0;
 }
 .studio .late {
+  text-shadow: 0 2px 14px #000b;
   position: relative;
   z-index: 1;
 }
@@ -928,7 +933,7 @@ summary:after {
     --diam: min(83vw, 43svh);
   }
   .studio .night-run .passage:before {
-    background: linear-gradient(transparent 45%, #030c11bc);
+    background: linear-gradient(transparent 39%, #030a10d9 65%, #030c11f5);
   }
   .studio .flight-copy {
     background: none;

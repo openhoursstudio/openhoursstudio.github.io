@@ -179,10 +179,9 @@ export function follow() {
       travel = phase(run, 0.22, 1);
     const vars = {
       "--street": alley,
-      "--words": shift(0.42, 0.64) * (1 - shift(0.87, 1)),
-      "--rise": 24 * (1 - shift(0.42, 0.64)) + "px",
+      "--words": shift(0.51, 0.686) * (1 - shift(0.87, 1)),
+      "--rise": 24 * (1 - shift(0.51, 0.686)) + "px",
       "--lens": 1 + travel * 0.28,
-      "--light": shift(0.24, 0.45) * (1 - shift(0.94, 1)),
       "--services": 1 - shift(0.18, 0.32),
       "--lift": -42 * shift(0.18, 0.32) + "px",
       "--wing": 1 - 0.85 * releaseBird,

@@ -1,11 +1,12 @@
-import * as T from "three";
+import { district } from "./yokocho";
+import * as T from "three/src/Three.js";
 
 // Shaded washi under the bamboo coil. Draw the lettering before wrapping the
 // shade so the ink curves with the ribs as the camera passes the lantern.
 function shade(hero) {
   const c = document.createElement("canvas");
-  c.width = hero ? 2048 : 512;
-  c.height = hero ? 1280 : 320;
+  c.width = hero ? (innerWidth <= 720 ? 1536 : 2048) : 512;
+  c.height = (c.width * 5) / 8;
   const g = c.getContext("2d");
   g.scale(c.width / 1536, c.height / 960);
   const warm = g.createLinearGradient(0, 0, 0, 960);
@@ -100,7 +101,7 @@ function halo() {
   });
 }
 function paper(fine) {
-  const n = fine ? 200 : 40;
+  const n = fine ? 120 : 9;
   const points = [];
   for (let i = 0; i <= n; i++) {
     const t = i / n;
@@ -110,7 +111,7 @@ function paper(fine) {
       0.0045 * Math.cos(t * 80 * Math.PI);
     points.push(new T.Vector2(r, 1.68 * (t - 0.5)));
   }
-  return new T.LatheGeometry(points, fine ? 64 : 24, -Math.PI);
+  return new T.LatheGeometry(points, fine ? 40 : 14, -Math.PI);
 }
 function fittings() {
   // Lacquered caps, brass rings and hanging cord in one revolved mesh.
@@ -136,16 +137,16 @@ function fittings() {
       [0.023, 0.99],
       [0.023, 1.04],
       [0.013, 1.05],
-      [0.013, 20],
+      [0.013, 2.45],
     ].map(([x, y]) => new T.Vector2(x, y)),
-    32,
+    18,
   );
 }
-export function enterAlley(stage) {
+export async function enterAlley(stage) {
   const canvas = stage.querySelector(".paper-lights");
   const gl = canvas.getContext("webgl2", {
     alpha: true,
-    antialias: true,
+    antialias: false,
     powerPreference: "low-power",
   });
   if (!gl) return;
@@ -153,10 +154,10 @@ export function enterAlley(stage) {
     canvas,
     context: gl,
     alpha: true,
-    antialias: true,
+    antialias: false,
   });
   const scene = new T.Scene(),
-    camera = new T.PerspectiveCamera(42, 1, 0.08, 44);
+    camera = new T.PerspectiveCamera(42, 1, 0.06, 68);
   const lacquer = new T.MeshStandardMaterial({
     color: 0x321613,
     roughness: 0.27,
@@ -168,30 +169,24 @@ export function enterAlley(stage) {
   warm.position.set(3, 5, 3);
   scene.add(cold, warm, new T.AmbientLight(0xffc7a6, 0.5));
   scene.fog = new T.FogExp2(0x081a1e, 0.054);
+  const world = await district(scene, renderer);
+  // Don't build the washi texture and both shop batches in one main-thread task.
+  await new Promise((resolve) => setTimeout(resolve, 0));
   const fine = paper(true),
     coarse = paper(false),
     ink = shade(true),
     plain = shade(false),
     glow = halo(),
     caps = fittings();
-  const lamps = [];
-  function lamp(x, y, z, k, hero = false) {
-    const rig = new T.Group();
-    const aura = new T.Sprite(glow);
-    aura.scale.set(3.35, 3.8, 1);
-    aura.position.z = -0.12;
-    rig.add(
-      new T.Mesh(hero ? fine : coarse, hero ? ink : plain),
-      new T.Mesh(caps, lacquer),
-      aura,
-    );
-    rig.position.set(x, y, z);
-    rig.scale.setScalar(k);
-    scene.add(rig);
-    lamps.push(rig);
-    return rig;
-  }
-  const main = lamp(0, 0, -5, 1, true);
+  const main = new T.Group();
+  const aura = new T.Sprite(glow);
+  aura.scale.set(3.35, 3.8, 1);
+  aura.position.z = -0.12;
+  main.add(new T.Mesh(fine, ink), new T.Mesh(caps, lacquer), aura);
+  const proxy = new T.Mesh(coarse, ink);
+  proxy.layers.set(1);
+  main.add(proxy);
+  scene.add(main);
   const brass = new T.MeshStandardMaterial({
     color: 0xaf6330,
     metalness: 0.63,
@@ -204,18 +199,65 @@ export function enterAlley(stage) {
     trim.position.y = y;
     main.add(trim);
   }
-  for (let i = 0; i < 8; i++) {
-    const z = 4 - i * 2.9;
-    lamp(-2.3 - 0.22 * Math.sin(i), 1.89 + 0.19 * Math.cos(i), z, 0.41);
-    if (i !== 3 && i !== 4)
-      lamp(2.78, 1.48 - 0.21 * Math.sin(i), z - 0.58, 0.54);
+
+  const count = 22;
+  const shades = new T.InstancedMesh(coarse, plain, count);
+  const ends = new T.LatheGeometry(
+    [
+      [0, -0.96],
+      [0.34, -0.96],
+      [0.37, -0.81],
+      [0.37, 0.81],
+      [0.35, 0.96],
+      [0.019, 0.96],
+      [0.019, 2.54],
+    ].map(([x, y]) => new T.Vector2(x, y)),
+    10,
+  );
+  const bases = new T.InstancedMesh(
+    ends,
+    new T.MeshBasicMaterial({ color: 0x230f0e }),
+    count,
+  );
+  const auras = new T.InstancedMesh(
+    new T.PlaneGeometry(1, 1),
+    new T.MeshBasicMaterial({
+      map: glow.map,
+      blending: T.AdditiveBlending,
+      depthWrite: false,
+      transparent: true,
+      opacity: 0.76,
+    }),
+    count,
+  );
+  const pose = new T.Object3D();
+  let j = 0;
+  for (let i = 0; i < 12; i++) {
+    for (const sign of [-1, 1]) {
+      if (sign === 1 && (i === 4 || i === 5)) continue;
+      const z = 8 - i * 2.7 + sign * 0.44;
+      pose.position.set(sign * 1.98, 2.31 + 0.12 * Math.cos(i), z);
+      const scale = 0.35 + 0.095 * Math.sin(i * 9.3 + sign);
+      pose.scale.setScalar(scale);
+      pose.rotation.z = 0.049 * Math.sin(i * 42);
+      pose.updateMatrix();
+      shades.setMatrixAt(j, pose.matrix);
+      bases.setMatrixAt(j, pose.matrix);
+      pose.scale.multiplyScalar(4.4);
+      pose.position.z += 0.08;
+      pose.updateMatrix();
+      auras.setMatrixAt(j, pose.matrix);
+      j++;
+    }
   }
+  shades.layers.enable(1);
+  scene.add(shades, bases, auras);
   const rain = new T.BufferGeometry(),
     lines = [];
-  for (let i = 1; i <= 360; i++) {
-    const x = 6 * Math.sin(i * 717),
+  for (let i = 1; i <= 562; i++) {
+    const x = 2.16 * Math.sin(i * 717),
       y = 4 * Math.cos(234 * i),
-      z = 5 - 18 * ((i * 0.618) % 1);
+      z = 8 - 24 * ((i * 0.618) % 1);
     lines.push(x, y, z, x + 0.009, y - 0.024 - (i % 10) * 0.012, z);
   }
   rain.setAttribute("position", new T.Float32BufferAttribute(lines, 3));
@@ -224,7 +266,7 @@ export function enterAlley(stage) {
     new T.LineBasicMaterial({
       color: 0xa9dce6,
       transparent: true,
-      opacity: 0.21,
+      opacity: 0.26,
       depthWrite: false,
     }),
   );
@@ -238,7 +280,25 @@ export function enterAlley(stage) {
     (t = Math.min(1, Math.max(0, t))),
     t * t * (3 - 2 * t)
   );
-  function draw() {
+  let lastTime = 0,
+    pressure = 0,
+    limited = false;
+  function size(w, h) {
+    width = w;
+    height = h;
+    const compact = w <= 720 || matchMedia("(pointer:coarse)").matches;
+    const budget = compact ? 530000 : 1460000;
+    const ratio =
+      Math.min(
+        compact ? 1.32 : 1.55,
+        devicePixelRatio,
+        Math.sqrt(budget / (w * h)),
+      ) * (limited ? 0.76 : 1);
+    renderer.setDrawingBufferSize(w, h, ratio);
+    world.resize(canvas.width, canvas.height, compact || limited);
+    canvas.dataset.quality = limited ? "eco" : compact ? "compact" : "full";
+  }
+  function draw(now) {
     frame = 0;
     if (!hasContext || document.hidden) return;
     const w = canvas.clientWidth,
@@ -247,48 +307,52 @@ export function enterAlley(stage) {
     if (!w || !h || progress === 0 || !document.body.classList.contains("play"))
       return;
     if (w !== width || h !== height) {
-      width = w;
-      height = h;
-      camera.aspect = w / h;
-      renderer.setPixelRatio(
-        Math.min(1.55, devicePixelRatio, Math.sqrt(2350000 / (w * h))),
-      );
-      renderer.setSize(w, h, false);
+      size(w, h);
       last = -1;
+      lastTime = 0;
     }
     if (last === progress) return;
+    const dt = now - lastTime;
+    if (dt >= 90) pressure = 0;
+    if (!limited && dt < 90 && lastTime > 0) {
+      pressure = Math.max(0, pressure + (dt > 29 ? 1 : -0.7));
+      if (pressure >= 6) {
+        limited = true;
+        size(w, h);
+      }
+    }
     last = progress;
+    lastTime = now;
     const mobile = w <= 720,
-      approach = smooth(progress / 0.73),
-      depart = smooth((progress - 0.78) / 0.22);
+      aspect = w / h;
+    const approach = smooth(progress / 0.735),
+      depart = smooth((progress - 0.8) / 0.2);
+    const lead = Math.sin(approach * Math.PI);
     const rest = mobile ? 6.35 : 4.08,
       depth = rest + 10 * (1 - approach) - depart * (rest - 0.55);
-    const lead = Math.sin(approach * Math.PI);
-    main.position.set(
-      mobile ? 0 : 1.28 * camera.aspect * 0.56,
-      mobile ? 1.16 : 0.04,
-      -5,
-    );
+    main.position.set(1.33, 1.87, -5);
+    camera.aspect = aspect;
+    camera.fov = 42 + 11 * (1 - approach) + 2 * lead;
     camera.position.set(
-      -0.86 * lead + depart * (mobile ? -0.42 : main.position.x - 0.64),
-      -0.48 * lead + depart * 0.25,
+      -0.68 * lead +
+        approach * (mobile ? 1.33 : 1.33 - Math.min(1.52, aspect * 0.735)) +
+        depart * (mobile ? -0.48 : 0.46),
+      1.41 - 0.56 * lead + (mobile ? -0.61 : 0.44) * approach + depart * 0.17,
       -5 + depth,
     );
     camera.rotation.set(
-      0.052 * lead,
-      -0.048 * lead,
-      0.051 * lead - 0.057 * depart,
+      -0.084 * (1 - approach) - 0.046 * lead,
+      0.097 * lead,
+      0.038 * lead - 0.044 * depart,
+      "YXZ",
     );
     camera.updateProjectionMatrix();
-    lamps.forEach((rig, i) => {
-      rig.rotation.z = 0.048 * Math.sin(progress * 5.7 + i * 47);
-      rig.rotation.y =
-        i === 0
-          ? -0.3 + 0.65 * (1 - approach) - depart * 0.62
-          : 0.19 * Math.cos(i * 13);
-    });
-    streaks.position.y = 1.3 - progress * 3;
-    renderer.render(scene, camera);
+    main.rotation.z = 0.027 * Math.sin(progress * 5.7);
+    main.position.x = 1.33 + Math.sin(main.rotation.z) * 2.37;
+    main.rotation.y =
+      (mobile ? -0.04 : -0.32) + 0.49 * (1 - approach) - depart * 0.64;
+    streaks.position.y = 3.8 - progress * 3;
+    world.paint(camera, progress);
     canvas.classList.add("painted");
   }
   function schedule() {
@@ -304,7 +368,14 @@ export function enterAlley(stage) {
     hasContext = true;
     schedule();
   });
-  stage.addEventListener("travel", schedule);
+  // Warm the draw programs while the skyline is on screen.
+  camera.position.set(0, 1.41, 9);
+  camera.layers.enable(1);
+  await renderer.compileAsync(scene, camera);
+  camera.layers.disable(1);
+  stage.addEventListener("travel", () => {
+    if (!frame) draw(performance.now());
+  });
   window.addEventListener("resize", schedule);
   document.addEventListener("visibilitychange", schedule);
   document.addEventListener("motion", () => {
