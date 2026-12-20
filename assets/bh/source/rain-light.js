@@ -8,16 +8,18 @@ import * as T from "three/src/Three.js";
 const haze =
   shadeFunctions +
   `
+uniform float dawn;
 vec3 mist(vec3 c,vec3 p){
  float d=distance(cameraPosition,p);
  float f=smoothstep(3.,34.,d);
  float sky=1.-smoothstep(1.7,9.,p.y);
  float glow=exp(-.027*dot(p.xy-vec2(-1.,1.),p.xy-vec2(-1.,1.)));
  vec3 air=vec3(.001,.004,.008)+vec3(.003,.051,.069)*sky+vec3(.002,.047,.061)*glow;
+ air+=dawn*dawn*vec3(.37,.105,.038)*glow;
  return mix(c,air,min(.9998,f*1.04));
 }
 `;
-export function streetMaterial(shops, signs, grain, noise, light) {
+export function streetMaterial(shops, signs, grain, noise, light, print) {
   return new T.ShaderMaterial({
     uniforms: {
       ...light,
@@ -25,6 +27,7 @@ export function streetMaterial(shops, signs, grain, noise, light) {
       shops: { value: shops },
       signs: { value: signs },
       grain: { value: grain },
+      decals: { value: print },
     },
     vertexColors: true,
     vertexShader: `
@@ -35,7 +38,8 @@ export function streetMaterial(shops, signs, grain, noise, light) {
     varying float style;
     void main(){
       vPos=position;vNormal=normal;vTint=color;style=kind;vUV=uv;
-      if(kind>3.5) vPos.xz+=vec2(.022,.037)*sin(vPos.z*5.+travel*19.+vPos.y)*smoothstep(.41,1.43,vPos.y);
+      if(kind>3.5 && kind<4.5) vPos.xz+=vec2(.022,.037)*sin(vPos.z*5.+travel*19.+vPos.y)*smoothstep(.41,1.43,vPos.y);
+      if(kind==5. && vPos.y<2.1) vPos.x-=sign(vPos.x)*(.046+.039*sin(vPos.z*4.86+travel*21.));
       gl_Position=projectionMatrix*viewMatrix*vec4(vPos,1.);
     }`,
     fragmentShader:
@@ -44,7 +48,7 @@ export function streetMaterial(shops, signs, grain, noise, light) {
     varying vec3 vPos,vNormal,vTint;
     varying vec2 vUV;
     varying float style;
-    uniform sampler2D shops,signs,grain,noise;
+    uniform sampler2D shops,signs,grain,noise,decals;
     void main(){
       vec3 p=vPos,n=normalize(vNormal);
       vec3 c;
@@ -55,7 +59,18 @@ export function streetMaterial(shops, signs, grain, noise, light) {
       vec3 toLamp=lampCentre()-p;
       float bounce=max(0.,dot(n,normalize(toLamp)))/(.54+dot(toLamp,toLamp));
       float shade=visibility(p+n*.024);
-      if(style>3.5){
+      if(style>4.5){
+        c=texture2D(decals,vUV).rgb;
+        if(style>5.5){
+          c=c*1.48+vec3(.012,.035,.064);
+        }else if(p.y<2.25){
+          float crease=sin(31.*p.z+.28*sin(23.*travel+p.y));
+          float weave=texture2D(grain,p.zy*5.).r;
+          c*=vec3(1.,.79,.65)*(.51+.19*crease+.56*weave+.17*shade);
+        }else{
+          c*=1.24+.18*cos(p.z*9.);
+        }
+      }else if(style>3.5){
         float leaf=texture2D(noise,p.yz*2.).r;
         c=vTint*(.048+.34*shade+.15*lamp)*(.31+leaf)+vec3(.018,.034,.028)*rim*leaf;
       }else if(style>2.5)c=vTint*2.1;
@@ -163,6 +178,8 @@ export function wetStreet(
   beams,
   shadow,
   noise,
+  print,
+  priceTags,
 ) {
   const mirror = new T.PerspectiveCamera();
   const curtain = threshold(renderer, stone);
@@ -176,6 +193,7 @@ export function wetStreet(
   const project = new T.Matrix4();
   const uniforms = {
     pavement: { value: stone },
+    iron: { value: print },
     image: { value: target.texture },
     mirrorVP: { value: project },
     ...shadow.uniforms,
@@ -198,22 +216,35 @@ export function wetStreet(
       `
    varying vec3 ground;
    varying vec4 projected;
-   uniform sampler2D pavement,image,noise;
+   uniform sampler2D pavement,image,noise,iron;
    uniform bool compact;
    void main(){
      vec2 st=ground.xz*.52;
      float height=texture2D(pavement,st).r;
      vec2 slope=vec2(texture2D(pavement,st+vec2(.002,0.)).r,texture2D(pavement,st+vec2(0.,.002)).r)-height;
-     float pool=smoothstep(.22,.62,texture2D(noise,st*.23+.46).r*height*2.8);
+     float damp=texture2D(noise,st*.23+.46).r;
+     float aggregate=texture2D(pavement,st*3.47+damp*.072).r;
+     float pool=smoothstep(.29,.62,damp*.77+height*.62+aggregate*.1);
+     // Relief and the chipped lip of a cast iron cover, repeated along the
+     // sewer axis. Keep the UV derivatives continuous at the rim.
+     vec2 lid=vec2(ground.x-.075,mod(ground.z+3.46,8.6)-4.3);
+     float dist=length(lid);
+     float ironwork=1.-smoothstep(.343,.354,dist);
+     vec2 reliefUV=clamp(lid*vec2(.64,-1.28)+vec2(.25,.5),vec2(.006),vec2(.494,.994));
+     float relief=texture2D(iron,reliefUV).r*ironwork;
+     vec2 bevel=clamp(vec2(dFdx(relief),dFdy(relief)),vec2(-.5),vec2(.5));
+     float close=1.-smoothstep(3.,10.,distance(cameraPosition,ground));
+     pool=mix(pool,.24+.61*relief,ironwork);
      float water=texture2D(pavement,st*vec2(.53,2.4)+travel*.048).r;
      vec2 grid=ground.xz*1.7;
      vec2 cell=floor(grid);
      float phase=fract(dot(cell,vec2(.235,.797))+travel*7.);
      vec2 ripple=fract(grid)-.5+.09*sin(cell.yx*6.71+cell);
-     float attenuation=1.-smoothstep(4.,12.,distance(cameraPosition,ground));
+     float attenuation=close*(1.-ironwork);
      float r=length(ripple);
      float wave=attenuation*sin(89.*(r-phase*.39))*(1.-phase)*(1.-smoothstep(.02,.09,abs(r-phase*.42)));
-     vec2 bend=(slope+wave*ripple*.61)*vec2(.038,.164)*(1.-.7*pool);
+     vec2 bend=(slope+wave*ripple*.61)*vec2(.046,.18)*(1.-.78*pool);
+     bend+=bevel*.056*close;
      bend.y+=(water-.31)*.049;
      vec2 uv=projected.xy/projected.w*.5+.5+bend;
      vec2 offset=vec2(.001,.008+abs(water-.27)*.036);
@@ -223,8 +254,9 @@ export function wetStreet(
        reflectance=mix(reflectance,(texture2D(image,uv+offset*2.6).rgb+texture2D(image,uv-offset*2.6).rgb)*.5,.23);
      }
      float grazing=1.-normalize(cameraPosition-ground).y;
-     float wet=(.14+grazing*.32+pool*.42)*smoothstep(.046,.27,height);
-     float edge=1.-smoothstep(1.87,2.34,abs(ground.x));
+     float grit=mix(height,aggregate,.34);
+     float wet=(.096+grazing*.32+pool*.44)*smoothstep(.075,.35,grit);
+     float edge=1.-smoothstep(1.975,2.34,abs(ground.x));
      vec3 c=vec3(.022,.035,.045)*height*height+reflectance*wet;
      float sheen=pow(max(0.,1.-abs(ground.x-.45*sin(ground.z))*.42),4.);
      c+=vec3(.012,.17,.19)*sheen*height*height;
@@ -239,6 +271,19 @@ export function wetStreet(
      c+=vec3(.018,.056,.073)*shade*height*(.18+edge);
      c+=vec3(.085,.012,.003)*exp(-dot(foot,foot)*.29)*height;
      c*=1.-.49*silhouette;
+     // Blue drink-case spill, a broken paint edge and dark expansion joints.
+     vec2 vendor=(ground.xz-vec2(-1.95,2.83))*vec2(.84,1.17);
+     c+=vec3(.04,.21,.33)*grit/((1.+dot(vendor,vendor))*(1.+dot(vendor,vendor)));
+     float wear=smoothstep(.084,.37,grit+damp*.24);
+     float line=abs(abs(ground.x)-1.81+(aggregate-.28)*.023+(damp-.55)*.018);
+     float aa=min(.047,fwidth(line)*.7);
+     float paint=(1.-smoothstep(.054-aa,.059+aa,line))*wear;
+     float joint=abs(mod(ground.z+.26+height*.021+damp*.064,5.51)-2.755);
+     c*=1.-.62*(1.-smoothstep(.002,.016,joint))*close;
+     c*=mix(1.,.53+1.6*aggregate,close*(1.-pool*.62));
+     c+=vec3(.145,.195,.204)*paint*(.44+grit+spot*1.26);
+     c=mix(c,c*(.112+.89*relief)+vec3(.064,.094,.1)*relief*(.37+grit),ironwork);
+     c+=vec3(.31,.44,.49)*max(0.,dot(bevel,vec2(.5,-.88)))*close;
      c*=.14+.86*edge;
      gl_FragColor=vec4(mist(c,ground),1.);
      #include <colorspace_fragment>
@@ -254,7 +299,7 @@ export function wetStreet(
       const built = await makeRoom(renderer, noise);
       await built.warm(camera.clone());
       if (dimensions) built.resize(...dimensions);
-      scene.add(built.vending);
+      scene.add(built.vending, priceTags);
       shadow.invalidate();
       room = built;
     },
@@ -270,7 +315,7 @@ export function wetStreet(
       for (const beam of beams.children)
         beam.material.uniforms.compact.value = compact;
     },
-    paint(camera, t, focus) {
+    paint(camera, t, focus, dawn = 0) {
       if (t >= 0.956) {
         if (room) room.paint(camera, t, focus);
         if (t <= 1.17 || !room) curtain.paint(camera, t, !room);
@@ -278,6 +323,7 @@ export function wetStreet(
       }
       shadow.bake(uniforms.compact.value);
       uniforms.travel.value = t;
+      uniforms.dawn.value = dawn;
       // Reflected pose about y=0. All the above-ground geometry stays on the
       // visible side of this plane. Skip fine props and the water itself.
       mirror.position.copy(camera.position);

@@ -1,0 +1,488 @@
+import { createRoot } from "react-dom/client";
+import { useState, useRef, useEffect } from "react";
+import { last, stops } from "./route";
+
+function useText() {
+  const [en, set] = useState(document.documentElement.lang === "en");
+  useEffect(() => {
+    const update = () => set(document.documentElement.lang === "en");
+    document.addEventListener("langchange", update);
+    update();
+    return () => document.removeEventListener("langchange", update);
+  }, []);
+  return (ja: string, enText: string) => (en ? enText : ja);
+}
+function go(i: number) {
+  const film = document.querySelector<HTMLElement>(".walk");
+  const y =
+    film.offsetTop +
+    ((film.offsetHeight -
+      film.querySelector<HTMLElement>(".walk-frame").offsetHeight) *
+      stops[i]) /
+      last;
+  window.scrollTo({ top: y, behavior: "instant" });
+}
+function useTap(kind: string, fn: (index: number) => void) {
+  useEffect(() => {
+    function act(e: CustomEvent) {
+      fn(e.detail);
+    }
+    document.addEventListener("shop-" + kind, act);
+    return () => document.removeEventListener("shop-" + kind, act);
+  }, [fn, kind]);
+}
+function Vend() {
+  const l = useText();
+  const [item, select] = useState(0);
+  useTap("drink", select);
+  return (
+    <div className="vend-machine">
+      <small aria-live="polite">
+        {
+          [
+            l("缶をタップして選ぶ", "Tap a can to try it"),
+            l("ホット珈琲", "Hot coffee") + " · ¥140",
+            l("夜", "Yoru") + " · ¥130",
+            l("ラムネ", "Ramune") + " · ¥160",
+            l("冷茶", "Iced tea") + " · ¥150",
+          ][item]
+        }
+      </small>
+      <div>
+        {[
+          l("珈琲", "Coffee"),
+          l("夜", "Yoru"),
+          l("ラムネ", "Ramune"),
+          l("冷茶", "Tea"),
+        ].map((s, i) => (
+          <button
+            type="button"
+            key={i}
+            aria-pressed={item === i + 1}
+            onClick={() => select(item === i + 1 ? 0 : i + 1)}
+          >
+            <i />
+            {s}
+          </button>
+        ))}
+      </div>
+      {item > 0 && (
+        <div className="drink" key={item} data-drink={item} aria-hidden="true">
+          <b>{["", "珈琲", "夜", "ラムネ", "お茶"][item]}</b>
+        </div>
+      )}
+    </div>
+  );
+}
+const palettes = [
+  ["#913229", "朱色", "Vermilion"],
+  ["#15594f", "深緑", "Jade"],
+  ["#303967", "藍色", "Indigo"],
+];
+function Mini() {
+  const l = useText();
+  const [name, rename] = useState("宵 YOI"),
+    [color, pick] = useState(0),
+    [slot, choose] = useState("19:30"),
+    [reserved, book] = useState(false);
+  const [logo, saveLogo] = useState(""),
+    [draft, setDraft] = useState("");
+  const [badLogo, fail] = useState(false),
+    [pending, processing] = useState(false);
+  const token = useRef(0);
+  async function preview(file: File) {
+    const n = ++token.current;
+    fail(false);
+    processing(true);
+    try {
+      if (
+        !["image/png", "image/jpeg", "image/webp"].includes(file.type) ||
+        file.size > 3000000
+      )
+        throw Error();
+      const bmp = await createImageBitmap(file, { resizeQuality: "high" });
+      const canvas = document.createElement("canvas");
+      const size = Math.max(bmp.width, bmp.height);
+      canvas.width = canvas.height = 192;
+      const scale = 172 / size;
+      canvas
+        .getContext("2d")
+        .drawImage(
+          bmp,
+          96 - bmp.width * scale * 0.5,
+          96 - bmp.height * scale * 0.5,
+          bmp.width * scale,
+          bmp.height * scale,
+        );
+      bmp.close();
+      if (n === token.current) setDraft(canvas.toDataURL());
+    } catch {
+      if (n === token.current) fail(true);
+    } finally {
+      if (n === token.current) processing(false);
+    }
+  }
+  const dialog = useRef<HTMLDialogElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const colors = palettes[color];
+  return (
+    <article
+      data-example="bar"
+      style={{ "--dye": colors[0] } as React.CSSProperties}
+    >
+      <div className="shop-copy">
+        <small>01　/　LINE MINI APP</small>
+        <h2>
+          {l("お店の名前で、", "Your brand,")}
+          <br />
+          {l("LINEに予約席を。", "inside LINE.")}
+        </h2>
+        <p>
+          {l(
+            "店名・ロゴ・色を変えて、あなたのお店専用のLINEミニアプリで予約を体験。",
+            "Try a LINE Mini App with your name, logo and colours. Pick a time to see how a guest books.",
+          )}
+        </p>
+        <div className="palette">
+          <button
+            className="rename"
+            onClick={() => {
+              input.current.value = name;
+              setDraft(logo);
+              fail(false);
+              processing(false);
+              dialog.current.showModal();
+              input.current.select();
+            }}
+          >
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              aria-hidden="true"
+            >
+              <path d="M3 21l5-1 13-13-4-4L4 16zM14 6l4 4" />
+            </svg>
+            {l("店名とロゴ", "Name & logo")}
+          </button>
+          {palettes.map(([ink, ja, en], i) => (
+            <button
+              key={i}
+              className="swatch"
+              aria-label={l(ja, en)}
+              aria-pressed={color === i}
+              onClick={() => pick(i)}
+            >
+              <i style={{ background: ink }}>{color === i ? "✓" : ""}</i>
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="demo-handset">
+        <div className="mini-screen">
+          <div className="mini-top">
+            <i /> LINE MINI APP <b>•••</b>
+          </div>
+          <button
+            type="button"
+            className="mini-cover"
+            aria-label={l("次のテーマカラー", "Next brand colour")}
+            onClick={() => pick((color + 1) % 3)}
+          >
+            <span className="mini-crest" aria-hidden="true">
+              {logo ? <img alt="" src={logo} /> : Array.from(name)[0]}
+            </span>
+            <strong>{name}</strong>
+          </button>
+          <div className="mini-choices">
+            <small>
+              {l("明日　/　カウンター 2名", "Tomorrow　/　2 counter seats")}
+            </small>
+            <div className="times">
+              {["18:00", "19:30", "21:00"].map((s) => (
+                <button
+                  type="button"
+                  key={s}
+                  onClick={() => {
+                    choose(s);
+                    book(false);
+                  }}
+                  aria-pressed={slot === s}
+                >
+                  {s}
+                </button>
+              ))}
+            </div>
+            <button
+              className="book"
+              type="button"
+              aria-live="polite"
+              onClick={() => book(!reserved)}
+            >
+              {reserved
+                ? "✓ " + slot + l(" 予約済み ・ 戻す", " booked · Undo")
+                : l("この時間で予約する", "Book for two")}
+            </button>
+            <small>
+              {l(
+                "デモです。予約は送信されません。",
+                "Demo only. No booking is sent.",
+              )}
+            </small>
+          </div>
+        </div>
+      </div>
+      <dialog
+        className="shop-edit"
+        ref={dialog}
+        aria-labelledby="edit-caption"
+        onClose={() => {
+          token.current++;
+        }}
+      >
+        <form
+          method="dialog"
+          onSubmit={(e) => {
+            if ((e.nativeEvent as SubmitEvent).submitter?.value === "apply") {
+              rename(input.current.value.trim() || "宵 YOI");
+              saveLogo(draft);
+              book(false);
+            }
+          }}
+        >
+          <label id="edit-caption" htmlFor="edit-name">
+            {l("お店の名前", "Your shop name")}
+          </label>
+          <input
+            ref={input}
+            id="edit-name"
+            maxLength={20}
+            autoComplete="off"
+            dir="auto"
+          />
+          <div className="logo-tools">
+            <label>
+              {draft ? (
+                <img src={draft} width="42" height="42" alt="" />
+              ) : (
+                <span aria-hidden="true">＋</span>
+              )}
+              {l("ロゴを選ぶ", "Choose logo")}
+              <input
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) preview(file);
+                  e.target.value = "";
+                }}
+              />
+            </label>
+            {draft && (
+              <button
+                type="button"
+                onClick={() => {
+                  token.current++;
+                  setDraft("");
+                  processing(false);
+                  fail(false);
+                }}
+              >
+                {l("削除", "Remove")}
+              </button>
+            )}
+          </div>
+          <p className="privacy-note">
+            {l(
+              "この端末でのみ表示。画像は送信されません。",
+              "Only visible here. Your image stays on this device.",
+            )}
+          </p>
+          {badLogo && (
+            <p role="alert">
+              {l(
+                "3MB以下のPNG、JPEG、WebPを選んでください。",
+                "Choose a valid PNG, JPEG or WebP up to 3 MB.",
+              )}
+            </p>
+          )}
+          <div>
+            <button value="apply" disabled={pending}>
+              {l("プレビューに反映", "Apply to preview")}
+            </button>
+            <button value="cancel">{l("キャンセル", "Cancel")}</button>
+          </div>
+        </form>
+      </dialog>
+    </article>
+  );
+}
+const dishes = [
+  ["塩らーめん", "Salt ramen", "950"],
+  ["醤油らーめん", "Soy ramen", "950"],
+  ["特製塩らーめん", "Special ramen", "1,300"],
+  ["辛煮干し", "Spicy niboshi", "1,050"],
+  ["味玉", "Egg", "150"],
+  ["替え玉", "Noodles", "150"],
+  ["餃子", "Gyoza", "450"],
+  ["生ビール", "Draft beer", "550"],
+  ["チャーシュー丼", "Pork rice", "400"],
+  ["日本酒（冷）", "Cold sake", "600"],
+];
+function Noodles() {
+  const l = useText();
+  const [joined, set] = useState(false);
+  const [idx, dish] = useState(-1);
+  useTap("queue", () => set(true));
+  useTap("dish", dish);
+  const ticket =
+    idx >= 0 ? l(dishes[idx][0], dishes[idx][1]) + " · ¥" + dishes[idx][2] : "";
+  return (
+    <>
+      <div id="menu-slip" aria-live="polite">
+        <button onClick={() => dish((idx + 1) % 10)}>
+          {ticket || l("食券をタップ ・ デモ", "Tap a ticket · Demo")}{" "}
+          <span>↻</span>
+        </button>
+      </div>
+      <article data-example="hotaru">
+        <div className="shop-copy">
+          <small>
+            02　/　{l("麺屋ほたる　·　デモ", "MENYA HOTARU　·　DEMO")}
+          </small>
+          <h2>
+            {l("並ばずに、", "Take a number.")}
+            <br />
+            {l("順番待ち。", "Keep exploring.")}
+          </h2>
+          <p>
+            {l(
+              "ウェブでメニューを見て、LINEで順番待ち。お客さまは到着前に受付できます。",
+              "Browse the menu online and join the LINE queue before you reach the counter.",
+            )}
+          </p>
+          <div className="stub">
+            <div aria-live="polite">
+              <small>
+                {joined
+                  ? l("受付番号", "TICKET")
+                  : l("ただいま", "NOW SERVING")}
+              </small>
+              <strong>{joined ? "042" : "039"}</strong>
+            </div>
+            <div>
+              <b>{ticket || l("あと2組", "2 parties ahead")}</b>
+              <button type="button" onClick={() => set(!joined)}>
+                {joined
+                  ? l("受付を取り消す", "Leave queue")
+                  : l("受付を試す", "Join demo queue")}{" "}
+                <span>{joined ? "×" : "→"}</span>
+              </button>
+            </div>
+          </div>
+          <a className="shop-link" href="works/hotaru/index.html">
+            {l("お店のサイトを見る", "Visit the ramen website")} ↗
+          </a>
+        </div>
+      </article>
+    </>
+  );
+}
+function Cafe() {
+  const l = useText();
+  const [cups, set] = useState(3);
+  useTap("stamp", () => set((c) => Math.min(5, c + 1)));
+  return (
+    <article data-example="kaede">
+      <div className="shop-copy">
+        <small>03　/　KAEDE &amp; KETTLE　·　{l("デモ", "DEMO")}</small>
+        <h2>
+          {l("次の一杯が、", "The next cup")}
+          <br />
+          {l("楽しみになる。", "is on us.")}
+        </h2>
+        <p>
+          {l(
+            "お店のロゴをあしらったLINE会員証。スタンプが5つ貯まると、ドリンクを1杯プレゼント。",
+            "A loyalty card in LINE, stamped with your logo. Five visits earn a free drink.",
+          )}
+        </p>
+        <div className="member">
+          <div className="stamps" aria-hidden="true">
+            {[1, 2, 3, 4, 5].map((i) => (
+              <i key={i}>
+                {cups >= i ? (
+                  <svg viewBox="0 0 40 40">
+                    <path
+                      fill="currentColor"
+                      d="M20 2l4 11 8-5-3 10 8-1-8 9 2 4-10-2v9h-2v-9L9 30l2-4-8-9 8 1-3-10 8 5z"
+                    />
+                  </svg>
+                ) : (
+                  i
+                )}
+              </i>
+            ))}
+          </div>
+          <div>
+            <span aria-live="polite">
+              {cups === 5 ? l("1杯無料", "Free cup!") : cups + " / 5"}
+            </span>
+            <button
+              type="button"
+              onClick={() => set(cups === 5 ? 0 : cups + 1)}
+            >
+              {cups === 5
+                ? l("特典を使う", "Redeem")
+                : l("スタンプを押す", "Add stamp")}{" "}
+              <span>→</span>
+            </button>
+          </div>
+        </div>
+        <a className="shop-link" href="works/kaede-kettle/index.html">
+          {l("喫茶店のサイトを見る", "Visit the café website")} ↗
+        </a>
+      </div>
+    </article>
+  );
+}
+function Walk() {
+  useTap("door", go);
+  const l = useText();
+  useEffect(() => {
+    document.dispatchEvent(new Event("walkready"));
+  }, []);
+  const names = [l("酒場", "Bar"), l("ラーメン", "Ramen"), l("喫茶", "Coffee")];
+  return (
+    <>
+      <Mini />
+      <Noodles />
+      <Cafe />
+      <div className="walk-next" aria-hidden="true">
+        <span>00:40　/　麺屋ほたる</span>
+        <span>05:50　/　KAEDE &amp; KETTLE</span>
+        <span>06:10　/　{l("夜明け", "DAYBREAK")}</span>
+      </div>
+      <div
+        className="walk-route"
+        role="group"
+        aria-label={l("お店のデモ", "Shop demos")}
+      >
+        {names.map((s, i) => (
+          <button key={i} type="button" onClick={() => go(i)}>
+            <i />
+            {s}
+          </button>
+        ))}
+        <a href="#work" aria-label={l("制作実績へ", "Skip to work")}>
+          ↓
+        </a>
+      </div>
+    </>
+  );
+}
+createRoot(document.getElementById("shop-demos")).render(<Walk />);
+createRoot(document.getElementById("vend")).render(<Vend />);

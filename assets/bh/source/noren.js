@@ -2,7 +2,7 @@
 
 // A two-panel indigo noren. The same renderer handles both sides of the
 // threshold. Once the cloth fills the lens, drop the entire street pass.
-function seal() {
+function seal(kanji) {
   const c = document.createElement("canvas");
   c.height = c.width = 512;
   const g = c.getContext("2d");
@@ -16,6 +16,14 @@ function seal() {
     g.strokeStyle = "#fff3d4";
     g.lineWidth = w;
     g.stroke();
+  }
+  if (kanji) {
+    g.font = 'bold 270px "Yu Mincho", "Hiragino Mincho ProN", serif';
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.fillStyle = "#fff3d4";
+    g.fillText(kanji, 0, 9);
+    return new T.CanvasTexture(c);
   }
   g.scale(4.63, 4.63);
   g.translate(-32, -29);
@@ -33,10 +41,11 @@ function seal() {
   return new T.CanvasTexture(c);
 }
 
-export function threshold(renderer, grain) {
+export function threshold(renderer, grain, kanji, tint = [1, 1, 1]) {
   const scene = new T.Scene();
   const uniforms = {
-    mark: { value: seal() },
+    mark: { value: seal(kanji) },
+    tint: { value: new T.Vector3(...tint) },
     grain: { value: grain },
     ratio: { value: 1 },
     t: { value: 0 },
@@ -76,6 +85,7 @@ export function threshold(renderer, grain) {
   `,
     fragmentShader: `
     uniform sampler2D mark,grain;
+    uniform vec3 tint;
     uniform float t,ratio;
     varying vec2 cloth;
     varying float fold,facing,innerEdge;
@@ -89,6 +99,7 @@ export function threshold(renderer, grain) {
       float weave=sin(cloth.x*976.)*sin(cloth.y*843.)*.037;
       light+=weave*(1.-smoothstep(.0012,.004,max(fwidth(cloth.x),fwidth(cloth.y))));
       vec3 base=mix(vec3(.029,.086,.124),vec3(.11,.24,.31),dye);
+      base*=tint;
       float stitch=(1.-smoothstep(.0008,.0028,abs(innerEdge-.016)));
       vec3 c=mix(base,crest.rgb,crest.a*.91)*(light+.31*(thread-.25))+.055*stitch;
       c*=max(.25,.98-.31*dot(uv*.61,uv*.61));

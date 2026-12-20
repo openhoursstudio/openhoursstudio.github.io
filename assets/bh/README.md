@@ -41,9 +41,12 @@ npm.cmd --prefix assets/bh/source ci --ignore-scripts
 npm.cmd --prefix assets/bh/source run build
 npm.cmd --prefix assets/bh/source test
 npm.cmd --prefix assets/bh/source run test:alley
+npm.cmd --prefix assets/bh/source run test:walk
 ```
 
 Commit runtime/ including scene.js and its hashed ES modules together. The alley renderer loads separately on first scroll or when the skyline approaches. The first draw prewarms the scene before the descent when possible. Without WebGL2 the alley retains its background and story. The gallery chunk loads near #work and preserves the static links until React mounts. The chart module is only loaded on the demo page. night.js is a plain script so that navigation, the language toggle and motion controls can operate independently of React. Use HTTP for ES modules. A disk-only preview cannot show all interactions.
+
+Walk opens at #walk. Run `node assets/bh/source/walk.cjs https://YOUR-PREVIEW-HOST/` from the repository root to test an isolated preview. The check covers branding with a local test logo, slot selection, a simulated booking, tickets, stamps, reverse travel, language switches, short screens, reduced motion and blocked WebGL2. See [the motion guide](MOTION.md#three-stops-after-midnight) for the frame coordinates. All three examples are fictional and reset on reload.
 
 The test drives Chrome at 320, 390, 768, 1024 and 1440 pixels. It checks language retention, motion preference, menu, crane poses, forward and reverse jumps, trail, 3D lantern arrival and reversal, clocks, archive filters, contact validation and email draft, keyboard gallery preview, shader, receipt, totals, quantity controls, page errors and unexpected requests. Physical device review remains separate.
 

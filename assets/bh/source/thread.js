@@ -1,4 +1,5 @@
 import { renderCrane } from "./crane";
+import { positionInWalk, last } from "./route";
 const clamp = (t) => Math.max(0, Math.min(1, t));
 const phase = (n, a, b) => clamp((n - a) / (b - a));
 const ease = (t) => t * t * (3 - 2 * t);
@@ -95,6 +96,7 @@ export function follow() {
   const hero = q(".journey"),
     sky = q(".flight"),
     product = q(".feature"),
+    walk = q(".walk"),
     work = q("#work"),
     footer = q("footer");
   const ring = q(".orbit"),
@@ -121,6 +123,7 @@ export function follow() {
       "night-run",
       document.body.classList.contains("play") && innerHeight > 660,
     );
+    walk.classList.toggle("running", sky.classList.contains("night-run"));
     w = document.documentElement.clientWidth;
     h = innerHeight;
     dpr = Math.min(devicePixelRatio, 1.6);
@@ -158,7 +161,7 @@ export function follow() {
     if (dirty) layout();
     const y = Math.max(0, scrollY),
       max = document.documentElement.scrollHeight - h;
-    const [, s, f, g, archive, dawn, end] = positions,
+    const [, s, f, doors, g, archive, dawn, end] = positions,
       mini = w <= 720;
     const index =
       y >= max - 2
@@ -175,6 +178,13 @@ export function follow() {
     const pinned = sky.classList.contains("night-run");
     const vista = q(".vista");
     const extent = vista.offsetHeight;
+
+    const second = pinned
+      ? Math.max(
+          -1,
+          Math.min(last, ((y - doors) * last) / (g - doors - extent)),
+        )
+      : -1;
     const units = pinned ? phase(y, s, f - extent) * 10.245 : 0;
     const after = pinned ? Math.max(0, Math.min(y - f + extent, g - f)) : 0;
     const pan = after > 0 ? "translate3d(0," + after + "px,0)" : "";
@@ -185,6 +195,7 @@ export function follow() {
       releaseBird = shift(0.67, 1.33),
       travel = Math.max(0, (run - 0.583) / 5.65);
     const inside = ease(phase(travel, 0.866, 0.951));
+    positionInWalk(second, pinned, travel);
     if (pinned) {
       const settle = ease(phase(y, f - h * 1.63, f + h * 0.03));
       const room = inside + "/" + settle;
@@ -213,9 +224,13 @@ export function follow() {
           : "linear-gradient(175deg,black var(--reveal), transparent calc(var(--reveal) + 32%))",
       "--reveal": -33 + shift(0.57, 1.17) * 134 + "%",
     };
-    if (sky.dataset.run !== String(run)) {
+    if (
+      sky.dataset.run !== String(run) ||
+      street.dataset.walk !== String(second)
+    ) {
       sky.dataset.run = run;
       street.dataset.travel = travel;
+      street.dataset.walk = second;
       for (const [name, value] of Object.entries(vars))
         sky.style.setProperty(name, value);
       street.dispatchEvent(new Event("travel"));
@@ -260,7 +275,7 @@ export function follow() {
       return [x, v + y - Math.max(f, Math.min(f + limit, y))];
     };
     const pinH = q(".pin").offsetHeight,
-      limit = Math.max(0, g - f - pinH);
+      limit = Math.max(0, doors - f - pinH);
     const sendTime = f + limit * 0.37,
       receiveTime = f + limit * 0.82;
     const [phoneX, phoneY] = anchor(q(".send")),
@@ -292,6 +307,8 @@ export function follow() {
       [sendTime, phoneX + q(".send").offsetWidth * 0.29, phoneY, 0, 1],
       [receiveTime, receiptX, receiptY, -9, 1],
       [receiveTime + 0.1 * h, receiptX + 3, receiptY - 38, 0, 1],
+      [doors - h * 0.19, right, h * 0.6, 0, 0],
+      [g - h * 1.12, right, h * 0.52, 0, 0],
       [g - h * 0.73, right, h * 0.36, 0, 0.86],
       [g - h * 0.51, w * 0.56, h * 0.34, 0, 0.92],
       [g - h * 0.31, rail, h * 0.16, 0, 1],
@@ -332,7 +349,11 @@ export function follow() {
     update();
   }
   const ro = new ResizeObserver(refresh);
-  [document.body, sky, work, footer, bird].forEach((el) => ro.observe(el));
+  [document.body, sky, walk, work, footer, bird].forEach((el) =>
+    ro.observe(el),
+  );
+  document.addEventListener("walkready", refresh);
+  window.addEventListener("pageshow", refresh);
   window.addEventListener("scroll", update, { passive: true });
   window.addEventListener("resize", refresh);
   document.addEventListener("langchange", refresh);

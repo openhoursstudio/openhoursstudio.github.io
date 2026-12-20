@@ -1,0 +1,843 @@
+﻿import * as T from "three/src/Three.js";
+
+// A standing noodle shop. Metres, +Y up, the front door faces +Z.
+// One fixed mesh for the room and food, plus backlit steam over both pots.
+function tickets() {
+  const c = document.createElement("canvas");
+  c.width = c.height = 1024;
+  const g = c.getContext("2d");
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  const print = (s, x, y, px, color = "#28130c") => {
+    g.fillStyle = color;
+    g.font = "900 " + px + "px 'Yu Mincho','Hiragino Mincho ProN',serif";
+    g.fillText(s, x, y);
+  };
+  const names = [
+    "塩らーめん",
+    "醤油らーめん",
+    "特製塩らーめん",
+    "辛煮干し",
+    "味玉",
+    "替え玉",
+    "餃子",
+    "生ビール",
+    "チャーシュー丼",
+    "日本酒（冷）",
+  ];
+  const prices = [
+    "950",
+    "950",
+    "1,300",
+    "1,050",
+    "150",
+    "150",
+    "450",
+    "550",
+    "400",
+    "600",
+  ];
+  for (let i = 0; i < 8; i++) {
+    const x = i * 128 + 64;
+    g.fillStyle = "#ffedc5";
+    g.fillRect(i * 128, 0, 128, 512);
+    [...names[i]].forEach((a, j) => print(a, x, 48 + 56 * j, 57));
+    print(prices[i], x, 470, 39, "#a52714");
+  }
+  g.fillStyle = "#711708";
+  g.fillRect(0, 512, 1024, 256);
+  print("麺 屋　ほ た る", 512, 631, 140, "#fff4d6");
+  g.fillStyle = "#fff6da";
+  g.fillRect(0, 768, 1024, 256);
+  print("食 券 を お 求 め く だ さ い", 512, 810, 50);
+  for (let i = 0; i < 10; i++) {
+    const x = (i % 2) * 512,
+      y = 865 + Math.floor(i / 2) * 35;
+    print(names[i], x + 172, y, 31);
+    print("¥" + prices[i], x + 421, y, 31);
+  }
+  const a = new T.CanvasTexture(c);
+  a.colorSpace = T.SRGBColorSpace;
+  a.anisotropy = 4;
+  return a;
+}
+function grain() {
+  const data = new Uint8Array(256 * 256);
+  let seed = 127;
+  for (let i = 0; i < data.length; i++) {
+    seed = Math.imul(seed, 1664525) + 1013904223;
+    data[i] = seed >>> 24;
+  }
+  const n = new T.DataTexture(data, 256, 256, T.RedFormat);
+  n.wrapS = n.wrapT = T.RepeatWrapping;
+  n.magFilter = T.LinearFilter;
+  n.minFilter = T.LinearMipmapLinearFilter;
+  n.generateMipmaps = true;
+  n.needsUpdate = true;
+  return n;
+}
+const material = (noise) =>
+  new T.ShaderMaterial({
+    uniforms: { noiseMap: { value: noise }, paper: { value: tickets() } },
+    vertexColors: true,
+    side: T.DoubleSide,
+    vertexShader: `
+    attribute float kind;
+    varying vec3 p,n,albedo;
+    varying float finish;
+    varying vec2 st;
+    void main(){
+      p=position;
+      n=normal;
+      st=uv;
+      albedo=color;
+      finish=kind;
+      gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);
+    }`,
+    fragmentShader: `
+    varying vec3 p,n,albedo;
+    varying float finish;
+    varying vec2 st;
+    uniform sampler2D noiseMap,paper;
+    float noise(vec2 v){return texture2D(noiseMap,v/256.).r;}
+    float sat(float x){return clamp(x,0.,1.);}
+    float spot(vec3 x){return 1./(1.+dot(x,x));}
+    float glint(vec3 dir, vec3 r, float k){return pow(sat(dot(normalize(dir),r)),k);}
+    void main(){
+      vec3 v=cameraPosition-p;
+      float depth=length(v);
+      v/=depth;
+      vec3 N=normalize(n);
+      if(dot(v,N)<0.) N=-N;
+      vec2 s=p.xz+vec2(.31,1.)*p.y;
+      float grain=noise(s*1450.);
+      vec3 base=albedo;
+      int k=int(finish+.5);
+      float gloss=.025;
+      float shininess=17.;
+      float ao=1.;
+      vec2 bowl=p.xz-vec2(.32,.33);
+      float d=length(bowl);
+      if(k==1){
+        // Wet lacquer on the counter and flamed cedar on the walls.
+        float knot=noise(s*vec2(4.,54.));
+        float lines=noise(s*vec2(26.,840.)+2.6*knot);
+        base*=.43+.75*knot+.46*lines+.13*grain;
+        gloss=.13;
+        shininess=38.;
+        N=normalize(N+.018*vec3(lines-.5,0.,grain-.5));
+        if(abs(p.y-.9)<.001){
+          ao*=.12+.88*smoothstep(.056,.178,d);
+          ao*=.33+.67*smoothstep(.08,.33,p.z);
+          ao*=.15+.85*smoothstep(.022,.067,length(p.xz-vec2(.128,.385)));
+          ao*=.16+.84*smoothstep(.027,.049,length(p.xz-vec2(.495,.298)));
+          ao*=.28+.72*smoothstep(.007,.017,abs(p.z-.47)+max(0.,abs(p.x-.32)-.116));
+        }
+      }else if(k==2){
+        base*=.7+.3*grain;
+        gloss=.74;
+        shininess=38.;
+      }else if(k==4){
+        base=texture2D(paper,st).rgb*base;
+      }else if(k==5){
+        gloss=.43;shininess=75.;
+      }else if(k==6){
+        float oil=noise(s*276.);
+        float rough=noise(s*812.);
+        base*=.5+.72*oil+.47*rough;
+        N=normalize(N+vec3(oil-.5,0.,rough-.5)*.083);
+        gloss=.83;shininess=165.;
+      }else if(k==7){
+        float marbling=noise(s*615.);
+        vec2 q=st*2.-1.;
+        float r=length(q);
+        float fat=sin(21.*r+atan(q.y,q.x)+marbling*1.5);
+        base=mix(base,vec3(1.,.75,.48),smoothstep(.55,.9,fat)*.73);
+        base*=1.-.73*smoothstep(.83,1.,r);
+        base*=.78+.41*marbling;
+        gloss=.22;
+      }else if(k==8){
+        gloss=.44;shininess=98.;
+        if(p.y>.973&&p.y<.987){
+          float a=atan(bowl.y,bowl.x)*5.72958;
+          float b=(p.y-.973)/.014;
+          float band=max(abs(fract(a)-.5),abs(b-.5));
+          float edge=abs(b-.5);
+          float lines=min(abs(band-.31),min(abs(band-.098),abs(edge-.465)));
+          base=mix(base,vec3(.69,.016,.009),1.-smoothstep(.043,.094,lines));
+        }
+      }else if(k==9){
+        vec2 tile=fract(s*vec2(6.,12.));
+        base*=.48+.52*smoothstep(.0,.045,min(min(tile.x,1.-tile.x),min(tile.y,1.-tile.y)));
+        gloss=.21;
+      }else if(k==10){
+        base*=.35+grain*1.6;
+        gloss=.13*grain;
+        N=normalize(N+vec3(grain-.5,.2,0.)*.6);
+      }
+      vec3 r=reflect(-v,N);
+      // Pendant, hot kitchen pass, reflected teal streetlight, red paper lantern.
+      vec3 key=vec3(.24,1.81,.18)-p;
+      vec3 fill=vec3(.7,1.63,-.43)-p;
+      vec3 street=vec3(-1.3,1.28,1.94)-p;
+      vec3 red=vec3(1.02,1.62,.36)-p;
+      float warm=spot(key*1.44);
+      float intensity=spot((p-vec3(.32,1.,.33))*vec3(5.,1.,5.));
+      vec3 light=vec3(.046,.044,.058);
+      light+=vec3(1.,.76,.49)*warm*(.36+1.9*sat(dot(N,normalize(key))));
+      light+=vec3(1.,.86,.68)*intensity*(.38+.71*sat(dot(N,normalize(vec3(.4,.8,.55)))));
+      light+=vec3(1.,.53,.21)*spot(fill*1.83)*(.15+1.45*sat(dot(N,normalize(fill))));
+      light+=vec3(.23,.72,1.)*spot(street*.87)*(.1+1.4*sat(dot(N,normalize(street))));
+      light+=vec3(1.,.083,.014)*spot(red*2.7)*(.34+2.5*sat(dot(N,normalize(red))));
+      vec3 c=base*light;
+      vec3 shine=vec3(1.,.8,.53)*(glint(key,r,shininess)*3.2*warm+glint(fill,r,shininess)*.69);
+      shine+=glint(red,r,shininess*.55)*vec3(1.,.095,.018);
+      shine+=glint(street,r,shininess*.35)*vec3(.19,.62,.9);
+      shine+=vec3(.85,.58,.36)*pow(1.-sat(dot(v,N)),4.)*(.24+warm);
+      c=(c+gloss*shine)*ao;
+      if(k==3)c=base;
+      if(k==11){
+        float band=sin(353.*p.y);
+        float i=1.-(.6*pow(max(0.,1.-abs(dot(N,v))),1.7)+.67*pow(abs(p.y-1.609)*4.,2.));
+        c=base*(.48+i*.62+.12*band)+vec3(.3,.102,.017)*i*i;
+      }
+      if(k==4)c+=base*.51;
+      if(k==6)c*=.48+.52*smoothstep(.006,.021,.086-d);
+      c=mix(c,vec3(.047,.031,.028),smoothstep(.62,5.6,depth)*.63);
+      // Falloff from the downlight onto the cedar, dark slate shadows at the far seats.
+      if(k!=3&&k!=4&&k!=11){
+        float pool=exp(-19.*d*d);
+        c*=mix(vec3(.135,.178,.249),vec3(.76,.67,.67),pool);
+        if(k==1&&abs(p.y-.9)<.001){
+          float contact=length(vec2(mod(p.x-.205+.312,.624)-.312,p.z-.108));
+          c*=.14+.86*smoothstep(.04,.087,contact);
+          float bottle=length(vec2(mod(p.x-.365+.312,.624)-.312,p.z-.092));
+          c*=.21+.79*smoothstep(.055,.175,bottle);
+          c*=.31+.69*smoothstep(.085,.18,d);
+        }
+        if(k==8||k==5)c*=.65+.35*smoothstep(.89,.99,p.y);
+        if(k==6&&abs(p.y-.966)<.0001){
+          float egg=length(bowl-vec2(-.036,.039));
+          float pork=length(bowl-vec2(.045,-.007));
+          c*=.39+.61*smoothstep(.025,.056,min(egg,pork));
+        }
+        c=c/(1.+c*.44);
+      }
+      gl_FragColor=vec4(c,1.);
+      #include <colorspace_fragment>
+    }`,
+  });
+
+// Bake static accessories into one indexed buffer. Reuse repeating shapes.
+function counter() {
+  const pos = [],
+    nrm = [],
+    uv = [],
+    types = [],
+    colors = [],
+    index = [];
+  const transform = new T.Matrix4(),
+    normal = new T.Matrix3(),
+    rot = new T.Quaternion(),
+    euler = new T.Euler();
+  const tmp = new T.Vector3(),
+    scale = new T.Vector3(),
+    tint = new T.Color();
+  const cube = new T.BoxGeometry(),
+    plane = new T.PlaneGeometry();
+  const round = new T.CylinderGeometry(0.5, 0.5, 1, 16),
+    sphere = new T.SphereGeometry(0.5, 18, 12);
+  const zero = [0, 0, 0],
+    one = [1, 1, 1];
+  function add(shape, x, y, z, size, color, kind = 0, angles = zero, tile) {
+    const { position, normal: ns, uv: st } = shape.attributes;
+    const start = pos.length / 3;
+    rot.setFromEuler(euler.set(...angles));
+    transform.compose(tmp.set(x, y, z), rot, scale.set(...size));
+    normal.getNormalMatrix(transform);
+    tint.set(color);
+    for (let i = 0; i < position.count; i++) {
+      tmp.fromBufferAttribute(position, i).applyMatrix4(transform);
+      pos.push(tmp.x, tmp.y, tmp.z);
+      tmp.fromBufferAttribute(ns, i).applyMatrix3(normal).normalize();
+      nrm.push(tmp.x, tmp.y, tmp.z);
+      uv.push(
+        tile ? tile[0] + tile[2] * st.getX(i) : st.getX(i),
+        tile ? tile[1] + tile[3] * st.getY(i) : st.getY(i),
+      );
+      colors.push(tint.r, tint.g, tint.b);
+      types.push(kind);
+    }
+    for (const i of shape.index.array) index.push(i + start);
+  }
+  const box = (...args) => add(cube, ...args),
+    cyl = (...args) => add(round, ...args),
+    orb = (...args) => add(sphere, ...args);
+  const sign = (x, y, z, w, h, tile, color = 0xffffff) =>
+    add(plane, x, y, z, [w, h, 1], color, 4, zero, tile);
+  function wheel(x, y, z, profile, color, k = 0, segments = 56) {
+    add(
+      new T.LatheGeometry(
+        profile.map((p) => new T.Vector2(...p)),
+        segments,
+      ),
+      x,
+      y,
+      z,
+      one,
+      color,
+      k,
+    );
+  }
+  function finish() {
+    const geo = new T.BufferGeometry();
+    for (const [name, data, size] of [
+      ["position", pos, 3],
+      ["normal", nrm, 3],
+      ["uv", uv, 2],
+      ["color", colors, 3],
+      ["kind", types, 1],
+    ])
+      geo.setAttribute(name, new T.Float32BufferAttribute(data, size));
+    geo.setIndex(index);
+    return geo;
+  }
+  return { add, box, cyl, orb, sign, wheel, finish };
+}
+function shoyu({ add, box, cyl, orb, wheel }) {
+  const x = 0.32,
+    y = 0.9,
+    z = 0.33;
+  const red = 0xa51c0c,
+    ecru = 0xffecc9;
+  wheel(
+    x,
+    y,
+    z,
+    [
+      [0.045, 0],
+      [0.045, 0.009],
+      [0.055, 0.013],
+      [0.07, 0.025],
+      [0.085, 0.047],
+      [0.105, 0.084],
+      [0.111, 0.09],
+      [0.114, 0.092],
+      [0.114, 0.093],
+    ],
+    red,
+    5,
+    80,
+  );
+  wheel(
+    x,
+    y,
+    z,
+    [
+      [0.114, 0.093],
+      [0.113, 0.095],
+      [0.11, 0.095],
+      [0.109, 0.094],
+      [0.096, 0.082],
+      [0.075, 0.046],
+    ],
+    ecru,
+    8,
+    80,
+  );
+  wheel(
+    x,
+    y,
+    z,
+    [
+      [0.098, 0.0808],
+      [0.101, 0.0836],
+    ],
+    red,
+    5,
+    80,
+  );
+  wheel(
+    x,
+    y,
+    z,
+    [
+      [0.046, 0.003],
+      [0.046, 0.006],
+    ],
+    0xe3ad5c,
+    5,
+  );
+  wheel(
+    x,
+    y,
+    z,
+    [
+      [0.087, 0.066],
+      [0, 0.066],
+    ],
+    0xaf4813,
+    6,
+    80,
+  );
+  // Real spiralling noodle strands breaching the surface of the broth.
+  for (let i = 0; i < 17; i++) {
+    const path = [];
+    for (let j = 0; j <= 12; j++) {
+      const a = i * 0.19 + j * 0.315;
+      const r = 0.079 - i * 0.0024 + 0.0029 * Math.cos(4 * a + i);
+      path.push(
+        new T.Vector3(
+          x + r * Math.cos(a),
+          0.966 + 0.0028 * Math.sin(a * 4 + i * 0.5),
+          z + r * Math.sin(a),
+        ),
+      );
+    }
+    const curve = new T.CatmullRomCurve3(path);
+    add(
+      new T.TubeGeometry(curve, 40, 0.00115, 5, false),
+      0,
+      0,
+      0,
+      oneSize,
+      0xedbe6c,
+      5,
+    );
+  }
+  // Two cut halves of a marinated egg. The smaller domes are the jammy yolks.
+  for (let i = 0; i < 2; i++) {
+    const u = x - 0.053 + i * 0.041,
+      v = z + 0.029 + 0.022 * i;
+    const tilt = [0.31, i * 0.44, -0.16];
+    orb(u, 0.97, v, [0.042, 0.033, 0.059], 0xae6332, 5, tilt);
+    orb(u, 0.978, v + 0.003, [0.041, 0.014, 0.057], 0xffefcf, 5, tilt);
+    orb(u + 0.001, 0.984, v + 0.009, [0.029, 0.01, 0.032], 0xff7a03, 6, tilt);
+  }
+  // Chashu spirals on the right, two curled strips of nori at the back.
+  for (let i = 0; i < 2; i++) {
+    const u = x + 0.051 - i * 0.015,
+      v = z - 0.031 + i * 0.043;
+    const tilt = [-Math.PI / 2 + 0.122, 0, 0.3 + i];
+    const slice = new T.CircleGeometry(0.032, 36);
+    add(slice, u, 0.976 + i * 0.005, v, [1.091, 1.076, 1], 0xcb7548, 7, tilt);
+    cyl(
+      u,
+      0.972 + i * 0.005,
+      v,
+      [0.067, 0.006, 0.064],
+      0x8e3f1e,
+      0,
+      [0.122, 0, 0],
+    );
+    box(
+      x - 0.056 + i * 0.041,
+      1.001,
+      z - 0.048 - i * 0.014,
+      [0.046, 0.091, 0.001],
+      0x28301c,
+      10,
+      [-0.3, -0.17 + i * 0.4, 0.26 - i * 0.32],
+    );
+  }
+  // Naruto, scallion rings, fresh chilli threads.
+  const pink = new T.Vector3(0.288, 0.983, 0.322);
+  cyl(pink.x, 0.98, pink.z, [0.034, 0.006, 0.034], ecru, 5);
+  const spiral = [];
+  for (let j = 0; j <= 48; j++) {
+    const r = j * 0.000286,
+      a = j * 0.362;
+    spiral.push(
+      new T.Vector3(
+        pink.x + r * Math.sin(a),
+        pink.y + 0.00028,
+        pink.z + r * Math.cos(a),
+      ),
+    );
+  }
+  add(
+    new T.TubeGeometry(new T.CatmullRomCurve3(spiral), 60, 0.00142, 5, false),
+    0,
+    0,
+    0,
+    oneSize,
+    0xff6497,
+  );
+  const scallion = new T.TorusGeometry(0.0036, 0.00087, 4, 9);
+  for (let j = 0; j < 70; j++) {
+    const a = 2.4 * j,
+      r = 0.0037 * Math.sqrt(j);
+    add(
+      scallion,
+      x + r * Math.cos(a),
+      0.993 - r * 0.58 + 0.003 * Math.sin(j),
+      z - 0.013 + r * Math.sin(a),
+      oneSize,
+      j % 4 ? 0x58a122 : 0xd9e67a,
+      0,
+      [1.57 + 0.73 * Math.sin(j), 0.25, j],
+    );
+  }
+  for (let i = 0; i < 8; i++) {
+    box(
+      x + i * 0.0007,
+      0.995 + 0.001 * Math.sin(i),
+      z - 0.013,
+      [0.026, 0.00063, 0.00064],
+      0xc31b04,
+      0,
+      [0.15, i * 0.37, 0.12],
+    );
+  }
+  const stick = new T.CylinderGeometry(0.0035, 0.0017, 0.221, 8);
+  for (let i = 0; i < 2; i++) {
+    add(
+      stick,
+      0.32,
+      0.908,
+      0.466 + i * 0.008,
+      oneSize,
+      0x46100b,
+      5,
+      [0, 0, -1.59],
+    );
+    cyl(
+      0.407,
+      0.91,
+      0.466 + i * 0.008,
+      [0.0068, 0.004, 0.0068],
+      0xd68725,
+      2,
+      [0, 0, -1.59],
+    );
+  }
+  box(0.27, 0.903, 0.47, [0.014, 0.006, 0.034], 0xc83416, 5);
+  // Lacquer soup spoon, neck and bowl.
+  orb(0.492, 0.912, 0.367, [0.04, 0.021, 0.065], 0x1e0f0b, 5);
+  box(0.493, 0.925, 0.282, [0.013, 0.007, 0.137], 0x1e0f0b, 5, [0.16, 0, 0]);
+  orb(0.492, 0.915, 0.366, [0.037, 0.018, 0.062], 0xa62410, 5);
+  wheel(
+    0.128,
+    0.9,
+    0.385,
+    [
+      [0.028, 0],
+      [0.029, 0.004],
+      [0.035, 0.068],
+      [0.034, 0.07],
+      [0.032, 0.069],
+      [0.026, 0.01],
+      [0, 0.01],
+    ],
+    0x235065,
+    8,
+  );
+  wheel(
+    0.128,
+    0.9,
+    0.385,
+    [
+      [0.032, 0.056],
+      [0.034, 0.061],
+    ],
+    ecru,
+    5,
+  );
+}
+const oneSize = [1, 1, 1];
+
+function kitchen({ box, cyl, wheel, sign }) {
+  const iron = 0x202129,
+    steel = 0x748185,
+    cedar = 0x974422,
+    night = 0x0d1523,
+    straw = 0xf1c277,
+    red = 0xb31307,
+    clay = 0xffebc8;
+  box(0, 0.852, 0.238, [4.7, 0.096, 0.686], 0xb96328, 1);
+  box(0, 0.42, 0.242, [4.72, 0.826, 0.42], 0x592714, 1);
+  box(0, 0.82, 0.578, [4.7, 0.024, 0.021], 0x673016, 1);
+  box(0, 0.962, -0.045, [4.7, 0.125, 0.11], 0x864221, 1);
+  box(0, 1.036, -0.055, [4.7, 0.031, 0.173], cedar, 1);
+  box(0, 0.695, -0.89, [4.7, 0.24, 0.895], steel, 2);
+  box(0, 1.5, -1.34, [4.7, 3, 0.1], 0x7f9b9d, 9);
+  box(0, 1.98, -0.886, [4.7, 0.38, 0.815], 0x4a5353, 2);
+  box(0, 1.775, -0.491, [3.98, 0.03, 0.046], 0xffda8d, 3);
+  box(0, 2.77, 0.5, [4.71, 0.12, 6], 0x453132, 1);
+  box(0, 0, 0.5, [4.71, 0.04, 6], 0x4f4747, 9);
+  for (const s of [-1, 1]) {
+    box(s * 2.35, 1.46, 1, [0.1, 3, 5], cedar, 1);
+    box(s * 1.52, 1.46, 2.69, [1.55, 3, 0.13], 0x331814, 1);
+    box(s * 0.748, 1.3, 2.69, [0.12, 2.8, 0.14], cedar, 1);
+  }
+  for (let i = 0; i < 16; i++) {
+    box(i * 0.177 - 1.42, 2.091, -0.292, [0.163, 0.438, 0.013], cedar, 1);
+    sign(i * 0.177 - 1.42, 2.091, -0.284, 0.154, 0.426, [
+      0.002 + 0.125 * (i % 8),
+      0.504,
+      0.121,
+      0.492,
+    ]);
+  }
+  sign(0.23, 1.528, -1.27, 1.52, 0.38, [0.01, 0.26, 0.98, 0.239]);
+  for (let i = -3; i <= 3; i++) {
+    const u = i * 0.624 + 0.32;
+    box(u, 0.371, 0.594, [0.171, 0.034, 0.081], iron, 2);
+    cyl(u, 0.322, 0.959, [0.075, 0.596, 0.075], steel, 2);
+    cyl(u, 0.034, 0.959, [0.281, 0.04, 0.281], steel, 2);
+    cyl(u, 0.64, 0.959, [0.307, 0.087, 0.307], 0x770807, 5);
+    cyl(u, 0.055, 0.959, [0.22, 0.016, 0.22], iron);
+    if (i > 1 || i < -1) cyl(u, 1.65, -0.908, [0.016, 0.512, 0.016], iron);
+    if (i > 1 || i < -1)
+      for (let i = 0; i < 6; i++)
+        cyl(
+          u + 0.014,
+          1.474 + i * 0.032,
+          -1.05,
+          [0.215, 0.024, 0.215],
+          iron,
+          2,
+        );
+    cyl(u, 0.952, -0.721, [0.394, 0.284, 0.394], steel, 2);
+    cyl(u, 1.094, -0.721, [0.416, 0.019, 0.416], 0xa6b8bf, 2);
+    cyl(u, 1.105, -0.721, [0.388, 0.008, 0.388], 0x562b10);
+    for (let j = 0; j < 7; j++) {
+      const v = u + 0.124;
+      cyl(v, 1.086 + 0.025 * j, -0.046, [0.139, 0.025, 0.139], clay, 5);
+      cyl(v, 1.099 + 0.025 * j, -0.046, [0.141, 0.003, 0.141], red, 5);
+    }
+    const a = u - 0.115;
+    cyl(a, 0.977, 0.108, [0.092, 0.153, 0.092], 0x6a2315, 5);
+    for (let j = 0; j < 18; j++) {
+      cyl(
+        a + 0.029 * Math.cos(2.4 * j),
+        1.09,
+        0.108 + 0.028 * Math.sin(2.4 * j),
+        [0.006, 0.155 + 0.018 * Math.sin(j), 0.006],
+        straw,
+        0,
+        [0.1 * Math.sin(j), 0, 0.085 * Math.cos(j)],
+      );
+    }
+    for (let j = 0; j < 3; j++) {
+      const x = u + 0.045 + j * 0.088;
+      cyl(
+        x,
+        0.948,
+        0.092,
+        [0.069, 0.095, 0.069],
+        j === 2 ? 0xa33009 : 0x240e08,
+        5,
+      );
+      cyl(x, 1.005, 0.092, [0.072, 0.021, 0.072], j === 1 ? red : iron, 5);
+      cyl(x, 1.022, 0.092, [0.031, 0.017, 0.031], iron, 5);
+      cyl(x, 0.959, 0.092, [0.0695, 0.042, 0.0695], 0xdb9449);
+    }
+  }
+  for (const x of [-1.22, 0.24, 1.53]) {
+    cyl(x, 2.42, 0.201, [0.013, 1.11, 0.013], iron);
+    wheel(
+      x,
+      1.82,
+      0.201,
+      [
+        [0.174, 0],
+        [0.177, 0.019],
+        [0.071, 0.098],
+        [0.055, 0.16],
+        [0, 0.16],
+      ],
+      iron,
+      2,
+    );
+    cyl(x, 1.825, 0.201, [0.349, 0.019, 0.349], 0xffca74, 3);
+  }
+  for (const x of [-1.71, 1.065]) {
+    const z = 0.38;
+    cyl(x, 2.24, z, [0.026, 0.86, 0.026], iron);
+    for (let j = -13; j <= 13; j++) {
+      const r = 0.331 - 0.105 * ((j * j) / 169);
+      cyl(
+        x,
+        1.609 + j * 0.018,
+        z,
+        [r, 0.0181, r],
+        j % 7 ? 0xef3004 : 0x92180a,
+        11,
+      );
+    }
+    for (const s of [-1, 1])
+      cyl(x, 1.609 + s * 0.26, z, [0.226, 0.052, 0.226], iron, 5);
+  }
+  // Japanese meal-ticket machine beside the door.
+  box(-1.06, 0.94, 1.406, [0.741, 1.84, 0.451], 0x91857c, 2);
+  box(-1.06, 1.315, 1.64, [0.692, 1.036, 0.025], iron);
+  sign(-1.06, 1.737, 1.66, 0.645, 0.085, [0, 0.171, 1, 0.077]);
+  for (let j = 0; j < 5; j++)
+    for (let i = 0; i < 2; i++) {
+      const x = -1.213 + i * 0.306,
+        y = 1.558 - j * 0.113;
+      box(x, y, 1.662, [0.295, 0.092, 0.032], steel, 2);
+      box(x, y, 1.684, [0.276, 0.083, 0.01], j ? clay : 0xff5122, 3);
+      sign(
+        x,
+        y,
+        1.691,
+        0.272,
+        0.047,
+        [i * 0.5, (1024 - 865 - j * 35 - 17) / 1024, 0.5, 0.033],
+        j < 1 ? 0xff6929 : j === 4 ? 0x8be4f3 : clay,
+      );
+      box(x, y - 0.041, 1.69, [0.05, 0.006, 0.003], 0xffb03f, 3);
+    }
+  box(-1.144, 0.899, 1.668, [0.237, 0.023, 0.02], steel, 2);
+  box(-1.144, 0.882, 1.668, [0.184, 0.011, 0.02], 0x73dd4a, 3);
+  cyl(-0.809, 0.898, 1.676, [0.095, 0.035, 0.095], steel, 2, [
+    Math.PI / 2,
+    0,
+    0,
+  ]);
+  box(-1.06, 0.663, 1.638, [0.313, 0.103, 0.015], iron);
+  box(-1.06, 0.608, 1.654, [0.354, 0.016, 0.069], red, 5);
+}
+function vapour(noise, time) {
+  const cloud = new T.InstancedMesh(
+    new T.PlaneGeometry(1, 1),
+    new T.ShaderMaterial({
+      uniforms: { noiseMap: { value: noise }, time },
+      depthWrite: false,
+      blending: T.AdditiveBlending,
+      transparent: true,
+      vertexShader: `
+       varying vec2 st;
+       varying float seed;
+       void main(){
+         st=uv;
+         seed=instanceMatrix[3].x*56.;
+         gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);
+       }`,
+      fragmentShader: `
+       varying vec2 st;
+       varying float seed;
+       uniform sampler2D noiseMap;
+       uniform float time;
+       void main(){
+         float h=st.y;
+         vec2 uv=st*vec2(8.,11.)+vec2(seed,-time*32.);
+         float cloud=texture2D(noiseMap,uv/256.).r;
+         float bend=.047*sin(h*12.+seed-time*19.)+.12*sin(h*6.+seed*.3-time*13.);
+         float d=(st.x-.5-(bend+.21*(cloud-.5))*h)/(.05+h*.16);
+         float glow=exp(-d*d)*smoothstep(0.,.16,h)*(1.-smoothstep(.19,1.,h));
+         gl_FragColor=vec4(.98,.85,.77,glow*(.063+.64*cloud*cloud));
+       }`,
+    }),
+    8,
+  );
+  for (let i = 0; i < 8; i++) {
+    const m = new T.Matrix4();
+    if (i < 4)
+      m.makeScale(0.163, 0.237, 1).setPosition(
+        0.28 + i * 0.025,
+        1.09,
+        0.32 + i * 0.006,
+      );
+    else
+      m.makeScale(0.572, 0.67, 1).setPosition(
+        0.32 + (i - 5) * 0.624,
+        1.42,
+        -0.697,
+      );
+    cloud.setMatrixAt(i, m);
+  }
+  return cloud;
+}
+function route(mobile) {
+  const m = mobile;
+  const keys = [
+    [0, -0.116, 1.57, 3.54, -0.055, 1.255, 0.14, m ? 68 : 59],
+    [0.105, -0.294, 1.413, 2.557, -0.827, 1.352, 1.438, 55],
+    [0.16, -0.474, 1.316, 2.332, -1.06, 1.373, 1.676, m ? 76 : 51],
+    [0.235, -0.386, 1.377, 1.865, -0.075, 1.226, 0.131, 55],
+    [0.315, 0.012, 1.329, 1.242, 0.381, 1.021, 0.17, 51],
+    [
+      0.414,
+      0.19,
+      1.177,
+      0.631,
+      m ? 0.286 : 0.216,
+      m ? 0.878 : 0.963,
+      m ? 0.404 : 0.319,
+      m ? 78 : 45,
+    ],
+    [
+      0.54,
+      0.318,
+      1.175,
+      0.595,
+      m ? 0.32 : 0.256,
+      m ? 0.9 : 0.963,
+      m ? 0.401 : 0.33,
+      m ? 82 : 42,
+    ],
+    [
+      0.68,
+      0.452,
+      1.173,
+      0.583,
+      m ? 0.353 : 0.25,
+      m ? 0.894 : 0.96,
+      m ? 0.423 : 0.372,
+      m ? 84 : 44,
+    ],
+    [0.748, 0.511, 1.205, 0.651, 0.296, 0.982, 0.368, 45],
+    [0.832, 0.552, 1.349, 1.133, 0.613, 1.236, 0.165, 53],
+    [1, 0.144, 1.635, 3.453, 0.165, 1.234, 0.063, 62],
+  ];
+  return keys;
+}
+export async function hotaru(idle=()=>Promise.resolve()) {
+  const scene = new T.Scene(),
+    batch = counter(),
+    noise = grain(),
+    time = { value: 0 };
+  scene.background = new T.Color(0x171217);
+  await idle();
+  kitchen(batch);
+  await idle();
+  shoyu(batch);
+  await idle();
+  scene.add(new T.Mesh(batch.finish(), material(noise)), vapour(noise, time));
+  const cameraPose = new Float32Array(7),
+    tracks = [route(false), route(true)];
+  function pose(camera, t, mobile) {
+    const keys = tracks[+mobile];
+    let i = 0;
+    while (i < keys.length - 2 && keys[i + 1][0] < t) i++;
+    const a = keys[i],
+      b = keys[i + 1],
+      before = keys[i - 1] || a,
+      after = keys[i + 2] || b;
+    const dx = b[0] - a[0],
+      u = (t - a[0]) / dx;
+    // Shape-preserving cubic. Stops at a change of direction, avoids
+    // overshooting the close camera during the macro shot.
+    const slope = (a, b) => (a * b <= 0 ? 0 : (2 * a * b) / (a + b));
+    for (let j = 1; j <= 7; j++) {
+      const d = (b[j] - a[j]) / dx;
+      const l = i ? slope(d, (a[j] - before[j]) / (a[0] - before[0])) : d;
+      const r =
+        after === b ? d : slope(d, (after[j] - b[j]) / (after[0] - b[0]));
+      cameraPose[j - 1] =
+        a[j] +
+        (b[j] - a[j]) * u * u * (3 - 2 * u) +
+        dx * u * (1 - u) * ((1 - u) * l - u * r);
+    }
+    camera.position.fromArray(cameraPose);
+    camera.lookAt(cameraPose[3], cameraPose[4], cameraPose[5]);
+    camera.rotateZ(0.014 * Math.sin(t * 13));
+    camera.fov = cameraPose[6];
+    camera.updateProjectionMatrix();
+    time.value = t;
+  }
+  return { scene, pose };
+}

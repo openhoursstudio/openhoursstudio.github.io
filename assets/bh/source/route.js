@@ -1,0 +1,90 @@
+// Path in stage heights. Each swap lies inside the fully opaque noren seam.
+export const last = 11.8,
+  cuts = [1.94, 3.53, 6.26, 7.91, 10.7];
+export const stops = [0.65, 4.96, 9.34];
+export const place = ["bar", "lane", "hotaru", "lane", "kaede", "lane"];
+export const unit = (x, a, b) => Math.max(0, Math.min(1, (x - a) / (b - a)));
+export const fade = (x, a, b) => {
+  const u = unit(x, a, b);
+  return u * u * (3 - 2 * u);
+};
+export const streetTime = (x) => 0.25 + 0.05 * x;
+export const shot = (x) => cuts.reduce((n, edge) => n + (x >= edge), 0);
+export const phaseAt = (x, i) => unit(x, cuts[i - 1] ?? 0, cuts[i] ?? last);
+
+export function menuTime(t) {
+  if (t < 0.145) return 0.16 * fade(t, 0, 0.145);
+  if (t < 0.222) return 0.16;
+  if (t < 0.4) {
+    const u = unit(t, 0.222, 0.4);
+    return 0.16 + 0.24 * u * u * (2.26 - 1.26 * u);
+  }
+  return t;
+}
+export function positionInWalk(x, pinned, vendT) {
+  const walk = document.querySelector(".walk");
+  const label = place[shot(x)];
+  const update = (el, amount) => {
+    if (!el) return;
+    const val = String(+amount.toFixed(3));
+    if (el.style.getPropertyValue("--enter") !== val)
+      el.style.setProperty("--enter", val);
+    const disabled = amount < 0.62;
+    if (el.inert !== disabled) el.inert = disabled;
+    if (disabled && el.querySelector("dialog[open]"))
+      el.querySelector("dialog[open]").close();
+    if (el.hidden !== (amount === 0)) el.hidden = amount === 0;
+  };
+  const vend = document.getElementById("vend");
+  update(
+    vend,
+    pinned ? fade(vendT, 0.205, 0.251) * (1 - fade(vendT, 0.343, 0.387)) : 1,
+  );
+  update(
+    document.querySelector("#menu-slip"),
+    pinned ? fade(x, 3.8, 3.92) * (1 - fade(x, 4.14, 4.26)) : 0,
+  );
+  if (walk.dataset.view !== label) walk.dataset.view = label;
+  walk.classList.toggle("running", pinned);
+  const at = x < cuts[0] ? 0 : x < cuts[2] ? 1 : 2;
+  if (
+    walk.dataset.stop !== String(at) ||
+    !walk.querySelector(".walk-route [aria-current]")
+  ) {
+    walk.dataset.stop = String(at);
+    for (const [index, b] of [
+      ...walk.querySelectorAll(".walk-route button"),
+    ].entries()) {
+      if (index === at) b.setAttribute("aria-current", "step");
+      else b.removeAttribute("aria-current");
+    }
+  }
+  // Synchronise React inserts after late loading or a restored deep link.
+  const parts = walk.querySelectorAll("[data-example]");
+  for (const [i, el] of [...parts].entries()) {
+    const t = x - stops[i];
+    update(el, pinned ? fade(t, -0.91, -0.57) * (1 - fade(t, 0.57, 0.97)) : 1);
+  }
+  update(
+    walk.querySelector(".walk-route"),
+    pinned ? fade(x, -0.45, 0.02) * (1 - fade(x, 10.1, 10.55)) : 0,
+  );
+  const edge = walk.querySelector(".walk-next");
+  if (edge) {
+    const lane = shot(x);
+    if (edge.dataset.at !== String(lane)) edge.dataset.at = lane;
+    const t = phaseAt(x, lane);
+    update(
+      edge,
+      pinned && lane % 2 ? fade(t, 0.15, 0.35) * (1 - fade(t, 0.68, 0.85)) : 0,
+    );
+  }
+  for (const [k, v] of [
+    ["--sun", fade(x, 6.3, last)],
+    ["--outro", fade(x, 11.3, last)],
+  ]) {
+    const value = v.toFixed(3);
+    if (walk.style.getPropertyValue(k) !== value)
+      walk.style.setProperty(k, value);
+  }
+}

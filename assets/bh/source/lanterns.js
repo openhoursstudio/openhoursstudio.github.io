@@ -1,4 +1,7 @@
 import { filmCamera } from "./dolly";
+import { shopTaps } from "./taps";
+import { secondShift } from "./second-shift";
+import { cuts, shot, streetTime } from "./route";
 import { district } from "./yokocho";
 import * as T from "three/src/Three.js";
 
@@ -352,6 +355,13 @@ export async function enterAlley(stage) {
     (t = Math.min(1, Math.max(0, t))),
     t * t * (3 - 2 * t)
   );
+  shopTaps(canvas, camera, stage);
+  const second = secondShift(renderer, world, camera, canvas, () => {
+    if (Number(stage.dataset.walk) >= 0) {
+      last = -1;
+      schedule();
+    }
+  });
   let lastTime = 0,
     pressure = 0,
     limited = false;
@@ -399,18 +409,29 @@ export async function enterAlley(stage) {
     const mobile = w <= 720,
       aspect = w / h;
     camera.aspect = aspect;
-    const focus = filmCamera(camera, progress, mobile);
-    main.position.set(1.33, 1.87, -5);
-    main.rotation.z = 0.0456 * Math.sin(progress * 10.8);
-    main.position.x = 1.33 + Math.sin(main.rotation.z) * 2.37;
-    main.rotation.y =
-      (mobile ? -0.04 : -0.32) +
-      0.49 * (1 - smooth(progress / 0.735)) -
-      smooth((progress - 0.82) / 0.136) * 0.35;
-    if (progress < 0.956) {
-      streaks.material.uniforms.travel.value = progress;
-      sway(progress);
+    const x = Number(stage.dataset.walk ?? -1);
+    if (progress > 1.3) second.prepare();
+    const weatherTime = x >= 0 ? streetTime(x) : progress;
+    if (x >= 0 ? shot(x) % 2 : progress < 0.956) {
+      main.position.set(1.33, 1.87, -5);
+      main.rotation.z = 0.0456 * Math.sin(weatherTime * 10.8);
+      main.position.x += Math.sin(main.rotation.z) * 2.37;
+      main.rotation.y =
+        (mobile ? -0.04 : -0.32) +
+        0.49 * (1 - smooth(weatherTime / 0.735)) -
+        smooth((weatherTime - 0.82) / 0.136) * 0.35;
+      streaks.material.uniforms.travel.value = weatherTime;
+      sway(weatherTime);
     }
+    if (x >= 0) {
+      const loaded = second.paint(x, mobile);
+      canvas.classList.toggle("inside", x < cuts[0] && !!loaded);
+      canvas.classList.toggle("shop-still", !loaded);
+      canvas.classList.add("painted");
+      return;
+    }
+    canvas.classList.remove("shop-still");
+    const focus = filmCamera(camera, progress, mobile);
     const indoor = world.paint(camera, progress, focus);
     canvas.classList.toggle("inside", !!indoor);
     canvas.classList.add("painted");

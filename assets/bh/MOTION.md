@@ -62,7 +62,39 @@ Navigation labels, form actions and prices stay readable. The portfolio links wo
 
 Scrub both ways at the point where the red thread reaches the folds and when the order reaches the supplier. Check direct anchor jumps and a rapid reversal. A screenshot cannot establish frame pacing on a physical phone.
 
+## Three stops after midnight
+
+The neighbourhood is fictional. It borrows the scale, lanterns and smoky light of Shinjuku. Hotaru and Kaede are examples from the studio collection, not actual Tokyo clients. Preserve the existing ordering demo in the first bar shot. The second view of the same bar lets a shopkeeper try a guest-facing reservation under their own brand.
+
+The tour uses one renderer with separate room meshes. One scroll position drives all five edits in either direction. The single camera looks through dyed cloth at the moment the visible set changes. Hold both sides of the street in memory so the view can reverse immediately. The later rooms use two draws each for the main shot, one batch of solids plus steam. Their JS, geometry and shader preparation start after the first bar entry and can fall back to stills. The film uses the existing drawing buffer limit, including its lower-cost setting for slow input.
+
+### Cue sheet
+
+Positions are measured in sticky frame heights after #walk. Durations are scroll distances unless marked in ms. Source landmarks are the named functions in source/ so edits do not invalidate line numbers.
+
+| Element | Role | Starts | Duration | Motion | Relationship |
+| --- | --- | --- | --- | --- | --- |
+| Street machine, taps.js shopTaps | Lead | Earlier alley travel 0.205 | 0.182 travel | Camera inspects the prices, tap any of 27 slots | Shelf and hit plane share the printed transform |
+| Selected can, walk.css serve | Support | Drink chosen | 300ms | Drops above the selector | Appears with price |
+| Brand preview, examples.tsx Mini | Lead | −0.26 | 1.88 | Handset settles beside the name and palette | The booking example stays in the bar |
+| First exit, second-shift.js paint | Support | 1.55 | 0.78 | Indigo noren sweeps across lens | Exterior returns at 1.94 |
+| Alley camera, second-shift.js lanes | Lead | 1.94 | 1.59 | Turn to the left storefront at Z −7.40 | Red curtain at 3.53 |
+| Ticket machine, hotaru.js pose | Lead | 3.93 | 0.21 hold | Face the ten choices | A selection carries into the queue stub |
+| Bowl and stub, route.js positionInWalk | Lead | 4.05 | 1.88 | Push past steam to the counter and pull back | The ticket number changes only on input |
+| Return to the lane | Lead | 6.26 | 1.65 | Back out, turn right toward Z −14.42 | Green curtain at 7.91 |
+| Latte, kaede.js pose | Lead | 7.91 | 2.79 | Arc towards a green cup in morning light | Stamp card settles under or beside the saucer |
+| Maple stamp, walk.css stamp | Support | Stamp earned | 230ms | Stamp lands once | Count changes immediately |
+| Gate, horizon.js skyline | Lead | 10.70 | 1.10 | Pull out to first light on the wet road | Dissolve to selected work |
+
+The route control stays still so repeat taps land. Lettering and prices move with their surfaces, without separate entrance animations. The modal editor opens without moving the reading position. Reduced motion removes the pin and leaves all three primary demos in document order. The bar editor works locally, uses only a small bitmap in React state and never transmits an image, reservation, queue request or loyalty record.
+
+For the feel check scrub at both sides of 1.94, 3.53, 6.26, 7.91 and 10.70. Look for an uncovered frame, a mismatched door side, a frozen reflection, or a button appearing over the moving door. Repeat after changing language, after editing a logo, and at mobile browser chrome expansion. Code cannot establish frame pacing on a physical handset.
+
 ## Direction references
+
+- [GO TOKYO, Omoide Yokocho](https://www.gotokyo.org/en/spot/63/index.html), [Tokyo’s decorated covers](https://www.tokyoupdates.metro.tokyo.lg.jp/en/post-498/) and [vending in Japan](https://www.japan-experience.com/plan-your-trip/to-know/traveling-japan/vending-machines) informed the props, drainage covers, cool and warm price bands, and narrow framing.
+- [Codrops camera paths](https://tympanus.net/codrops/2026/07/07/building-a-scroll-driven-3d-gallery-using-a-blender-camera-path-with-three-js-and-gsap/) and [Merouane Bali’s 3D portfolio](https://tympanus.net/codrops/2025/01/21/the-journey-of-creating-a-3d-portfolio/) informed the camera stops and integration of readable HTML over the scene.
+- [Lost in Parallel Universe](https://exp-lost-in-parallel-universe.lusion.co/) informed the use of procedural detail. The set geometry, shaders, signs and actions here are local.
 
 - [Unseen engineering notes](https://unread.unseen.co/the-symphony-of-vines-dev-insights-c284cc4e8aa0) informed the camera path, geometry detail and independent timing of the layers.
 

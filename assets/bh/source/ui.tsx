@@ -61,6 +61,9 @@ if (cases) {
 
 const street = document.querySelector(".passage");
 if (street) {
+  import("./examples").catch(() => {
+    // The static LINE case studies are always reachable.
+  });
   let loaded = false,
     nearby = false;
   function anticipate() {
@@ -88,13 +91,16 @@ if (street) {
     }
   }
   const incoming = new IntersectionObserver(
-    ([entry]) => {
-      nearby = entry.isIntersecting;
+    (entries) => {
+      nearby =
+        entries.some((e) => e.isIntersecting) ||
+        document.querySelector(".walk").matches(":target");
       prepare();
     },
     { rootMargin: "320px 0px" },
   );
   incoming.observe(street);
+  incoming.observe(document.querySelector(".walk"));
   window.addEventListener("scroll", anticipate, { passive: true });
   document.addEventListener("motion", prepare);
   window.addEventListener("resize", prepare);

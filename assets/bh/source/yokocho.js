@@ -1,6 +1,8 @@
 import { streetShadows, turbulence, vents } from "./weather";
 import * as T from "three/src/Three.js";
 import { streetMaterial, wetStreet, shafts } from "./rain-light";
+import { machinePrint, shopDoor, streetPrint } from "./street-print";
+import { skyline } from "./horizon";
 
 // Y up, one unit = one metre. Street runs from +Z to -Z.
 // Static work is submitted in two batches, so the 2nd pass can skip fine trim.
@@ -130,9 +132,11 @@ function shopSigns() {
     g.strokeRect(x + 8, 12, 112, 488);
     g.font = "bold 91px 'Yu Mincho','Hiragino Mincho ProN',serif";
     const step = Math.min(138, 435 / s.length);
-    [...s].forEach((ch, j) =>
-      g.fillText(ch, x + 64, 261 + (j - (s.length - 1) / 2) * step),
-    );
+    [...s].forEach((ch, j) => {
+      const y = 261 + (j - (s.length - 1) / 2) * step;
+      if (ch === "ー") g.fillRect(x + 60, y - 31, 8, 66);
+      else g.fillText(ch, x + 64, y);
+    });
     for (let y of [34, 478]) g.fillRect(x + 47, y, 34, 4);
   });
   const t = new T.CanvasTexture(c);
@@ -166,21 +170,32 @@ function build(scene, material) {
     const S = side;
     // Curb, drainage channel, edge stripe and slotted covers.
     box(S * 2.7, 0.07, -10, 0.85, 0.14, 46, 0x565152);
-    box(S * 2.235, 0.009, -10, 0.095, 0.018, 46, 0x13181c);
-    box(S * 2.16, 0.007, -10, 0.035, 0.01, 46, 0xa7947a);
+    box(S * 2.1375, 0.009, -10, 0.275, 0.018, 46, 0x13181c);
+    for (const x of [2.002, 2.127, 2.262])
+      box(S * x, 0.024, -10, 0.02, 0.016, 46, 0x809394);
     for (let i = 0; i < 72; i++) {
       details.box(S * 2.7, 0.146, 10 - i * 0.6, 0.84, 0.013, 0.585, 0x645451);
-      if (i % 3 === 0)
-        for (let k = 0; k < 8; k++)
+      if (i % 7 === 0)
+        for (let k = 0; k < 14; k++)
           details.box(
-            S * 2.23,
+            S * 2.1375,
             0.023,
-            10 - i * 0.6 - k * 0.065,
-            0.095,
-            0.01,
-            0.025,
-            metal,
+            10.27 - i * 0.6 - k * 0.042,
+            0.25,
+            0.014,
+            0.016,
+            0xa2ada9,
           );
+      else
+        details.box(
+          S * 2.1375,
+          0.021,
+          10 - i * 0.6,
+          0.255,
+          0.014,
+          0.583,
+          0x706f6b,
+        );
     }
     for (let i = 0; i < 11; i++) {
       const z = 8 - i * 3.85 + (S > 0 ? 0.68 : 0),
@@ -191,6 +206,8 @@ function build(scene, material) {
             : [3, 0, 1, 3, 2, 1, 0, 2, 3, 1, 0]
         )[i];
       const high = 6.2 + Math.cos(i * 25.8 + S) * 0.7;
+      const feature = (S < 0 && i === 4) || (S > 0 && i === 6);
+      if (feature) shopDoor(town, details, S, z);
       box(
         x + S * 0.84,
         high / 2,
@@ -309,7 +326,13 @@ function build(scene, material) {
               ? 3.72
               : 2.99 + 0.47 * Math.sin(12 * i + S),
           sz = z - 1.12;
-        const ix = (i * 3 + (S === 1 ? 3 : 0)) % 8;
+        const ix = feature
+          ? S < 0
+            ? 1
+            : 5
+          : S < 0 && i === 3
+            ? 4
+            : (i * 3 + (S === 1 ? 3 : 0)) % 8;
         lights.push([
           signX,
           signY,
@@ -350,7 +373,7 @@ function build(scene, material) {
         }
         details.box(x - S * 0.23, 1.58, z + 1.53, 0.24, 0.41, 0.32, 0x727061);
         // Stacked ventilated bottle crates and a small lit standing menu.
-        if ((i + S) % 3 === 0) {
+        if ((i + S) % 3 === 0 && !feature) {
           for (let j = 0; j < (S > 0 ? 2 : 3); j++) {
             const py = 0.32 + j * 0.352,
               sx = S * 2.29;
@@ -380,8 +403,8 @@ function build(scene, material) {
           }
         } else if (i % 2 === 0) {
           const a = S * 2.28,
-            b = z - 0.324,
-            letter = (i + 3 + S) % 8;
+            b = feature ? z + 1.49 : z - 0.324,
+            letter = feature ? ix : (i + 3 + S) % 8;
           box(a, 0.6, b - 0.18, 0.34, 0.89, 0.34, cedar);
           face(
             [a - 0.135, 0.25, b],
@@ -437,6 +460,14 @@ function build(scene, material) {
     for (let j = 0; j < 5; j++) {
       const z = 5.7 - j * 7.7 + S * 1.1;
       rod([S * 2.04, 0, z], [S * 2.04, 7.36, z], 0.086, metal, 9);
+      for (const y of [0.44, 0.7, 0.96])
+        details.rod(
+          [S * 2.04, y, z],
+          [S * 2.04, y + 0.112, z],
+          0.089,
+          0xffc239,
+          10,
+        );
       for (let h of [3.91, 5.25, 6.8])
         box(S * 2.04, h, z, 1.24, 0.061, 0.084, metal);
       box(S * 1.77, 4.61, z, 0.35, 0.74, 0.38, 0x627279);
@@ -453,11 +484,6 @@ function build(scene, material) {
           );
       }
     }
-  }
-  for (let j = 0; j < 7; j++) {
-    const x = ((j % 7) - 3) * 3.1 + Math.sin(j) * 0.8,
-      z = -33;
-    box(x, 9, z, 3, 18, 2, 0x132d38);
   }
   // Timber gateway at the old end of the street, a pair of rows of festival lights.
   for (const s of [-1, 1]) {
@@ -551,18 +577,32 @@ export async function district(scene, renderer) {
   await new Promise((resolve) => setTimeout(resolve, 0));
   const shadow = streetShadows(scene, renderer);
   const noise = turbulence();
+  shadow.uniforms.dawn = { value: 0 };
+  scene.add(skyline(batch, shadow.uniforms.dawn, noise));
+  const print = streetPrint();
   const material = streetMaterial(
     windows,
     shopSigns(),
     stone,
     noise,
     shadow.uniforms,
+    print,
   );
   const detail = build(scene, material);
   const beams = shafts(sources, stone);
   scene.add(beams);
   scene.background = new T.Color(0x030d16);
-  const world = wetStreet(scene, renderer, stone, detail, beams, shadow, noise);
+  const world = wetStreet(
+    scene,
+    renderer,
+    stone,
+    detail,
+    beams,
+    shadow,
+    noise,
+    print,
+    machinePrint(batch(material)),
+  );
   scene.add(vents(noise, shadow.uniforms.travel));
   return world;
 }

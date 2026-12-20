@@ -5,7 +5,7 @@
 // restarting the whole move at each stop.
 const subject = new T.Vector3(),
   pose = new Float32Array(8);
-function follow(keys, t, camera) {
+export function follow(keys, t, camera) {
   let i = 0;
   while (i < keys.length - 2 && t > keys[i + 1][0]) i++;
   const a = keys[i],
