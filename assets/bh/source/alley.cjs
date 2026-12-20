@@ -150,6 +150,7 @@ async function run(browser, width, height) {
           .display,
         draws: window.alleyPerf.draws - draws,
         mirrors: window.alleyPerf.mirrors - mirrors,
+        quality: document.querySelector(".paper-lights").dataset.quality,
         x: document.documentElement.scrollWidth,
       };
     }, t);
@@ -171,6 +172,27 @@ async function run(browser, width, height) {
   assert.equal((await scrub(1.325)).top, 0);
   const bar = await measure(1.18);
   console.log("Inside", width, bar);
+  // Only fully rendered frames count towards the per-frame budget.
+  const insideFrames = bar.mirrors / 2;
+  const perRender = Math.round((bar.triangles * 48) / insideFrames);
+  assert.ok(perRender < 85000);
+  assert.ok((bar.draws * 48) / insideFrames <= (touch ? 5 : 6));
+  console.log("Indoor triangles per render", perRender);
+  const bytes = await p.evaluate(() =>
+    performance
+      .getEntriesByType("resource")
+      .filter((r) => /(yoi\.bin|counter-(light|shadow)\.webp)$/.test(r.name))
+      .map((r) => r.decodedBodySize),
+  );
+  assert.equal(bytes.length, 3);
+  assert.ok(
+    bytes.every((n) => n > 0) && bytes.reduce((sum, n) => sum + n, 0) < 750000,
+  );
+  const close = await scrub(1.417);
+  assert.equal(close.inside, true);
+  assert.equal(close.draws, close.quality === "full" ? 6 : 5);
+  await scrub(0.313);
+  assert.deepEqual(await scrub(1.417), close);
   assert.ok(bar.mirrors >= 84 && bar.draws >= 4 && bar.draws <= 9);
   assert.ok(bar.triangles < 100000);
   assert.equal(bar.idle, 0);
@@ -197,6 +219,28 @@ async function run(browser, width, height) {
     assert.equal(interior.inside, true);
     assert.equal(interior.mirrors, 2);
     console.log("context restored");
+  }
+  if (touch) {
+    // Feed slower scroll events deliberately, without stalling the JS thread.
+    // This tests the adaptive decision, not a physical GPU's throughput.
+    const slow = await p.evaluate(async () => {
+      const el = document.querySelector(".paper-lights");
+      const frame = () => new Promise(requestAnimationFrame);
+      for (let i = 0; i < 18; i++) {
+        window.seekAlley(1.22 + 0.012 * i);
+        await frame();
+        await new Promise((resolve) => setTimeout(resolve, 35));
+      }
+      await frame();
+      return [el.dataset.quality, el.width, el.height];
+    });
+    console.log("Slow input", slow);
+    assert.equal(slow[0], "eco");
+    assert.ok(slow[1] * slow[2] <= 310000);
+    assert.equal((await scrub(0.31)).inside, false);
+    const recovered = await scrub(1.42);
+    assert.equal(recovered.inside, true);
+    assert.equal(recovered.draws, 5);
   }
   assert.deepEqual(errors, []);
   await p.close();

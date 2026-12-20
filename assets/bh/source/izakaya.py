@@ -172,7 +172,7 @@ def printface(name, x, y, z, w, h, mat):
     )
 
 
-def lathe(name, x, y, z, profile, m, n=16, smooth=True, arc=1, lean=0):
+def lathe(name, x, y, z, profile, m, n=16, smooth=True, arc=1, lean=0, caps=True):
     v = []
     f = []
     uv = []
@@ -186,7 +186,7 @@ def lathe(name, x, y, z, profile, m, n=16, smooth=True, arc=1, lean=0):
             f.append((a, a + 1, a + n + 2, a + n + 1))
             for u, t in [(i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)]:
                 uv.append((u / n, t / (len(profile) - 1)))
-    if arc == 1:
+    if arc == 1 and caps:
         for j in (0, len(profile) - 1):
             f.append(
                 tuple(
@@ -202,7 +202,7 @@ def lathe(name, x, y, z, profile, m, n=16, smooth=True, arc=1, lean=0):
             )
     o = make(name, v, f, m, uv, smooth)
     if arc == 1:
-        for p in list(o.data.polygons)[-2:]:
+        for p in list(o.data.polygons)[-2:] if caps else []:
             p.use_smooth = False
         bm = bmesh.new()
         bm.from_mesh(o.data)
@@ -427,6 +427,19 @@ for x, h, m, label in [
     bottle(x, 1.03, 0.047, h, m, label, True)
 
 
+crystal = material("Optical glass", "e5f5ee", 13, 0.08)
+
+for glass_material in [crystal, amber, green, blue, beer]:
+    bsdf = next(
+        n for n in glass_material.node_tree.nodes if n.type == "BSDF_PRINCIPLED"
+    )
+    bsdf.inputs["Transmission Weight"].default_value = (
+        0.92 if glass_material == crystal else 0.54
+    )
+    bsdf.inputs["IOR"].default_value = 1.34 if glass_material == beer else 1.51
+    bsdf.inputs["Metallic"].default_value = 0.0
+
+
 def drink(x, z):
     cyl("Cork mat", x, 1.03, z, 0.084, 0.008, walnut, 36)
     cyl("Brass edge", x, 1.033, z, 0.0845, 0.002, gold, 36)
@@ -437,8 +450,8 @@ def drink(x, z):
         y,
         z,
         [(0, 0.046), (0.004, 0.051), (0.019, 0.051), (0.023, 0.048)],
-        nickel,
-        40,
+        crystal,
+        48,
     )
     lathe(
         "Draft",
@@ -458,7 +471,22 @@ def drink(x, z):
         foam,
         48,
     )
-    cyl("Rim", x, y + 0.216, z, 0.057, 0.0022, ceramic, 48)
+    lathe(
+        "Rim",
+        x,
+        y,
+        z,
+        [
+            (0.211, 0.0566),
+            (0.219, 0.0572),
+            (0.221, 0.056),
+            (0.221, 0.054),
+            (0.217, 0.0535),
+        ],
+        crystal,
+        48,
+        caps=False,
+    )
 
 
 drink(0.62, 0.226)
@@ -583,6 +611,107 @@ for x in [0.255, -1.37, 1.454]:
     for j in (0, 1):
         box("Hashi", x, 1.05, z + 0.148 + 0.012 * j, 0.242, 0.006, 0.006, walnut, 0.001)
 
+# Two asymmetric arrangements of maple leaves, folded along the midrib.
+group("07 Autumn and votives")
+russet = material("Kaede", "d63708", 12)
+ochre = material("Koyo", "ffa822", 12)
+lacquer = material("Charcoal glaze", "163639", 7, 0.16)
+wax = material("Haze", "ffbe65", 14, 0.3, 0, 3.8)
+garden = random.Random(301)
+
+
+def twig(a, b, r):
+    axis = (b - a).normalized()
+    u = axis.cross(Vector((0, 0, 1))).normalized()
+    v = axis.cross(u)
+    points = [
+        p + rad * (u * cos(i * tau / 4) + v * sin(i * tau / 4))
+        for p, rad in [(a, r), (b, r * 0.62)]
+        for i in range(4)
+    ]
+    make(
+        "Twig",
+        points,
+        [(i, (i + 1) % 4, (i + 1) % 4 + 4, i + 4) for i in range(4)],
+        walnut,
+    )
+
+
+def leaf(c, d):
+    t = garden.uniform(-1.28, 1.28)
+    side = Vector((cos(t), 0, sin(t)))
+    along = Vector((-sin(t) * 0.67, -0.74, cos(t) * 0.67))
+    v = [c]
+    for j in range(11):
+        a = (j - 5) * 0.37
+        r = d * (0.34 if j % 2 == 0 else 1 - 0.048 * abs(j - 5))
+        v.append(c + r * (side * sin(a) + along * cos(a)) + Vector((0, 0.28 * r, 0)))
+    make(
+        "Maple",
+        v,
+        [(0, j, j + 1) for j in range(1, 11)],
+        garden.choice([russet, russet, ochre]),
+    )
+
+
+for x, z, sign, scale in [(2.63, -0.106, -1, 1.0), (-1.51, -0.326, 1, 0.75)]:
+    lathe(
+        "Shigaraki",
+        x,
+        1.03,
+        z,
+        [
+            (0, 0.054),
+            (0.04, 0.087),
+            (0.118, 0.09),
+            (0.19, 0.035),
+            (0.224, 0.03),
+            (0.225, 0.024),
+            (0.20, 0.022),
+        ],
+        lacquer,
+        20,
+    )
+    root = Vector((x, 1.246, z))
+    for k in range(3):
+        a = root.copy()
+        for j in range(5):
+            b = a + scale * Vector(
+                (
+                    sign * ((k - 1) * 0.063 + garden.uniform(-0.039, 0.061)),
+                    0.104 + 0.019 * k,
+                    garden.uniform(-0.046, 0.048),
+                )
+            )
+            twig(a, b, 0.006 - 0.00068 * j)
+            for i in (-1, 1):
+                c = b + scale * Vector(
+                    (
+                        i * garden.uniform(0.052, 0.15),
+                        garden.uniform(-0.04, 0.061),
+                        garden.uniform(-0.078, 0.078),
+                    )
+                )
+                twig(b, c, 0.0026)
+                leaf(c, garden.uniform(0.043, 0.085) * scale)
+                leaf(b.lerp(c, 0.61), garden.uniform(0.033, 0.067) * scale)
+            a = b
+
+for x, z in [(-2.41, 0.016), (-0.056, -0.23), (1.44, -0.241), (2.39, 0.148)]:
+    cyl("Stand", x, 1.03, z, 0.064, 0.013, gold, 16)
+    lathe(
+        "Akari",
+        x,
+        1.043,
+        z,
+        [(0, 0.042), (0.019, 0.053), (0.105, 0.046), (0.114, 0.042)],
+        wax,
+        24,
+    )
+    for h in [1.052, 1.146]:
+        cyl("Band", x, h, z, 0.054 if h < 1.10 else 0.047, 0.004, gold, 22)
+    area("Wick", (x, 1.19, z), (x, 1.03, z), 1.25, 0.13, (1, 0.41, 0.095))
+
 group("06 Yokocho vending machine")
 # Local origin is the centre of the base. Rotate the assembled prop at the curb.
 for s in [-1, 1]:
@@ -645,13 +774,30 @@ def export_web():
         rear = o.name in bpy.data.collections["02 Back bar"].objects and o.name.split(
             "."
         )[0] in ("Bottle", "Foil", "Label")
+        # The blurred reflection cannot resolve these small details.
+        fine = o.name.split(".")[0] in (
+            "Twig",
+            "Maple",
+            "Moulding",
+            "Grid",
+            "Hashi",
+            "Chopstick",
+            "Kumiko",
+            "Rafter",
+            "Slat",
+            "Rest",
+            "Menu slip",
+            "Calligraphy",
+        )
         dest = (
             0
             if o.name in collection.objects
             else 1
             if mat["surface"] == 2
             else 2
-            if rear or max((o.matrix_world @ v.co).z for v in o.data.vertices) < 1.029
+            if rear
+            or fine
+            or max((o.matrix_world @ v.co).z for v in o.data.vertices) < 1.029
             else 3
         )
         batches[dest].append(o)
@@ -673,7 +819,25 @@ def export_web():
                 return (round(v.x * q), round(v.z * q), -round(v.y * q))
 
             lookup = {}
+            # Keep a closed master for editing. Skip only hidden caps in
+            # the quantised stream. The moulding discs are inside the bottle.
+            part = o.name.split(".")[0]
             for p in mesh.loop_triangles:
+                if (
+                    part
+                    in (
+                        "Bottle",
+                        "Moulding",
+                        "Foil",
+                        "Can",
+                        "Draft",
+                        "Foam",
+                        "Heavy base",
+                    )
+                    and len(mesh.polygons[p.polygon_index].vertices) > 4
+                ):
+                    if part in ("Moulding", "Bottle", "Draft") or p.normal.z < -0.99:
+                        continue
                 if p.area <= 1e-11:
                     raise ValueError(o.name + " zero area")
                 for i in p.loops:

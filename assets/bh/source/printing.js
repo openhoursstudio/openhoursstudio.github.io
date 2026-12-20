@@ -76,5 +76,30 @@ export function lettering() {
     }
     g.restore();
   });
+  // Two monochrome prints share the unused row of the shop atlas.
+  g.translate(640, 896);
+  g.fillStyle = g.strokeStyle = "white";
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.lineWidth = 5;
+  for (const r of [94, 105]) {
+    g.beginPath();
+    g.arc(0, 0, r, 0, Math.PI * 2);
+    g.stroke();
+  }
+  g.font = '900 134px "Yu Mincho",serif';
+  g.fillText("宵", 0, -6);
+  g.translate(256, 0);
+  g.lineWidth = 3;
+  g.beginPath();
+  g.arc(0, -19, 82, 0, Math.PI * 2);
+  g.stroke();
+  g.beginPath();
+  g.arc(0, -19, 75, 0, Math.PI * 2);
+  g.stroke();
+  g.font = '900 98px "Yu Mincho",serif';
+  g.fillText("宵", 0, -19);
+  g.font = "bold 20px Georgia";
+  g.fillText("Y O I   •   T O K Y O", 0, 91);
   return c;
 }

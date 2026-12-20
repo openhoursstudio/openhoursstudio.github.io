@@ -51,13 +51,16 @@ The alley test instruments the alley canvas in Chrome at 390×844 (touch, DPR 2)
 
 ## Rebuild the Yoi scene
 
-Serving the checked-in site needs no Blender installation. To edit the generated geometry, change source/izakaya.py. Run these optional commands from the repository root with the dependencies above, Chrome with Japanese fonts and Blender 5.3 on PATH. Use a fresh output directory for the masters. Rebuilding replaces yoi.bin and any same-named outputs.
+Serving the checked-in site needs no Blender installation. To edit the generated geometry, change source/izakaya.py. Run these optional commands from the repository root with the dependencies above, Chrome with Japanese fonts and Blender 5.3 on PATH. Use a fresh output directory for the masters. Rebuilding replaces yoi.bin, counter-light.webp, counter-shadow.webp and any same-named outputs.
 
 ```powershell
 node assets/bh/source/print.cjs ../Yoi-review
 blender -b --factory-startup --python-exit-code 1 --python assets/bh/source/izakaya.py -- ../Yoi-review
+blender -b --factory-startup --python-exit-code 1 --python assets/bh/source/probe.py -- ../Yoi-review
 ```
 
 printing.js draws the label atlas for the browser and the export. Yoi.blend packs the atlas, lights and camera. Yoi.glb carries the geometry and base materials. The generator opens that GLB in a fresh scene and checks object count, triangle count and bounds. Web lighting, focus, camera movement and reflections are implemented in JS. Standalone file edits are not automatically fed back to the web asset.
 
-The browser fetches only assets/bh/yoi.bin for the new geometry. Serve its gzip bytes as an opaque binary without adding a Content-Encoding header for the inner compression. The YOI1 payload has four batches in order (machine, counter, main pass only, reflected props). Each has two little-endian uint32 counts, 16 bytes per vertex and uint32 indices. Positions are signed 16-bit in 0.25 mm increments, then three signed byte normals, two UV bytes, a surface slot, RGB and a pad byte. Keep the decoder and exporter aligned. The web build is needed for JS changes only.
+probe.py renders an orthographic shadow and bounce map of the 6 × 1.1 m counter and an equirectangular panorama at the glass. It works in memory and leaves the master untouched. Rebuild both maps when the layout or lighting changes. The two maps and yoi.bin are deferred until the alley renderer starts. The 750,000-byte test covers those three files together. It excludes shared JS, earlier assets and GPU texture memory.
+
+The browser fetches assets/bh/yoi.bin for the geometry. The master has 1,328 meshes and 67,872 triangles. Web export omits hidden caps and excludes fine details from the mirrored batch. Serve its gzip bytes as an opaque binary without adding a Content-Encoding header for the inner compression. The YOI1 payload has four batches in order (machine, counter, main pass only, reflected props). Each has two little-endian uint32 counts, 16 bytes per vertex and uint32 indices. Positions are signed 16-bit in 0.25 mm increments, then three signed byte normals, two UV bytes, a surface slot, RGB and a pad byte. Keep the decoder and exporter aligned. The web build is needed for JS changes only.

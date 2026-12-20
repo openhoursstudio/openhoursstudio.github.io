@@ -1,4 +1,5 @@
-﻿import * as T from "three/src/Three.js";
+import { optics } from "./optics.js";
+import * as T from "three/src/Three.js";
 
 // Blender corner normals and UV seams survive quantization. One 16-byte vertex
 // plus a uint index per triangle corner, grouped by the passes in izakaya.py.
@@ -71,6 +72,7 @@ uniform float time;
 uniform bool mirror,outside;
 float disk(vec2 v,float scale){return exp(-dot(v,v)*scale);}
 float strip(float x,float w){return 1.-smoothstep(w,w*1.6,abs(x));}
+${optics}
 void main(){
  if(mirror && p.y<1.028)discard;
  vec3 N=normalize(n),V=normalize(cameraPosition-p),R=reflect(-V,N);
@@ -119,42 +121,36 @@ void main(){
    c+=glow*.19*sheen*(.51+rot)+edge*.085*teal;
  }else if(kind==3.){
    c=albedo*(.14*irradiance+reflection*1.36+vec3(.17)*edge+.11*rot);
-   if(distance(p.xz,vec2(.62,.226))<.055)c+=vec3(.93,.52,.21)*(.22+.39*edge+.27*sin(p.y*443.));
+   if(!outside && p.z>-.74 && p.y>1.) c+=albedo*roomLight(R,2.6)*.64;
  }else if(kind==4.){
-   c=albedo*(.27+1.14*edge+.41*key)+reflection*.84;
-   c+=vec3(.23,.66,.85)*edge*.42;
-   c+=vec3(.95,.83,.62)*strip(R.x-.61,.054)*.52*smoothstep(-.4,.15,R.z)*(1.-smoothstep(.2,.69,abs(R.y)));
-   c+=vec3(.96,.43,.06)*smoothstep(.78,.97,R.y)*.43;
- }else if(kind==5. || kind==6.){
-   vec2 v=vec2(atan(N.x,N.z)*.052,p.y);
-   float ice=texture2D(noise,p.xy*43.+p.z*13.).r;
-   if(kind==5.){
-     vec2 grid=v*155.;
-     vec2 id=floor(grid);
-     vec2 seed=fract(sin(vec2(dot(id,vec2(57.,113.)),dot(id,vec2(167.,19.))))*1473.4);
-     vec2 bead=fract(grid)-.23-.54*seed;
-     float r=length(bead);
-     float mask=(1.-smoothstep(.17,.24,r))*smoothstep(.25,.9,seed.x);
-     float glint=disk(bead+vec2(.06,.08),178.);
-     float bubbles=smoothstep(.78,.97,texture2D(noise,(v-vec2(0.,time*.022))*52.).r);
-     float gold=smoothstep(1.055,1.228,p.y);
-     c=mix(vec3(.29,.048,.009),vec3(1.,.51,.03),.17+.59*gold+.18*key);
-     c*=.43+.58*smoothstep(.04,.77,dot(N,V));
-     c+=.11*glow*ice+reflection*.75+edge*vec3(.86,.64,.41)+bubbles*.49;
-     c+=mask*(vec3(glint+.15)-c*.43);
-     c+=glow*.27*exp(-abs(p.y-1.066)*89.);
-   }else c=base*(.81+.23*ice)+reflection*.17;
+   if(shelf<.1 && !outside && !mirror)c=bottleGlass(N,V,distanceToEye);
+   else c=albedo*(.22+.57*edge+.43*key)+reflection*.54;
+ }else if(kind==5. || kind==6. || kind==13.){
+   if(mirror)c=kind==5.?vec3(.93,.4,.042)+reflection*.41:albedo*.72;
+   else c=coldGlass(N,V,distanceToEye);
+ }else if(kind==12.){
+   c=albedo*(.32+.51*lamp+.42*abs(dot(N,L)));
+ }else if(kind==14.){
+   float ribs=.81+.19*pow(abs(sin(atan(N.x,N.z)*16.)),4.);
+   c=mix(vec3(.9,.22,.016),vec3(1.58,1.13,.62),exp(-abs(p.y-1.113)*28.))*ribs;
  }else if(kind==7. || kind==8.){
    c+=reflection*(kind==7.?.54:.19)+edge*.09;
    c*=.81+.38*grit;
  }else if(kind==9. || (kind==11. && p.z>-.95 && abs(p.x)<3.)){
    float ribs=.8+.2*sin(p.y*277.);
    float flame=1.-smoothstep(.0,.32,abs(p.y-(kind==9.?2.11:2.205)));
-   c=mix(base*.56,base*1.26+glow*.26,flame)*ribs*(.91+.2*grit);
+   c=mix(base*.44,base*1.18+glow*.4,flame)*ribs*(.84+.29*grit);
+   if(kind==9. && N.z>0.){
+     vec2 uv=vec2(atan(N.x,N.z)*.67,(p.y-2.11)*3.)+.5;
+     float stamp=texture2D(printMap,(vec2(2.,0.)+clamp(uv,.005,.995))*.25).a;
+     c*=1.-.86*stamp;
+   }
  }else if(kind==10.){
    c=albedo*1.24;
+   if(!outside && p.x< -3.5)c=vec3(.084,.42,.49)*(.48+.59*rot);
  }else if(kind==11.){
-   c=base*(shelf>.5?(.19+.68*hot):.44);
+   c=base*(shelf>.5?(.12+.69*hot):.44);
+   if(p.x>3.55)c=vec3(.084,.52,.62)*(.25+.74*rot)*(.51+.49*wash);
    // Silhouettes in the soft reflection stand in for the back row of bottles.
    if(mirror && shelf>.5){
      float bay=mod(p.x+.33,.66)-.33;
@@ -164,6 +160,10 @@ void main(){
    }
  }
  if(!outside){
+   float poolLight=exp(-lane*lane*5.);
+   float bay=mod(p.x+.33,.66)-.33;
+   c*=1.-.26*shelf*(1.-smoothstep(.01,.4,abs(abs(bay)-.33)));
+   c*=1.-shelf*.37*(1.-poolLight);
    if(p.y<.03){
      vec2 foot=vec2(mod(p.x,.902)-.451,p.z-.957);
      c+=vec3(.18,.059,.013)*disk(vec2(lane,p.z-.53),2.6);
@@ -173,33 +173,59 @@ void main(){
    c*=1.-.38*shelf*exp(-abs(shelfBand-.14)*12.);
    float fade=1.-smoothstep(2.7,4.0,abs(p.x))*.64;
    c*=fade*(.76+.24*smoothstep(.02,.85,p.y));
-   c+=vec3(.77,.084,.013)*disk(vec2(p.x-3.,p.y-1.6),.66)*.22;
+   c+=vec3(.86,.073,.013)*disk(vec2(p.x-2.7,p.y-1.61),.91)*.27;
+   c+=vec3(.016,.36,.43)*disk(vec2(p.z-.21,p.y-1.7),.72)*smoothstep(2.64,3.61,p.x)*.61;
    c+=vec3(.015,.057,.069)*min(1.,distanceToEye*.2);
- } else c=mix(c,vec3(.014,.093,.122),smoothstep(3.,16.,distanceToEye));
+   if(p.y<.93 && p.z<.31) c+=glow*exp(-abs(p.y-.91)*9.)*.45*(.23+.77*poolLight);
+   if(p.y>1.03 && p.y<1.46) c+=glow*.21*disk(p.xz-vec2(1.44,-.24),7.);
+ } else {
+   // Project the viewed point onto the vending cabinet's flat front glass.
+   vec3 side=vec3(.286715,0.,-.958016),front=vec3(.958016,0.,.286715);
+   vec3 d=p-vec3(-2.39,.148,2.72);
+   vec3 local=d+V*(.506-dot(front,d))/max(.05,dot(front,V));
+   vec2 pane=vec2(dot(local,side),local.y-1.37);
+   if(abs(pane.x)<.505 && abs(pane.y)<.446 && dot(V,front)>.05 && dot(front,d)>.3){
+     vec2 ray=vec2(dot(V,side),V.y);
+     float streak=pane.x-.34*pane.y+ray.x*1.6;
+     float rain=0.;
+     if(distanceToEye<2.8)rain=moisture(pane,47.,ray.x).x*(1.-smoothstep(2.1,2.8,distanceToEye));
+     float fog=texture2D(noise,pane*.64).r;
+     vec3 coolGlass=vec3(.45,.87,1.);
+     c*=.81+.12*dot(N,V)+.08*fog;
+     c+=coolGlass*(.04+strip(streak-.2,.071)*.091+strip(streak-.09,.009)*.31+.041*fog);
+     c+=vec3(.93,.18,.07)*disk(vec2(streak+.41,pane.y*1.38-.12),11.)*.22;
+     c+=.55*rain;
+   }
+   c=mix(c,vec3(.014,.093,.122),smoothstep(3.,16.,distanceToEye));
+ }
  gl_FragColor=vec4(c,1.);
 }`;
 
 const lacquer = `
 varying vec3 p,n,base;
 uniform mat4 reflectionVP;
-uniform sampler2D noise,reflected;
+uniform sampler2D noise,reflected,lightMap;
 float pool(vec2 v,float k){return exp(-dot(v,v)*k);}
 void main(){
  vec3 V=normalize(cameraPosition-p);
  float fresnel=pow(1.-clamp(dot(V,n),0.,1.),2.);
  float age=texture2D(noise,p.xz*vec2(.45,1.3)).r;
  float line=texture2D(noise,p.xz*vec2(.54,18.)+.31*age).r;
+ float fibre=texture2D(noise,p.xz*vec2(1.7,44.)+.91*line).r;
+ float ripple=.0035*line+.0017*fibre;
+ vec3 baked=texture2D(lightMap,vec2(p.x/6.+.5,(.5-p.z)/1.1)).rgb;
  vec4 q=reflectionVP*vec4(p,1.);
- vec2 uv=q.xy/q.w*.5+.5+vec2(.0006,.0021)*(line-.5);
+ vec2 uv=q.xy/q.w*.5+.5+vec2(.4,1.)*(ripple-.0026);
  vec3 image=texture2D(reflected,uv).rgb*.58;
- vec2 spread=vec2(.0007,.0034);
+ vec2 spread=vec2(.001,.002+ripple*1.25);
  image+=.21*(texture2D(reflected,uv+spread).rgb+texture2D(reflected,uv-spread).rgb);
- vec3 wood=vec3(.52,.177,.054)*(.31+line*.51+.22*age);
+ vec3 wood=vec3(.47,.149,.045)*(.27+line*.41+.24*age+.2*fibre);
  vec2 d=vec2(mod(p.x+.66,1.32)-.66,p.z+.22);
  wood+=vec3(.31,.123,.023)*pool(d,4.)*line;
- float shade=1.-.94*pool(p.xz-vec2(.62,.226),95.)-.89*pool(vec2((p.x-.99)*.46,p.z-.061),105.);
- wood*=max(.15,shade);
- vec3 c=wood+image*(.23+.46*fresnel)*(.54+.46*shade);
+ vec2 light=vec2(mod(p.x+.056+.748,1.496)-.748,p.z+.23);
+ wood+=vec3(.54,.25,.041)*pool(light,23.)*(1.-smoothstep(1.61,1.9,abs(p.x)));
+ wood+=vec3(1.,.34,.055)*pool((p.xz-vec2(.623,.364))*vec2(1.85,.94),82.)*(.25+.64*fibre);
+ vec3 c=wood*(baked*baked*1.21)+image*(.22+.46*fresnel)*(.32+.68*baked.r);
  if(n.y<.9)c=wood*.48+vec3(.48,.22,.07)*max(0.,n.y);
  gl_FragColor=vec4(c,1.);
 }`;
@@ -223,16 +249,23 @@ void main(){
  float level=max(0.,log2(max(radius,1.))-.77);
  vec3 c=textureLod(plate,v,level).rgb;
  float weight=1.;
- for(int i=0;i<10;i++){
-   if(compact && i>=6)break;
-   float x=float(i)+.5;
-   vec2 axis=vec2(cos(2.4*x),sin(2.4*x))*sqrt(x/(compact?6.:10.));
-   vec3 col=textureLod(plate,v+axis*pixel*radius,level).rgb;
-   float w=1.+col.r*col.r*2.;
-   light+=max(vec3(0.),col-.64);
-   c+=col*w;weight+=w;
+ // In focus the taps are subpixel. Keep a single sample instead.
+ vec3 centre=c;
+ if(radius>.7){
+   for(int i=0;i<10;i++){
+     if(compact && i>=6)break;
+     float x=float(i)+.5;
+     vec2 axis=vec2(cos(2.4*x),sin(2.4*x))*sqrt(x/(compact?6.:10.));
+     vec3 col=textureLod(plate,v+axis*pixel*radius,level).rgb;
+     float w=1.+col.r*col.r*2.;
+     light+=max(vec3(0.),col-.64);
+     c+=col*w;weight+=w;
+   }
+   c=mix(centre,c/weight+light*(compact?.061:.037),smoothstep(.7,1.25,radius));
  }
- c=c/weight+light*(compact?.069:.042);
+ // Existing plate mip levels serve as a low-frequency halation mask.
+ vec3 bloom=textureLod(plate,v,compact?4.7:5.2).rgb;
+ c+=max(bloom-vec3(.46,.51,.63),vec3(.0))*vec3(.30,.19,.05);
  float mist=0.;
  for(int i=0;i<5;i++){
    vec2 d=(v-lamps[i].xy)*vec2(pixel.y/pixel.x,1.)*lamps[i].z;
@@ -242,13 +275,24 @@ void main(){
  c+=vec3(1.,.23,.035)*.224*mist;
  vec2 q=v-.5;
  float shadow=1.-smoothstep(.072,.55,dot(q,q))*.56;
- c=pow(max(c,vec3(.0)),vec3(1.09,1.08,1.04))*shadow;
+ c=pow(max(c,vec3(.0)),vec3(1.13,1.095,1.04))*shadow;
+ c+=vec3(.005,.019,.023)*(1.-smoothstep(.0,.34,c.r));
+ c-=.8*max(c-.86,vec3(0.))*smoothstep(.86,1.42,c);
+ float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+ c+=(grain-.5)*.021;
  gl_FragColor=vec4(c,1.);
 }`;
 
 export async function makeRoom(renderer, noise) {
-  const [machine, board, low, high] = await geometry();
+  const [[machine, board, low, high], light, shadow] = await Promise.all([
+    geometry(),
+    new T.TextureLoader().loadAsync("assets/bh/counter-light.webp"),
+    new T.TextureLoader().loadAsync("assets/bh/counter-shadow.webp"),
+  ]);
+  light.wrapS = T.RepeatWrapping;
   const props = {
+    panorama: { value: light },
+    compact: { value: false },
     noise: { value: noise },
     printMap: { value: labels() },
     time: { value: 0 },
@@ -286,6 +330,7 @@ export async function makeRoom(renderer, noise) {
       uniforms: {
         noise: { value: noise },
         reflected: { value: reflected.texture },
+        lightMap: { value: shadow },
         reflectionVP: { value: vp },
       },
       vertexShader: vertex,
@@ -293,6 +338,50 @@ export async function makeRoom(renderer, noise) {
     }),
   );
   room.add(upper, new T.Mesh(low, material), bar);
+  // One instanced draw, depth-tested against the ceiling, shades and props.
+  // Keep the five pools local instead of fogging the whole screen.
+  const air = new T.InstancedMesh(
+    new T.PlaneGeometry(1.11, 1),
+    new T.ShaderMaterial({
+      uniforms: { time: props.time, noise: props.noise },
+      transparent: true,
+      blending: T.AdditiveBlending,
+      depthWrite: false,
+      vertexShader: `
+      varying vec2 uv0;
+      varying float seed;
+      void main(){
+        seed=instanceMatrix[3].x;
+        uv0=uv;
+        vec4 mv=viewMatrix*instanceMatrix[3];
+        mv.xy+=position.xy;
+        gl_Position=projectionMatrix*mv;
+      }`,
+      fragmentShader: `
+      varying vec2 uv0;
+      varying float seed;
+      uniform sampler2D noise;
+      uniform float time;
+      void main(){
+        float fall=1.-uv0.y;
+        float offset=(uv0.x-.5)/(.12+.37*fall);
+        float beam=exp(-offset*offset*2.7)*smoothstep(.0,.11,fall)*(1.-smoothstep(.17,1.,fall));
+        float mist=texture2D(noise,vec2(.27,.44)*uv0+vec2(seed+time*.43,-time*.86)).r;
+        gl_FragColor=vec4(1.,.51,.19,beam*(.051+.143*mist));
+      }`,
+    }),
+    5,
+  );
+  for (let i = 0; i < 5; i++)
+    air.setMatrixAt(
+      i,
+      new T.Matrix4().makeTranslation(
+        (i - 2) * 1.32,
+        1.28 + 0.095 * (i % 2),
+        -0.43,
+      ),
+    );
+  room.add(air);
   const uniforms = {
     lamps: { value: lamps },
     plate: { value: plate.texture },
@@ -328,11 +417,12 @@ export async function makeRoom(renderer, noise) {
       const scale = compact ? 0.29 : 0.42;
       reflected.setSize(Math.ceil(w * scale), Math.ceil(h * scale));
       plate.setSize(w, h);
-      uniforms.compact.value = compact;
+      uniforms.compact.value = props.compact.value = compact;
       uniforms.pixel.value.set(1 / w, 1 / h);
     },
     paint(camera, t, focus) {
       props.time.value = t;
+      air.visible = !props.compact.value;
       uniforms.focus.value = focus;
       uniforms.near.value = camera.near;
       uniforms.far.value = camera.far;
