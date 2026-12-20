@@ -205,7 +205,7 @@
       done.hidden = false;
       // ایمیلِ آماده با موضوع و متن
       var mailto = form.querySelector('[data-mailto]');
-      if (mailto) mailto.href = 'mailto:' + form.dataset.mail + '?subject=' + encodeURIComponent('Open Hours Studio · ' + (v('shop') || v('name'))) + '&body=' + encodeURIComponent(summary.textContent);
+      if (mailto) mailto.href = 'mailto:' + form.dataset.mail + '?subject=' + encodeURIComponent('Beyond Hours Studio · ' + (v('shop') || v('name'))) + '&body=' + encodeURIComponent(summary.textContent);
     });
     form.addEventListener('input', function (e) { if (e.target.getAttribute('aria-invalid')) e.target.removeAttribute('aria-invalid'); });
     back.addEventListener('click', function () { if (at > 0) show(at - 1); });

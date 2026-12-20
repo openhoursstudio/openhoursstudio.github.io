@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Open Hours｜飲食店と卸をつなぐLINE受発注</title>
+<meta name="description" content="飲食店はLINEから発注。卸では電話・FAX・LINEからの注文をまとめて確認できます。">
+<meta name="theme-color" content="#203650">
+<link rel="canonical" href="https://openhoursstudio.github.io/products/orders/">
+<meta property="og:url" content="https://openhoursstudio.github.io/products/orders/"><meta property="og:title" content="Open Hours｜飲食店と卸をつなぐLINE受発注">
+<meta property="og:description" content="飲食店はLINEから発注。卸では電話・FAX・LINEからの注文をまとめて確認できます。"><meta property="og:type" content="website">
+<meta property="og:image" content="https://openhoursstudio.github.io/assets/bh/orders-share.jpg">
+<link rel="icon" href="../../assets/bh/seal.svg">
+<link rel="stylesheet" href="../../assets/bh/site.css">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Bodoni+Moda:wght@500&family=Noto+Serif+JP:wght@600&display=swap" rel="stylesheet">
+</head>
+<body data-base="ja" data-key="ohs-ja" data-title-en="Open Hours · LINE ordering for bars and suppliers" class="product">
+<header>
+<a class="brand" href="../../index.html"><img src="../../assets/bh/seal.svg" width="44" height="44" alt=""><b>Beyond Hours<small>STUDIO</small></b></a>
+<nav id="links">
+<a href="../../work/index.html"><span data-en="Work">制作事例</span></a>
+<a href="../../services/index.html"><span data-en="Services">サービス</span></a>
+<a href="../../products/orders/index.html"><span data-en="Products">プロダクト</span></a>
+<a href="../../about/index.html"><span data-en="Studio">スタジオ</span></a>
+<a href="../../contact/index.html"><span data-en="Contact">お問い合わせ</span></a>
+</nav>
+<button type="button" class="lang" data-lang-toggle aria-label="日本語 / English"><span>JP</span> / <span>EN</span></button>
+<a class="action" href="../../contact/index.html"><span data-en="Contact">ご相談</span><i>↗</i></a>
+<button type="button" class="burger" aria-controls="links" aria-expanded="false" aria-label="メニュー / Menu"><i></i><i></i></button>
+</header>
+<main>
+<section class="journey">
+<div class="hero">
+<div class="intro">
+<p class="label">OPEN HOURS　 /　 LINE</p>
+<h1 data-html data-en="From order&lt;br&gt;to delivery.">発注から、<br>納品まで。</h1>
+<p><span data-en="LINE ordering for bars and their suppliers.">飲食店のLINE発注と、卸の受注管理をひとつに。</span></p>
+<a class="action" href="../../contact/index.html"><span data-en="Request a demo">デモを相談する</span><i>↗</i></a>
+</div>
+<div class="art"><div class="model" data-model="case" aria-hidden="true"><img src="../../assets/bh/crate.png" alt=""></div></div>
+<a class="down" href="#next">↓　SCROLL</a>
+</div>
+</section>
+<section class="demo" id="next">
+<p class="label">OPEN HOURS</p>
+<h2><span data-en="One order, two views.">ひとつの注文、ふたつの画面。</span></h2>
+<div class="pair">
+<article><h3><span data-en="Shop · LINE">お店のLINE</span></h3>
+<small>#BH–1024　/　<span data-en="Sample">サンプル</span></small>
+<h3><span data-en="Beer 350 ml">ビール 350 ml</span></h3>
+<p><span data-en="2 bottles + 1 case (24 bottles)">2本 ＋ 1ケース（24本入）</span></p>
+<div class="total"><b>¥6,100</b><span data-en="Submitted">送信済み</span></div></article><article><h3><span data-en="Distributor desk">卸の受注画面</span></h3>
+<small>#BH–1024　/　<span data-en="Sample">サンプル</span></small>
+<h3><span data-en="Beer 350 ml">ビール 350 ml</span></h3>
+<p><span data-en="2 bottles + 1 case (24 bottles)">2本 ＋ 1ケース（24本入）</span></p>
+<div class="total"><b>¥6,100</b><span data-en="Received">受付済み</span></div></article>
+</div>
+<p><span data-en="Review phone, fax and LINE orders together, with prices and delivery dates for each customer.">電話・FAX・LINEの注文をまとめて確認。取引先ごとの価格と納品日を反映します。</span></p>
+</section>
+</main>
+<footer><h2><a href="../../contact/index.html"><span data-en="Get in touch">ご相談はこちら</span></a></h2>
+<a href="mailto:hmohammadjavad48@gmail.com">hmohammadjavad48@gmail.com　↗</a>
+<div>© Beyond Hours Studio <a href="../../journal/index.html"><span data-en="Journal">読みもの</span></a> <a href="../../faq/index.html"><span data-en="FAQ">よくある質問</span></a> <a href="../../privacy/index.html"><span data-en="Privacy">プライバシー</span></a> <a href="../../terms/index.html"><span data-en="Terms">利用規約</span></a> <a href="#">↑ TOP</a></div>
+</footer>
+<script src="../../assets/concept.js"></script>
+<script>
+const menu=document.querySelector('.burger'),nav=document.querySelector('nav');
+function toggle(open){menu.setAttribute('aria-expanded',String(open));nav.classList.toggle('open',open)}
+menu.onclick=()=>toggle(!nav.classList.contains('open'));
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&nav.classList.contains('open')){toggle(false);menu.focus()}});
+document.addEventListener('click',e=>{if(!e.target.closest('header'))toggle(false)});
+</script>
+<script defer src="../../assets/bh/scene.min.js"></script>
+</body></html>

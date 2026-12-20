@@ -1,12 +1,12 @@
 # AGENTS.md: how to work on this project
 
-Read this first if you are an AI agent (or a new person) picking up the Open Hours Studio website.
+Read this first if you are an AI agent (or a new person) picking up the Beyond Hours Studio website.
 
 **The plan and current status live in [`docs/PLAN.md`](docs/PLAN.md).** Read it before starting, pick the next open item, and update it when you finish (status, decisions, work log, "last updated" date).
 
 ## The project in one paragraph
 
-Open Hours Studio is a small web studio that builds websites for small local businesses (cafés, bakeries, restaurants, salons, barbers, shops) in six cities: London, Tokyo, Milan, Amsterdam, Berlin, Toronto. This repo is the studio's own marketing site, served by GitHub Pages at https://openhoursstudio.github.io from the `main` branch. Its job is to win real clients: a shop owner should trust the work and send an enquiry.
+Beyond Hours Studio serves small businesses in Japan. Open Hours is its LINE ordering product. This repo is the studio's own marketing site, served by GitHub Pages at https://openhoursstudio.github.io from the `main` branch. Its job is to win real clients: a shop owner should trust the work and send an enquiry.
 
 ## Owner
 
@@ -18,7 +18,7 @@ Open Hours Studio is a small web studio that builds websites for small local bus
 
 - Hand-written HTML, one shared stylesheet (`studio.css`) and two scripts (`assets/studio.js`, `assets/concept.js`). No framework, no package.json, no generator.
 - `.nojekyll` is present, so GitHub Pages serves files as they are.
-- The header, menu and footer are **copied into every page**. A nav or footer change must be applied to every studio page with a script (Python is fine), then checked with `git diff`.
+- The studio home and product share the assets/bh layout. Other studio pages share the studio.css layout. The header, menu and footer are copied into each page in their group. A nav or footer change must be applied to every studio page with a script (Python is fine), then checked with `git diff`.
 - All links are relative (`../../index.html`), so pages work when opened from disk too.
 
 ## Map of the repo
@@ -26,6 +26,7 @@ Open Hours Studio is a small web studio that builds websites for small local bus
 | Path | What it is |
 |---|---|
 | `index.html` | Home |
+| `products/orders/`, `assets/bh/` | Open Hours product and Beyond Hours identity. See [Figma and optional scene rebuild](assets/bh/README.md). |
 | `about/`, `contact/`, `privacy/`, `terms/`, `404.html` | Studio pages |
 | `services/` (+ `websites/`, `google-maps/`, `photos/`, `care/`) | Services and prices |
 | `sectors/` (+ `cafes/`, `restaurants/`, `beauty/`, `shops/`) | Pages per type of business |

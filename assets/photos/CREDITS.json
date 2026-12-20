@@ -1,5 +1,13 @@
 [
  {
+  "file": "../bh/mist.png",
+  "title": "Indigo mountains on warm washi",
+  "creator": "Beyond Hours Studio",
+  "source": "OpenAI image generation for this project",
+  "license": "project artwork",
+  "landing": null
+ },
+ {
   "file": "cafe-espresso-machine.webp",
   "title": "Dials lights coffee machine",
   "creator": null,
