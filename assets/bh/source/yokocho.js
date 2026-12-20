@@ -1,4 +1,5 @@
-﻿import * as T from "three/src/Three.js";
+import { streetShadows, turbulence, vents } from "./weather";
+import * as T from "three/src/Three.js";
 import { streetMaterial, wetStreet, shafts } from "./rain-light";
 
 // Y up, one unit = one metre. Street runs from +Z to -Z.
@@ -230,7 +231,7 @@ function build(scene, material) {
           for (let k = 0; k < 18; k++) {
             const dz = z - 1.6 + 0.183 * k;
             details.box(x - S * 0.145, 0.66, dz, 0.085, 0.6, 0.07, 0x391a13);
-            if (type === 1)
+            if (type === 1 && (k < 3 || k > 14))
               details.box(x - S * 0.16, 1.67, dz, 0.11, 1.34, 0.04, 0x28120d);
           }
       }
@@ -405,26 +406,26 @@ function build(scene, material) {
             ];
             details.rod([a, 0.38, b], end, 0.012, 0x385b27, 3);
             for (let q = 1; q <= 5; q++) {
-              const t = 13 * q + 4 * j,
+              const t = 17 * q + 4 * j,
                 sx = end[0],
                 sy = end[1] - 0.064 * q,
                 sz = end[2],
                 dx = 0.226 * Math.cos(t),
                 dz = 0.21 * Math.sin(t);
               const root = [sx, sy, sz],
-                tip = [sx + dx, sy - 0.082, sz + dz],
+                tip = [sx + dx, sy - 0.115 - 0.043 * Math.cos(j), sz + dz],
                 l = [
-                  sx + dx * 0.5 - dz * 0.12,
-                  sy + 0.048,
-                  sz + dz * 0.5 + dx * 0.12,
+                  sx + dx * 0.5 - dz * 0.084,
+                  sy + 0.012 * Math.sin(j + q),
+                  sz + dz * 0.5 + dx * 0.084,
                 ],
                 r = [
-                  sx + dx * 0.5 + dz * 0.12,
-                  sy + 0.048,
-                  sz + dz * 0.5 - dx * 0.12,
+                  sx + dx * 0.5 + dz * 0.084,
+                  sy + 0.012 * Math.sin(j + q),
+                  sz + dz * 0.5 - dx * 0.084,
                 ];
-              details.face(root, l, tip, r, 0x639644);
-              details.face(root, r, tip, l, 0x4d7136);
+              details.face(root, l, tip, r, 0x639644, 4);
+              details.face(root, r, tip, l, 0x4d7136, 4);
             }
           }
         }
@@ -520,7 +521,10 @@ function build(scene, material) {
   });
   scene.add(haloes);
   const detail = details.finish();
-  scene.add(town.finish(), detail);
+  const staticTown = town.finish();
+  staticTown.layers.enable(2);
+  detail.layers.enable(2);
+  scene.add(staticTown, detail);
   return detail;
 }
 const sources = [
@@ -539,10 +543,24 @@ export async function district(scene, renderer) {
   windows.colorSpace = T.SRGBColorSpace;
   windows.anisotropy = 4;
   stone.wrapS = stone.wrapT = T.RepeatWrapping;
-  const material = streetMaterial(windows, shopSigns(), stone);
+  // Stage uploads before the first full-resolution mirror and main draw.
+  renderer.initTexture(windows);
+  renderer.initTexture(stone);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  const shadow = streetShadows(scene, renderer);
+  const noise = turbulence();
+  const material = streetMaterial(
+    windows,
+    shopSigns(),
+    stone,
+    noise,
+    shadow.uniforms,
+  );
   const detail = build(scene, material);
   const beams = shafts(sources, stone);
   scene.add(beams);
   scene.background = new T.Color(0x030d16);
-  return wetStreet(scene, renderer, stone, detail, beams);
+  const world = wetStreet(scene, renderer, stone, detail, beams, shadow, noise);
+  scene.add(vents(noise, shadow.uniforms.travel));
+  return world;
 }

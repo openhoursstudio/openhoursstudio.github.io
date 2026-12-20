@@ -69,17 +69,60 @@ function shade(hero) {
     g.fillRect(0, y + 18, 1536, 6);
   }
   let seed = 147;
-  const data = g.getImageData(0, 0, c.width, c.height);
+  // Tile the fibre grain. No canvas readback or per-pixel pass on the
+  // 2K illustration. Keep the whole pattern in the same texture upload.
+  const tile = document.createElement("canvas");
+  tile.width = tile.height = 192;
+  const brush = tile.getContext("2d");
+  const data = brush.createImageData(192, 192);
   for (let i = 0; i < data.data.length; i += 4) {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-    const delta = ((seed >>> 24) - 128) * 0.18;
-    for (let k = 0; k < 3; k++) data.data[i + k] += delta;
+    data.data[i] = data.data[i + 1] = data.data[i + 2] = seed >>> 24;
+    data.data[i + 3] = 255;
   }
-  g.putImageData(data, 0, 0);
+  brush.putImageData(data, 0, 0);
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.globalAlpha = 0.27;
+  g.globalCompositeOperation = "soft-light";
+  g.fillStyle = g.createPattern(tile, "repeat");
+  g.fillRect(0, 0, c.width, c.height);
   const map = new T.CanvasTexture(c);
   map.colorSpace = T.SRGBColorSpace;
   map.anisotropy = 4;
-  return new T.MeshBasicMaterial({ map });
+  if (!hero) return new T.MeshBasicMaterial({ map });
+  // Translucent washi lit from the inside. The grazing edge catches the
+  // cool exterior light while the paper darkens at both lacquer caps.
+  return new T.ShaderMaterial({
+    uniforms: { paper: { value: map } },
+    vertexShader: `
+    varying vec2 st;
+    varying vec3 viewNormal,eye;
+    void main(){
+      st=uv;
+      vec4 mv=modelViewMatrix*vec4(position,1.);
+      viewNormal=normalMatrix*normal;
+      eye=-mv.xyz;
+      gl_Position=projectionMatrix*mv;
+    }`,
+    fragmentShader: `
+    uniform sampler2D paper;
+    varying vec2 st;
+    varying vec3 viewNormal,eye;
+    void main(){
+      vec3 wash=texture2D(paper,st).rgb;
+      vec3 n=normalize(viewNormal);
+      float side=clamp(dot(n,normalize(eye)),0.,1.);
+      float rim=pow(1.-side,3.);
+      float rib=sin(251.3274*st.y);
+      float lip=smoothstep(.0,.109,min(st.y,1.-st.y));
+      float backlight=.67+.69*side*side+.061*rib;
+      vec3 c=wash*vec3(1.,.79,.65)*backlight*(.26+.74*lip);
+      c+=vec3(.074,.36,.44)*rim*max(.0,-n.x)*(.55+.16*rib);
+      c+=vec3(.86,.21,.068)*rim*max(.0,n.x);
+      gl_FragColor=vec4(c,1.);
+      #include <colorspace_fragment>
+    }`,
+  });
 }
 function halo() {
   const canvas = document.createElement("canvas");
@@ -231,43 +274,71 @@ export async function enterAlley(stage) {
     count,
   );
   const pose = new T.Object3D();
-  let j = 0;
-  for (let i = 0; i < 12; i++) {
-    for (const sign of [-1, 1]) {
-      if (sign === 1 && (i === 4 || i === 5)) continue;
-      const z = 8 - i * 2.7 + sign * 0.44;
-      pose.position.set(sign * 1.98, 2.31 + 0.12 * Math.cos(i), z);
-      const scale = 0.35 + 0.095 * Math.sin(i * 9.3 + sign);
-      pose.scale.setScalar(scale);
-      pose.rotation.z = 0.049 * Math.sin(i * 42);
-      pose.updateMatrix();
-      shades.setMatrixAt(j, pose.matrix);
-      bases.setMatrixAt(j, pose.matrix);
-      pose.scale.multiplyScalar(4.4);
-      pose.position.z += 0.08;
-      pose.updateMatrix();
-      auras.setMatrixAt(j, pose.matrix);
-      j++;
+  // Rotate each fitting and shade as one body about its hanging cord.
+  function sway(t) {
+    let j = 0;
+    for (let i = 0; i < 12; i++) {
+      for (const sign of [-1, 1]) {
+        if (sign === 1 && (i === 4 || i === 5)) continue;
+        const z = 8 - i * 2.7 + sign * 0.44;
+        pose.position.set(sign * 1.98, 2.31 + 0.12 * Math.cos(i), z);
+        const scale = 0.35 + 0.095 * Math.sin(i * 9.3 + sign);
+        pose.scale.setScalar(scale);
+        pose.rotation.z =
+          0.112 * Math.sin(13 * t + z * 0.51 + sign) +
+          0.024 * Math.sin(28 * t + i);
+        pose.position.x += 2.54 * scale * Math.sin(pose.rotation.z);
+        pose.position.y += 2.54 * scale * (1 - Math.cos(pose.rotation.z));
+        pose.updateMatrix();
+        shades.setMatrixAt(j, pose.matrix);
+        bases.setMatrixAt(j, pose.matrix);
+        pose.scale.multiplyScalar(4.4);
+        pose.position.z += 0.08;
+        pose.updateMatrix();
+        auras.setMatrixAt(j, pose.matrix);
+        j++;
+      }
     }
+    for (const group of [shades, bases, auras])
+      group.instanceMatrix.needsUpdate = true;
   }
+  sway(0);
   shades.layers.enable(1);
   scene.add(shades, bases, auras);
   const rain = new T.BufferGeometry(),
     lines = [];
-  for (let i = 1; i <= 562; i++) {
+  for (let i = 1; i <= 740; i++) {
     const x = 2.16 * Math.sin(i * 717),
-      y = 4 * Math.cos(234 * i),
+      y = 5 * ((i * 0.4139) % 1),
       z = 8 - 24 * ((i * 0.618) % 1);
-    lines.push(x, y, z, x + 0.009, y - 0.024 - (i % 10) * 0.012, z);
+    lines.push(x, y, z, x, y, z);
   }
   rain.setAttribute("position", new T.Float32BufferAttribute(lines, 3));
   const streaks = new T.LineSegments(
     rain,
-    new T.LineBasicMaterial({
-      color: 0xa9dce6,
+    new T.ShaderMaterial({
       transparent: true,
-      opacity: 0.26,
       depthWrite: false,
+      blending: T.AdditiveBlending,
+      uniforms: { travel: { value: 0 } },
+      vertexShader: `
+       varying float alpha;
+       uniform float travel;
+       void main(){
+         float tail=mod(float(gl_VertexID),2.);
+         vec3 p=position;
+         float seed=fract(position.z*14.);
+         p.y=mod(p.y-travel*(7.+seed*4.),5.)-tail*(.052+seed*.095);
+         p.x+=.125*sin(5.*travel+seed*3.)+.014*tail;
+         vec4 mv=viewMatrix*vec4(p,1.);
+         float bright=.28+.64*pow(max(0.,cos(p.z*.86+.15)),5.);
+         alpha=bright*smoothstep(.48,2.4,-mv.z)*(1.-smoothstep(3.,16.,-mv.z))*(.41-.34*tail);
+         gl_Position=projectionMatrix*mv;
+       }`,
+      fragmentShader: `
+        varying float alpha;
+        void main(){gl_FragColor=vec4(.71,.91,1.,alpha);}
+       `,
     }),
   );
   scene.add(streaks);
@@ -298,12 +369,13 @@ export async function enterAlley(stage) {
     world.resize(canvas.width, canvas.height, compact || limited);
     canvas.dataset.quality = limited ? "eco" : compact ? "compact" : "full";
   }
-  function draw(now) {
+  function draw(now, preparing = false) {
     frame = 0;
     if (!hasContext || document.hidden) return;
     const w = canvas.clientWidth,
       h = canvas.clientHeight;
-    const progress = Number(stage.dataset.travel || 0);
+    const progress =
+      Number(stage.dataset.travel || 0) || (preparing ? 0.001 : 0);
     if (!w || !h || progress === 0 || !document.body.classList.contains("play"))
       return;
     if (w !== width || h !== height) {
@@ -326,8 +398,9 @@ export async function enterAlley(stage) {
     const mobile = w <= 720,
       aspect = w / h;
     const approach = smooth(progress / 0.735),
-      depart = smooth((progress - 0.8) / 0.2);
-    const lead = Math.sin(approach * Math.PI);
+      depart = smooth((progress - 0.767) / 0.218);
+    const lead = Math.sin(approach * Math.PI),
+      dive = 1 - smooth(progress / 0.335);
     const rest = mobile ? 6.35 : 4.08,
       depth = rest + 10 * (1 - approach) - depart * (rest - 0.55);
     main.position.set(1.33, 1.87, -5);
@@ -337,21 +410,28 @@ export async function enterAlley(stage) {
       -0.68 * lead +
         approach * (mobile ? 1.33 : 1.33 - Math.min(1.52, aspect * 0.735)) +
         depart * (mobile ? -0.48 : 0.46),
-      1.41 - 0.56 * lead + (mobile ? -0.61 : 0.44) * approach + depart * 0.17,
+      1.41 +
+        3.42 * dive -
+        0.56 * lead +
+        (mobile ? -0.61 : 0.44) * approach +
+        depart * 0.17,
       -5 + depth,
     );
     camera.rotation.set(
-      -0.084 * (1 - approach) - 0.046 * lead,
-      0.097 * lead,
-      0.038 * lead - 0.044 * depart,
+      -0.44 * dive - 0.084 * (1 - approach) - 0.046 * lead,
+      0.097 * lead - depart * 0.32,
+      -0.095 * dive + 0.038 * lead - 0.044 * depart,
       "YXZ",
     );
     camera.updateProjectionMatrix();
-    main.rotation.z = 0.027 * Math.sin(progress * 5.7);
+    main.rotation.z = 0.0456 * Math.sin(progress * 10.8);
     main.position.x = 1.33 + Math.sin(main.rotation.z) * 2.37;
     main.rotation.y =
       (mobile ? -0.04 : -0.32) + 0.49 * (1 - approach) - depart * 0.64;
-    streaks.position.y = 3.8 - progress * 3;
+    if (progress < 0.956) {
+      streaks.material.uniforms.travel.value = progress;
+      sway(progress);
+    }
     world.paint(camera, progress);
     canvas.classList.add("painted");
   }
@@ -371,8 +451,15 @@ export async function enterAlley(stage) {
   // Warm the draw programs while the skyline is on screen.
   camera.position.set(0, 1.41, 9);
   camera.layers.enable(1);
-  await renderer.compileAsync(scene, camera);
+  await Promise.all([renderer.compileAsync(scene, camera), world.warm(camera)]);
   camera.layers.disable(1);
+  // Finish allocation while approaching the skyline. A deep link uses the
+  // current pose immediately instead of drawing an unrelated entry frame.
+  if (!Number(stage.dataset.travel)) {
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    draw(performance.now(), true);
+    lastTime = 0;
+  }
   stage.addEventListener("travel", () => {
     if (!frame) draw(performance.now());
   });

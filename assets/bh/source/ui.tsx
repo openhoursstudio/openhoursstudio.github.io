@@ -63,6 +63,11 @@ const street = document.querySelector(".passage");
 if (street) {
   let loaded = false,
     nearby = false;
+  function anticipate() {
+    if (scrollY <= 0 || scrollY > innerHeight) return;
+    nearby = true;
+    prepare();
+  }
   function prepare() {
     if (
       nearby &&
@@ -72,6 +77,7 @@ if (street) {
     ) {
       loaded = true;
       incoming.disconnect();
+      window.removeEventListener("scroll", anticipate);
       document.removeEventListener("motion", prepare);
       window.removeEventListener("resize", prepare);
       import("./lanterns")
@@ -89,6 +95,7 @@ if (street) {
     { rootMargin: "320px 0px" },
   );
   incoming.observe(street);
+  window.addEventListener("scroll", anticipate, { passive: true });
   document.addEventListener("motion", prepare);
   window.addEventListener("resize", prepare);
 }

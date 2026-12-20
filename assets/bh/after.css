@@ -108,8 +108,9 @@ summary:focus-visible {
   height: auto;
 }
 .studio.play .night-run {
-  height: 365svh;
-  min-height: 2440px;
+  height: 437svh;
+  min-height: calc(2440px + 72svh);
+  z-index: 1;
 }
 .studio.play .night-run .vista {
   height: 100svh;
@@ -120,6 +121,7 @@ summary:focus-visible {
   inset: 0;
   min-height: 0;
   opacity: var(--street, 0);
+  mask-image: var(--aperture-mask, none);
   pointer-events: none;
   z-index: 2;
 }
@@ -134,7 +136,7 @@ summary:focus-visible {
   opacity: 0;
 }
 .night-run .paper-lights.painted {
-  opacity: calc(1 - var(--bar-view, 0));
+  opacity: 1;
 }
 .studio .night-run .flight-copy {
   opacity: var(--services, 1);
@@ -145,15 +147,7 @@ summary:focus-visible {
   transform: translate(var(--bx, 0), var(--by, 0)) scale(var(--wing, 1));
   pointer-events: none;
 }
-.night-run .passage:after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background:
-    linear-gradient(transparent 76%, #030c11),
-    radial-gradient(ellipse at 76% 38%, #ff3e1b4a, transparent 56%);
-  opacity: var(--cut, 0);
-}
+
 .studio .vista:focus-within .passage {
   opacity: 0;
 }
@@ -911,21 +905,59 @@ summary:after {
   position: relative;
   z-index: 1;
 }
-.studio .passage:after {
-  background:
-    linear-gradient(transparent 68%, #030c11),
-    radial-gradient(ellipse at 75% 39%, #ff351c54, transparent 60%);
-  opacity: var(--cut, 0);
+
+/* A single interior stays pinned behind the parting cloth and the product. */
+.room-track {
+  display: none;
 }
-.studio .night-run .alley:after {
+.studio.play .night-run:after {
+  display: none;
+}
+.night-run .horizon {
+  visibility: var(--sky, visible);
+}
+.night-run .alley {
+  opacity: var(--outside, 1);
+}
+.night-run .passage:has(.painted) .alley {
+  visibility: hidden;
+}
+.night-run + .feature .pin .city {
+  display: none;
+}
+.night-run + .feature .room-track {
+  display: block;
+  position: absolute;
+  inset: -195svh 0 0;
+  pointer-events: none;
+  z-index: -1;
+  opacity: var(--interior, 0);
+}
+.room {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  overflow: clip;
+  background: #030c11;
+}
+.room:before,
+.room:after {
   content: "";
   position: absolute;
   inset: 0;
+}
+.room:before {
+  background: url(bar.webp) 62% center / cover no-repeat;
+  transform: scale(var(--room-scale, 1));
+  transform-origin: 67% 55%;
+}
+.room:after {
   background:
     linear-gradient(90deg, #030a0ef2, transparent),
-    url(bar.webp) 62% center/cover;
-  opacity: var(--bar-view, 0);
+    linear-gradient(0deg, #030c11, transparent 28%), #030c1140;
+  opacity: var(--shade, 0);
 }
+
 @media (max-width: 720px) {
   .daybreak {
     --cx: 50%;
@@ -1027,4 +1059,11 @@ summary:after {
     grid-template-columns: 1fr;
     gap: 4px;
   }
+}
+
+.studio.play .journey:has(+ .night-run):after {
+  display: none;
+}
+.studio.play .room {
+  mask-image: linear-gradient(black 68%, transparent 100%);
 }

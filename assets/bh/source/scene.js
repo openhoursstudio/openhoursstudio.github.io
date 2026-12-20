@@ -121,12 +121,45 @@ function scrub() {
       .to(".hero .city", { scale: 1.63, duration: 1, ease: "power2.in" }, 0)
       .to(".hero .city", { opacity: 0.76, duration: 0.35 }, 0.65)
       .to("#weather", { opacity: 0, duration: 0.3 }, 0.7);
+    // Keep the gate in frame while the skyline rises through its opening.
+    if (document.querySelector(".feature")) {
+      gsap.to(".hero", {
+        yPercent: 79,
+        ease: "none",
+        scrollTrigger: {
+          trigger: ".journey",
+          start: "bottom bottom",
+          end: "bottom top",
+          scrub: true,
+        },
+      });
+      gsap.to(".instrument", {
+        opacity: 0,
+        ease: "none",
+        scrollTrigger: {
+          trigger: ".journey",
+          start: "bottom bottom",
+          end: "bottom 81%",
+          scrub: true,
+        },
+      });
+      gsap.to(".room-track", {
+        yPercent: 6,
+        ease: "none",
+        scrollTrigger: {
+          trigger: "#work",
+          start: "top bottom",
+          end: "top top",
+          scrub: true,
+        },
+      });
+    }
     gsap.to(".hero", {
       opacity: 0,
       scrollTrigger: {
         trigger: ".journey",
-        start: "bottom 72%",
-        end: "bottom 4%",
+        start: "bottom 90%",
+        end: "bottom 12%",
         scrub: true,
       },
     });

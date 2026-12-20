@@ -106,6 +106,7 @@ export function follow() {
   let frame,
     lastPose = "",
     lastChapter = -1,
+    lastRoom = "",
     dirty = true,
     w,
     h,
@@ -172,14 +173,27 @@ export function follow() {
     }
     const motion = document.body.classList.contains("play");
     const pinned = sky.classList.contains("night-run");
-    const run = pinned ? phase(y, s, f - q(".vista").offsetHeight) : 0;
+    const run = pinned
+      ? phase(y, s, f - q(".vista").offsetHeight) * (3.37 / 2.65)
+      : 0;
     const shift = (a, b) => ease(phase(run, a, b));
-    const alley = shift(0.2, 0.48),
-      releaseBird = shift(0.29, 0.55),
-      travel = phase(run, 0.22, 1);
+    const alley = shift(0.22, 0.33),
+      releaseBird = shift(0.253, 0.502),
+      travel = Math.max(0, (run - 0.22) / 0.78);
+    const inside = ease(phase(travel, 0.866, 0.951));
+    if (pinned) {
+      const settle = ease(phase(y, f - h * 1.63, f + h * 0.03));
+      const room = inside + "/" + settle;
+      if (room !== lastRoom) {
+        lastRoom = room;
+        product.style.setProperty("--interior", inside);
+        product.style.setProperty("--room-scale", 1.17 - 0.17 * settle);
+        product.style.setProperty("--shade", 0.16 + 0.84 * settle);
+      }
+    }
     const vars = {
       "--street": alley,
-      "--words": shift(0.51, 0.686) * (1 - shift(0.87, 1)),
+      "--words": shift(0.51, 0.686) * (1 - shift(0.806, 0.886)),
       "--rise": 24 * (1 - shift(0.51, 0.686)) + "px",
       "--lens": 1 + travel * 0.28,
       "--services": 1 - shift(0.18, 0.32),
@@ -187,8 +201,13 @@ export function follow() {
       "--wing": 1 - 0.85 * releaseBird,
       "--bx": -Math.sin(releaseBird * Math.PI) * w * 0.11 + "px",
       "--by": -h * 0.21 * releaseBird + "px",
-      "--cut": shift(0.83, 1),
-      "--bar-view": shift(0.92, 1),
+      "--sky": run > 0.5 ? "hidden" : "visible",
+      "--outside": 1 - inside,
+      "--aperture-mask":
+        run >= 0.445
+          ? "none"
+          : "linear-gradient(175deg,black var(--reveal), transparent calc(var(--reveal) + 32%))",
+      "--reveal": -33 + shift(0.215, 0.442) * 134 + "%",
     };
     if (sky.dataset.run !== String(run)) {
       sky.dataset.run = run;

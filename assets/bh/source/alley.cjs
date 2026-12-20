@@ -58,6 +58,9 @@ async function run(browser, width, height) {
     ),
     false,
   );
+  await p.evaluate(() => scrollTo({ top: 74, behavior: "instant" }));
+  await p.waitForSelector(".paper-lights.painted", { state: "attached" });
+  assert.equal(await p.locator(".passage").getAttribute("data-travel"), "0");
   await p.evaluate(async () => {
     await document.fonts.ready;
     const s = document.querySelector(".flight");
@@ -66,6 +69,7 @@ async function run(browser, width, height) {
         top:
           s.offsetTop +
           (0.22 + t * 0.78) *
+            (2.65 / 3.37) *
             (s.offsetHeight - s.querySelector(".vista").offsetHeight),
         behavior: "instant",
       });
@@ -110,6 +114,44 @@ async function run(browser, width, height) {
   assert.ok(report.mirrors >= 42 && report.draws > 5 && report.draws < 32);
   assert.ok(report.triangles < 100000);
   assert.equal(report.idle, 0);
+  // Cross the fully occluded frame in both directions. The cloth uses one
+  // draw after entry and the bar must never acquire a second background.
+  const scrub = async (t) =>
+    p.evaluate(async (t) => {
+      const raf = () =>
+        new Promise((resolve) => requestAnimationFrame(resolve));
+      const { draws, mirrors } = window.alleyPerf;
+      window.seekAlley(t);
+      await raf();
+      await raf();
+      await raf();
+      const room = document.querySelector(".room");
+      const style = getComputedStyle(room);
+      return {
+        top: Math.round(room.getBoundingClientRect().top),
+        scale: style.getPropertyValue("--room-scale"),
+        interior: Number(style.getPropertyValue("--interior")),
+        oldPlate: getComputedStyle(document.querySelector(".pin .city"))
+          .display,
+        draws: window.alleyPerf.draws - draws,
+        mirrors: window.alleyPerf.mirrors - mirrors,
+        x: document.documentElement.scrollWidth,
+      };
+    }, t);
+  const crossing = await scrub(1.11);
+  assert.equal(crossing.top, 0);
+  assert.equal(crossing.interior, 1);
+  assert.equal(crossing.oldPlate, "none");
+  assert.equal(crossing.mirrors, 0);
+  assert.equal(crossing.draws, 1);
+  assert.equal(crossing.x, width);
+  const behind = await scrub(0.916);
+  assert.equal(behind.mirrors, 1);
+  const returned = await scrub(1.11);
+  assert.deepEqual(returned, crossing);
+  assert.equal((await scrub(1.325)).top, 0);
+  await scrub(0.62);
+  console.log("threshold reversal passed");
   const loss = await p.evaluate(() => {
     const gl = document.querySelector(".paper-lights").getContext("webgl2");
     const ext = (window.alleyLoss = gl.getExtension("WEBGL_lose_context"));
