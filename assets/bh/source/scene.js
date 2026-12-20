@@ -100,6 +100,9 @@ new IntersectionObserver(([entry]) => {
 document.addEventListener("visibilitychange", weather);
 function scrub() {
   scene?.revert();
+  document
+    .querySelector(".flight")
+    ?.classList.toggle("night-run", motion() && innerHeight > 660);
   weather();
   if (!motion()) return;
   scene = gsap.context(() => {
@@ -140,18 +143,6 @@ function scrub() {
         { scale: 1.16, yPercent: 4 },
         { scale: 1, yPercent: -4, ease: "none", duration: 1 },
       );
-      gsap.from(".flight-copy > *", {
-        opacity: 0,
-        y: 30,
-        stagger: 0.08,
-        duration: 0.75,
-        ease: "power3.out",
-        scrollTrigger: {
-          trigger: ".flight-copy",
-          start: "top 94%",
-          once: true,
-        },
-      });
       const story = gsap.timeline({
         onUpdate: () => document.dispatchEvent(new Event("orderpose")),
         scrollTrigger: {
@@ -178,6 +169,39 @@ function scrub() {
           1.26,
         )
         .from(".receipt em", { opacity: 0, duration: 0.4 }, 1.76);
+      gsap.from(".opening", {
+        y: 40,
+        opacity: 0.2,
+        ease: "power2.out",
+        scrollTrigger: {
+          trigger: ".opening",
+          start: "top 97%",
+          end: "top 67%",
+          scrub: true,
+        },
+      });
+      gsap.from("#days ol", {
+        y: 32,
+        opacity: 0.35,
+        ease: "power2.out",
+        scrollTrigger: {
+          trigger: "#days ol",
+          start: "top bottom",
+          end: "top 73%",
+          scrub: true,
+        },
+      });
+      gsap.from(".shelf", {
+        y: 34,
+        opacity: 0.15,
+        ease: "power2.out",
+        scrollTrigger: {
+          trigger: ".shelf",
+          start: "top bottom",
+          end: "top 72%",
+          scrub: true,
+        },
+      });
       gsap.from(".pair", {
         y: 50,
         opacity: 0.08,
@@ -197,7 +221,7 @@ function scrub() {
         scrollTrigger: {
           trigger: "footer",
           start: "top 88%",
-          end: "top 61%",
+          end: "top 72%",
           scrub: true,
         },
       });

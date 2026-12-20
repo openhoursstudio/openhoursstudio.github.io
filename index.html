@@ -13,6 +13,7 @@
 <link rel="preload" href="assets/bh/gate.webp" media="(min-width:721px)" as="image" fetchpriority="high">
 <link rel="stylesheet" href="assets/bh/site.css">
 <link rel="stylesheet" href="assets/bh/cinema.css">
+<link rel="stylesheet" href="assets/bh/after.css">
 <script type="module" src="assets/bh/runtime/ui.js"></script>
 <link rel="preload" href="assets/bh/gate-mobile.webp" media="(max-width:720px)" as="image" fetchpriority="high">
 </head>
@@ -35,7 +36,7 @@
 <main id="main">
 <canvas id="thread" aria-hidden="true"></canvas>
 <aside class="chapters" aria-label="ページ内リンク / Chapters">
-<a href="#top"><span data-en="Home">ホーム</span><i></i></a><a href="#next"><span data-en="Services">サービス</span><i></i></a><a href="#product"><span data-en="Product">プロダクト</span><i></i></a><a href="#work"><span data-en="Work">制作実績</span><i></i></a><a href="#contact"><span data-en="Contact">お問い合わせ</span><i></i></a>
+<a href="#top"><span data-en="Home">ホーム</span><i></i></a><a href="#next"><span data-en="Services">サービス</span><i></i></a><a href="#product"><span data-en="Product">プロダクト</span><i></i></a><a href="#work"><span data-en="Work">制作実績</span><i></i></a><a href="#archive"><span data-en="All projects">全作品</span><i></i></a><a href="#process"><span data-en="Process">制作の流れ</span><i></i></a><a href="#contact"><span data-en="Contact">お問い合わせ</span><i></i></a>
 </aside>
 <section class="journey">
  <div class="hero">
@@ -58,9 +59,18 @@
 <section class="flight" id="next">
  <div class="vista">
  <div class="horizon" aria-hidden="true"></div>
+ <div class="passage">
+  <div class="alley" aria-hidden="true"></div>
+  <canvas class="paper-lights" aria-hidden="true"></canvas>
+  <div class="late">
+   <p class="label">TOKYO　 /　00:01</p>
+   <h2 data-en="Closed for the night.&lt;br&gt;Open online." data-html>のれんを下ろしても、<br>お店はひらく。</h2>
+   <p data-en="A guest books tomorrow’s table. The owner orders drinks for the weekend. Both use LINE.">お客さまは明日の席を予約。店主は週末の仕入れを済ませる。どちらも、いつものLINEで。</p>
+  </div>
+ </div>
  <div class="flight-copy">
  <p class="label">01　/　STUDIO SERVICES</p>
- <h2 data-en="From first sketch&lt;br&gt;to working code." data-html>デザインから、<br>開発まで。</h2>
+ <h2 data-en="Your shop,&lt;br&gt;open all hours." data-html>あなたのお店を、<br>24時間ひらく。</h2>
  <p><span data-en="We design and build websites, LINE apps and the tools that keep your shop running.">お店のウェブサイトから、毎日の仕事を支える業務システムまで。企画・設計・開発を一貫して手がけます。</span></p>
  <div class="offers">
  <a href="services/index.html#websites"><small>01</small><span data-en="Website design">ウェブサイト制作</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 19 19 5M5 5h14v14"/></svg></a>
@@ -77,7 +87,7 @@
   <div class="product-intro">
    <p class="label">02　/　STUDIO PRODUCT</p>
    <h2>Open Hours</h2>
-   <p><span data-en="Order in LINE. See the same order at the distributor’s desk.">いつものLINEから発注。卸の画面に、そのまま届く。</span></p>
+   <p><span data-en="One case and two bottles. The bar orders in LINE, and the supplier sees the same 26 bottles.">閉店後に、LINEでビールを1ケースと2本。卸の受注画面には、合計26本の注文が届きます。</span></p>
    <a class="action" href="products/orders/index.html#next"><span data-en="Try the demo">デモを試す</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 19 19 5M5 5h14v14"/></svg></a>
   </div>
   <div class="devices">
@@ -99,9 +109,154 @@
 </section>
 <section class="work" id="work">
  <p class="label">03　/　SELECTED WORK</p>
- <h2><span data-en="Selected work">制作実績</span></h2>
+ <h2><span data-en="Midnight ramen. Morning coffee.">夜のラーメン屋と、朝の喫茶店。</span></h2>
  <div class="pair" id="cases"><a class="project" href="work/hotaru/index.html"><div><img loading="lazy" src="assets/shots/hotaru-desk.webp" width="1200" height="750" alt=""></div><h3><span data-en="Menya Hotaru">麺屋ほたる</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 19 19 5M5 5h14v14"/></svg></h3><span data-en="Website · Concept">ウェブサイト・コンセプト</span></a><a class="project" href="work/kaede-kettle/index.html"><div><img loading="lazy" src="assets/shots/kaede-kettle-desk.webp" width="1200" height="750" alt=""></div><h3><span data-en="Kaede & Kettle">Kaede & Kettle</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 19 19 5M5 5h14v14"/></svg></h3><span data-en="Website · Concept">ウェブサイト・コンセプト</span></a></div>
- <a class="action" href="work/index.html"><span data-en="View all work">すべての事例を見る</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 19 19 5M5 5h14v14"/></svg></a>
+ <a class="action" href="#archive"><span data-en="Explore all 23 projects">全23作品を見る</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 19 19 5M5 5h14v14"/></svg></a>
+</section>
+
+<section id="archive">
+ <p class="label">04　/　OPEN HOURS ARCHIVE</p>
+ <h2><span data-en="Step inside a shop.">お店を体験する。</span></h2>
+ <p class="fine"><span data-en="Explore bookings, orders, queues and membership cards. These are working concepts for fictional shops.">架空のお店を舞台にした制作例です。予約、注文、順番受付、会員証をデモでお試しください。</span></p>
+ <div class="shelf-control" hidden>
+ <div class="kinds"><button type="button" value="all" aria-pressed="true"><span data-en="All">すべて</span> 23</button><button type="button" value="app" aria-pressed="false">LINE 09</button><button type="button" value="web" aria-pressed="false">Web 14</button></div>
+ <div class="arrows"><button type="button" aria-label="前へ / Previous">←</button><button type="button" aria-label="次へ / Next">→</button></div></div>
+ <div class="shelf" tabindex="0" role="region" aria-label="制作例 / Project collection"><article data-kind="app">
+ <a class="proof" href="work/line-order/index.html" style="--c:#FF6A2B"><div><img loading="lazy" decoding="async" src="assets/shots/line-order-phone.webp" width="520" height="1125" alt=""></div>
+ <small><span data-en="Concept · LINE MINI App · Tokyo">コンセプト · LINEミニアプリ · 東京</span></small><h3><span data-en="Tori to Sumi">鳥と炭</span> ↗</h3></a>
+ <p><span data-en="Order skewers a few at a time, pay from the phone at the end">串を少しずつ頼んで、最後にスマホでお会計</span></p>
+ <a class="run" href="works/line-order/index.html"><span data-en="Open demo">デモを開く</span> ↗</a></article>
+<article data-kind="app">
+ <a class="proof" href="work/line-hotaru/index.html" style="--c:#C8281E"><div><img loading="lazy" decoding="async" src="assets/shots/line-hotaru-phone.webp" width="520" height="1125" alt=""></div>
+ <small><span data-en="Concept · LINE MINI App · Osaka">コンセプト · LINEミニアプリ · 大阪</span></small><h3><span data-en="Menya Hotaru">麺屋ほたる</span> ↗</h3></a>
+ <p><span data-en="Order and pay in the queue, instead of a ticket machine">券売機の代わりに、列の中で注文と支払い</span></p>
+ <a class="run" href="works/line-order/hotaru.html"><span data-en="Open demo">デモを開く</span> ↗</a></article>
+<article data-kind="app">
+ <a class="proof" href="work/line-kaede/index.html" style="--c:#B04A2A"><div><img loading="lazy" decoding="async" src="assets/shots/line-kaede-phone.webp" width="520" height="1125" alt=""></div>
+ <small><span data-en="Concept · LINE MINI App · Kyoto">コンセプト · LINEミニアプリ · 京都</span></small><h3><span data-en="Kaede &amp; Kettle">かえでとケトル</span> ↗</h3></a>
+ <p><span data-en="Choose a pick-up time, collect by number">受け取り時間を選んで、番号で受け取るテイクアウト</span></p>
+ <a class="run" href="works/line-order/kaede.html"><span data-en="Open demo">デモを開く</span> ↗</a></article>
+<article data-kind="app">
+ <a class="proof" href="work/line-tomoshibi/index.html" style="--c:#F2B705"><div><img loading="lazy" decoding="async" src="assets/shots/line-tomoshibi-phone.webp" width="520" height="1125" alt=""></div>
+ <small><span data-en="Concept · LINE MINI App · Tokyo">コンセプト · LINEミニアプリ · 東京</span></small><h3><span data-en="Tomoshibi">ともしび</span> ↗</h3></a>
+ <p><span data-en="Free-flow drinks with the clock on screen">残り時間つきの飲み放題を、席からLINEで</span></p>
+ <a class="run" href="works/line-order/tomoshibi.html"><span data-en="Open demo">デモを開く</span> ↗</a></article>
+<article data-kind="app">
+ <a class="proof" href="work/line-tabi/index.html" style="--c:#2E5C8A"><div><img loading="lazy" decoding="async" src="assets/shots/line-tabi-phone.webp" width="520" height="1125" alt=""></div>
+ <small><span data-en="Concept · QR menu for tourists · Tokyo">コンセプト · 観光客向けQRメニュー · 東京</span></small><h3><span data-en="Yunagi">ゆうなぎ</span> ↗</h3></a>
+ <p><span data-en="A menu in English, Chinese and Korean, and tickets in Japanese for the kitchen">英語・中国語・韓国語のメニューと、日本語で届く厨房の伝票</span></p>
+ <a class="run" href="works/line-order/tabi.html"><span data-en="Open demo">デモを開く</span> ↗</a></article>
+<article data-kind="app">
+ <a class="proof" href="work/line-mio/index.html" style="--c:#B08A4E"><div><img loading="lazy" decoding="async" src="assets/shots/line-mio-phone.webp" width="520" height="1125" alt=""></div>
+ <small><span data-en="Concept · LINE booking with a card · Tokyo">コンセプト · カード保証つきLINE予約 · 東京</span></small><h3><span data-en="Sushi Mio">鮨 澪</span> ↗</h3></a>
+ <p><span data-en="Eight counter seats booked with a card on file, and a check in LINE the day before">カウンター8席を、カード登録で予約。前日にLINEで来店確認</span></p>
+ <a class="run" href="works/line-order/mio.html"><span data-en="Open demo">デモを開く</span> ↗</a></article>
+<article data-kind="app">
+ <a class="proof" href="work/line-tsuki/index.html" style="--c:#3E5A4E"><div><img loading="lazy" decoding="async" src="assets/shots/line-tsuki-phone.webp" width="520" height="1125" alt=""></div>
+ <small><span data-en="Concept · LINE MINI App · Tokyo">コンセプト · LINEミニアプリ · 東京</span></small><h3><span data-en="Moon &amp; Comb">月と櫛</span> ↗</h3></a>
+ <p><span data-en="See free times, pick a menu and a stylist, book">空き時間を見て、メニューと担当を選んで予約</span></p>
+ <a class="run" href="works/line-order/tsuki.html"><span data-en="Open demo">デモを開く</span> ↗</a></article>
+<article data-kind="app">
+ <a class="proof" href="work/line-sakura/index.html" style="--c:#187575"><div><img loading="lazy" decoding="async" src="assets/shots/line-sakura-phone.webp" width="520" height="1125" alt=""></div>
+ <small><span data-en="Concept · LINE MINI App · Tokyo">コンセプト · LINEミニアプリ · 東京</span></small><h3><span data-en="Sakura-dori Clinic">さくら通りクリニック</span> ↗</h3></a>
+ <p><span data-en="Take a number from home, get a message when it’s close">家からLINEで順番を取り、近づいたらお知らせ</span></p>
+ <a class="run" href="works/line-order/sakura.html"><span data-en="Open demo">デモを開く</span> ↗</a></article>
+<article data-kind="app">
+ <a class="proof" href="work/line-komugi/index.html" style="--c:#B8742A"><div><img loading="lazy" decoding="async" src="assets/shots/line-komugi-phone.webp" width="520" height="1125" alt=""></div>
+ <small><span data-en="Concept · LINE MINI App · Kamakura">コンセプト · LINEミニアプリ · 鎌倉</span></small><h3><span data-en="Komugi Biyori">こむぎ日和</span> ↗</h3></a>
+ <p><span data-en="Points, coupons and fresh-bread alerts">ポイント・クーポン・焼き上がりのお知らせ</span></p>
+ <a class="run" href="works/line-order/komugi.html"><span data-en="Open demo">デモを開く</span> ↗</a></article>
+<article data-kind="web">
+ <a class="proof" href="work/tori-to-sumi/index.html" style="--c:#FF6A2B"><div><img loading="lazy" decoding="async" src="assets/shots/tori-to-sumi-desk.webp" width="1200" height="750" alt=""></div>
+ <small><span data-en="Concept · Food &amp; drink · Tokyo">コンセプト · 飲食 · 東京</span></small><h3><span data-en="Tori to Sumi">Tori to Sumi</span> ↗</h3></a>
+ <p><span data-en="A yakitori bar site where you scroll through the charcoal, the grill and the street">炭火と路地の夜を、スクロールで味わう焼き鳥屋のサイト</span></p>
+ <a class="run" href="works/tori-to-sumi/index.html"><span data-en="Open demo">デモを開く</span> ↗</a></article>
+<article data-kind="web">
+ <a class="proof" href="work/moon-comb/index.html" style="--c:#3E5A4E"><div><img loading="lazy" decoding="async" src="assets/shots/moon-comb-desk.webp" width="1200" height="750" alt=""></div>
+ <small><span data-en="Concept · Beauty &amp; wellness · Tokyo">コンセプト · 美容・ウェルネス · 東京</span></small><h3><span data-en="Moon &amp; Comb">Moon &amp; Comb</span> ↗</h3></a>
+ <p><span data-en="A four-chair salon where every page leads to a booking">どのページからも予約につながる、4席のサロン</span></p>
+ <a class="run" href="works/moon-comb/index.html"><span data-en="Open demo">デモを開く</span> ↗</a></article>
+<article data-kind="web">
+ <a class="proof" href="work/kaede-kettle/index.html" style="--c:#B04A2A"><div><img loading="lazy" decoding="async" src="assets/shots/kaede-kettle-desk.webp" width="1200" height="750" alt=""></div>
+ <small><span data-en="Concept · Food &amp; drink · Kyoto">コンセプト · 飲食 · 京都</span></small><h3><span data-en="Kaede &amp; Kettle">Kaede &amp; Kettle</span> ↗</h3></a>
+ <p><span data-en="A quiet café site for people walking to the Philosopher&#x27;s Path">哲学の道へ歩く人のための、静かな珈琲店のサイト</span></p>
+ <a class="run" href="works/kaede-kettle/index.html"><span data-en="Open demo">デモを開く</span> ↗</a></article>
+<article data-kind="web">
+ <a class="proof" href="work/hotaru/index.html" style="--c:#C8281E"><div><img loading="lazy" decoding="async" src="assets/shots/hotaru-desk.webp" width="1200" height="750" alt=""></div>
+ <small><span data-en="Concept · Food &amp; drink · Osaka">コンセプト · 飲食 · 大阪</span></small><h3><span data-en="Menya Hotaru">Menya Hotaru</span> ↗</h3></a>
+ <p><span data-en="A ramen counter that tourists can order from before they arrive">来店前に注文を決められる、ラーメン屋のサイト</span></p>
+ <a class="run" href="works/hotaru/index.html"><span data-en="Open demo">デモを開く</span> ↗</a></article>
+<article data-kind="web">
+ <a class="proof" href="work/osteria/index.html" style="--c:#B5452B"><div><img loading="lazy" decoding="async" src="assets/shots/osteria-desk.webp" width="1200" height="750" alt=""></div>
+ <small><span data-en="Concept · Food &amp; drink · Bologna">コンセプト · 飲食 · ボローニャ</span></small><h3><span data-en="Osteria del Portico">Osteria del Portico</span> ↗</h3></a>
+ <p><span data-en="A trattoria site that sells the morning ritual, not just the menu">メニューだけでなく、朝の手仕事を伝えるトラットリアのサイト</span></p>
+ <a class="run" href="works/osteria/index.html"><span data-en="Open demo">デモを開く</span> ↗</a></article>
+<article data-kind="web">
+ <a class="proof" href="work/lack-und-liebe/index.html" style="--c:#B3124E"><div><img loading="lazy" decoding="async" src="assets/shots/lack-und-liebe-desk.webp" width="1200" height="750" alt=""></div>
+ <small><span data-en="Concept · Beauty &amp; wellness · Berlin">コンセプト · 美容・ウェルネス · ベルリン</span></small><h3><span data-en="Lack &amp; Liebe">Lack &amp; Liebe</span> ↗</h3></a>
+ <p><span data-en="A nail studio where booking starts with a colour">色選びから予約が始まる、ネイルサロン</span></p>
+ <a class="run" href="works/lack-und-liebe/index.html"><span data-en="Open demo">デモを開く</span> ↗</a></article>
+<article data-kind="web">
+ <a class="proof" href="work/quiet-hour/index.html" style="--c:#2B2340"><div><img loading="lazy" decoding="async" src="assets/shots/quiet-hour-desk.webp" width="1200" height="750" alt=""></div>
+ <small><span data-en="Concept · Studios · Toronto">コンセプト · スタジオ · トロント</span></small><h3><span data-en="Quiet Hour Yoga">Quiet Hour Yoga</span> ↗</h3></a>
+ <p><span data-en="A yoga studio whose timetable opens on today and books a mat in one tap">時間割が「今日」から開き、ワンタップでマットを予約できるヨガスタジオ</span></p>
+ <a class="run" href="works/quiet-hour/index.html"><span data-en="Open demo">デモを開く</span> ↗</a></article>
+<article data-kind="web">
+ <a class="proof" href="work/kingsley/index.html" style="--c:#B3202A"><div><img loading="lazy" decoding="async" src="assets/shots/kingsley-desk.webp" width="1200" height="750" alt=""></div>
+ <small><span data-en="Concept · Beauty &amp; wellness · Leeds">コンセプト · 美容・ウェルネス · リーズ</span></small><h3><span data-en="Kingsley&#x27;s Barbers">Kingsley&#x27;s Barbers</span> ↗</h3></a>
+ <p><span data-en="A barber site that shows the wait before you walk in">入る前に待ち時間が分かる理容室のサイト</span></p>
+ <a class="run" href="works/kingsley/index.html"><span data-en="Open demo">デモを開く</span> ↗</a></article>
+<article data-kind="web">
+ <a class="proof" href="work/fiets/index.html" style="--c:#F26B1D"><div><img loading="lazy" decoding="async" src="assets/shots/fiets-desk.webp" width="1200" height="750" alt=""></div>
+ <small><span data-en="Concept · Shops &amp; services · Amsterdam">コンセプト · 物販・サービス · アムステルダム</span></small><h3><span data-en="Spaak &amp; Bonen">Spaak &amp; Bonen</span> ↗</h3></a>
+ <p><span data-en="A bike workshop that answers “how much and when” before you ask">「いくら？いつ？」に先回りして答える自転車工房</span></p>
+ <a class="run" href="works/fiets/index.html"><span data-en="Open demo">デモを開く</span> ↗</a></article>
+<article data-kind="web">
+ <a class="proof" href="work/fiordaliso/index.html" style="--c:#2C46B1"><div><img loading="lazy" decoding="async" src="assets/shots/fiordaliso-desk.webp" width="1200" height="750" alt=""></div>
+ <small><span data-en="Concept · Shops &amp; services · Milan">コンセプト · 物販・サービス · ミラノ</span></small><h3><span data-en="Fiordaliso">Fiordaliso</span> ↗</h3></a>
+ <p><span data-en="A florist where you build the bouquet and see the delivery time at once">花束を組み立てると、値段と届く日がすぐ分かる花屋</span></p>
+ <a class="run" href="works/fiordaliso/index.html"><span data-en="Open demo">デモを開く</span> ↗</a></article>
+<article data-kind="web">
+ <a class="proof" href="work/larkspur/index.html" style="--c:#D7263D"><div><img loading="lazy" decoding="async" src="assets/shots/larkspur-desk.webp" width="1200" height="750" alt=""></div>
+ <small><span data-en="Concept · Food &amp; drink · London">コンセプト · 飲食 · ロンドン</span></small><h3><span data-en="Larkspur Bakery">Larkspur Bakery</span> ↗</h3></a>
+ <p><span data-en="A bakery website that tells you what is still on the shelf">いま棚に何が残っているかが分かる、パン屋のサイト</span></p>
+ <a class="run" href="works/larkspur/index.html"><span data-en="Open demo">デモを開く</span> ↗</a></article>
+<article data-kind="web">
+ <a class="proof" href="work/nuvola/index.html" style="--c:#B8213F"><div><img loading="lazy" decoding="async" src="assets/shots/nuvola-desk.webp" width="1200" height="750" alt=""></div>
+ <small><span data-en="Concept · Food &amp; drink · Milan">コンセプト · 飲食 · ミラノ</span></small><h3><span data-en="Nuvola">Nuvola</span> ↗</h3></a>
+ <p><span data-en="A gelateria site where the page changes colour with every flavour you scroll past">スクロールするたび、色が味に変わるジェラート屋のサイト</span></p>
+ <a class="run" href="works/nuvola/index.html"><span data-en="Open demo">デモを開く</span> ↗</a></article>
+<article data-kind="web">
+ <a class="proof" href="work/brunch/index.html" style="--c:#1F3B2D"><div><img loading="lazy" decoding="async" src="assets/shots/brunch-desk.webp" width="1200" height="750" alt=""></div>
+ <small><span data-en="Concept · Food &amp; drink · Toronto">コンセプト · 飲食 · トロント</span></small><h3><span data-en="Maple &amp; Main">Maple &amp; Main</span> ↗</h3></a>
+ <p><span data-en="A brunch spot where the queue moves to your sofa">行列がソファの上に移る、ブランチの店</span></p>
+ <a class="run" href="works/brunch/index.html"><span data-en="Open demo">デモを開く</span> ↗</a></article>
+<article data-kind="web">
+ <a class="proof" href="work/kuchen/index.html" style="--c:#C8372D"><div><img loading="lazy" decoding="async" src="assets/shots/kuchen-desk.webp" width="1200" height="750" alt=""></div>
+ <small><span data-en="Concept · Food &amp; drink · Berlin">コンセプト · 飲食 · ベルリン</span></small><h3><span data-en="Café Apfelbaum">Café Apfelbaum</span> ↗</h3></a>
+ <p><span data-en="A café where the cake counter is the homepage">ケーキのショーケースがそのままトップページのカフェ</span></p>
+ <a class="run" href="works/kuchen/index.html"><span data-en="Open demo">デモを開く</span> ↗</a></article></div>
+ <div class="archive-links"><a href="work/index.html"><span data-en="Filter by country and industry">国・業種で絞り込む</span> ↗</a><a href="sectors/line/index.html"><span data-en="All LINE demos">LINEデモ一覧</span> ↗</a></div>
+ <p class="zone-label"><span data-en="Local time around the world. Pick a clock to see a project.">世界の街のいま。時計を選んで制作例を見る。</span></p>
+ <div data-clocks><a data-tz="Asia/Tokyo" href="work/tori-to-sumi/index.html"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22"/><line class="h" x1="24" y1="24" x2="24" y2="12"/><line class="m" x1="24" y1="24" x2="24" y2="6"/></svg><span data-en="Tokyo">東京</span><time data-time></time></a><a data-tz="Europe/London" href="work/larkspur/index.html"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22"/><line class="h" x1="24" y1="24" x2="24" y2="12"/><line class="m" x1="24" y1="24" x2="24" y2="6"/></svg><span data-en="London">ロンドン</span><time data-time></time></a><a data-tz="Europe/Rome" href="work/fiordaliso/index.html"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22"/><line class="h" x1="24" y1="24" x2="24" y2="12"/><line class="m" x1="24" y1="24" x2="24" y2="6"/></svg><span data-en="Milan">ミラノ</span><time data-time></time></a><a data-tz="Europe/Amsterdam" href="work/fiets/index.html"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22"/><line class="h" x1="24" y1="24" x2="24" y2="12"/><line class="m" x1="24" y1="24" x2="24" y2="6"/></svg><span data-en="Amsterdam">アムステルダム</span><time data-time></time></a><a data-tz="Europe/Berlin" href="work/kuchen/index.html"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22"/><line class="h" x1="24" y1="24" x2="24" y2="12"/><line class="m" x1="24" y1="24" x2="24" y2="6"/></svg><span data-en="Berlin">ベルリン</span><time data-time></time></a><a data-tz="America/Toronto" href="work/brunch/index.html"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22"/><line class="h" x1="24" y1="24" x2="24" y2="12"/><line class="m" x1="24" y1="24" x2="24" y2="6"/></svg><span data-en="Toronto">トロント</span><time data-time></time></a></div>
+</section>
+<section id="process">
+ <div class="daybreak"><div class="sunrise">
+ <div class="lightwell" aria-hidden="true"></div><div class="dial" aria-hidden="true"><i></i><b></b></div>
+ <div class="opening"><p class="label">05　/　TOKYO　 07:00</p>
+ <h2 data-en="Morning comes.&lt;br&gt;Doors open." data-html>朝が来る。<br>のれんを、上げる。</h2>
+ <p><span data-en="Your shop could be next. A typical website takes ten days from our first visit to launch.">次は、あなたのお店へ。初めての訪問からウェブサイト公開まで、目安は10日間です。</span></p>
+ <a href="#days"><span data-en="See the ten days">制作の流れを見る</span>　↓</a></div></div>
+ </div><div id="days"><ol><li><small>DAY　01</small><h3><span data-en="Visit">お店を訪問</span></h3><p><span data-en="We visit your shop, listen to your plans and show you examples from the same trade.">店内を見ながら、お客さまのことや、日々の仕事について伺います。</span></p></li><li><small>DAY　02–05</small><h3><span data-en="Photography &amp; design">写真撮影とデザイン</span></h3><p><span data-en="We photograph the shop, organize your menu and prices, then show you the first design.">お店で写真を撮り、メニューと価格を整理して、最初のデザインをお見せします。</span></p></li><li><small>DAY　06–09</small><h3><span data-en="Build &amp; test">制作と実機テスト</span></h3><p><span data-en="After one round of revisions, we test loading speed and navigation on real phones.">ご意見をもとに一度修正し、実際のスマホで表示と操作を確認します。</span></p></li><li><small>DAY　10</small><h3><span data-en="Launch &amp; care">公開とその後</span></h3><p><span data-en="Your website goes live, we update your Google Maps listing and you can opt into monthly care.">サイトを公開し、Googleマップの情報も更新。公開後は月額の保守も選べます。</span></p></li></ol>
+ <div class="craft">
+ <div><p class="label">BEYOND HOURS　/　STUDIO</p><h2><span data-en="One person from start to finish.">最初から最後まで、同じ担当者。</span></h2>
+ <p><span data-en="We take on a few shops at a time. The same person stays in touch from the photo shoot through to updates after launch.">小さなチームで、一度にお受けする件数を絞っています。撮影も、公開後のご相談も、同じ担当者が窓口です。</span></p>
+ <a href="about/index.html"><span data-en="Meet the studio">私たちについて</span> ↗</a></div>
+ <div id="services"><a href="services/index.html#websites"><span data-en="Mobile sites in Japanese and English">スマホ対応・日英サイト</span><b>↗</b></a><a href="services/index.html#google-maps"><span data-en="Google Maps and reviews">Googleマップ・口コミ</span><b>↗</b></a><a href="services/index.html#photos"><span data-en="On-site photography">店舗での写真撮影</span><b>↗</b></a><a href="services/index.html#line-order"><span data-en="LINE bookings, orders and messages">LINE予約・注文・問い合わせ</span><b>↗</b></a><a href="services/index.html#care"><span data-en="Monthly care and updates">月額保守・更新</span><b>↗</b></a><a href="services/index.html#prices"><span data-en="Pricing in yen">料金を見る</span><b>↗</b></a></div></div>
+ <details class="pledge"><summary><span data-en="Our commitments and opening discount">お約束と初回割引について</span></summary>
+ <p><span data-en="Your domain and files are yours to keep. One round of revisions before launch is included.">ドメインとファイルはお客さまのものです。公開前の修正は1回まで料金に含まれます。</span></p>
+ <p><span data-en="The first five shops in each city get 20% off in exchange for honest feedback after launch. We confirm availability at your free consultation.">各都市の先着5店舗は、公開後の率直なご感想を条件に20%割引。空き状況は無料相談時にお伝えします。</span></p>
+ <a href="faq/index.html"><span data-en="Read the FAQ">よくある質問</span> ↗</a></details></div>
 </section>
 </main>
 <footer id="contact">
@@ -110,8 +265,41 @@
  <h2><span data-en="What can we build?">つくりたいものを、<br>聞かせてください。</span></h2>
  <a class="action" href="contact/index.html"><span data-en="Start a project">制作を相談する</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 19 19 5M5 5h14v14"/></svg></a>
  <a class="mail" href="mailto:hmohammadjavad48@gmail.com">hmohammadjavad48@gmail.com</a>
+ <details class="brief"><summary><span data-en="Prepare an enquiry here">このページで相談内容を作成</span></summary><form class="enquiry" data-enquiry="" data-mail="hmohammadjavad48@gmail.com" novalidate="">
+<ol aria-hidden="true" class="dots"><li class="on"></li><li></li><li></li></ol>
+<fieldset data-step="1">
+<legend data-en="What do you need?">何が必要ですか？</legend>
+<p class="hint" data-en="Pick any that apply.">当てはまるものをすべて選んでください。</p>
+<label class="opt"><input checked="" name="need" type="checkbox" value="new"/><span data-en="A new website (from scratch)">新しいホームページ（ゼロから）</span></label><label class="opt"><input name="need" type="checkbox" value="rebuild"/><span data-en="A rebuild of ours">今のサイトをつくり直したい</span></label><label class="opt"><input name="need" type="checkbox" value="maps"/><span data-en="Google Maps and listings">Googleマップと口コミ対策</span></label><label class="opt"><input name="need" type="checkbox" value="care"/><span data-en="Monthly care and updates">毎月の更新・お手入れ</span></label>
+<label class="opt"><input name="need" type="checkbox" value="line"/><span data-en="LINE apps and ordering systems">LINEアプリ・受発注システム</span></label></fieldset>
+<fieldset data-step="2" hidden="">
+<legend data-en="How soon?">いつ頃をご希望ですか？</legend>
+<label class="opt"><input checked="" name="when" type="radio" value="asap"/><span data-en="As soon as possible">できるだけ早く</span></label><label class="opt"><input name="when" type="radio" value="months"/><span data-en="In the next few months">数か月以内</span></label><label class="opt"><input name="when" type="radio" value="exploring"/><span data-en="Just exploring">まずは話を聞きたい</span></label>
+</fieldset>
+<fieldset data-step="3" hidden="">
+<legend data-en="Where should we reply?">ご連絡先</legend>
+<label class="field"><span data-en="Your name">お名前</span><input autocomplete="name" id="f-name" name="name" required=""/></label>
+<label class="field"><span data-en="Email address">メールアドレス</span><input autocomplete="email" id="f-email" name="email" required="" spellcheck="false" type="email"/></label>
+<label class="field"><span data-en="Shop name">お店の名前</span><input autocomplete="organization" id="f-shop" name="shop"/></label>
+<div class="area" role="group" aria-labelledby="region"><span id="region" data-en="City">エリア</span>
+<div><label><input type="radio" name="city" value="tokyo" checked><span data-en="Tokyo">東京</span></label>
+<label><input type="radio" name="city" value="other"><span data-en="Somewhere else">その他</span></label></div></div>
+</fieldset>
+<div aria-live="polite" class="done" data-done="" hidden="">
+<b data-en="Your enquiry is ready">ご相談内容ができました</b>
+<p data-en="Copy it and send it to hmohammadjavad48@gmail.com. Our local partner replies within one working day.">コピーして hmohammadjavad48@gmail.com に送ってください。担当のパートナーが1営業日以内にお返事します。</p>
+<pre data-summary=""></pre>
+<div class="done-actions"><a class="btn" data-mailto="" href="mailto:hmohammadjavad48@gmail.com"><span data-en="Send by email">メールで送る</span></a><button class="btn btn-ghost" data-copy="" type="button"><span data-en="Copy enquiry">内容をコピー</span></button></div>
+</div>
+<p class="error" hidden="" role="alert"><span data-en="Check your selection and the required fields.">選択内容と必須項目をご確認ください。</span></p><div class="form-nav">
+<button class="btn btn-ghost" data-back="" hidden="" type="button"><span data-en="Back">戻る</span></button>
+<button class="btn" data-l-finish="内容を確認" data-l-finish-en="Review enquiry" data-l-next="次へ" data-l-next-en="Next" data-next="" type="submit"><span data-en="Next">次へ</span></button>
+</div>
+</form></details>
  <div class="foot"><a class="brand" href="index.html"><img src="assets/bh/torii.svg" alt="" width="45" height="42"><b>BEYOND HOURS<small>STUDIO</small></b></a><a class="" href="journal/index.html"><span data-en="Journal">読みもの</span></a> <a class="" href="faq/index.html"><span data-en="FAQ">よくある質問</span></a> <a class="" href="privacy/index.html"><span data-en="Privacy">プライバシー</span></a> <a class="" href="terms/index.html"><span data-en="Terms">利用規約</span></a> <a href="#">↑ TOP</a></div>
 </footer>
+<script src="assets/studio.js"></script>
+<script src="assets/bh/collection.js" defer></script>
 <script src="assets/concept.js"></script>
 <script defer src="assets/bh/night.js"></script>
 <script defer src="assets/bh/scene.min.js"></script>

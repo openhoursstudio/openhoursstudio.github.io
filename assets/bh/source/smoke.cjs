@@ -1,4 +1,4 @@
-﻿const { chromium } = require("playwright-core");
+const { chromium } = require("playwright-core");
 const assert = require("node:assert/strict");
 const origin = "http://127.0.0.1:8117/";
 (async () => {
@@ -102,6 +102,25 @@ const origin = "http://127.0.0.1:8117/";
         (old) => document.querySelector("#crane").toDataURL() !== old,
         first,
       );
+
+      await chapter("#next", 1.94);
+      await p.waitForSelector(".paper-lights.painted");
+      await p.waitForFunction(
+        () =>
+          document.querySelector(".flight-copy").inert &&
+          getComputedStyle(document.querySelector(".late")).opacity > 0.92,
+      );
+      const travel = () => p.locator(".passage").getAttribute("data-travel");
+      const atLantern = await travel();
+      await chapter("#next", 0.28);
+      await p.waitForFunction(
+        () => !document.querySelector(".flight-copy").inert,
+      );
+      await chapter("#next", 1.94);
+      await p.waitForFunction(
+        (val) => document.querySelector(".passage").dataset.travel === val,
+        atLantern,
+      );
       await chapter("#work");
       await painted("thread");
       await p.waitForSelector(".case.ui-crd .tilt");
@@ -118,6 +137,38 @@ const origin = "http://127.0.0.1:8117/";
       assert.equal(
         await p.locator(".switch-art").last().getAttribute("aria-pressed"),
         "false",
+      );
+
+      await chapter("#archive");
+      assert.equal(await p.locator(".shelf article").count(), 23);
+      for (const [type, count] of [
+        ["app", 9],
+        ["web", 14],
+        ["all", 23],
+      ]) {
+        await p.locator('.kinds button[value="' + type + '"]').click();
+        assert.equal(await p.locator(".shelf article:visible").count(), count);
+        await p.locator(".arrows button").last().click();
+        await p.waitForFunction(
+          () => document.querySelector(".shelf").scrollLeft > 5,
+        );
+      }
+      assert.equal(await p.locator("[data-clocks] time").count(), 6);
+      assert.match(
+        await p.locator("[data-clocks] time").first().textContent(),
+        /^\d\d:\d\d$/,
+      );
+      await chapter("#process", -0.22);
+      await p.waitForFunction(
+        () =>
+          Number(getComputedStyle(document.querySelector(".dial")).opacity) >
+          0.9,
+      );
+      await chapter("#process", 0.65);
+      await p.waitForFunction(
+        () =>
+          Number(getComputedStyle(document.querySelector(".dial")).opacity) <
+          0.05,
       );
       await chapter("#top");
       await p.locator(".lang").click();
@@ -145,6 +196,36 @@ const origin = "http://127.0.0.1:8117/";
       );
       await p.evaluate(() => scrollTo(0, document.body.scrollHeight));
       await p.locator("#eclipse canvas").waitFor();
+
+      await p.locator(".brief summary").click();
+      const next = p.locator("[data-next]");
+      await p.locator("[value=line]").check();
+      await next.click();
+      await p.locator("[data-back]").click();
+      await next.click();
+      await next.click();
+      await next.click();
+      await p.locator(".error:visible").waitFor();
+      await p.locator('[name="city"][value="other"]').check();
+      await p.locator("#f-name").fill("Example Shop");
+      await p.locator("#f-email").fill("demo@example.com");
+      await next.click();
+      await p.locator("[data-done]:visible").waitFor();
+      assert.match(
+        await p.locator("[data-summary]").textContent(),
+        /LINE apps/,
+      );
+      assert.match(
+        decodeURIComponent(
+          await p.locator("[data-mailto]").getAttribute("href"),
+        ),
+        /demo@example.com/,
+      );
+      assert.match(
+        await p.locator("[data-summary]").textContent(),
+        /Somewhere else/,
+      );
+      await check("en");
       await p.goto(origin + "products/orders/", { timeout: 30000 });
       await p.waitForSelector(".ui-sep");
       await check("en");
@@ -187,6 +268,8 @@ const origin = "http://127.0.0.1:8117/";
       await p.locator("#thread").waitFor({ state: "hidden" });
       await chapter("#next");
       await painted("crane");
+      assert.equal(await p.locator(".night-run").count(), 0);
+      await chapter("#work");
       await p.locator(".switch-art").last().click();
       await p.locator(".case:nth-child(2) [data-preview=true]").waitFor();
       await check("ja");

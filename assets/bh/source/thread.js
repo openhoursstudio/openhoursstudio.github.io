@@ -99,7 +99,10 @@ export function follow() {
     footer = q("footer");
   const ring = q(".orbit"),
     links = [...document.querySelectorAll(".chapters a")];
-  const chapters = [hero, sky, product, work, footer];
+  const chapters = links.map((a) => q(a.hash));
+  const street = q(".passage"),
+    morning = q(".daybreak"),
+    copy = q(".flight-copy");
   let frame,
     lastPose = "",
     lastChapter = -1,
@@ -113,6 +116,10 @@ export function follow() {
     moon;
   function layout() {
     dirty = false;
+    sky.classList.toggle(
+      "night-run",
+      document.body.classList.contains("play") && innerHeight > 660,
+    );
     w = document.documentElement.clientWidth;
     h = innerHeight;
     dpr = Math.min(devicePixelRatio, 1.6);
@@ -150,11 +157,11 @@ export function follow() {
     if (dirty) layout();
     const y = Math.max(0, scrollY),
       max = document.documentElement.scrollHeight - h;
-    const [, s, f, g, end] = positions,
+    const [, s, f, g, archive, dawn, end] = positions,
       mini = w <= 720;
     const index =
       y >= max - 2
-        ? 4
+        ? chapters.length - 1
         : positions.reduce((idx, p, i) => (y + h * 0.45 >= p ? i : idx), 0);
     if (index !== lastChapter) {
       links.forEach((a, i) => {
@@ -164,13 +171,54 @@ export function follow() {
       lastChapter = index;
     }
     const motion = document.body.classList.contains("play");
+    const pinned = sky.classList.contains("night-run");
+    const run = pinned ? phase(y, s, f - q(".vista").offsetHeight) : 0;
+    const shift = (a, b) => ease(phase(run, a, b));
+    const alley = shift(0.2, 0.48),
+      releaseBird = shift(0.29, 0.55),
+      travel = phase(run, 0.22, 1);
+    const vars = {
+      "--street": alley,
+      "--words": shift(0.42, 0.64) * (1 - shift(0.87, 1)),
+      "--rise": 24 * (1 - shift(0.42, 0.64)) + "px",
+      "--lens": 1 + travel * 0.28,
+      "--light": shift(0.24, 0.45) * (1 - shift(0.94, 1)),
+      "--services": 1 - shift(0.18, 0.32),
+      "--lift": -42 * shift(0.18, 0.32) + "px",
+      "--wing": 1 - 0.85 * releaseBird,
+      "--bx": -Math.sin(releaseBird * Math.PI) * w * 0.11 + "px",
+      "--by": -h * 0.21 * releaseBird + "px",
+      "--cut": shift(0.83, 1),
+      "--bar-view": shift(0.92, 1),
+    };
+    if (sky.dataset.run !== String(run)) {
+      sky.dataset.run = run;
+      street.dataset.travel = travel;
+      for (const [name, value] of Object.entries(vars))
+        sky.style.setProperty(name, value);
+      street.dispatchEvent(new Event("travel"));
+    }
+    const offstage = run > 0.32;
+    if (copy.inert !== offstage) copy.inert = offstage;
+    // The vignette and both hands share the same instant, in either direction.
+    const clock = pinned ? phase(y, dawn - 0.62 * h, dawn + 0.57 * h) : 1;
+    if (morning.dataset.clock !== String(clock)) {
+      morning.dataset.clock = clock;
+      const iris = ease(phase(clock, 0.43, 1));
+      const face = 1 - ease(phase(clock, 0.43, 0.83));
+      const minutes = 60 * ease(phase(clock, 0, 0.68));
+      morning.style.setProperty("--hour", 180 + minutes * 0.5 + "deg");
+      morning.style.setProperty("--minute", minutes * 6 + "deg");
+      morning.style.setProperty("--face", face);
+      morning.style.setProperty("--aperture", iris);
+    }
     const rise = phase(y, s - h * 0.67, s + h * 0.04),
-      exit = phase(y, f - h * 1.14, f - h * 0.51);
-    const t = motion ? phase(y, s - h * 0.67, f - h * 0.51) : 0.56;
-    const zoom = motion ? ease(rise) * (1 - ease(exit)) : 1;
+      exit = releaseBird;
+    const t = pinned ? phase(y, s - h * 0.67, s + (f - s) * 0.4) : 0.56;
+    const zoom = pinned ? ease(rise) * (1 - exit) : 1;
     const pose = [t, zoom].map((n) => n.toFixed(4)).join(":");
     if (lastPose !== pose) {
-      const yaw = motion
+      const yaw = pinned
         ? (0.62 - ease(rise)) * 0.48 + Math.sin(t * 5) * 0.24 - exit * 1.25
         : 0;
       renderCrane(paper, t, zoom, yaw);
@@ -180,11 +228,11 @@ export function follow() {
         ") rotate(" +
         (motion ? t * 140 : 0) +
         "deg)";
-      ring.style.opacity = String(zoom);
+      ring.style.opacity = String(zoom * (1 - alley));
       lastPose = pose;
     }
     ctx.clearRect(0, 0, w, h);
-    if (!motion) return;
+    if (!motion || (y + h > end && q(".brief").open)) return;
     const anchor = (el) => {
       const [x, v] = center(el);
       return [x, v + y - Math.max(f, Math.min(f + limit, y))];
@@ -216,7 +264,7 @@ export function follow() {
       [s - h * 0.52, craneX - 20, mini ? h * 0.8 : h * 0.84, -w * 0.12],
       [s, craneX, craneY, w * 0.095, 0.13],
       [s + h * 0.15, craneX, craneY, 0, 0],
-      [f - h * 1.05, craneX, craneY, 0, 0],
+      [f - h * 1.32, mini ? w * 0.5 : w * 0.73, h * (mini ? 0.29 : 0.46), 0, 0],
       [f - h * 0.67, right, h * 0.56, w * 0.02, 1],
       [f - h * 0.15, right, h * 0.83, 0, 1],
       [sendTime, phoneX + q(".send").offsetWidth * 0.29, phoneY, 0, 1],
@@ -226,6 +274,12 @@ export function follow() {
       [g - h * 0.51, w * 0.56, h * 0.34, 0, 0.92],
       [g - h * 0.31, rail, h * 0.16, 0, 1],
       [Math.min(g + h * 0.14, release - 0.09 * h), rail, h * 0.36, 0, 0.86],
+      [archive - h * 0.48, rail, h * 0.53, 0, 0.7],
+      [archive - h * 0.08, rail, h * 0.26, 0, 0],
+      [dawn - h * 0.64, w * 0.78, h * 0.56, 0, 0],
+      [dawn - h * 0.23, w * 0.775, h * 0.42, 0, 0],
+      [dawn, w * 0.78, h * 0.27, 0, 0],
+      [release - 0.2 * h, rail, h * 0.58, 0, 0],
       [release, rail, Math.min(0.62 * h, end - release), 0, 0.78],
       [toContact, w * 0.55, end - toContact + 0.035 * h, 0, 1],
       [landing, ex - rad, ey + (y - max), w * 0.04, 1],

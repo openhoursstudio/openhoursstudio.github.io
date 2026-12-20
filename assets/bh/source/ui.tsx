@@ -58,3 +58,31 @@ if (cases) {
   );
   preload.observe(cases);
 }
+
+const street = document.querySelector(".passage");
+if (street) {
+  let loaded = false;
+  function prepare() {
+    if (
+      !loaded &&
+      document.body.classList.contains("play") &&
+      innerHeight > 660
+    ) {
+      loaded = true;
+      import("./lanterns")
+        .then(({ enterAlley }) => enterAlley(street))
+        .catch(() => {
+          /* Alley artwork remains even without GL. */
+        });
+    }
+  }
+  const incoming = new IntersectionObserver(
+    ([entry]) => {
+      if (entry.isIntersecting) prepare();
+    },
+    { rootMargin: "1400px 0px" },
+  );
+  incoming.observe(street);
+  document.addEventListener("motion", prepare);
+  window.addEventListener("resize", prepare);
+}

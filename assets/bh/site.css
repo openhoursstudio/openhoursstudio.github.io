@@ -1071,3 +1071,8 @@ html[lang="ja"] .phone p {
     padding-top: 96px;
   }
 }
+
+/* Decorative shader. The unaccelerated version already draws its own disc. */
+#eclipse .eec-status {
+  display: none;
+}
