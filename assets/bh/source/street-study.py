@@ -1,0 +1,98 @@
+"""One diffuse bounce from the actual Yokocho mesh, sampled in metres, Y up.
+Blender 5.3. Run street-study.cjs first in the same scratch directory.
+RGB is square-root encoded scene radiance. A is upward sky visibility.
+"""
+from pathlib import Path
+import math, gzip, struct, json, sys
+from mathutils import Vector
+from mathutils.bvhtree import BVHTree
+
+out = Path(sys.argv[sys.argv.index('--')+1])
+points, faces, surfaces = [], [], []
+windows = [(1.,.34,.104),(.88,.4,.19),(.17,.55,.72),(1.,.26,.081)]
+signs = [(1.,.092,.014),(1.,.49,.106),(1.,.048,.013),(1.,.218,.014),
+         (.008,.84,1.),(1.,.112,.008),(1.,.058,.01),(1.,.046,.003)]
+for xyz, col, kind, uv, indices in json.loads((out/'town.json').read_text()):
+    base = len(points)
+    points.extend(zip(*[iter(xyz)]*3))
+    for a,b,c in zip(*[iter(indices)]*3):
+        faces.append((a+base,b+base,c+base))
+        k, color = int(kind[a]), Vector(col[3*a:3*a+3])
+        emitted = Vector()
+        if k == 1: # position of the window in the 2x2 atlas
+            emitted = .39 * Vector(windows[int(2*uv[a*2])+2*int(2*uv[a*2+1])])
+        if k == 2:
+            emitted = 2.8 * Vector(signs[int(8*uv[2*a])])
+        if k in (3,7):
+            emitted = color * 1.8
+        if k in (5,6):
+            color = Vector((.21,.06,.035))
+        surfaces.append((color,emitted))
+base = len(points)
+raw = gzip.decompress((Path(__file__).resolve().parents[1]/'roji.bin').read_bytes())
+count,tris = struct.unpack_from('<II',raw)
+tints=[]
+for x,y,z,r,g,b in struct.iter_unpack('<3h3x3Bx',raw[8:8+13*count]):
+    points.append((x/8000,y/5000,z/960))
+    tints.append(Vector(((r/255)**2,(g/255)**2,(b/255)**2)))
+for a,b,c in struct.iter_unpack('<3H',raw[8+13*count:]):
+    faces.append((base+a,base+b,base+c))
+    surfaces.append((tints[a],Vector()))
+base = len(points)
+points.extend([(-4,0,-34),(-4,0,13),(4,0,13),(4,0,-34)])
+faces.extend([(base,base+1,base+2),(base,base+2,base+3)])
+surfaces.extend([(Vector((.075,.079,.089)),Vector())]*2)
+tree = BVHTree.FromPolygons(points,faces,all_triangles=True)
+lights = [(Vector((x,3.515,z)),Vector((.36,3.42,4.55))) for x,z in
+          ((1.24,2.3),(-1.28,-7.3),(1.24,-14),(-1.22,-21.4))]
+lights.append((Vector((1.33,1.87,-5)),Vector((2.44,.39,.082))))
+lights.append((Vector((-1.79,1.48,2.86)),Vector((.76,2.22,3.5))))
+for s in (-1,1):
+    for i in range(12):
+        if s==1 and i in (4,5): continue
+        lights.append((Vector((s*1.98,2.31+.12*math.cos(i),8-2.7*i+s*.44)),
+                       Vector((1.48,.308,.085))))
+# Cache diffuse lighting in small surface patches, reusing visibility samples.
+cache={}
+nearby = {z:[(p,c) for p,c in lights if abs(z-p.z)<4.4] for z in range(-36,16)}
+def reflected(p,n,idx):
+    base,emission = surfaces[idx]
+    if emission.length_squared: return emission
+    key=(idx,round(p.x*6),round(p.y*6),round(p.z*6))
+    if key in cache: return cache[key]
+    irradiance = Vector((.033,.067,.088))
+    for light,color in nearby.get(round(p.z),[]):
+        delta = light - p
+        d = delta.length
+        if d<.001: continue
+        delta /= d
+        falloff = n.dot(delta)/(.35+d*d)
+        if falloff>.012 and tree.ray_cast(p+.005*n, delta,max(.001,d-.065))[0] is None:
+            irradiance += color*falloff
+    cache[key]=Vector([base[k]*irradiance[k] for k in range(3)])
+    return cache[key]
+
+rays=[]
+for i in range(128):
+    y = (i+.5)/64-1
+    r = math.sqrt(1-y*y)
+    rays.append(Vector((r*math.cos(2.39996323*i),y,r*math.sin(2.39996323*i))))
+data=bytearray()
+for z in range(97):
+    for y in range(9):
+        for x in range(13):
+            p = Vector(((x-6)*.46,.17+y*.56,-32+z*.45))
+            energy = Vector()
+            sky = 0.
+            for d in rays:
+                pt,n,i,h = tree.ray_cast(p,d,8.)
+                if pt is None: sky+=max(0.,d.y)
+                elif n.dot(d)<0: energy+=reflected(pt,n,i)
+            data.extend(min(255,round(356*math.sqrt(c/len(rays)))) for c in energy)
+            data.append(min(255,round(sky*8)))
+print(len(faces),"faces",len(cache),"surfels",len(data),"bytes")
+assert len(data)==13*9*97*4
+for k in range(4):
+    ch=sorted(data[k::4])
+    print("distribution",k,[ch[int(q*len(ch))] for q in (0,.05,.25,.5,.75,.95,.999)])
+(out/'spill.bin').write_bytes(gzip.compress(data,9,mtime=0))

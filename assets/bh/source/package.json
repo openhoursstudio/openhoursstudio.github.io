@@ -7,7 +7,8 @@
     "test:alley": "node alley.cjs",
     "test:walk": "node walk.cjs",
     "test:premiere": "node premiere.cjs",
-    "test:materials": "node materials.cjs"
+    "test:materials": "node materials.cjs",
+    "test:tracking": "node tracking.cjs"
   },
   "devDependencies": {
     "border-beam": "1.4.1",

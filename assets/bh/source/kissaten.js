@@ -197,6 +197,45 @@ async function typography() {
   return { tex, mobile };
 }
 
+// Reuse the steam field and mip chain. The other three linear channels
+// hold shot-peen noise, elongated open pores and short, worn lacquer cuts.
+// The pattern is fixed to the material, including when a scroll reverses.
+function surfaces() {
+  const field = turbulence();
+  const src = field.image.data,
+    data = new Uint8Array(src.length * 4);
+  let seed = 1981;
+  const sample = () =>
+    (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+  for (let i = 0; i < src.length; i++) {
+    data[4 * i] = src[i];
+    data[4 * i + 1] = Math.floor(sample() * 256);
+  }
+  // In material space these are ~0.5 mm open pores and ~1 mm wide scuffs.
+  for (let i = 0; i < 1940; i++) {
+    const scuff = i < 77,
+      x = sample() * 256,
+      y = sample() * 256;
+    const angle = scuff ? sample() * Math.PI : (sample() - 0.5) * 0.083;
+    const dx = Math.cos(angle),
+      dy = Math.sin(angle);
+    const length = scuff ? 7 + sample() * 19 : 2 + sample() * 8;
+    const depth = 85 + sample() * 170;
+    for (let j = 0; j < length; j++) {
+      const u = (x + j * dx) & 255,
+        v = (y + j * dy) & 255;
+      const index = 4 * (u + 256 * v) + (scuff ? 3 : 2);
+      data[index] = Math.max(
+        data[index],
+        depth * Math.sin((Math.PI * j) / length),
+      );
+    }
+  }
+  field.format = T.RGBAFormat;
+  field.image.data = data;
+  return field;
+}
+
 const fragment = `
 uniform sampler2D ink,grain,depth,portrait;
 uniform vec3 fit;
@@ -238,9 +277,35 @@ vec3 glassLight(vec3 r,float blur){
 float weld(float dist,float width){
  return 1.-smoothstep(width*.57,width+max(.00011,fwidth(dist)),dist);
 }
+// An analytic reflection of the real display in the keyboard, wrist rest
+// and lacquer. A coarse mip models the roughness of each reflector.
+// Occlusion of the opposite face is implicit in the plane intersection.
+vec3 displayLight(vec3 ray,float rough){
+ const vec3 center=vec3(0.,.118686,-.12685);
+ const vec3 axis=vec3(0.,.2338,.97228);
+ float denominator=max(.15,-dot(ray,axis));
+ float hit=dot(P-center,axis)/denominator;
+ vec3 spot=P-center+ray*hit;
+ vec2 st=vec2(spot.x/.303,spot.y/.1862);
+ vec2 panel=1.-smoothstep(vec2(.38),vec2(.54),abs(st));
+ float visibility=panel.x*panel.y*smoothstep(.15,.43,-dot(ray,axis))*step(0.,hit);
+ vec2 uv=vec2(.5,.6748)+vec2(1.,.65)*clamp(st,vec2(-.478),vec2(.478));
+ return textureLod(ink,uv,rough).rgb*visibility;
+}
+// A faint water mark where an earlier guest left a glass.
+float cupMark(vec2 delta,float radius,float flow){
+ float ring=length(delta)-radius+(flow-.5)*.002;
+ return strip(ring,.0027)*smoothstep(.24,.62,flow);
+}
 void main(){
  int k=int(K+.1);
  vec3 n=normalize(N),v=normalize(cameraPosition-P);
+ bool desk=k==1&&abs(P.y+.034)<.036&&abs(P.x)<.711&&abs(P.z)<.386;
+ if(desk){
+    // Reconstruct the normals of the 9 mm roundover from its actual
+    // profile. The window now rolls continuously across the bevel.
+    n=normalize(P-clamp(P,vec3(-.701,-.059,-.376),vec3(.701,-.009,.376)));
+ }
  if(dot(v,n)<0.)n=-n;
  vec3 r=reflect(-v,n);
  float fr=pow(1.-sat(dot(v,n)),4.);
@@ -252,6 +317,7 @@ void main(){
  float metal=0.;
  float fresnel=0.;
  float ambient=1.;
+ float coat=1.;
  vec3 luminous=vec3(0.);
  vec2 pick=P.xz+vec2(.314,.006);
  float rim=strip(r.x-.59,.115)+strip(r.x-.87,.052)+strip(r.x+.6,.08);
@@ -283,12 +349,22 @@ void main(){
     float sheen=strip(P.x*fit.x-.32*(P.y-.119)*fit.y+1.05-rack*1.25,.5);
     screen+=vec3(.27,.161,.078)*rack*sheen;
     float reflection=(.09*lamp+.044*rim)*smoothstep(.24,.62,length(P-cameraPosition));
-    screen+=glassLight(r,.045)*.069*smoothstep(.34,.81,distance(P,cameraPosition));
+    float paneLight=smoothstep(.32,.85,distance(P,cameraPosition));
+    screen+=glassLight(r,.045)*.069*paneLight;
+    // Smears only catch the shoji at a grazing angle, never over the
+    // project artwork as the camera comes level with the display.
+    if(paneLight>.0){
+      vec2 uvGlass=glass*vec2(4.3,5.1);
+      vec2 dust=texture2D(grain,uvGlass*1.65).rg;
+      float touch=strip(length((glass-vec2(.139,.052))*vec2(1.2,.7)),.024);
+      float smudge=smoothstep(.39,.68,dust.r)*touch;
+      screen+=vec3(.39,.43,.45)*paneLight*(.119*smudge+.113*smoothstep(.83,.99,dust.g));
+    }
     gl_FragColor=vec4(screen+reflection*vec3(1.,.79,.65),1.);
     return;
  }
  if(k==1||k==2){
-    vec2 st=k==1?P.xz+P.yy*.35:vec2(P.x+P.z,P.y).yx;
+    vec2 st=k==1?P.xz+vec2(.123,.832)*P.yy:vec2(P.x+P.z,P.y).yx;
     float phase=floor((st.y+.11)*6.92);
     st.x+=phase*2.7;
     // Curl around shallow knots, then separate grain, earlywood and pore
@@ -302,20 +378,48 @@ void main(){
     float stripe=.5+.5*cos(warp*1834.+layer*14.+soft*7.);
     float fibres=mix(stripe,.5,smoothstep(.00045,.0019,fwidth(warp)));
     float seam=abs(fract((st.y+.11)*6.92+.5)-.5);
-    float pore=noiseAt(vec2(st.x*4926.,warp*26091.));
-    float grain=.53+.48*low+.32*layer+.13*fibres+.14*pore;
-    grain*=1.-.29*weld(seam,.0024)*(1.-smoothstep(.011,.09,fwidth(seam)));
+    vec3 cells=texture2D(grain,vec2(st.x*1.89,warp*6.92)).rgb;
+    float pore=cells.g;
+    float grainValue=.53+.48*low+.32*layer+.13*fibres+.14*pore;
+    grainValue*=1.-.29*weld(seam,.0024)*(1.-smoothstep(.011,.09,fwidth(seam)));
     float knot1=noiseAt(vec2(196.*st.x,457.*st.y));
     float striation=noiseAt(vec2(2150.*st.x,12344.*warp));
     vec3 tint=mix(vec3(.79,.71,.64),vec3(1.,1.05,1.03),knot1);
-    base=base*vec3(.97,.989,1.09)*tint*grain*(.831+.34*striation);
+    base=base*vec3(.97,.989,1.09)*tint*grainValue*(.831+.34*striation);
     base=mix(base,base*vec3(.78,.57,.53),smoothstep(.54,.91,layer)*.51);
     gloss=.055+.122*fibres;
     patina=.079+.133*layer;
     ambient=mix(.81,1.,smoothstep(.002,.021,seam));
+    if(desk){
+       // Waxed zelkova. Pores darken while their leading edges catch
+       // the lamp. The lip is burnished where forearms rest against it.
+       vec4 wear=texture2D(grain,(P.xz+P.yy)*2.83);
+       float gap=boxSDF(P.xz,vec2(.71,.385),.009);
+       float lip=smoothstep(-.018,-.005,gap-.008*(cells.r-.5))*smoothstep(-.021,-.007,P.y);
+       float faded=cupMark(P.xz-vec2(.327,.166),.035,wear.r)
+                  +cupMark(P.xz-vec2(-.398,.157),.031,cells.r);
+       float scar=wear.a*smoothstep(.3,.72,wear.r);
+       float check=lip*smoothstep(.32,.79,wear.g);
+       float openPores=cells.b*(.35+.65*low);
+       // Growth rings around a small branch. Rays bend into the knot
+       // instead of stamping a repeated image across the planks.
+       vec2 branch=(P.xz-vec2(.121,.217))*vec2(.39,1.);
+       float core=length(branch)+.0023*(low-.5)+.0017*(cells.r-.5);
+       float rings=.5+.5*cos(core*2271.+layer*5.);
+       float heart=strip(core,.011)+.38*rings*strip(core,.044)*(1.-smoothstep(.0007,.0025,fwidth(core)));
+       base*=1.-.51*openPores-.16*faded-.16*scar;
+       base*=1.-.55*heart;
+       base=mix(base,vec3(.93,.65,.328),.26*check+.16*scar+.08*faded);
+       gloss+=.13*lip+.13*scar;
+       patina+=.09*lip+.041*(1.-low);
+       coat=max(.05,1.-.78*openPores-.58*scar-.65*faded);
+       r.xz+=vec2(.011*(pore-.5),.047*(layer-.5)+.095*openPores);
+    }
  }
  if(k==3||k==14||k==20||k==27){
-   float brush=noiseAt(P.xz*vec2(5824.,20148.)+P.yy*5000.);
+   vec2 brushCoord=P.xz+P.yy*vec2(.62,.25);
+   vec4 finish=texture2D(grain,brushCoord*vec2(2.36,9.52));
+   float brush=.73*finish.g+.27*finish.r;
    base*=vec3(.835,.943,1.076)+.123*brush;
    gloss=k==20?.16:.54;
    metal=k==20?.29:.82;
@@ -326,18 +430,34 @@ void main(){
      ambient*=1.-.36*weld(abs(tray),.0021);
      ambient*=1.-.25*smoothstep(.078,.104,-P.z);
      float seam=boxSDF(P.xz-vec2(0.,.061),vec2(.0654,.04),.0042);
-     ambient*=1.-.16*weld(abs(seam),.00024);
-     base*=1.-.068*step(0.,-seam);
+     ambient*=1.-.23*weld(abs(seam),.00034);
+     base*=1.-.118*step(0.,-seam);
      luminous+=weld(abs(edge),.00056)*vec3(.31,.36,.38)*smoothstep(.01,.012,P.y);
+     if(P.y<.015&&P.z>.012){
+       vec2 palm=vec2(abs(P.x)-.109,P.z-.076);
+       float handled=strip(length(palm),.058)+.55*strip(length(P.xz-vec2(.013,.057)),.046);
+       float etch=finish.a+smoothstep(.81,.985,brush)*weld(abs(edge),.0028);
+       base*=1.-.092*handled+.123*etch;
+       coat=max(.08,1.-.21*handled-.36*etch-.12*step(0.,-seam));
+       luminous+=vec3(.12,.085,.043)*etch;
+     }
    }
-   if(k==27) base*=.62;
+   if(k==27)base*=.69;
+   if(k==3&&C.r>C.b+.19){
+      // The lacquered collar protects the brass under each lip.
+      float tarnish=smoothstep(.34,.72,finish.r);
+      base=mix(base,base*vec3(.66,.62,.47),tarnish*.59);
+      coat=1.-.37*tarnish;
+   }
  }
  if(k==6){
     vec2 uv=vec2(.5+P.x/.256,1.-(1418.+(P.z+.083)*4777.778)/2048.);
     base=texture2D(ink,uv).rgb;
     luminous+=smoothstep(.25,.95,base.r)*vec3(.26,.26,.23);
     ambient*=smoothstep(.0153,.0176,P.y)*.5+.66;
-    gloss=.073;
+    float oil=noiseAt(P.xz*1209.)*strip(P.z+.019,.061);
+    gloss=.073+.17*oil;
+    coat=.78+oil*.47;
  }
  if(k==7||k==17||k==18||k==24){
    gloss=k==7?.28:.49;
@@ -345,11 +465,16 @@ void main(){
    if(k==17)base*=.45+.53*fr;
    if(k==24){
      // Celadon pooling and the pale ash-kiln lip.
-     float tide=noiseAt(P.xz*3804.);
+     vec4 ash=texture2D(grain,P.xz*7.51+P.yy*4.6);
+     float tide=ash.r;
      float glaze=smoothstep(.092,.161,P.y+.059*tide);
-     base=mix(base,vec3(.27,.58,.47),.58*glaze);
-     base*=.73+.26*noiseAt(P.xz*4861.)+.18*sin(P.y*792.);
+     float cuts=.5+.5*sin(P.y*792.+1.2*ash.r);
+     base=mix(base,vec3(.30,.64,.50),.54*glaze);
+     base*=.8+.28*ash.g+.19*cuts;
      base=mix(base,vec3(.52,.38,.16),weld(abs(P.y-.167),.0014));
+     base*=1.-.41*smoothstep(.83,.95,ash.g);
+     r.y+=.035*cuts+.054*(ash.r-.5);
+     ambient*=.57+.43*smoothstep(.003,.051,P.y);
    }
  }
  if(k==8||k==23){
@@ -381,10 +506,12 @@ void main(){
    luminous+=base*.41;
  }
  if(k==11){
-   float leaf=noiseAt(P.xy*3528.);
-   base*=.76+.49*leaf;
-   luminous+=vec3(.103,.133,.029)*pow(sat(dot(n,v)),8.)*leaf;
-   gloss=.24;
+   vec2 veins=texture2D(grain,P.xy*9.41+P.zz*5.4).rg;
+   float transmission=sat(dot(-n,l));
+   base*=.79+.31*veins.x+.24*veins.y;
+   luminous+=vec3(.198,.211,.039)*transmission*(.61+.56*veins.x);
+   luminous+=vec3(.067,.098,.017)*pow(sat(dot(n,v)),8.)*veins.x;
+   gloss=.18;
  }
  if(k==16||k==19) {
    base*=.73+.36*noiseAt(vec2(P.x+P.z,P.y)*15094.)+.22*strip(fract(P.x*5.)-.5,.2);
@@ -392,14 +519,20 @@ void main(){
      vec2 local=rotateXZ(pick,-.22);
      float seam=boxSDF(local,vec2(.065,.098),.0021);
      base+=vec3(.87,.64,.27)*weld(abs(seam),.00052)*.36;
-     float pen=abs(local.y-.011-.458*local.x);
-     ambient*=1.-.52*weld(pen,.007);
+     float body=strip(max(0.,abs(local.x-.028)-.073),.007);
+     float pen=abs(local.y+.0058-.458*local.x);
+     ambient*=1.-.49*body*strip(pen,.008);
+     ambient*=1.-.59*body*weld(abs(local.y+.001-.458*local.x),.006);
+     vec4 linen=texture2D(grain,local*5.7);
+     float edge=boxSDF(local,vec2(.072,.104),.003);
+     float nap=weld(abs(edge),.0028)*smoothstep(.28,.92,linen.g);
+     base=mix(base,vec3(.63,.45,.216),.46*nap);
    }
  }
  if(k==25){
     vec2 local=rotateXZ(P.xz+vec2(.304,.05),-.22);
     vec2 uv=vec2(.131+local.x*3.54,.031-local.y*1.72);
-    float foil=smoothstep(.19,.62,texture2D(ink,uv).r);
+    float foil=smoothstep(.19,.62,texture2D(ink,uv).r)*(.78+.22*texture2D(grain,local*9.).g);
     base=mix(vec3(.021,.169,.145),vec3(.93,.65,.23),foil);
     gloss=.18*foil;
  }
@@ -408,7 +541,7 @@ void main(){
     base*=1.-.46*strip(abs(P.y-.222)-.012,.002);
     base*=1.-.74*(.5+.5*cos(P.x*209.))*strip(abs(P.y-.222),.008);
  }
- if(k==13)base*=.8+.16*sin(P.y*5332.);
+ if(k==13)base*=.86+.11*sin(P.y*5332.)*(1.-smoothstep(.00022,.0007,fwidth(P.y)));
  if(k==28){
     // Wisteria on urushi, with a thin bronze stem and falling flecks.
     vec2 local=P.xz-vec2(.299,-.174);
@@ -432,7 +565,8 @@ void main(){
  if(k==4||k==22){
    vec2 s=P.xz-vec2(.243,.036);
    float a=atan(s.y,s.x),h=length(s);
-   float speck=noiseAt(P.xy*22416.);
+   vec4 fired=texture2D(grain,vec2(a*.33,P.y*6.27+h*5.1));
+   float speck=fired.g;
    // Cobalt seigaiha. Two staggered rows of scalloped brush marks,
    // raised gilt lips and a fine crazing layer beneath the clear coat.
    vec2 u=vec2(a*1.909859,P.y*51.);
@@ -450,30 +584,44 @@ void main(){
       band=step(.058,h)*step(h,.069)*step(P.y,.0149);
       ambient*=.46+.54*smoothstep(.021,.052,h);
       ambient*=1.-.38*weld(abs(s.y-.039-.16*s.x),.008);
+      float penumbra=length(s+vec2(.035,-.017));
+      ambient*=.54+.46*smoothstep(.028,.052,penumbra);
+      ambient*=1.-.25*strip(length(s+vec2(.04,-.035)),.017);
    }else{
       ink=ink*band+strip(abs(P.y-.042)-.019,.0014)+strip(abs(P.y-.042)-.021,.001);
       band=1.;
-      ambient*=.56+.44*smoothstep(.01,.037,P.y);
+      ambient*=.57+.43*smoothstep(.01,.037,P.y);
+      // Coffee tint just above the meniscus on the inner surface.
+      base*=1.-vec3(.067,.126,.215)*strip(P.y-.067,.0035)*step(h,.0402);
    }
-   base=mix(base,vec3(.028,.155,.292),sat(ink*band))*(.92+.131*speck);
+   float iron=smoothstep(.91,.993,speck)*smoothstep(.51,.73,fired.r);
+   base=mix(base,vec3(.028,.155,.292),sat(ink*band))*(.937+.11*speck);
+   base=mix(base,vec3(.24,.13,.04),.55*iron);
+   r.xz+=.040*(fired.rg-.5);
    gloss=.16;
    fresnel=.63;
  }
  if(k==15){
     vec2 s=P.xz-vec2(.243,.036);
-    float h=length(s),oil=noiseAt(s*1463.);
-    float froth=smoothstep(.027,.039,h+.0065*oil);
-    base=mix(vec3(.055,.016,.005),vec3(.521,.208,.052),froth);
-    base+=.31*strip(h-.036,.003)*step(.67,noiseAt(s*15231.));
-    gloss=.2;
-    fresnel=.36;
+    vec4 oil=texture2D(grain,s*5.86);
+    float h=length(s);
+    float crema=smoothstep(.032,.036,h+.006*(oil.r-.51));
+    float bubbles=smoothstep(.63,.88,oil.g);
+    float foam=crema*(1.-.62*bubbles);
+    base=mix(vec3(.055,.016,.005),vec3(.684,.332,.113),foam);
+    base+=vec3(.57,.36,.13)*crema*strip(oil.g-.68,.115);
+    // The meniscus rolls the bright, reflected window back inwards.
+    r.xz-=s*6.4*smoothstep(.033,.039,h);
+    gloss=.25;
+    fresnel=.52-.39*crema;
  }
  float key=sat(dot(n,l));
  float sunbeam=1.-.35*strip(fract((P.z+.424*P.y)*2.71)-.47,.214);
  sunbeam*=1.-.46*strip(fract((P.x-.847*P.y)*2.62)-.63,.18);
+ sunbeam=mix(sunbeam,1.,.51*smoothstep(.31,.75,-P.y));
  float occ=ambient;
  vec2 visibility=vec2(1.);
- if(k==1&&abs(P.y)<.003){
+ if(desk){
    visibility=shadow();
    occ*=1.-.61*strip(length(max(abs(P.xz)-vec2(.156,.109),vec2(0.))),.015);
    occ*=1.-.77*strip(length(P.xz-vec2(.243,.036)),.107);
@@ -485,29 +633,89 @@ void main(){
  if(k==1&&P.y<-.63) {
     occ*=.54+.46*smoothstep(.74,1.12,max(abs(P.x),abs(P.z)*1.32));
     float stool=abs(fract((abs(P.x)-.25)/.54)-.5);
-    occ*=1.-.79*strip(length(vec2(stool*.54,P.z+.5)),.279);
+    occ*=1.-.79*strip(length(vec2(stool*.54,P.z+.5)),.279)*smoothstep(.75,1.,abs(P.x));
+    float foot=boxSDF(vec2(abs(P.x)-.51,P.z),vec2(.08,.27),.01);
+    occ*=.28+.72*smoothstep(-.02,.09,foot);
+    occ*=.51+.49*smoothstep(-.97,-.65,P.z);
+    visibility.r*=.26+.74*smoothstep(-.081,.21,boxSDF(P.xz+vec2(.618,-.31),vec2(.69,.38),.06));
+    visibility.g*=.065;
  }
  if(k==1&&abs(P.y-.1675)<.004) {
-    occ*=.33+.67*smoothstep(.0,.194,abs(P.z+1.156));
+    float gx=P.x< -1.23?-1.61:P.x< -.36?-.85:P.x<.585?.13:P.x<1.39?1.04:1.74;
+    float bottle=gx-.025+.082*clamp(floor((P.x-gx+.025)/.082+.5),-1.,1.);
+    float stack=-.82+.139*clamp(floor((P.x+.82)/.139+.5),0.,3.);
+    float siphon=.75+.227*clamp(floor((P.x-.75)/.227+.5),0.,2.);
+    float jars=length(vec2(P.x-bottle,P.z+1.23));
+    float cups=length(vec2(P.x-stack,P.z+1.));
+    float stand=length(vec2(P.x-siphon,P.z+1.));
+    occ*=.63+.37*smoothstep(.0,.194,abs(P.z+1.156));
+    occ*=.26+.74*smoothstep(.021,.061,jars);
+    occ*=.2+.8*smoothstep(.017,.088,cups);
+    occ*=.2+.8*smoothstep(.065,.142,stand);
+    visibility.r*=.43+.57*smoothstep(.016,.061,length(vec2(P.x+.061-bottle,P.z+1.20)));
  }
  vec3 lampVector=vec3(-.507,.251,-.206)-P;
  float bounce=1./(1.+23.*dot(lampVector,lampVector));
  float warm=exp(-5.*abs(P.z+1.23))*pow(.5+.5*cos((P.x-.13)*6.5),2.);
  float room=1.-smoothstep(.62,2.52,length(P.xz));
- vec3 light=vec3(.214,.262,.315)*(.79+.21*room);
- light+=vec3(.946,.875,.708)*key*sunbeam*visibility.r;
- light+=vec3(1.,.50,.19)*(1.76*bounce*visibility.g+warm*1.24);
- light+=vec3(.034,.091,.149)*sat(n.z);
+ vec3 light=vec3(.172,.217,.289)*(.79+.21*room);
+ light+=vec3(.946,.875,.735)*key*sunbeam*visibility.r;
+ light+=vec3(1.,.518,.221)*(1.81*bounce*visibility.g*(.38+.72*sat(dot(n,normalize(lampVector))))+warm*1.24);
+ light+=vec3(.025,.076,.129)*sat(n.z);
+ // Warm return from the counter beneath the pendants, restrained by the
+ // overhang. The cooler shoji is the fill source on the other side.
+ float apron=strip(P.z+.899,.156)*strip(P.y-.096,.77);
+ light+=vec3(.397,.195,.062)*apron*(.25+.75*warm);
+ light+=vec3(.08,.118,.145)*sat(n.x)*smoothstep(-.4,.91,P.x);
+ vec3 reflection=vec3(0.);
+ if(P.y>=-.0681&&P.y<.245&&abs(P.x)<.711&&abs(P.z)<.386){
+   // The solid angle of the warm wooden desk fills the lower hemisphere.
+   // It lights downward-facing edges and softens the transition into shade.
+   float tabletop=smoothstep(-.005,.0,P.y)*(1.-smoothstep(.0,.32,P.y));
+   float facing=sat(.49-.51*n.y);
+   float spill=tabletop*(.49+1.25*bounce+.28*sat(P.x+.4));
+   light+=vec3(.396,.179,.063)*spill*facing;
+   // A narrow warm return along the front of the Mac and under the cup.
+   float grazing=strip(P.y,.018)*facing*tabletop;
+   light+=vec3(.29,.156,.061)*grazing;
+   if(P.y>=-.001&&P.z>-.104&&P.y<.108&&abs(P.x)<.35){
+     vec3 toScreen=vec3(0.,.118686,-.12685)-P;
+     float falloff=1./(1.+36.*dot(toScreen,toScreen));
+     float panelFill=falloff*sat(dot(n,normalize(toScreen)));
+     light+=vec3(.304,.224,.183)*panelFill*(1.-smoothstep(.22,.35,abs(P.x)));
+     // Keep projections soft on the anodized enclosure. The display is
+     // reflected more clearly by the polished keycaps and the dark coffee.
+     float strength=k==6?.264:k==20?.225:k==15?.53:.222;
+     float smoothness=k==6?5.84:k==20?6.39:k==15?4.1:6.4;
+     reflection=displayLight(r,smoothness)*strength;
+     if(k==1)reflection*=smoothstep(.0,.09,boxSDF(P.xz,vec2(.157,.112),.012));
+   }
+   if(k==1){
+     // Proxy reflection of the dark laptop and saucer in French polish.
+     // Each is projected back to its own height. Roughness blurs the edge.
+     vec2 hit=P.xz+r.xz*.011/max(.096,r.y);
+     float metalEdge=1.-smoothstep(-.016,.031,boxSDF(hit,vec2(.155,.109),.013));
+     float ceramic=1.-smoothstep(.024,.087,length(hit-vec2(.243,.036)));
+     light*=1.-.29*metalEdge-.12*ceramic;
+     reflection+=vec3(.137,.11,.08)*ceramic;
+   }
+ }
  vec3 c=base*light*occ;
  vec3 env=glassLight(r,.092);
- vec3 local=reflect(-v,n);
- float bounceSpec=pow(sat(dot(local,normalize(lampVector))),16.);
- c+=gloss*(vec3(.91,.87,.79)*(.18*rim+.17*fr)+vec3(1.,.74,.4)*lamp*.8);
- c+=(env+vec3(1.,.683,.315)*bounceSpec)*occ*(fresnel*(.45+.61*fr)+metal*.49+patina*.57);
+ float bounceSpec=pow(sat(dot(r,normalize(lampVector))),16.);
+ float broad=fresnel*(.45+.61*fr)+metal*.49+patina*.57;
+ vec3 spec=gloss*(vec3(.91,.87,.79)*(.18*rim+.17*fr)+vec3(1.,.74,.4)*lamp*.8);
+ spec+=(env+vec3(1.,.683,.315)*bounceSpec)*broad;
+ if(k==4||k==22||k==28||k==24||k==27){
+    // A softened, narrow core above the broad ceramic / lacquer response.
+    float highlight=pow(sat(dot(r,normalize(lampVector))),129.);
+    spec+=vec3(.73,.446,.173)*highlight;
+ }
+ c+=(spec+reflection)*occ*coat;
  if(glow>0.)c=mix(c,base*1.47,glow);
  float d=distance(P,cameraPosition);
  c=mix(c,vec3(.119,.141,.163),smoothstep(.9,5.,d)*.42);
- c+=vec3(1.,.51,.188)*(.19*bounce*visibility.g+.064*warm);
+ c+=vec3(1.,.51,.188)*(.126*bounce*visibility.g+.045*warm);
  // Integrate a soft, directional bloom along the actual sightline.
  vec3 p=cameraPosition-vec3(-.507,.245,-.206);
  float z=clamp(dot(p,v),0.,d);
@@ -686,7 +894,7 @@ export async function kissaten(idle = () => Promise.resolve()) {
     geometry(idle),
     typography(),
   ]);
-  const grain = turbulence(),
+  const grain = surfaces(),
     clock = { value: 0 };
   const room = new T.Mesh(
     mesh,

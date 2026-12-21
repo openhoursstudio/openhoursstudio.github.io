@@ -136,7 +136,7 @@ export async function vinyl(idle = () => Promise.resolve()) {
           -1.22,
           0.342,
           0.342,
-          (i + j) % 2 ? 12 : 13,
+          ((i + j) % 2 ? 12 : 13) + 0.04 * (3 + i + (j % 3)),
           -0.09,
         );
     }
@@ -188,7 +188,7 @@ export async function vinyl(idle = () => Promise.resolve()) {
     cyl(x, 0.094, -0.378, 0.005, 0.174, brass, 2, 14);
     box(x, 0.149, -0.364, 0.216, 0.011, 0.036, brass, 2);
     box(x, 0.302, -0.39, 0.31, 0.31, 0.035, iron, 1, -0.143);
-    sign(x, 0.302, -0.37, 0.306, 0.306, s === 1 ? 12 : 13, -0.143);
+    sign(x, 0.302, -0.37, 0.306, 0.306, s === 1 ? 12.12 : 13.32, -0.143);
   }
   // Twelve-inch sleeves stacked beside the monitoring deck.
   for (const s of [-1, 1]) {
@@ -212,7 +212,7 @@ export async function vinyl(idle = () => Promise.resolve()) {
         0.127,
         0.321,
         0.321,
-        i % 2 ? 12 : 13,
+        (i % 2 ? 12 : 13) + (s === 1 ? 0.35 : 0.04),
         -half,
         tilt,
       );
@@ -225,7 +225,7 @@ export async function vinyl(idle = () => Promise.resolve()) {
       const z = -0.158 + j * 0.014;
       box(bx, 0.238, z, 0.313, 0.309, 0.007, j % 3 ? 0x785848 : cream, 5, a);
       if (j === 22)
-        sign(bx, 0.238, z + 0.005, 0.309, 0.305, s === 1 ? 12 : 13, a);
+        sign(bx, 0.238, z + 0.005, 0.309, 0.305, s === 1 ? 12.21 : 13.25, a);
     }
   }
   box(0.41, 0.069, -0.066, 0.328, 0.13, 0.35, walnut, 1);

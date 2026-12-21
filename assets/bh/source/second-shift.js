@@ -26,15 +26,25 @@ const doors = [
 function lane([side, z], next) {
   const path = [
     [0, side * 2.28, 1.49, z, side * 4, 1.49, z, 60, 0],
-    [0.135, side * 1.38, 1.51, z + 0.025, side * 3.8, 1.55, z, 60, 0.002],
+    [
+      0.135,
+      side * 1.46,
+      1.51,
+      z + 0.015,
+      side * 3.69,
+      1.55,
+      z - 0.08,
+      60,
+      0.002,
+    ],
     [
       0.264,
       side * 0.38,
       1.57,
-      z + 0.12,
-      side * 2.92,
-      1.81,
-      z - 0.12,
+      z - 0.11,
+      side * 2.71,
+      1.73,
+      z - 0.84,
       59,
       0.006 * side,
     ],
@@ -50,34 +60,45 @@ function lane([side, z], next) {
   return [
     ...path,
     [
-      0.41,
-      0.12 * side,
-      1.57,
-      z - 0.84,
-      0.23 * side,
-      1.72,
-      z - 4.4,
+      0.404,
+      0.094 * side,
+      1.576,
+      z + 0.303 * (d - z),
+      0.31 * side,
+      1.67,
+      z + 0.303 * (d - z) - 3.37,
       54,
       0.009 * side,
     ],
     [
-      0.56,
-      -0.1 * side,
-      1.53,
-      d + 1.23,
-      s * 1.86,
-      1.8,
-      d - 0.96,
+      0.547,
+      0.038 * side,
+      1.536,
+      z + 0.666 * (d - z),
+      s * 1.89,
+      1.77,
+      d - 1.21,
       54,
       -0.003 * side,
     ],
-    [0.686, -s * 0.13, 1.57, d + 0.4, 2.56 * s, 1.92, d, 57, -0.009 * side],
+    [
+      0.674,
+      -s * 0.046,
+      1.57,
+      d + 0.478,
+      2.61 * s,
+      1.816,
+      d - 0.165,
+      57,
+      -0.009 * side,
+    ],
     [0.775, 0.46 * s, 1.55, d + 0.14, 2.71 * s, 1.74, d, 59, -0.006 * side],
     [0.91, 1.64 * s, 1.5, d + 0.015, 3.8 * s, 1.53, d, 60, 0],
     [1, 2.28 * s, 1.49, d, 4 * s, 1.49, d, 60, 0],
   ];
 }
-const lanes = doors.map((d, i) => lane(d, doors[i + 1]));
+export const lanes = doors.map((d, i) => lane(d, doors[i + 1]));
+export const laneTime = (t) => t - 0.021 * Math.sin(Math.PI * 2 * t);
 export function secondShift(renderer, world, camera, canvas, invalidate) {
   const grain = turbulence();
   const cloth = threshold(renderer, grain);
@@ -149,13 +170,18 @@ export function secondShift(renderer, world, camera, canvas, invalidate) {
       return world.paint(eye, u, filmCamera(eye, u, mobile), 0, !!door);
     }
     if (!sets[index]) return false;
-    sets[index].pose(
-      eye,
-      index === 2 ? menuTime(t) : t,
-      mobile,
-      seconds[index],
-    );
-    renderer.render(sets[index].scene, eye);
+    // Ease the step across the threshold into the new dolly, in either
+    // direction. The ticket interaction and screen handoff keep their marks.
+    const edge = Math.min(t, 1 - t);
+    const settle = edge * (1 - fade(edge, 0, 0.112)) * 0.73;
+    const time =
+      index === 2
+        ? menuTime(t)
+        : index === 10
+          ? t
+          : t + (t < 0.5 ? -settle : settle);
+    sets[index].pose(eye, time, mobile, seconds[index]);
+    world.optics.detail(sets[index].scene, eye, index, time);
     return true;
   }
   function firstDoor(progress, mobile, focus) {
@@ -187,7 +213,7 @@ export function secondShift(renderer, world, camera, canvas, invalidate) {
     }
     const j = (i - 1) / 2;
     // Slow the weight transfer at the lintel without freezing the turn.
-    const u = t - 0.054 * Math.sin(Math.PI * 2 * t);
+    const u = laneTime(t);
     const focus = follow(lanes[j], u, camera);
     if (mobile) {
       camera.fov += 7;
@@ -205,7 +231,7 @@ export function secondShift(renderer, world, camera, canvas, invalidate) {
       door &&
       roomShot(destination * 2, leaving ? 1 : 0, mobile, lens);
     if (show) door.capture();
-    world.paint(camera, streetTime(x), focus, sun, true);
+    world.paint(camera, streetTime(x), focus, sun, true, u);
     if (show) door.paint(camera, doors[destination], amount, sun);
     if (!door && doors[destination] && amount > 0.58)
       cloth.paint(

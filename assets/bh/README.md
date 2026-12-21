@@ -18,9 +18,21 @@ foreach ($asset in 'roji','bounce','sumi','counter-study','hotaru-set','kaede-se
 npm.cmd --prefix assets/bh/source run build
 ```
 
+The street light volume uses the current exported Roji geometry. Run the following **after** the previous copy. Repeat after changing lamp positions, the street builder or its static meshes.
+
+```powershell
+node assets/bh/source/street-study.cjs $dest
+if ($LASTEXITCODE) { throw 'Street geometry extraction failed' }
+blender -t 4 -b --factory-startup --python-exit-code 1 --python assets/bh/source/street-study.py -- $dest
+if ($LASTEXITCODE) { throw 'Street bake failed' }
+Copy-Item -LiteralPath "$dest/spill.bin" -Destination "assets/bh/spill.bin"
+```
+
+The node script extracts the two production mesh batches without launching a browser. The Blender script adds the Roji objects and road before tracing 128 rays from each of 11,349 grid points. The packed volume stores square-root encoded RGB and a sky term. Its sample spacing, origin and orientation match `indirect` in rain-light.js. When adjusting the atlas, update the window and sign emission palette in street-study.py as well. This is a static approximation of one diffuse bounce. Direct light, weather and reflections are dynamic.
+
 Regenerate `bounce.bin` with `light-study.py` whenever the Blender export of `yoi.bin` changes. It samples the checked-in geometry in vertex order. Keep the compressed streams as plain binary files. The browser decodes the inner gzip layer. Rebuild the runtime together with the streams when changing a binary layout.
 
-With Chrome available and the local site running on port 8117, run `npm.cmd --prefix assets/bh/source run test:materials`. It traverses two street positions and six interiors at 390 × 844 and DPR 3, then corrupts six optional detail streams locally and checks the base route. Pass a preview root with a trailing slash as the argument to `node assets/bh/source/materials.cjs` for the intact-stream test only. The seven measured assets total 1,185,860 bytes including the replacement café. This is a subset of the site's transfer size.
+With Chrome available and the local site running on port 8117, run `npm.cmd --prefix assets/bh/source run test:materials`. It traverses two street positions and six interiors at 390 × 844 and DPR 3, then corrupts seven optional detail streams locally and checks the base route. Pass a preview root with a trailing slash as the argument to `node assets/bh/source/materials.cjs` for the intact-stream test only. The eight measured assets total 1,264,622 bytes including the replacement café. This is a subset of the site's transfer size.
 
 ## Art direction
 
@@ -83,6 +95,8 @@ npm.cmd --prefix assets/bh/source test
 npm.cmd --prefix assets/bh/source run test:alley
 npm.cmd --prefix assets/bh/source run test:walk
 npm.cmd --prefix assets/bh/source run test:premiere
+npm.cmd --prefix assets/bh/source run test:materials
+npm.cmd --prefix assets/bh/source run test:tracking
 ```
 
 Commit runtime/ including scene.js and its hashed ES modules together. The alley renderer loads separately on first scroll or when the skyline approaches. The first draw prewarms the scene before the descent when possible. Without WebGL2 the alley retains its background and story. The gallery chunk loads near #work and preserves the static links until React mounts. The chart module is only loaded on the demo page. night.js is a plain script so that navigation, the language toggle and motion controls can operate independently of React. Use HTTP for ES modules. A disk-only preview cannot show all interactions.

@@ -116,6 +116,13 @@ export async function makeDoor(renderer, grain) {
         if(finish>1.5)c*=.29;
         else if(finish>.5)c=vec3(.77,.496,.192)*(.37+.39*varnish+.35*lip)+.19*rim;
         c+=vec3(.87,.64,.34)*(spec+.117*lip);
+        // Feet darken the threshold. Palms wear the lacquer at handle height.
+        float grain=texture2D(noise,p.xy*vec2(14.,.94)).r;
+        float touch=exp(-19.*(p.y-1.11)*(p.y-1.11));
+        float toe=1.-smoothstep(.01,.29,p.y+.094*grain);
+        float rubbed=smoothstep(.28,.92,.53*grain+.47*varnish)*touch;
+        c*=1.-.48*toe;
+        c+=vec3(.18,.091,.027)*rubbed*(.32+.76*lip+.3*spec);
         c+=tone*(.035+.08*smoothstep(1.3,2.1,p.y));
       }
       gl_FragColor=vec4(c,blend);

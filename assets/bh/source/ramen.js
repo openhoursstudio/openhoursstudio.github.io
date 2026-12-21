@@ -108,7 +108,7 @@ export async function makeRamen(noise) {
         vec3 base=vec3(.85,.51,.22);
         float rough=.32,coat=.28;
         if(k==0||k==1){
-          // Cobalt-black underglaze with a vermilion Greek-key and a gilt lip.
+          // Ivory over oxblood underglaze, vermilion key and a gilt lip.
           base=k==0?vec3(.88,.788,.645):vec3(.266,.009,.006);
           float angle=atan(P.z,P.x);
           if(k==0){
@@ -123,21 +123,44 @@ export async function makeRamen(noise) {
             pattern=max(pattern,1.-smoothstep(.046,.070,art));
             base=mix(base,vec3(.49,.009,.008),pattern*(.88+.12*b));
           }
-          if((P.y>94.65||abs(P.y-3.5)<.97)&&length(P.xz)<121.)base=vec3(.41,.133,.018);
+          float band=length(P.xz);
+          if(k==0){
+            // The first few millimetres of porcelain pick up the stock.
+            float broth=1.-smoothstep(66.,76.,P.y+.73*(a-.5));
+            base=mix(base,vec3(.527,.247,.043),broth*.62);
+          }
+          if((P.y>94.65||abs(P.y-3.5)<.97)&&band<121.){
+            float rubbed=smoothstep(.78,.97,a*.46+b*.54);
+            base=mix(vec3(.44,.174,.022),vec3(.78,.625,.42),rubbed);
+          }
+          if(k==1&&band<121.){
+            float wheel=sin(P.y*1.1+.71*a);
+            base*=.939+.045*wheel+.113*b;
+            n=normalize(n+vec3(0.,.014*wheel,0.));
+          }
           base*=.98+.046*c;
-          n=normalize(n+bump*.008);
-          rough=.17;coat=.63;
+          n=normalize(n+bump*.011);
+          rough=.152+.061*a;coat=.63;
         }else if(k==2){
           // The filtered highlights break up into two sizes of oil droplets.
           vec2 uv=P.xz;
           float y=grain(uv*.12);
           float pool=grain(uv*.049);
-          float fat=ring(uv,6.1)+ring(uv+21.9,3.8)*.62+ring(uv-17.,2.2)*.32;
+          // Remove subpixel oil beads as the camera leaves the counter.
+          float scale=max(length(dFdx(uv)),length(dFdy(uv)));
+          float fat=0.;
+          if(scale<1.6){
+            fat=ring(uv,6.1)+ring(uv+21.9,3.8)*.62+ring(uv-17.,2.2)*.32;
+            fat*=1.-smoothstep(.48,1.6,scale);
+          }
           base=mix(vec3(.149,.025,.002),vec3(.559,.143,.009),.54*y+.31*a+.15*pool);
           base*=.85+.22*b+.11*c;
-          base+=vec3(.7,.44,.03)*fat;
-          n=normalize(n+.095*bump+vec3(y-.5,0.,pool-.5)*.18);
-          rough=.139;coat=.79;
+          base+=vec3(.82,.425,.046)*fat;
+          float wall=length(uv);
+          float meniscus=smoothstep(83.1,87.6,wall);
+          base*=.61+.45*(1.-meniscus);
+          n=normalize(n+.066*bump+vec3(y-.5,0.,pool-.5)*.119-meniscus*vec3(uv.x,0.,uv.y)*.0026);
+          rough=.13+.067*fat;coat=.72+.18*meniscus;
         }else if(k==3){
           float radius=length(q);
           base=mix(vec3(.998,.88,.68),vec3(.52,.187,.041),smoothstep(.829,.999,radius+.016*(a-.5)));
@@ -172,7 +195,8 @@ export async function makeRamen(noise) {
           base=mix(base,vec3(.145,.024,.004),sear);
           base*=1.-.72*charred;
           n=normalize(n+vec3(fibre-.5,b-.5,pores-.5)*.34);
-          rough=.245;coat=.33;
+          rough=.282-.104*layer+.039*charred;
+          coat=.253+.22*layer-.095*charred;
         }else if(k==6){
           float phi=atan(q.y,q.x);
           float stripe=cos(17.2*length(q)-phi+(.18*a+.136*c));
@@ -193,7 +217,7 @@ export async function makeRamen(noise) {
         }else if(k==11){
           float wet=smoothstep(65.6,69.,P.y);
           base=mix(vec3(.52,.19,.015),vec3(.976,.637,.186),wet);
-          rough=.22;coat=.27;
+          rough=.145+.069*wet;coat=.48-.186*wet;
         }else if(k==12){
           base=vec3(.564,.29,.044)*(.54+.83*grain(vec2(info.z*.07,info.w*.36)));
         }else if(k==14||k==15){
@@ -207,8 +231,15 @@ export async function makeRamen(noise) {
             float line=abs(P.y-59.);
             if(line<.41||abs(line-2.23)<.61||P.y>69.98)base=vec3(.58,.226,.041);
           }
-          if(k==16)n=normalize(n+bump*.05);
-          rough=.157;coat=.56;
+          if(k==16){
+            float wheel=sin(P.y*1.91+.32*glaze);
+            n=normalize(n+bump*.042+vec3(0.,.014*wheel,0.));
+            base*=.892+.083*wheel+.143*glaze;
+          }else{
+            float wall=length(P.xz-vec2(-192.,55.));
+            base*=.818+.247*glaze-.319*smoothstep(22.,27.,wall);
+          }
+          rough=.126+.077*glaze;coat=.56;
         }else if(k==18||k==19){
           float idx=step(86.,P.x);
           vec2 jar=P.xz-vec2(45.+88.*idx,-221.);
@@ -232,14 +263,26 @@ export async function makeRamen(noise) {
         float ndv=sat(dot(v,n));
         float e=clamp(2./pow(rough,3.),11.,650.);
         float wrap=sat((dot(n,l)+.19)/1.19);
-        vec3 light=vec3(.33,.238,.172)+vec3(1.075,.926,.724)*wrap;
+        vec3 light=vec3(.273,.196,.137)+vec3(1.075,.926,.724)*wrap;
+        // Cedar bounce under the crockery and warm spill on the cut faces.
+        float low=1.-smoothstep(2.,112.,P.y);
+        light+=vec3(.521,.184,.039)*low*sat(.61-n.y);
+        if(k>=3&&k<=11)light+=vec3(.376,.147,.024)*sat(.468-n.y)*ao;
+        if(k==3||k==4)light+=vec3(.128,.083,.045)*sat(dot(-n,l)+.44);
         light+=vec3(.283,.371,.461)*sat(dot(n,rim));
         light+=vec3(.88,.57,.29)*.24*sat(dot(n,normalize(vec3(-.31,-.62,.49))));
         float fresnel=pow(1.-ndv,4.);
         vec3 spec=vec3(1.,.835,.63)*(shine(R,l,e)*2.1+shine(R,vec3(.18,.71,-.62),e*.61)*1.3);
         spec+=vec3(.64,.77,.94)*shine(R,rim,e*.44);
         spec+=vec3(.989,.693,.47)*pow(sat(1.-abs(R.z+.63)),44.)*sat(R.y)*1.44;
-        spec+=vec3(.972,.584,.276)*fresnel*.63;
+        spec+=vec3(.951,.575,.270)*fresnel*.52;
+        if(k==0||k==1||k==14||k==16||k==17){
+          // Broad under-counter bounce, narrow reflected strip from the pass.
+          float stripe=1.-smoothstep(.003,.051,abs(R.y-.409));
+          spec+=vec3(.033,.016,.009)*sat(-R.y)*low;
+          spec+=vec3(.791,.612,.399)*stripe*sat(.464-R.z)*.45;
+          if(k==16)spec+=vec3(.047,.154,.181)*shine(R,vec3(-.84,-.32,-.34),27.);
+        }
         vec3 color=base*light*(.28+.76*ao)*ao+coat*spec*ao;
         if(k==16)color*=.46+.55*smoothstep(1.,54.,P.y);
         if(P.z< -175.){

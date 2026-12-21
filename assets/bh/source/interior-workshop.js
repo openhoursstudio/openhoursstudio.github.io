@@ -1,5 +1,129 @@
 import * as T from "three/src/Three.js";
 
+// R holds diffuse fibres and mineral flecks. G holds broken hairline scores
+// left by objects sliding on a polished worktop. Both interiors share the
+// same RG texture, with independent density and orientation per substrate.
+let sharedGrain;
+function worktopGrain() {
+  if (sharedGrain) return sharedGrain;
+  let seed = 8391;
+  const rand = () =>
+    (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+  const bytes = new Uint8Array(256 * 256 * 2);
+  for (let i = 0; i < bytes.length; i += 2) bytes[i] = Math.round(255 * rand());
+  for (let i = 0; i < 148; i++) {
+    const span = 3 + rand() ** 3 * 53;
+    const a = rand() * Math.PI,
+      x = 256 * rand(),
+      y = 256 * rand();
+    const dx = Math.cos(a),
+      dy = Math.sin(a);
+    const strength = 63 + rand() ** 2 * 190;
+    for (let j = 0; j < span; j++) {
+      const px = (x + dx * j) & 255,
+        py = (y + dy * j) & 255;
+      const pos = 2 * (py * 256 + px) + 1;
+      bytes[pos] = Math.max(
+        bytes[pos],
+        strength * Math.sin((Math.PI * j) / span) * (0.51 + 0.49 * rand()),
+      );
+    }
+  }
+  const map = new T.DataTexture(bytes, 256, 256, T.RGFormat);
+  map.generateMipmaps = true;
+  map.wrapS = map.wrapT = T.RepeatWrapping;
+  map.magFilter = T.LinearFilter;
+  map.minFilter = T.LinearMipmapLinearFilter;
+  map.needsUpdate = true;
+  return (sharedGrain = map);
+}
+
+// Build a small octahedral reflection probe once per counter, no extra
+// scene render. Each ray sees the paper window, the street opposite it,
+// the amber pendants or reflected timber. RGB is a square-root encoding of
+// radiance in [0, 8] so practicals can stay brighter than white paint.
+function reflectedRoom(florist) {
+  const res = 128;
+  const data = new Uint8Array(res * res * 4);
+  const encode = (x) => Math.round(255 * Math.sqrt(Math.min(1, x / 8)));
+  for (let j = 0; j < res; j++) {
+    for (let i = 0; i < res; i++) {
+      const u = ((i + 0.5) * 2) / res - 1,
+        v = ((j + 0.5) * 2) / res - 1;
+      const y = 1 - Math.abs(u) - Math.abs(v);
+      const x = y < 0 ? Math.sign(u) * (1 - Math.abs(v)) : u;
+      const z = y < 0 ? Math.sign(v) * (1 - Math.abs(u)) : v;
+      const east = 2.51 / Math.max(0.001, x);
+      const front = 3.1 / Math.max(0.001, z);
+      const ceiling = (florist ? 1.615 : 1.415) / Math.max(0.001, y);
+      const sight = y < 0 ? 0.28 : 1.5;
+      const timber = Math.max(0, -y) * 0.21;
+      let amber = timber + 0.016 * sight,
+        sky = 0.023 * sight,
+        white = 0;
+      if (
+        florist &&
+        east < ceiling &&
+        east * y > -0.24 &&
+        east * z > -1.78 &&
+        east * z < 3.41
+      ) {
+        const mullion = (east * z + 1.78) / 0.31;
+        const lintel = (east * y + 0.41) / 0.51;
+        const open =
+          Math.abs(mullion - Math.round(mullion)) > 0.052 &&
+          Math.abs(lintel - Math.round(lintel)) > 0.049;
+        white += open ? 1.76 + 1.04 * y : 0.075;
+        sky += open ? 0.52 : 0.035;
+      }
+      if (
+        front < ceiling &&
+        Math.abs(front * x + 0.47) < 0.93 &&
+        front * y > -0.54
+      ) {
+        sky += front * x < -0.44 ? 1.36 : 0.52;
+        if (Math.abs(front * x + 0.48) < 0.084) sky *= 0.09;
+      }
+      if (ceiling < 8) {
+        const dx = Math.abs(x * ceiling),
+          dz = z * ceiling;
+        const lamp = florist
+          ? Math.min(dx, Math.abs(dx - 1.14))
+          : Math.abs(dx - 1.12);
+        const d = lamp * lamp + (dz + (florist ? 0.64 : 0.28)) ** 2;
+        amber += Math.min(5, 0.059 / (0.005 + d)) + (d < 0.0625 ? 2.36 : 0);
+        if (
+          !florist &&
+          Math.abs(dx - 0.92) < 0.55 &&
+          Math.abs(dz + 1.02) < 0.14
+        )
+          white += x < 0 ? 1.4 : 3.74;
+      }
+      // Window light falling across the pale counter runner reflects
+      // back into the low hemisphere of curved polished metal.
+      if (y < 0.08) {
+        const lift = Math.max(0, 1 - Math.abs(x - 0.21) * 9);
+        const trim = Math.max(0, 1 - Math.abs(x + 0.32) * 16);
+        amber += 1.34 * lift;
+        sky += 1.17 * trim;
+      }
+      if (y > -0.17 && y < 0.64 && x < 0 && Math.abs(z + 0.32 * x) < 0.059)
+        sky += 1.24;
+      const off = 4 * (i + j * res);
+      data[off] = encode(amber + white + 0.39 * sky);
+      data[off + 1] = encode(0.62 * amber + 0.91 * white + 0.72 * sky);
+      data[off + 2] = encode(0.29 * amber + 0.79 * white + sky);
+      data[off + 3] = 255;
+    }
+  }
+  const probe = new T.DataTexture(data, res, res);
+  probe.generateMipmaps = true;
+  probe.magFilter = T.LinearFilter;
+  probe.minFilter = T.LinearMipmapLinearFilter;
+  probe.needsUpdate = true;
+  return probe;
+}
+
 // Coordinates are metres, origin on the shop counter. Store ink as sRGB;
 // lighting is applied to linearised values in one shader and one opaque draw.
 export function workshop(seed) {
@@ -91,7 +215,7 @@ export function workshop(seed) {
     const curve = new T.CatmullRomCurve3(path.map((q) => new T.Vector3(...q)));
     add(new T.TubeGeometry(curve, d, r, f), 0, 0, 0, c, k);
   }
-  async function finish(idle, print, florist) {
+  async function finish(idle, print, florist, bucketDepths) {
     const geo = new T.BufferGeometry();
     for (const [name, items, count] of [
       ["position", p, 3],
@@ -104,15 +228,7 @@ export function workshop(seed) {
     geo.setIndex(ind);
     await idle();
     const shadows = await bake(p, ind, idle);
-    const bytes = new Uint8Array(256 * 256);
-    for (let i = 0; i < bytes.length; i++)
-      bytes[i] = Math.round(255 * random());
-    const grain = new T.DataTexture(bytes, 256, 256, T.RedFormat);
-    grain.generateMipmaps = true;
-    grain.wrapS = grain.wrapT = T.RepeatWrapping;
-    grain.magFilter = T.LinearFilter;
-    grain.minFilter = T.LinearMipMapLinearFilter;
-    grain.needsUpdate = true;
+    const grain = worktopGrain();
     const sheet = new T.CanvasTexture(print);
     sheet.anisotropy = 4;
     const time = { value: 0 };
@@ -127,6 +243,8 @@ export function workshop(seed) {
         time,
         playback,
         grain: { value: grain },
+        reflected: { value: reflectedRoom(florist) },
+        bucketDepths: { value: bucketDepths },
         sheet: { value: sheet },
         shadows: { value: shadows },
       },
@@ -260,9 +378,12 @@ const vertexShader = `
    gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
  }`;
 const fragmentShader = `
- uniform sampler2D shadows,grain,sheet;
+ uniform sampler2D shadows,grain,sheet,reflected;
  uniform float time;
  uniform vec2 playback;
+ #ifdef FLORIST
+ uniform vec2 bucketDepths[4];
+ #endif
  varying vec3 P,N,C;
  varying vec2 U;
  varying float K;
@@ -274,7 +395,7 @@ const fragmentShader = `
    float occlusion=0.;
    for(int i=0;i<6;i++){
      float a=2.4*float(i);
-     vec2 o=vec2(cos(a),sin(a))*(.00045+(.00046+.00033*smoothstep(.03,.28,length(P.xz)))*float(i));
+     vec2 o=vec2(cos(a),sin(a))*(.00045+(.00046+.00033*smoothstep(.03,.28,dot(P.xz,P.xz)*3.58))*float(i));
      vec2 depth=textureLod(shadows,st+o,0.).rg;
      float h=dot(depth,vec2(1./257.,256./257.));
      occlusion+=smoothstep(.0012,.006,h-P.y);
@@ -304,15 +425,40 @@ const fragmentShader = `
    vec2 d=abs(p)-span;
    return 1.-smoothstep(-.002,softness,length(max(d,0.))+min(max(d.x,d.y),0.));
  }
- vec3 studio(vec3 r,float f){
-   vec3 warm=vec3(1.,.675,.358), cold=vec3(.39,.66,.85);
-   float tent=strip(r.x+.19,.148)+.49*strip(r.x-.63,.119);
-   float pane=strip(r.x+.51,.072)*strip(r.y-.3,.65);
-   float lamp=pow(max(0.,dot(r,normalize(vec3(.46,.79,-.67)))),85.);
-   float white=strip(r.y-.73,.087)*strip(r.x-.45,.26);
-   return warm*(.63*tent+lamp*3.9+.38*white)+vec3(1.,.92,.74)*(1.12*white)
-      +cold*(pane*1.35+.37*strip(r.x+.75,.32)+.37*f);
+ // Counter parallax shifts highlights continuously during the tracking
+ // shot. LOD approximates the specular lobe of brushed or glazed surfaces.
+ vec3 room(vec3 ray,float lod){
+   vec3 q=ray+clamp(P*vec3(.37,.49,.35),vec3(-.72),vec3(.72));
+   vec2 xz=q.xz/max(.01,dot(abs(q),vec3(1.)));
+   if(q.y<0.)xz=(1.-abs(xz.yx))*sign(xz);
+   vec3 radiance=textureLod(reflected,xz*.5+.5,lod).rgb;
+   return 8.*radiance*radiance;
  }
+ float wear(vec2 metric){return texture2D(grain,metric).g;}
+ vec3 bounceLight(vec3 n){
+   vec3 d=vec3(.24,.002,.118)-P;
+   float dist2=dot(d,d);
+   float lamp=1./(.23+dist2*2.87);
+   float toward=sat(dot(n,d)*inversesqrt(dist2+.009)+.23);
+   return vec3(.105,.05,.024)*toward*lamp;
+ }
+ #ifdef FLORIST
+ // Condensation on a handful of outer leaves. Compute a bead normal
+ // and a rim caustic only when the projected droplet covers a pixel.
+ vec3 bead(vec3 color,vec2 coord,float seed,vec3 view){
+   float radius=.017+.024*fract(seed*37.61);
+   vec2 d=(coord-vec2(.26+.5*fract(seed*13.53),.67+.26*fract(seed*7.26)))/radius;
+   float r=dot(d,d);
+   if(r>1.55)return color;
+   float halfZ=sqrt(max(0.,1.-r));
+   vec3 normal=vec3(d.x,-d.y,halfZ);
+   vec3 halfRay=normalize(vec3(.64,.66,.33)+view);
+   float spec=pow(sat(dot(normal,halfRay)),29.);
+   float rim=strip(r-.66,.43)*sat(.55*(d.y-d.x));
+   color*=.81+.19*halfZ;
+   return color+vec3(1.,.94,.83)*(1.36*spec+.29*rim);
+ }
+ #endif
  void main(){
    int k=int(K+.5);
    vec3 n=normalize(N);
@@ -328,15 +474,35 @@ const fragmentShader = `
    float edge=tex(P.xz*210.+P.y*572.);
    vec3 paint=C;
    float gloss=.043;
-   vec2 st=P.xz+P.yy;
+   float rough=3.;
+   float scuff=0.;
    if(k==1){
      vec2 m=abs(n.x)>.7?P.zy:abs(n.y)>.7?P.xz:P.xy;
      float oak=timber(m);
      if(abs(n.y)<.2&&P.y<-.05)oak=mix(.76,oak,.53);
      paint*=vec3(oak,oak*oak*.33+oak*.67,oak*.93+.07);
-     gloss=.031+.023*oak;
+     gloss=.024+.037*fres;
+     if(abs(P.y)<.001){
+       // The front edge is rubbed smooth. Incisions still cut through
+       // the film, so under a raking light they catch the pale substrate.
+       float track=smoothstep(.04,.37,P.z);
+       scuff=wear(m*vec2(2.1,2.52))*(.45+.55*track);
+       float rub=tex(m*vec2(5.,12.));
+       float coat=track*(.25+.75*rub);
+       paint+=vec3(.14,.125,.082)*scuff;
+       rough=3.7-coat+.55*scuff;
+       gloss=(.028+.047*coat+.066*fres)*(1.-.53*scuff);
+       r=reflect(-v,normalize(n+vec3(.009*(edge-.5),0.,.072*(oak-.96))));
+     }
    }
-   if(k==2)gloss=.88;
+   if(k==2){
+     scuff=wear((P.xz+P.y*vec2(.21,1.37))*3.72);
+     gloss=.84-.23*scuff;
+     rough=1.01+.94*scuff+.63*edge;
+     // Brushing follows the horizontal grain of the lathed steel.
+     float turning=tex(vec2(P.x*62.,P.y*1190.+P.z*62.))-.5;
+     r=reflect(-v,normalize(n+vec3(0.,turning*.046,0.)));
+   }
    if(k==3)gloss=.116;
    #ifdef FLORIST
     if(k==3){
@@ -347,7 +513,11 @@ const fragmentShader = `
       float oxides=smoothstep(.786,.88,tex(P.xz*504.+P.y*788.));
       paint*=vec3(.92,1.,1.02)*(.72+.42*pigment+.048*wave-.58*oxides);
       r=reflect(-v,normalize(n+vec3(0.,.024*wave+.046*(edge-.5),0.)));
-      gloss=.33-.16*oxides;
+      float pool=strip(P.y-.134,.012)+.67*strip(P.y-.09,.009);
+      paint*=1.-.24*pool;
+      paint+=vec3(.026,.068,.051)*smoothstep(.59,.82,pigment);
+      rough=.83+.53*pigment+oxides*.94;
+      gloss=(.14+.43*fres)*(1.-.62*oxides);
     }
     if(k==2)gloss=.68;
     if(k==7)gloss=.018;
@@ -355,8 +525,18 @@ const fragmentShader = `
    #else
     if(k==3){
       float brush=tex(P.xz*vec2(34.,1670.)+P.y*513.);
-      gloss=.066+.05*brush;
+      gloss=.044+.055*brush+.062*fres;
       paint*=.74+.34*brush;
+      if(abs(P.y-.0795)<.00019){
+        float finger=strip(length(P.xz-vec2(-.158,.133))-.021,.028);
+        float pitch=footprint(P.xz-vec2(.202,.085),vec2(.012,.053),.019);
+        // Finger polish at the strobe switch and the pitch rail.
+        float touch=max(finger,pitch);
+        scuff=wear(P.xz*4.62);
+        gloss*=1.+.68*touch-.61*scuff;
+        rough=2.26+brush-.72*touch;
+        paint+=vec3(.08,.069,.061)*(.73*touch+.69*scuff);
+      }
     }
    #endif
    if(k==4)gloss=.16;
@@ -376,13 +556,20 @@ const fragmentShader = `
      vec2 tile=vec2(mod(float(k),2.),floor(mod(float(k)-10.,4.)*.5));
      paint=texture2D(sheet,(tile+coord)*.5).rgb;
    }
-   vec3 highlight=gloss*studio(r,fres)*(.49+.51*shadow);
-   if(k==2){
-     float brush=.76+.24*edge;
-     highlight*=mix(vec3(.34),paint, .73)*brush;
-     paint*=.44;
+   vec3 highlight=vec3(0.);
+   if(k>=1&&k<=3){
+     highlight=gloss*room(r,rough)*(.68+.32*shadow);
+     if(k==2){
+       vec3 metal=paint*paint;
+       // Long overhead practical reflected by poles and rolled rims.
+       float lampX=r.x+clamp(.243*P.x,-.4,.4);
+       float stripLight=strip(lampX+.27,.097)+.76*strip(lampX-.59,.047);
+       float kick=strip(r.y-.67,.09)*strip(r.x-.3,.63);
+       highlight+=vec3(1.,.73,.46)*(.81*stripLight+1.29*kick)*(.83-.41*scuff);
+       highlight*=mix(metal,vec3(1.),.076+.39*fres)*(.92+.08*edge);
+       paint*=.48;
+     }
    }
-   float d=distance(P.xz,vec2(.22,-.13));
    #ifdef FLORIST
     float line=P.x-.72*P.y-.13*P.z;
     float beam=.82+.17*sin(line*9.)-.56*strip(line+.54,.074)-.37*strip(line-.53,.06);
@@ -390,7 +577,7 @@ const fragmentShader = `
     float sun=(.284+direct*1.48)*shadow*beam;
     vec3 fill=vec3(.65,.94,1.04)*ambient;
     vec3 key=vec3(1.33,1.13,.83)*sun;
-    vec3 bounce=vec3(.34,.18,.064)*pow(sat(-n.y),2.);
+    vec3 bounce=vec3(.082,.069,.032)*sat(-n.y)+bounceLight(n);
     if(k==6||k==7){
       float vein=abs(U.x-.5);
       float side=tex(vec2(U.x*69.+sin(U.y*5.),U.y*6.));
@@ -401,6 +588,7 @@ const fragmentShader = `
         float veins=sin((U.y-vein*.43)*46.);
         paint+=vec3(.126,.105,.017)*(strip(vein,.019)+.44*pow(.5+.5*veins,8.));
         paint*=.97+.052*veins;
+        highlight+=vec3(.109,.13,.073)*pow(sat(dot(r,vec3(.72,.67,.18))),21.)*(.44+.56*shadow);
         key+=translucent*vec3(.51,.81,.11)*shadow;
       }else{
         float lip=smoothstep(.67,1.,U.y);
@@ -409,22 +597,48 @@ const fragmentShader = `
         fill+=vec3(.258,.114,.083)*U.y+vec3(.17,.18,.22)*silk;
         key+=vec3(1.45,.64,.31)*translucent*shadow;
         key+=vec3(.56,.36,.24)*(lip+.35*fres)*(.26+.74*shadow);
+        // The soft red bounce of adjacent petals is strongest in the
+        // folds. The thin lip and backlit veins carry a paler tint.
+        fill+=vec3(.24,.073,.038)*U.y*(1.-shadow)*paint.r;
+        float fibre=strip(side-.63,.046)*lip;
+        key*=1.-.09*fibre;
         highlight+=paint*paint*(.08+fres)*silk*.236;
+        highlight+=vec3(1.,.76,.49)*pow(sat(dot(n,normalize(vec3(.66,.62,.7)+v))),26.)*.094*lip;
       }
     }
-    vec3 color=paint*paint*(fill+key+bounce)*(.66+.39*fall)+highlight*.53;
+    vec3 color=paint*paint*(fill+key+bounce)*(.66+.39*fall)+highlight;
     if(k>=10)color=paint*paint*(.44+.5*fall);
-    if(k==7)color*=.58+.33*shadow+.31*U.y;
+    if(k==7){
+      color*=.43+.412*shadow+.41*U.y;
+      float dew=K-7.;
+      if(dew>.277)color=bead(color,U,dew,v);
+    }
     if(k==2||k==3)color*=.46+.54*smoothstep(.0,.11,P.y);
     if(k==2&&P.y>.016)color+=paint*paint*(.46+.38*n.y)*(.74+.26*edge);
+    if(k==3){
+      // Crimson and cream highlights as the bouquet reflects on the glaze.
+      float rose=strip(r.y-.803,.19)*strip(r.x+.37,.37);
+      color+=vec3(.105,.029,.016)*rose;
+      color+=vec3(.19,.265,.29)*strip(r.x+.28,.069)*strip(r.y-.35,.72);
+    }
     color*=.33+fall*.67;
     if(abs(P.y)<.001){
       color*=.08+.92*smoothstep(.063,.138,length(P.xz));
       color*=1.-.39*footprint(P.xz-vec2(.293,.137),vec2(.078,.039),.019);
       color*=1.-.73*footprint(P.xz-vec2(-.112,.177),vec2(.055,.014),.018);
-      color*=.48+.52*smoothstep(.06,.18,abs(mod(abs(P.x)-.51+.1685,.337)-.1685)+.1*abs(P.z+.09));
+      // The angled key cannot occlude the table directly under the rim.
+      // Ground the nearest pair of buckets with a short ambient footprint.
+      if(abs(P.x)>.33){
+        int column=int(clamp(floor((abs(P.x)-.51)/.337+.5),.0,3.));
+        vec2 depths=bucketDepths[column];
+        float radial=length(vec2(abs(P.x)-.51-.337*float(column),P.z-(P.x>0.?depths.y:depths.x)));
+        color*=.094+.91*smoothstep(.067,.119,radial);
+        float waterMark=strip(radial-.088,.0033)*smoothstep(.42,.91,edge);
+        color*=1.-.24*waterMark;
+      }
     }
     if(P.z<-.87||abs(P.x)>1.82)color*=.4+.22*sin(P.x*5.-P.y*2.);
+    if(P.y<-.78)color*=.09+.91*smoothstep(.34,.67,max(P.z,abs(P.x)-1.33));
     color+=vec3(.4,.21,.057)*.26*exp(-5.*length(vec3(abs(mod(P.x+.57,1.14)-.57),P.y-1.6,P.z+.62)));
     if(k==8)color=paint*paint*2.7;
     // The light intensity is projected from the shoji along the baked
@@ -443,18 +657,28 @@ const fragmentShader = `
     float gate=.59+.51*strip(P.x-.72*P.y+.13*P.z-.08,.37);
     vec3 key=vec3(1.,.624,.361)*(.03+.16*fall+1.04*direct*shadow*gate);
     float shine=.57+.51*fall;
-    vec3 color=paint*paint*(fill+key)*shine+highlight;
+    vec3 color=paint*paint*(fill+key+bounceLight(n))*shine+highlight;
     if(k==3&&abs(P.y-.0795)<.00017){
       // Broad anisotropic brushed aluminium reflection.
       color+=vec3(.058,.034,.022)*strip(r.x+.21,.44)*(.47+.53*edge);
       color*=.17+.83*smoothstep(.162,.175,length(P.xz));
       color*=.38+.62*smoothstep(.038,.054,length(P.xz-vec2(.182,-.094)));
     }
+    // The amber VU lamps spill onto the faceplate and travel as golden
+    // reflections along the counter below them. The cone faces forward.
+    if(P.z>.107&&P.x>.073&&P.x<.61){
+      float meterZ=.129;
+      float led=strip(P.z-.129,.042)*strip(P.y-.087,.061)*strip(P.x-.35,.134);
+      float lamp=strip(P.x-.35,.153)*strip(P.z-.171,.18)*sat(n.y);
+      float pool=strip(r.x*.089+P.x-.35,.084)*strip(r.y*(P.z-meterZ)+P.y-.085,.045);
+      color+=vec3(.177,.066,.013)*(led*.41+lamp*.46+pool*.35)*sat(1.-P.y*3.76);
+    }
     if(k==6){
       float radius=length(P.xz);
       vec2 direction=P.xz/max(radius,.001);
       float streak=abs(dot(direction,normalize(v.xz+vec2(.66,.34))));
       float beam=pow(streak,109.)+.22*pow(streak,14.);
+      beam*=.68+.72*sat(.5+direction.y);
       float m=abs(dot(direction,normalize(v.xz+vec2(-.83,-.37))));
       float res=1.-smoothstep(.00022,.0012,fwidth(radius));
       float ridge=.83+.17*sin(radius*5660.)*res;
@@ -464,10 +688,20 @@ const fragmentShader = `
       vec3 bands=mix(vec3(.29,.62,.97),vec3(.91,.67,.52),smoothstep(.988,1.,m));
       color=vec3(.003,.004,.006)+vec3(1.,.57,.26)*beam*.51*loud*ridge+
         bands*(.53*pow(m,138.)+.112*pow(m,23.))*ridge*loud;
+      // The lacquer flashes asymmetrically under two different light
+      // sources. Dust and fine handling marks follow the disc rotation.
+      vec2 disc=mat2(cos(time),-sin(time),sin(time),cos(time))*P.xz;
+      vec2 grainMarks=texture2D(grain,disc*4.38).rg;
+      float dust=smoothstep(.86,.99,grainMarks.r);
+      float scratch=grainMarks.g*.65;
+      color+=vec3(.93,.88,.79)*(.18*dust+.085*scratch)*(.17+.49*beam+.45*m);
       color*=1.-.64*gap;
       color*=1.-.61*strip(radius-.058,.004);
       color+=vec3(.142,.085,.053)*strip(radius-.1493,.0009);
       color*=.112+.888*shadow;
+      // The tip lies under the overhanging headshell, close to the record.
+      color*=1.-.68*footprint(P.xz-vec2(.105,.088),vec2(.008,.015),.013);
+      color+=vec3(.056,.026,.008)*strip(radius-.095,.063)*strip(streak-.985,.008);
     }
     if(abs(P.y)<.001){
       color*=1.-.91*footprint(P.xz-vec2(.024,0.),vec2(.214,.166),.055);
@@ -475,6 +709,11 @@ const fragmentShader = `
       color*=.13+.87*smoothstep(.087,.124,length(P.xz-vec2(-.377,-.009)));
     }
     float pendants=.32+.76*pow(sat(1.-abs(abs(P.x)-1.12)*.89),2.);
+    if(abs(P.y)<.001){
+      color*=1.-.88*footprint(vec2(abs(P.x)-1.309,P.z-.009),vec2(.302,.221),.032);
+      color*=1.-.75*footprint(vec2(abs(P.x)-.834,P.z-.127),vec2(.153),.033);
+      color*=1.-.81*footprint(vec2(abs(P.x)-.48,P.z+.36),vec2(.104,.038),.019);
+    }
     if(P.y<-.05)color*=.29+.71*smoothstep(.0,.4,abs(P.y));
     if(P.z<-.42&&P.y<1.53){
       float glow=strip(abs(P.x)-1.12,.62)*strip(P.y-.68,.95);
@@ -490,7 +729,21 @@ const fragmentShader = `
       color=book*(.3+.7*smoothstep(.02,.35,spine))*(.6+.4*U.y);
       color*=.64+.36*strip(U.y-.15,.03);
     }
-    if(k==11)color=paint*paint*vec3(1.24,1.05,.86)*(.39+.61*shadow);
+    if(k==11){
+      float rub=strip(length(U-.5)-.067,.043);
+      color=paint*paint*vec3(1.24,1.05,.86)*(.39+.61*shadow);
+      color*=.963+.082*edge-.27*rub;
+    }
+    if(k==12||k==13){
+      float margin=min(min(U.x,1.-U.x),min(U.y,1.-U.y));
+      float sleeve=strip(length(U-.5)-.45,.038);
+      // Distinct runs of ink and edge patina without another texture.
+      // The store sign and listening card remain crisp.
+      float run=abs(K-float(k));
+      float worn=run*(.18+.82*edge)*(.29*sleeve+.85*strip(margin,.014));
+      color=mix(color,vec3(.52,.46,.39),worn);
+      color=mix(color,color.brg,run*1.52);
+    }
     if(k==10){
       color=paint*paint*vec3(1.83,1.37,1.01)*(.61+.39*strip(U.x-.5,.53));
       float phase=time+P.x*6.;
@@ -506,11 +759,14 @@ const fragmentShader = `
     if(k==8)color+=paint*paint;
     color+=vec3(.003,.005,.011)*smoothstep(1.,4.,length(cameraPosition-P));
    #endif
-   // A narrow window reflection runs across metal and the gloss varnish.
-   if(k==2)color+=vec3(.214,.262,.312)*strip(r.y-.11,.048)*strip(r.x+.46,.43);
    if(k==1&&abs(P.y)<.001){
      float bloom=strip(r.x+.09,.26)*strip(r.y-.78,.42);
      color+=vec3(.056,.05,.033)*bloom*(.44+.56*shadow);
+   }
+   if(P.y<-.061 && k==1 && n.z>.88){
+      float thin=strip(U.x-.034,.049);
+      float satin=.024*thin*sat(.79+P.x*.54);
+      color+=vec3(.94,.69,.45)*satin*sat(.78+P.y)*(.63+.37*edge);
    }
    color*=.964+.073*edge;
    // Shoulder compresses only bright sources to retain the warm lacquer

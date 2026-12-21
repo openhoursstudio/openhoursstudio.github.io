@@ -21,6 +21,22 @@ export async function plate(name) {
   }
 }
 
+// 45 KB on GPU. Each voxel stores a diffuse bounce and sky access.
+// Hardware trilinear filtering keeps it continuous at every viewing angle.
+export function lightVolume(raw) {
+  const full = raw?.byteLength === 13 * 9 * 97 * 4;
+  const data = full ? new Uint8Array(raw) : new Uint8Array([0, 0, 0, 112]);
+  const volume = new T.Data3DTexture(
+    data,
+    full ? 13 : 1,
+    full ? 9 : 1,
+    full ? 97 : 1,
+  );
+  volume.minFilter = volume.magFilter = T.LinearFilter;
+  volume.needsUpdate = true;
+  return volume;
+}
+
 export function grainPlate(raw) {
   const size = 320,
     n = size * size;
@@ -107,6 +123,8 @@ export function streetLife(scene, raw, shared, haze) {
     float strip=exp(-19.*abs(r.y-.3))+.42*exp(-47.*abs(r.z-.61));
     c+=metal*.52*(vec3(.35,.67,1.)*pow(max(0.,dot(r,key)),14.)+vec3(1.,.38,.096)*strip);
     c+=edge*mix(vec3(.029,.086,.129),vec3(.29,.48,.56),metal)*(.26+.52*shade);
+    vec3 diff=indirect(p,n);
+    c+=diff*(.014+pigment.rgb*(.42+.3*max(n.y,0.)));
     c*=.21+.79*smoothstep(.036,.27,p.y);
     // Catch the first sunlight over the ridge without bleaching the rail.
     if(p.z< -29.){

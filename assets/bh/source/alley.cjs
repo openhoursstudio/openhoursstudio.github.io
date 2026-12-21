@@ -176,8 +176,9 @@ async function run(browser, width, height) {
   assert.ok(crossing.draws >= 5 && crossing.draws <= 9);
   assert.equal(crossing.x, width);
   const behind = await scrub(0.916);
-  // At the threshold the street target and both interior targets are live.
-  assert.equal(behind.mirrors, 3);
+  // Two mirrors, then two successive uses of the same optical plate.
+  // Eco skips the street focus pass while keeping the door capture.
+  assert.equal(behind.mirrors, behind.quality === "eco" ? 3 : 4);
   assert.equal(behind.still, "none");
   assert.equal(behind.inside, false);
   const returned = await scrub(1.11);

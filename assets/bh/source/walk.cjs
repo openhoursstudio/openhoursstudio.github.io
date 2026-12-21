@@ -31,6 +31,18 @@ async function exercise(
     if (!r.url().startsWith(origin) || r.method() !== "GET")
       errors.push(r.method() + " " + r.url());
   });
+  // A late image load triggers the studio's layout refresh. Release a real
+  // response while the first button-driven trip is underway.
+  let release;
+  if (blocked) {
+    const gate = new Promise((resolve) => {
+      release = resolve;
+    });
+    await p.route("**/torii.svg", async (r) => {
+      await gate;
+      await r.continue();
+    });
+  }
   if (blocked)
     await p.addInitScript(() => {
       const orig = HTMLCanvasElement.prototype.getContext;
@@ -108,8 +120,43 @@ async function exercise(
     await p.keyboard.press("Escape");
     assert.equal(await button(".mini-cover strong").innerText(), "Moon 月");
     if (live) {
+      // Keyboard cancellation must leave the user where they stopped.
+      if (!blocked && !mobile) {
+        await button(".walk-route button").nth(4).click();
+        await p.waitForFunction(
+          () =>
+            document.querySelector(".walk").dataset.destination === "4" &&
+            +document.querySelector(".passage").dataset.walk > 1.3,
+        );
+        await p.keyboard.press("Escape");
+        const stop = await p.evaluate(() => scrollY);
+        await p.evaluate(
+          () =>
+            new Promise((r) =>
+              requestAnimationFrame(() => requestAnimationFrame(r)),
+            ),
+        );
+        assert.equal(await p.evaluate(() => scrollY), stop);
+        assert.equal(
+          await p.locator(".walk").getAttribute("data-destination"),
+          null,
+        );
+        await at(0.65);
+      }
+      const startAt = await p.evaluate(() => scrollY);
       await button(".walk-route button").nth(1).click();
+      if (blocked) {
+        await p.waitForFunction((y) => scrollY > y + 60, startAt);
+        release();
+      }
       await button(".stub").waitFor();
+      await p.waitForFunction(
+        () =>
+          !document.querySelector(".walk").hasAttribute("data-destination") &&
+          Math.abs(
+            Number(document.querySelector(".passage").dataset.walk) - 4.96,
+          ) < 0.01,
+      );
       if (!blocked) {
         await at(4);
         await tap(0.5, 0.51);
@@ -266,6 +313,7 @@ async function exercise(
     console.error(width, errors);
     throw e;
   } finally {
+    release?.();
     await p.close();
   }
 }

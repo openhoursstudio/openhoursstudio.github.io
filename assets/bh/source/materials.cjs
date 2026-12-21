@@ -5,6 +5,7 @@ const assert = require("node:assert/strict");
 const origin = process.argv[2] || "http://127.0.0.1:8117/";
 const additions = [
   "roji",
+  "spill",
   "bounce",
   "sumi",
   "counter-study",
@@ -123,6 +124,10 @@ async function pass(b, missing) {
     );
     console.log(at, JSON.stringify(metrics));
   }
+  assert.equal(
+    await p.locator(".paper-lights").getAttribute("data-bounce"),
+    missing ? "base" : "baked",
+  );
   if (!missing) {
     assert.equal(
       await p.locator(".paper-lights").getAttribute("data-craft"),

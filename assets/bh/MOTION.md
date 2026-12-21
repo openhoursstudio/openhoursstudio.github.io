@@ -2,6 +2,18 @@
 
 A visitor moves from a stained-red moon above a wet street to a folded crane over Tokyo, descends through a lantern-lit alley, follows the closing order to a supplier and browses the portfolio. A clock reveals the shop opening at sunrise before the studio contact link. Japanese is primary. A business owner must be able to skip directly to work or contact.
 
+## Focus and camera motion
+
+The opening, five walks and counter move use stabilized tracks in dolly.js. A seven-sample filter applies a small lead to the gaze and narrows at the doors. Step timing follows integrated distance in the ground plane. The handheld movement damps near the ground and at close range. The path is sampled from scroll position so a reversal has no catch-up animation. The ticket reader keeps its pause and the screen takeover retains its original timing.
+
+Direct scrubbing still follows native scroll. A tap on a stop starts a bounded, interruptible trip to that shop. Recalculate the target against the current frame dimensions during the trip, so a late load or font refresh cannot strand it halfway. A new gesture, key, page transition or motion preference change aborts the trip. The walk test holds back the logo until navigation starts with WebGL disabled. It also checks keyboard interruption on desktop.
+
+The taking lens in focus.js renders the street and product shots into the same depth and color textures that the bar reuses. It works in diopters, measures along the camera axis and rejects depth samples that would bleed the foreground into distant lights. The focus passes from the vending glass to the iron cover, then to the lantern. Leave enough depth at the doors. At the bar the focus moves from the plate to the near surface of the glass. Labels and controls stay outside the lens. The morning booth retains its separate background cache.
+
+On compact screens the new filter takes up to five aperture samples instead of twelve and limits the blur radius. The eco path skips the new post effect and keeps the existing simplified bar lens. At the first door the two reflections and two uses of the same optical target register as four offscreen draws in the test probe, or three in eco mode. No new fullscreen framebuffer is allocated for each room.
+
+Run `npm.cmd --prefix assets/bh/source run test:tracking` for the mathematical path checks. It evaluates 1,001 equally spaced poses in both directions for each of nine tracks. Compare within each set because the rooms use local coordinates. Peak displacement, angle and field-of-view changes are per scroll sample. For real-time performance use the browser tests and physical phone checks below.
+
 ## Light continuity through the street
 
 - Start low on the wet pavement. The sakura cover, baskets, pipes and umbrella stand give scale to the reflected lanterns. Use the Sumi texture for relief, surface variation and cedar. Use the cheaper reflection mesh and limit the street's indexed geometry to depth bands around the eye.

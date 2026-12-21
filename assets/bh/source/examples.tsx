@@ -12,18 +12,63 @@ function useText() {
   }, []);
   return (ja: string, enText: string) => (en ? enText : ja);
 }
+let trip: AbortController | undefined;
 function go(i: number) {
+  trip?.abort();
   const film = document.querySelector<HTMLElement>(".walk");
-  const y =
+  const frame = film?.querySelector<HTMLElement>(".walk-frame");
+  if (!film || !frame || !Number.isInteger(i) || stops[i] === undefined) return;
+  const destination = () =>
     film.offsetTop +
-    ((film.offsetHeight -
-      film.querySelector<HTMLElement>(".walk-frame").offsetHeight) *
-      stops[i]) /
-      last;
-  window.scrollTo({
-    top: y,
-    behavior: document.body.classList.contains("play") ? "smooth" : "instant",
-  });
+    ((film.offsetHeight - frame.offsetHeight) * stops[i]) / last;
+  const from = window.scrollY,
+    distance = Math.abs(destination() - from);
+  if (!document.body.classList.contains("play") || distance < 2) {
+    window.scrollTo({ top: destination(), behavior: "instant" });
+    return;
+  }
+  // An image or font finishing mid-journey can make ScrollTrigger refresh
+  // its measurements and cancel a native smooth scroll. Keep just the
+  // selected trip alive. Any new gesture immediately returns control.
+  const current = (trip = new AbortController());
+  film.dataset.destination = String(i);
+  const cancel = () => current.abort();
+  current.signal.addEventListener(
+    "abort",
+    () => {
+      delete film.dataset.destination;
+    },
+    { once: true },
+  );
+  const options = { passive: true, signal: current.signal };
+  for (const event of [
+    "pointerdown",
+    "wheel",
+    "touchstart",
+    "keydown",
+    "hashchange",
+    "pagehide",
+  ])
+    window.addEventListener(event, cancel, options);
+  document.addEventListener("motion", cancel, options);
+  document.addEventListener("visibilitychange", cancel, options);
+  const duration = Math.min(
+    1630,
+    345 + 367 * Math.log1p(distance / Math.max(1, frame.offsetHeight)),
+  );
+  const start = performance.now();
+  function move(now: number) {
+    if (current.signal.aborted) return;
+    const t = Math.min(1, Math.max(0, (now - start) / duration));
+    const progress = t * t * (6 + t * (3 * t - 8));
+    window.scrollTo({
+      top: from + (destination() - from) * progress,
+      behavior: "instant",
+    });
+    if (t < 1) requestAnimationFrame(move);
+    else cancel();
+  }
+  requestAnimationFrame(move);
 }
 function useTap(kind: string, fn: (index: number) => void) {
   useEffect(() => {

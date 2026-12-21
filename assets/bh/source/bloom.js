@@ -117,7 +117,9 @@ export async function bloom(idle = () => Promise.resolve()) {
         y,
         z,
         c,
-        7,
+        // A per-petal seed rides in the fractional part of the material ID.
+        // Fine droplets stay anchored in UV space through the camera arc.
+        fine ? 7 + 0.45 * ((u + 2.64 * Math.abs(x) + i * 0.38197) % 1) : 7,
         spread * (fine ? 1.05 : 1.18),
         spread * (0.88 + 0.23 * random()),
         spread,
@@ -255,6 +257,9 @@ export async function bloom(idle = () => Promise.resolve()) {
   box(0, -0.028, -1.59, 4.68, 0.083, 0.46, oak, 1);
   box(0, -0.48, -1.67, 4.5, 0.83, 0.26, 0x5d714a, 1);
   await idle();
+  // Pair the four positions on either side of the bouquet for a local
+  // occlusion footprint. Store actual depths after jitter, in metres.
+  const bucketDepths = new Float32Array(8);
   // Buckets of loose flowers and foliage around the edges.
   for (let i = 0; i < 18; i++) {
     const back = i < 10;
@@ -262,6 +267,7 @@ export async function bloom(idle = () => Promise.resolve()) {
       ? (i - 4.5) * 0.443
       : (i < 14 ? -1 : 1) * (0.51 + (i % 4) * 0.337);
     const z = back ? -1.51 : -0.24 + random() * 0.31;
+    if (!back) bucketDepths[2 * (i % 4) + (x > 0 ? 1 : 0)] = z;
     const h = 0.14 + random() * 0.19;
     const facets = back ? 12 : 24;
     vase(
@@ -489,5 +495,5 @@ export async function bloom(idle = () => Promise.resolve()) {
   }
   cyl(0.277, 0.009, 0.137, 0.007, 0.006, bronze, 2, 18);
   box(0.277, 0.012, 0.137, 0.009, 0.001, 0.001, iron, 0, 0, 0.72);
-  return kit.finish(idle, type(), true);
+  return kit.finish(idle, type(), true, bucketDepths);
 }

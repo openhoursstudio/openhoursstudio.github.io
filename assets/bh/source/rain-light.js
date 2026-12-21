@@ -1,3 +1,4 @@
+import { takingLens } from "./focus";
 import { makeRoom } from "./izakaya";
 import { shadeFunctions } from "./weather";
 import { threshold } from "./noren";
@@ -9,6 +10,17 @@ export const haze =
   shadeFunctions +
   `
 uniform float dawn;
+uniform highp sampler3D spillLight;
+vec3 indirect(vec3 p, vec3 n){
+ // Offset into the incident hemisphere to keep walls from leaking across
+ // the lattice. Light volume stays in world space even in the mirror.
+ vec3 q=p+vec3(.27,.19,.23)*n;
+ vec3 uvw=((q+vec3(2.76,-.17,32.))/vec3(.46,.56,.45)+.5)/vec3(13.,9.,97.);
+ vec4 field=texture(spillLight,uvw);
+ vec3 reflected=field.rgb*field.rgb*.514;
+ float sky=field.a*(.5+.45*n.y);
+ return reflected*(1.-.41*dawn)+sky*mix(vec3(.006,.026,.043),vec3(.32,.147,.079),dawn*dawn);
+}
 vec3 mist(vec3 c,vec3 p){
  float d=distance(cameraPosition,p);
  float f=smoothstep(3.,34.,d);
@@ -97,6 +109,10 @@ export function streetMaterial(shops, signs, grain, noise, light, print) {
         vec3 ray=reflect(-v,n);
         vec2 wetUV=p.zy*vec2(1.7,.73);
         float wet=texture2D(sumi,wetUV).b;
+        float condensation=texture2D(noise,p.zy*vec2(4.8,.24)).r;
+        float film=(1.-smoothstep(.0,.13,min(bay,1.-bay)))*.52+
+              (1.-smoothstep(.08,.27,top))*.4;
+        c*=1.-film*.52*smoothstep(.33,.63,condensation+.16*wet);
         float level=sin(p.z*1.72+ray.z*3.1+wet*.13);
         float glint=exp(-19.*abs(level-.36));
         c*=.63+.29*inset+.17*wet;
@@ -109,6 +125,17 @@ export function streetMaterial(shops, signs, grain, noise, light, print) {
         float wood=step(vTint.b*1.41,vTint.r);
         vec2 grainUV=mix(st,st.yx,step(.6,abs(n.y)));
         float age=texture2D(noise,st*.92).r;
+        // Wet feet, a dry overhang, runoff along uprights, and polish
+        // restricted to exposed corners. Measure edge width in metres.
+        vec2 faceSpan=vec2(length(vec2(dFdx(vUV.x),dFdy(vUV.x))),
+                           length(vec2(dFdx(vUV.y),dFdy(vUV.y))));
+        float footprint=max(length(dFdx(p)),length(dFdy(p)));
+        vec2 boundary=min(vUV,1.-vUV)*footprint/max(vec2(.0001),faceSpan);
+        float cut=1.-smoothstep(.002,.021+footprint,min(boundary.x,boundary.y));
+        float rain=texture2D(noise,st*vec2(2.76,.18)+vec2(.07,1.)*age*.19).r;
+        float tide=1.-smoothstep(.11,.84,p.y+.23*rain-.16*age);
+        float damp=tide*.59+.55*smoothstep(.44,.8,rain)*(1.-abs(n.y));
+        float scuff=cut*smoothstep(.41,.78,rain*.59+age*.54)*(1.-smoothstep(.009,.051,footprint));
         float fibre=texture2D(sumi,grainUV.yx*vec2(.61,2.1)+age*.017).a;
         float rough=texture2D(grain,st*vec2(.72,.19)).r;
         vec3 l=normalize(vec3(-sign(p.x)*.83,1.,.51));
@@ -125,7 +152,14 @@ export function streetMaterial(shops, signs, grain, noise, light, print) {
         light+=vec3(1.,.096,.037)*(.11+lamp)*max(0.,dot(n,normalize(vec3(-sign(p.x)*.7,-.53,1.))));
         light+=vec3(1.,.317,.081)*(.55*spill+.21*shop)*sill;
         float patina=mix(.21+rough*2.,.09+1.47*fibre+.24*age,wood);
-        c=vTint*light*patina*ao*(.42+.58*shade);
+        vec3 diffuse=indirect(p,n);
+        vec3 timber=vTint*(1.-.29*damp);
+        timber=mix(timber,mix(vec3(.18,.087,.042),vec3(.31,.155,.069),wood),.54*scuff);
+        vec3 edgeColour=mix(vec3(.26,.205,.135),vec3(.24,.119,.052),wood);
+        c=timber*(light*patina*ao*(.42+.58*shade)+diffuse*(.82+.31*patina));
+        c+=edgeColour*scuff*(.27+.42*shade);
+        c+=diffuse*(.024+.18*damp+.06*rim);
+        c+=vec3(.068,.14,.18)*damp*highlight;
         c+=highlight*vec3(.12,.43,.58)*rough*(.23+.77*shade);
         c+=vec3(.55,.06,.02)*pow(max(0.,dot(n,normalize(v+vec3(-.2,.24,-.6)))),16.)*rough*lamp;
         c+=vec3(.03,.095,.124)*rim*(.36+.6*age)*(.3+.7*shade);
@@ -189,7 +223,7 @@ export function shafts(sources, grain) {
       float core=length(cross(delta,dir));
       float bloom=.033/(.07+core*core);
       float density=.62+texture2D(grain,endPoint.xy*.08+endPoint.zy*.17).r;
-      float scatter=(sum*stepLen*.29+bloom)*density*smoothstep(.01,.29,3.58-endPoint.y)*(.24+.76*smoothstep(.0,1.85,d));
+      float scatter=(sum*stepLen*.194+bloom*.85)*density*smoothstep(.01,.29,3.58-endPoint.y)*(.24+.76*smoothstep(.0,1.85,d));
       gl_FragColor=vec4(vec3(.34,.87,1.)*scatter,1.);
     }`,
     });
@@ -213,6 +247,7 @@ export function wetStreet(
 ) {
   const mirror = new T.PerspectiveCamera();
   const curtain = threshold(renderer, stone);
+  const optics = takingLens(renderer);
   let room, dimensions;
   mirror.layers.set(1);
   scene.traverse((o) => o.layers.enable(1));
@@ -294,6 +329,8 @@ export function wetStreet(
      wet*=1.-.67*roughWet;
      float edge=1.-smoothstep(1.975,2.34,abs(ground.x));
      vec3 c=vec3(.022,.035,.045)*height*height+reflectance*wet;
+     vec3 bounce=indirect(ground,vec3(0.,1.,0.));
+     c+=bounce*(.018+.25*grit+.18*roughWet)*(1.-.64*pool);
      float sheen=pow(max(0.,1.-abs(ground.x-.45*sin(ground.z))*.42),4.);
      c+=vec3(.012,.118,.185)*sheen*height*height;
      // Red shop spill on the side of walking traffic, broken by the stones.
@@ -324,6 +361,11 @@ export function wetStreet(
      c*=mix(1.,.53+1.6*aggregate,close*(1.-pool*.62));
      c+=vec3(.187,.207,.19)*paint*(.32+grit+spot*1.26+.27*splash);
      c=mix(c,c*(.112+.89*relief)+vec3(.064,.094,.1)*relief*(.37+grit),ironwork);
+     // Oxidation accumulates in the recessed grooves. Raised sections are
+     // burnished by tyres and remain cooler and smoother than the iron rim.
+     float oxide=ironwork*close*smoothstep(.37,.68,pebble.b*.49+damp*.45+.22*grit)
+        *(1.-smoothstep(.12,.79,relief));
+     c=mix(c,vec3(.129,.047,.016)*(.38+grit),oxide*.77);
      c+=vec3(.31,.44,.49)*max(0.,dot(bevel,vec2(.5,-.88)))*close;
      // Contact shadows beneath the parked wheels and damp curb.
      vec2 cycle=vec2(abs(ground.x)-1.78,ground.z+(ground.x<0.?1.34:10.51));
@@ -340,9 +382,17 @@ export function wetStreet(
   floor.position.z = -10;
   scene.add(floor);
   return {
-    warm: curtain.warm,
+    optics,
+    warm(camera) {
+      return Promise.all([curtain.warm(camera), optics.warm(camera)]);
+    },
     async prepareBar(camera) {
-      const built = await makeRoom(renderer, noise, shadow.uniforms.sumi);
+      const built = await makeRoom(
+        renderer,
+        noise,
+        shadow.uniforms.sumi,
+        optics.film,
+      );
       await built.warm(camera.clone());
       if (dimensions) built.resize(...dimensions);
       scene.add(built.vending, priceTags);
@@ -351,6 +401,7 @@ export function wetStreet(
     },
     resize(w, h, compact) {
       dimensions = [w, h, compact];
+      optics.resize(...dimensions);
       room?.resize(...dimensions);
       const scale = compact ? 0.29 : 0.43;
       target.setSize(
@@ -361,7 +412,7 @@ export function wetStreet(
       for (const beam of beams.children)
         beam.material.uniforms.compact.value = compact;
     },
-    paint(camera, t, focus, dawn = 0, portal = false) {
+    paint(camera, t, focus, dawn = 0, portal = false, stroll) {
       if (t >= 0.956) {
         if (room) room.paint(camera, t, focus, this.living);
         if ((!portal && t <= 1.17) || !room) curtain.paint(camera, t, !room);
@@ -392,7 +443,7 @@ export function wetStreet(
       renderer.setRenderTarget(null);
       floor.visible = detail.visible = beams.visible = true;
 
-      renderer.render(scene, camera);
+      optics.street(scene, camera, t, focus, stroll);
       if (!portal) curtain.paint(camera, t);
     },
   };

@@ -75,7 +75,7 @@ async function geometry() {
     new DataView(cooked).getUint32(0, true) === bytes.byteLength &&
     cooked.byteLength ===
       16 +
-        2 *
+        3 *
           (result[0].attributes.position.count +
             result[1].attributes.position.count +
             result[2].attributes.position.count);
@@ -83,15 +83,15 @@ async function geometry() {
   for (const geo of result.slice(0, 3)) {
     const count = geo.attributes.position.count;
     const visibility = valid
-      ? new Uint8Array(cooked, start, 2 * count)
-      : new Uint8Array(count * 2);
+      ? new Uint8Array(cooked, start, 3 * count)
+      : new Uint8Array(count * 3);
     if (!valid)
-      for (let i = 0; i < visibility.length; i += 2) visibility[i] = 255;
+      for (let i = 0; i < visibility.length; i += 3) visibility[i] = 255;
     geo.setAttribute(
       "visibilityField",
-      new T.BufferAttribute(visibility, 2, true),
+      new T.BufferAttribute(visibility, 3, true),
     );
-    start += count * 2;
+    start += count * 3;
   }
   return result;
 }
@@ -104,8 +104,8 @@ function labels() {
 }
 const vertex = `
 attribute vec4 ink;
-attribute vec2 visibilityField;
-varying vec2 ambient;
+attribute vec3 visibilityField;
+varying vec3 ambient;
 varying vec3 p,n,base;
 varying vec2 st;
 flat varying float kind;
@@ -114,13 +114,13 @@ void main(){
  gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);
 }`;
 
-// Work in display-referred colour here. Mirror and lens targets are untagged.
+// Work in display-referred colour here. Convert the vending material for the linear street.
 const fragment = `
 varying vec3 p,n,base;
 varying vec2 st;
 flat varying float kind;
 uniform sampler2D noise,printMap,sumi;
-varying vec2 ambient;
+varying vec3 ambient;
 uniform float time;
 uniform bool mirror,outside;
 float disk(vec2 v,float scale){return exp(-dot(v,v)*scale);}
@@ -274,6 +274,9 @@ void main(){
    float aperture=ambient.y;
    float strength=kind==9. || kind==14. || kind==11. ? .19 : .61;
    c*=mix(1.,ambient.x,strength);
+   // One diffuse bounce returned by the real shelf, floor and lantern
+   // geometry. Do not light the lamp filament with its own energy.
+   c+=vec3(1.,.51,.224)*ambient.z*(.126+.46*albedo)*strength;
    c+=vec3(.083,.32,.399)*aperture*(.42+.5*edge)*(.87+.22*grit);
    float fade=1.-smoothstep(2.7,4.0,abs(p.x))*.64;
    c*=fade*(.76+.24*smoothstep(.02,.85,p.y));
@@ -300,10 +303,24 @@ void main(){
      c+=vec3(.93,.18,.07)*disk(vec2(streak+.41,pane.y*1.38-.12),11.)*.22;
      c+=.55*rain;
    }
+   // Powder-coat chips accumulate around the cabinet seal. Keep paper
+   // labels, price tags and cans behind the pane intact.
+   if(dot(front,d)<.46 && kind<8. && base.r>base.g*1.43) {
+     float rail=abs(dot(side,d));
+     float wear=1.-smoothstep(.004,.042,abs(rail-.579));
+     float drip=texture2D(noise,vec2(rail*6.44,local.y*.43)).r;
+     float rust=wear*smoothstep(.35,.76,grit+.18*rot)*(.24+.54*drip);
+     c=mix(c,vec3(.269,.156,.098)+.48*edge,rust);
+     c*=.76+.24*smoothstep(.16,.59,local.y-.21*drip);
+   }
    c*=.53+.47*ambient.x;
    c=mix(c,vec3(.014,.093,.122),smoothstep(3.,16.,distanceToEye));
  }
  gl_FragColor=vec4(c,1.);
+ if(outside){
+   gl_FragColor=sRGBTransferEOTF(gl_FragColor);
+   #include <colorspace_fragment>
+ }
 }`;
 
 const lacquer = `
@@ -321,12 +338,21 @@ void main(){
  float board=fract(p.z*3.47+.62);
  float cedar=texture2D(sumi,p.xz*vec2(.48,2.2)+vec2(.11*floor(p.z*3.47+.62),line*.006)).a;
  float gloss=texture2D(sumi,p.xz*vec2(.81,3.8)).b;
- float ripple=.0035*line+.0017*fibre+.002*(cedar-.52);
+ // Catch fine polishing arcs around the beer coaster and a faded trace
+ // of a previous glass. Modulate specular spread more than the albedo.
+ vec2 ring=p.xz-vec2(.457,.309);
+ float mark=abs(length(ring)+.00092*(fibre-.5)-.047);
+ float ghost=(1.-smoothstep(.0004,.0029+fwidth(mark),mark))*
+   smoothstep(.33,.63,gloss*.43+line*.82)*(1.-smoothstep(.0012,.004,fwidth(mark)));
+ float scuff=smoothstep(.48,.78,texture2D(noise,p.xz*vec2(3.57,71.3)+fibre*.072).r)*
+   smoothstep(.925,1.03,p.y)*smoothstep(.195,.44,p.z);
+ float use=ghost*.57+scuff*.43;
+ float ripple=.0035*line+.0017*fibre+.002*(cedar-.52)+.004*use;
  vec3 baked=texture2D(lightMap,vec2(p.x/6.+.5,(.5-p.z)/1.1)).rgb;
  vec4 q=reflectionVP*vec4(p,1.);
  vec2 uv=q.xy/q.w*.5+.5+vec2(.4,1.)*(ripple-.0026);
  vec3 image=texture2D(reflected,uv).rgb*.58;
- vec2 spread=vec2(.001,.003+ripple*1.4+.0047*gloss);
+ vec2 spread=vec2(.001,.003+ripple*1.4+.0047*gloss+.01*use);
  image+=.21*(texture2D(reflected,uv+spread).rgb+texture2D(reflected,uv-spread).rgb);
  vec3 wood=vec3(.47,.149,.045)*(.27+line*.41+.24*age+.2*fibre);
  vec2 d=vec2(mod(p.x+.66,1.32)-.66,p.z+.22);
@@ -335,6 +361,8 @@ void main(){
  wood+=vec3(.54,.25,.041)*pool(light,23.)*(1.-smoothstep(1.61,1.9,abs(p.x)));
  wood+=vec3(1.,.34,.055)*pool((p.xz-vec2(.623,.364))*vec2(1.85,.94),82.)*(.25+.64*fibre);
  wood*=.64+.77*cedar;
+ wood=mix(wood,vec3(.49,.233,.132),use*.36);
+ image*=1.-.43*use;
  wood*=.69+.31*smoothstep(.0,.011,min(board,1.-board));
  vec3 c=wood*(baked*baked*1.18)+image*(.165+.46*fresnel)*(.28+.72*baked.r);
  c+=vec3(.97,.63,.36)*pow(max(0.,dot(reflect(-V,n),normalize(vec3(-d.x,1.09,-p.z-.43)))),48.)*(.18+.32*cedar)*baked;
@@ -358,7 +386,8 @@ void main(){
  float coc=smoothstep(.03,1.,abs(metres-focus)/max(.18,metres));
 
  vec3 light=vec3(0.);
- float radius=mix(.55,compact?4.8:9.,coc)*smoothstep(.0,.85,1.4/focus);
+ float blurLimit=min(compact?4.35:14.,(compact?.0068:.011)/max(pixel.x,pixel.y));
+ float radius=mix(.42,blurLimit,coc)*smoothstep(.0,.85,1.4/focus);
  float level=max(0.,log2(max(radius,1.))-.77);
  vec3 c=textureLod(plate,v,level).rgb;
  float weight=1.;
@@ -400,7 +429,7 @@ void main(){
  gl_FragColor=vec4(c,1.);
 }`;
 
-export async function makeRoom(renderer, noise, sumi) {
+export async function makeRoom(renderer, noise, sumi, plate) {
   const [[machine, board, opaque, reflectStart], light, shadow] =
     await Promise.all([
       geometry(),
@@ -431,11 +460,7 @@ export async function makeRoom(renderer, noise, sumi) {
   const room = new T.Scene(),
     lens = new T.Scene();
   const reflected = new T.WebGLRenderTarget(1, 1);
-  const plate = new T.WebGLRenderTarget(1, 1, {
-    depthTexture: new T.DepthTexture(1, 1, T.UnsignedShortType),
-  });
-  plate.texture.generateMipmaps = true;
-  plate.texture.minFilter = T.LinearMipmapLinearFilter;
+  // Shared optical plate, sampled in the same display space as this room.
   const lamps = Array.from({ length: 5 }, () => new T.Vector3());
   const second = new T.PerspectiveCamera();
   second.layers.set(1);
@@ -495,7 +520,6 @@ export async function makeRoom(renderer, noise, sumi) {
     resize(w, h, compact) {
       const scale = compact ? 0.29 : 0.42;
       reflected.setSize(Math.ceil(w * scale), Math.ceil(h * scale));
-      plate.setSize(w, h);
       uniforms.compact.value = props.compact.value = compact;
       uniforms.pixel.value.set(1 / w, 1 / h);
     },
@@ -514,7 +538,24 @@ export async function makeRoom(renderer, noise, sumi) {
       if (life && life.power > props.car.value.y) {
         props.car.value.set(life.car, life.power, life.direction);
       }
-      uniforms.focus.value = focus;
+      // Pull from the first dish to the etched face of the glass as the
+      // operator rounds the counter. Hold the mark during the close pass.
+      const shift = T.MathUtils.smoothstep(t, 1.539, 1.649);
+      const strength =
+        T.MathUtils.smoothstep(t, 1.408, 1.54) *
+        (1 - T.MathUtils.smoothstep(t, 1.75, 1.834));
+      camera.getWorldDirection(look);
+      const glass =
+        (0.62 - camera.position.x) * look.x +
+        (1.166 - camera.position.y) * look.y +
+        (0.26 - camera.position.z) * look.z;
+      const plateDepth =
+        (0.255 - camera.position.x) * look.x +
+        (1.095 - camera.position.y) * look.y +
+        (0.21 - camera.position.z) * look.z;
+      const target = T.MathUtils.lerp(plateDepth, glass, shift);
+      uniforms.focus.value =
+        1 / ((1 - strength) / focus + strength / Math.max(0.15, target));
       uniforms.near.value = camera.near;
       uniforms.far.value = camera.far;
       camera.updateMatrixWorld();

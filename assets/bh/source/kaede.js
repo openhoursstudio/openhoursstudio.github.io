@@ -1,4 +1,4 @@
-import { dress } from "./machiya";
+import { dress, grain } from "./machiya";
 import * as T from "three/src/Three.js";
 
 import { steamPlumes } from "./ramen-steam";
@@ -86,6 +86,16 @@ function crema(random) {
 
 // A single, indexed batch. Static objects share the same window projection
 // and reflection model. World coordinates are metres from the saucer.
+// Keep the shadow footprints and the bean geometry in sync.
+const beans = [
+  [-0.115, -0.043, 0.3],
+  [-0.127, -0.052, 1.3],
+  [-0.104, -0.055, 2.1],
+  [-0.13, -0.032, -0.41],
+  [-0.12, 0.06, -1.2],
+  [-0.16, -0.079, -1.2],
+  [-0.152, 0.039, 0.7],
+];
 function counter(random, dressed) {
   const pos = [],
     nrm = [],
@@ -519,29 +529,7 @@ function counter(random, dressed) {
   );
   // Scattered coffee beans, with a folded seam down each pair of lobes.
   const bean = new T.SphereGeometry(1, 14, 9);
-  for (const [x, z, r] of [
-    [-0.115, -0.043, 0.3],
-    [-0.127, -0.052, 1.3],
-    [-0.104, -0.055, 2.1],
-    [-0.13, -0.032, -0.41],
-    [-0.12, 0.06, -1.2],
-    [-0.16, -0.079, -1.2],
-    [-0.152, 0.039, 0.7],
-  ]) {
-    add(
-      bean,
-      x - 0.0012,
-      0.00028,
-      z + 0.00027,
-      0x552413,
-      8,
-      0,
-      r,
-      0,
-      0.0083,
-      0.00016,
-      0.0048,
-    );
+  for (const [x, z, r] of beans) {
     for (const dir of [-1, 1])
       add(
         bean,
@@ -583,16 +571,27 @@ const vertexShader = `
  }`;
 const fragmentShader = `
  varying vec3 p,n,base; varying float k; varying vec2 st;
- uniform sampler2D latte;
+ uniform sampler2D latte,grainMap;
+ uniform vec4 beanAxis[${beans.length}];
+ // The footprint follows the split axis and falls away a few millimetres
+ // towards the left, away from the tall window.
+ float grounds(vec2 p){
+   float d=.00024;
+   for(int i=0;i<${beans.length};i++){
+      vec4 b=beanAxis[i];
+      vec2 t=p-b.xy+vec2(.0023,-.0012);
+      t.x*=.741;
+      vec2 q=vec2(dot(t,b.zw)*.77,dot(t,vec2(-b.w,b.z)));
+      d=min(d,dot(q,q));
+   }
+   return .31+.69*smoothstep(.000003,.000036,d);
+ }
  float hash(vec2 p){
    vec3 a=fract(vec3(p.xyx)*.1031);
    a+=dot(a,a.yzx+33.33);
    return fract((a.x+a.y)*a.z);
  }
- float noise(vec2 p){
-   vec2 i=floor(p),u=fract(p);u=u*u*(3.-2.*u);
-   return mix(mix(hash(i),hash(i+vec2(1,0)),u.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1)),u.x),u.y);
- }
+ float noise(vec2 p){return texture2D(grainMap,p/256.).r;}
  float edge(float x,float w){return smoothstep(w,w+.036,abs(fract(x)-.5));}
  void main(){
    vec3 v=normalize(cameraPosition-p);
@@ -606,7 +605,7 @@ const fragmentShader = `
    sun*=smoothstep(-2.,-.37,p.z);
    float d=distance(p,cameraPosition);
    vec2 a=p.xz+.68*p.xy;
-   float fleck=hash(floor(a*1800.));
+   float fleck=noise(a*1410.);
    if(k>2.5&&k<3.5){
       col*=1.13;
       if(p.x>2.41){
@@ -619,11 +618,12 @@ const fragmentShader = `
    else{
      if(k>8.5){
         float r=length(vec2(mod(p.x+.28,.65)-.325,p.z-.79));
-        col*=.83+.18*fleck+.06*noise(a*262.);
-        col*=.58+.42*smoothstep(.0007,.003,abs(r-.149));
-        spec=.069;
-     }else if(k>7.5){
-        col*=.17+.54*smoothstep(.16,.44,abs(st.y-.5));
+        float rubbed=smoothstep(.139,.176,r)*smoothstep(-.381,-.305,p.y);
+        float pores=noise(a*262.);
+        col*=.81+.082*fleck+.124*pores;
+        col=mix(col,vec3(.613,.256,.102),rubbed*(.32+.25*pores));
+        col*=.54+.46*smoothstep(.0007,.003,abs(r-.149));
+        spec=.084+.119*rubbed;
      }else if(k>6.5){
         float stamp=1.-smoothstep(.146,.153,length(st-vec2(.5,.71)));
         float ink=step(abs(st.x-.5),.264)*(step(abs(st.y-.39),.036)+step(abs(st.y-.26),.018));
@@ -635,47 +635,109 @@ const fragmentShader = `
         col*=vec3(1.,.55,.14)+vec3(.21,1.34,.1)*(noise(st*16.)*.65+(.88-smoothstep(.001,.018,vein))*.78);
      }else if(k>4.5){
         col=texture2D(latte,st).rgb;
-        ao=.82+.18*smoothstep(.0,.08,.5-distance(st,vec2(.5)));
-        spec=.21;
+        float radius=distance(st,vec2(.5));
+        ao=.68+.32*smoothstep(.0,.054,.5-radius);
+        // The steeper meniscus reflects a narrow line of the right-hand window.
+        float meniscus=smoothstep(.471,.504,radius);
+        col+=vec3(.263,.145,.024)*meniscus*(.62+fleck*.38);
+        spec=.189+.153*meniscus;
      }else if(k>1.5&&k<2.5){
-        vec2 board=vec2(p.x+p.y*2.,p.z+p.y);
-        float grain=noise(board*vec2(6.,108.)+.55*noise(board*vec2(3.,21.)));
+        vec2 board=abs(N.x)>.8?p.zy:abs(N.z)>.8?p.xy:p.xz;
+        // Cedar rays follow each board. Vary the long grain across cut ends.
+        if(abs(N.z)>.8&&abs(p.z-.324)<.01)board=board.yx;
+        float knot=noise(board*vec2(3.,21.));
+        float grain=noise(board*vec2(6.,108.)+.677*knot);
         grain+=.47*noise(board*vec2(19.,420.)+grain);
-        col*=.67+grain*.36;
-        spec=.024+grain*.022;
+        col*=.72+grain*.326;
+        spec=.026+grain*.035;
+        if(p.y<.001&&p.y>-.11&&p.z>.24){
+          float lip=1.-smoothstep(.0,.007,length(vec2(p.y,p.z-.3725)));
+          float coat=smoothstep(.241,.378,p.z)*(.102+.213*knot);
+          col=mix(col,vec3(.865,.568,.335),coat*.5+lip*.295);
+          N=normalize(mix(N,vec3(.0,.707,.707),lip));
+          R=reflect(-v,N);
+          spec+=.147*lip+.137*coat;
+        }
         if(abs(p.y)<.0001){
           col*=.44+.56*smoothstep(.025,.073,length((p.xz-vec2(.176,.008))*vec2(1.,.416)));
           col*=.36+.64*smoothstep(.107,.197,length((p.xz-vec2(.772,-.11))*vec2(1.,.85)));
           col*=.52+.48*smoothstep(.255,.391,length(vec2(abs(p.x)-1.38,p.z+.125)));
           float seam=abs(fract((p.z+.55)/.123)-.5);
-          col*=.67+.33*smoothstep(.0,.012,seam);
-          col+=.062*(noise(board*vec2(53.,2410.))-.5);
+          float footprint=max(.011,fwidth(p.z)/.123);
+          col*=1.-.296*min(1.,.011/footprint)*(1.-smoothstep(.0,footprint,seam));
+          float pores=noise(board*vec2(53.,2110.));
+          float hand=1.-smoothstep(.003,.014,fwidth(board.y));
+          col+=.054*(pores-.5)*hand;
+          // Faint wiped crescent where the saucer was set down earlier.
+          float ring=abs(length(p.xz-vec2(-.217,.035))-.052+.0012*(knot-.5));
+          float stain=(1.-smoothstep(.0005,.0029,ring))*smoothstep(.39,.8,grain);
+          col*=1.-stain*.096*hand;
+          spec+=stain*.093*hand;
+          if(abs(p.x+.133)<.054 && abs(p.z)<.10)col*=grounds(p.xz);
           col*=1.-.38*(1.-smoothstep(.017,.041,length(p.xz-vec2(.107,.058))));
+          ao=.25+.75*smoothstep(.083,.103,length(p.xz));
+          ao*=.17+.83*smoothstep(.08,.121,length(p.xz-vec2(-.31,-.21)));
+          ao*=.18+.82*smoothstep(.038,.085,length(p.xz-vec2(.45,-.224)));
+          shadow=.22+.78*smoothstep(.046,.089,length((p.xz+vec2(.083,-.039))*vec2(.55,1.)));
+          shadow*=.33+.67*smoothstep(.075,.119,length((p.xz+vec2(.457,.139))*vec2(.51,1.)));
+          // Occlusion from the books and the flower vase lands in the same
+          // direction as the window grid and preserves the reflected fill.
+          shadow*=.32+.68*smoothstep(.091,.152,max(abs(p.x-.704)*.79,abs(p.z+.087)));
+          shadow*=.39+.61*smoothstep(.038,.071,length(vec2((p.x-.361)*.43,p.z+.184+.432*(p.x-.361))));
+          ao*=.38+.62*smoothstep(.079,.102,length(p.xz-vec2(-.31,-.21)));
+          ao*=.28+.72*smoothstep(.029,.053,length(p.xz-vec2(.45,-.224)));
+          // No direct sunlight on the footprint of the cup.
+          ao*=.32+.68*smoothstep(.059,.097,length(p.xz));
+          col+=vec3(.31,.21,.08)*smoothstep(.77,1.,dot(R,L))*grain;
         }
-        ao=.25+.75*smoothstep(.083,.103,length(p.xz));
-        ao*=.17+.83*smoothstep(.08,.121,length(p.xz-vec2(-.31,-.21)));
-        ao*=.18+.82*smoothstep(.038,.085,length(p.xz-vec2(.45,-.224)));
-        shadow=.22+.78*smoothstep(.046,.089,length((p.xz+vec2(.083,-.039))*vec2(.55,1.)));
-        shadow*=.33+.67*smoothstep(.075,.119,length((p.xz+vec2(.457,.139))*vec2(.51,1.)));
         if(p.y<-.8){
           ao*=.53+.47*smoothstep(.0,.85,abs(p.z+.23));
           ao*=.42+.58*smoothstep(.0,.3,length(vec2((fract((p.x-.045)/.65+.5)-.5)*.65,p.z-.79)));
         }
-        if(abs(p.y)<.0001)col+=vec3(.31,.21,.08)*smoothstep(.77,1.,dot(R,L))*grain;
      }else if(k>.5){
         spec=k>3.5?.96:.63;
         if(p.z< -1.5)spec*=.36;
         if(k<1.5){
-           col*=.93+.09*noise(a*270.)+.045*fleck;
-           col*=1.-.33*step(.977,fleck);
+           float crystal=noise(a*270.);
+           float glaze=noise(vec2(p.x-p.z,p.y)*vec2(94.,366.));
+           float swirl=noise(vec2(p.x-p.z,p.y)*vec2(26.,73.));
+           col*=.797+.073*crystal+.093*glaze+.226*swirl;
+           col*=1.-.37*smoothstep(.839,.98,fleck);
+           spec*=.796+.317*glaze;
+           N=normalize(N+.019*vec3(glaze-.5,crystal-.5,swirl-.5));
+           R=reflect(-v,N);
            if(p.y<.016)ao=.37+.63*smoothstep(.031,.062,length(p.xz));
            else ao=.63+.37*smoothstep(.009,.051,p.y);
+           if(p.y>.005&&p.y<.016){
+             float dish=length(p.xz*vec2(.78,1.)+vec2(.024,-.016));
+             shadow=.22+.78*smoothstep(.023,.055,dish);
+           }
+        }else if(p.x<-.105&&p.y<.20){
+           // The oxide bloom and grooves in the spun copper catch a broken
+           // reflection of the lattice, strongest where it has been polished.
+           float turn=noise(vec2(p.x+p.z,p.y)*vec2(19.,839.));
+           float bloom=noise(vec2(p.x+p.z,p.y)*vec2(43.,23.));
+           float heat=1.-smoothstep(.019,.065,p.y+.024*(bloom-.5));
+           col*=vec3(1.,.959,.913)*(.863+.106*turn+.152*bloom);
+           col=mix(col,vec3(.466,.219,.091),.48*heat);
+           spec=.689+.146*turn+.109*bloom;
+           ao*=.32+.68*smoothstep(.003,.024,p.y);
+           N=normalize(N+vec3(.0,.005*(turn-.5),.007*(bloom-.5)));
+           R=reflect(-v,N);
         }
      }
      vec3 light=vec3(.32,.33,.36)+vec3(.24,.18,.12)*max(0.,dot(N,normalize(vec3(-.2,.96,.45))));
      light+=vec3(1.,.77,.5)*max(0.,dot(L,N))*sun*shadow*1.21;
-     light+=vec3(.3,.15,.07)*max(-N.y,0.);
-     if(k<.5 && p.y<.006 && p.y>0.)spec=.18;
+     light+=vec3(.309,.146,.062)*max(-N.y,0.);
+     // Warm bounce along the counter edge and the cooler return off the window.
+     float nearTop=1.-smoothstep(.03,.54,abs(p.y));
+     float fill=clamp(.41-N.y,0.,1.)*nearTop;
+     light+=vec3(.141,.066,.029)*fill;
+     light+=vec3(.063,.093,.121)*max(0.,-N.x)*smoothstep(-1.88,1.68,p.x);
+     if(k<.5 && p.y<.006 && p.y>0.){
+        spec=.15;
+        ao*=.53+.47*smoothstep(.0,.0036,p.y);
+     }
      if(p.y<-.31){
        float seat=length(vec2(mod(p.x+.28,.65)-.325,p.z-.79));
        if(p.y<-.89){
@@ -683,7 +745,7 @@ const fragmentShader = `
          ao*=.29+.71*smoothstep(.012,.061,length(foot));
          ao*=.48+.52*smoothstep(.042,.213,seat);
        }
-       if(p.z<.57)ao*=.64+.36*smoothstep(.21,.62,p.z);
+       if(p.z<.57)ao*=1.-.36*(1.-smoothstep(.21,.62,p.z))*(1.-smoothstep(-.49,-.31,p.y));
      }
      if(p.z<-1.62||p.y>1.62)ao*=.51+.49*smoothstep(1.34,2.4,-p.z);
      col*=light*ao;
@@ -693,7 +755,13 @@ const fragmentShader = `
      float sharp=1.-smoothstep(.085,.29,fwidth(reflected.x)+fwidth(reflected.y));
      windowLight*=1.-edge(reflected.x/.72,.404)*.84*sharp;
      windowLight*=1.-edge((reflected.y+.14)/.36,.41)*.73*sharp;
-     col+=spec*vec3(1.,.87,.65)*(.42*windowLight+.33*f*f+.84*pow(max(0.,dot(R,L)),74.));
+     vec3 reflectedLight=vec3(1.,.87,.65)*(.419*windowLight+.29*f*f+.84*pow(max(0.,dot(R,L)),74.));
+     reflectedLight+=vec3(.097,.05,.024)*nearTop*max(-R.y,0.);
+     if(k>3.5&&k<4.5){
+        reflectedLight*=vec3(1.,.847,.621);
+        reflectedLight+=vec3(.302,.163,.077)*(1.-smoothstep(.023,.14,abs(R.y-.28)))*max(.0,R.z);
+     }
+     col+=spec*reflectedLight*(.56+.44*ao);
      col+=spec*vec3(.22,.15,.06)*smoothstep(.962,.992,abs(R.y-.1))*smoothstep(.5,.8,R.z);
    }
    col+=vec3(.061,.035,.017)*smoothstep(.04,3.,d);
@@ -708,14 +776,25 @@ export async function kaede(idle = () => Promise.resolve()) {
     (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
   const scene = new T.Scene();
   scene.background = new T.Color(0xfde0ab);
-  const uniforms = { latte: { value: crema(random) }, time: { value: 0 } };
+  const uniforms = {
+    grainMap: { value: grain() },
+    latte: { value: crema(random) },
+    time: { value: 0 },
+    beanAxis: {
+      value: beans.map(
+        ([x, z, r]) => new T.Vector4(x, z, Math.cos(r), -Math.sin(r)),
+      ),
+    },
+  };
   const material = new T.ShaderMaterial({
     uniforms,
     vertexShader,
     fragmentShader,
     side: T.DoubleSide,
   });
-  const setPromise = dress(false, uniforms.time).catch(() => null);
+  const setPromise = dress(false, uniforms.time, uniforms.grainMap.value).catch(
+    () => null,
+  );
   await idle();
   const set = await setPromise;
   if (set) scene.add(set);
@@ -762,16 +841,16 @@ export async function kaede(idle = () => Promise.resolve()) {
     );
     right.crossVectors(up, eye).normalize();
     target.set(
-      0.72 * Math.sin(t * 9) * (1 - focus),
+      0.52 * Math.sin(t * 6.72) * (1 - focus),
       0.046 + 0.18 * (1 - focus),
       0,
     );
     target.addScaledVector(right, mobile ? 0 : -width * 0.177 * focus);
     if (mobile) target.y -= ((0.245 * width) / camera.aspect) * focus;
     camera.position.copy(target).addScaledVector(eye, dist);
-    camera.position.x -= 0.78 * Math.sin(t * 9) * (1 - focus);
+    camera.position.x -= 0.59 * Math.sin(t * 6.72 - .085) * (1 - focus);
     camera.lookAt(target);
-    camera.rotateZ(0.029 * Math.sin(6.283 * t));
+    camera.rotateZ(0.014 * Math.sin(6.283 * t));
     camera.fov = 43.55 + 9 * (1 - focus);
     camera.updateProjectionMatrix();
     steam.rotation.y = pan;

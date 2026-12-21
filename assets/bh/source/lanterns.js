@@ -159,7 +159,7 @@ function halo() {
   return new T.SpriteMaterial({
     map,
     blending: T.AdditiveBlending,
-    opacity: 0.66,
+    opacity: 0.48,
     depthWrite: false,
   });
 }
@@ -291,7 +291,7 @@ export async function enterAlley(stage) {
       blending: T.AdditiveBlending,
       depthWrite: false,
       transparent: true,
-      opacity: 0.76,
+      opacity: 0.55,
     }),
     count,
   );

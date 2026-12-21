@@ -69,7 +69,25 @@ function prints(night) {
   type(night ? "麺 屋 ほ た る" : "K A E D E", 512, 934, 123, paper);
   return new T.CanvasTexture(c);
 }
-export async function dress(night, time) {
+// A single mipmapped noise field per interior. At distance the micro-grain
+// disappears naturally without spending four noise hashes per tap.
+export function grain() {
+  const data = new Uint8Array(256 * 256);
+  let seed = 127;
+  for (let i = 0; i < data.length; i++) {
+    seed = Math.imul(seed, 1664525) + 1013904223;
+    data[i] = seed >>> 24;
+  }
+  const n = new T.DataTexture(data, 256, 256, T.RedFormat);
+  n.wrapS = n.wrapT = T.RepeatWrapping;
+  n.magFilter = T.LinearFilter;
+  n.minFilter = T.LinearMipmapLinearFilter;
+  n.generateMipmaps = true;
+  n.needsUpdate = true;
+  return n;
+}
+
+export async function dress(night, time, grainMap) {
   const blob = await fetch(
     night ? "assets/bh/hotaru-set.bin" : "assets/bh/kaede-set.bin",
   );
@@ -107,6 +125,7 @@ export async function dress(night, time) {
       uniforms: {
         time,
         prints: { value: prints(night) },
+        grainMap: { value: grainMap },
         night: { value: night },
         palette: {
           value: [
@@ -137,14 +156,10 @@ export async function dress(night, time) {
         gl_Position=projectionMatrix*modelViewMatrix*vec4(P,1.);
        }`,
       fragmentShader: `
-       uniform sampler2D prints;
+       uniform sampler2D prints,grainMap;
        uniform bool night;
        varying vec3 P,N,C; varying vec4 tag;
-       float hash(vec2 p){
-        vec3 a=fract(vec3(p.xyx)*.1031);
-        a+=dot(a,a.yzx+33.33);
-        return fract((a.x+a.y)*a.z);
-       }
+       float grain(vec2 p){return texture2D(grainMap,p/256.).r;}
        float sat(float x){return clamp(x,0.,1.);}
        void main(){
          vec3 v=normalize(cameraPosition-P);
@@ -157,7 +172,10 @@ export async function dress(night, time) {
          vec3 c=C;
          vec2 st=tag.zw/255.;
          vec2 q=vec2(P.x+P.z*.41,P.y+P.z*.66);
-         float pixel=hash(floor(q*1170.));
+         float pixel=grain(q*1170.);
+         float hand=grain(q*vec2(32.,56.));
+         float detail=1.-smoothstep(.00052,.0042,max(fwidth(q.x),fwidth(q.y)));
+         float edge=min(min(st.x,st.y),min(1.-st.x,1.-st.y));
          float spec=.048;
          if(k==11||k==13||k==14||k==15||k==16||k==20){
            vec2 uv=clamp(st,.007,.993);
@@ -167,35 +185,70 @@ export async function dress(night, time) {
            c=texture2D(prints,uv).rgb;
            if(k==11){
               c*=.84+.16*smoothstep(.03,.24,st.y)+.08*cos(94.*P.x);
-              c*=.927+.135*pixel;
+              // The lower hem catches diffuse light in the weave. The upper
+              // folds stay cool against the beam and dark at the stitches.
+              float hem=abs(st.y-.039);
+              float selvedge=abs(fract(st.x*(night?4.:3.)+.5)-.5);
+              float stitch=min(hem,abs(selvedge-.027));
+              c*=.924+.182*pixel+.08*(hand-.5);
+              c*=.714+.286*smoothstep(.0,.122,1.-st.y);
+              c*=.76+.24*smoothstep(.002,.009,stitch);
+              c=mix(c,vec3(.836,.653,.403),(.093+.116*hand)*(1.-smoothstep(.0,.016,st.y)));
+           }else{
+              c*=.871+.079*pixel+.098*hand;
+              ao*=.52+.48*smoothstep(.0,.056,edge);
            }
            spec=.013;
          }
          if(k<=2){
            float vein=sin(q.y*541.+1.72*sin(q.x*13.+q.y*23.))*.077;
-           c*=.86+vein+.17*pixel;
-           spec=.112;
+           c*=.82+vein*detail+.19*pixel+.15*hand;
+           float buffed=(1.-smoothstep(.004,.042,edge))*(.145+.246*hand);
+           c=mix(c,vec3(.75,.426,.184),buffed*.48);
+           spec=.079+.05*hand+.24*buffed;
          }
          if(k==10||k==12||k==21){
            vec2 filaments=sin(3010.*P.xz);
-           c*=.88+.141*pixel+.075*filaments.x*filaments.y;
-           if(k==10)c*=.72+.28*smoothstep(.002,.016,abs(P.x-.17));
+           c*=.86+.17*pixel+.116*filaments.x*filaments.y*detail;
+           if(k==10){
+             float grip=length(vec2(P.x-.174,max(.0,abs(P.z-.027)-.055)));
+             float spoon=min(grip+.008,length(P.xz-vec2(.173,-.042)));
+             c*=.43+.57*smoothstep(.006,.021,spoon);
+           }
          }
          bool metal=k==3||k==5;
-         if(metal)spec=.83;
-         if((k>=6&&k<=8)||k==19||k==22||k==24)spec=.49;
-         if(k==18)spec=.16;
-         if(k==22)c*=.71+.53*hash(floor(q*136.));
+         if(metal){
+           float rubbed=(1.-smoothstep(.004,.064,edge))*(.49+.51*hand);
+           c*=.806+.17*pixel+.168*hand;
+           if(k==3)c=mix(c,vec3(.932,.731,.441),rubbed*.47);
+           spec=.641+.172*pixel+.12*hand+.126*rubbed;
+         }
+         if((k>=6&&k<=8)||k==19||k==22||k==24){
+           float glaze=grain(q*vec2(26.,237.));
+           float buffed=(1.-smoothstep(.008,.047,edge))*(.17+.28*hand);
+           c*=.81+.133*pixel+.144*hand+.079*glaze;
+           c=mix(c,vec3(.786,.566,.329),buffed*.42);
+           spec=.335+.181*glaze+.188*buffed;
+         }
+         if(k==18){
+           spec=.133;
+           c*=.62+.51*hand+.219*pixel;
+         }
+         if(k==22)c*=.52+.811*grain(q*136.);
          vec3 key=normalize(night?vec3(.39,.66,.59):vec3(1.,.51,-.47));
          float lit=sat(dot(n,key));
          vec3 light=vec3(.29,.295,.33)+vec3(.29,.176,.09)*sat(n.y+.32);
          if(night){
            float pass=exp(-abs(P.y-1.42)*.96-abs(P.x-.08)*.33);
            light+=vec3(1.,.72,.45)*(.23+.91*lit)*pass;
-           light+=vec3(.86,.43,.215)*exp(-abs(P.y-.76)*4.)*step(.355,P.z);
+           light+=vec3(.762,.34,.141)*exp(-abs(P.y-.76)*4.)*smoothstep(.285,.457,P.z);
+           vec3 delta=vec3(min(abs(P.x-1.065),abs(P.x+1.71)),P.y-1.61,P.z-.38);
+           light+=vec3(.365,.081,.013)/(1.+dot(delta,delta)*2.8);
+           light+=vec3(.315,.161,.064)*sat(.419-n.y)*sat(1.-abs(P.y-1.03));
          }else{
            light+=vec3(.29,.198,.109)*sat(n.z);
            light+=vec3(.89,.68,.46)*lit;
+           light+=vec3(.203,.089,.033)*sat(.49-n.y)*sat(1.-abs(P.y)*2.);
            if(k==11)light+=vec3(.28,.225,.162);
          }
          float rail=1.-smoothstep(.049,.108,abs(r.y-.373));
@@ -203,9 +256,11 @@ export async function dress(night, time) {
          float glint=pow(sat(dot(r,key)),53.);
          vec3 reflection=vec3(1.,.85,.61)*(glint+.57*rail+.54*window+.49*fres);
          if(metal){
-            light*=.58;
+            light*=.51;
             reflection*=c*1.27;
-            reflection+=c*.54*smoothstep(.27,.96,r.y);
+            reflection+=c*.48*smoothstep(.27,.96,r.y);
+            reflection+=c*vec3(.61,.33,.15)*sat(-r.y);
+            reflection+=c*vec3(.26,.401,.427)*pow(sat(1.-abs(r.x+.31)),14.);
          }
          // Protect the dark contact edges even on small interpolated objects.
          if(k==21){
@@ -225,6 +280,12 @@ export async function dress(night, time) {
               }else ao*=.78+.22*falloff;
            }
            if(k==12||k==10)ao*=.81+.19*smoothstep(-.49,.148,P.z);
+           if(P.z>-.52&&P.y<.024&&P.y>.0&&abs(P.x)>1.1){
+             float foot=length(vec2(abs(P.x)-1.38,P.z+.15));
+             float cup=length(vec2(mod(abs(P.x)-1.325,.11)-.055,P.z+.15));
+             if(k==12)ao*=.49+.51*smoothstep(.166,.255,foot);
+             else if(foot<.168)ao*=.36+.64*smoothstep(.023,.055,cup);
+           }
            if(P.z>-.52&&P.y>.0){
              vec2 w=P.yz+vec2(.51,-.47)*(2.38-P.x);
              float shadow=smoothstep(.406,.442,abs(fract(w.y/.72+.22)-.5))+smoothstep(.427,.463,abs(fract(w.x/.36+.18)-.5));
@@ -234,7 +295,13 @@ export async function dress(night, time) {
          c=(c*light+spec*reflection)*ao;
          if(k==9)c=vec3(1.,.72,.37);
          c+=(night?vec3(.019,.011,.009):vec3(.054,.031,.019))*smoothstep(.44,3.,distance(P,cameraPosition));
+         // Hotaru also renders to a linear offscreen target. The cafe stays
+         // in display space, matching its existing ceramic and latte shaders.
+         if(night)c=sRGBTransferEOTF(vec4(c,1.)).rgb;
          gl_FragColor=vec4(c,1.);
+         if(night){
+           #include <colorspace_fragment>
+         }
        }`,
     }),
   );

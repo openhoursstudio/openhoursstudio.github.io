@@ -163,7 +163,7 @@ export function vents(noise, travel) {
      float u=(st.x-.5+(curl-.5)*.24*st.y)/(.06+.36*st.y);
      float plume=exp(-u*u*1.7)*smoothstep(0.,.16,st.y)*(1.-smoothstep(.3,1.,st.y));
      float density=plume*strength*smoothstep(.22,.86,trail*.65+curl*.55);
-     gl_FragColor=vec4(side>0.?vec3(.99,.52,.32):vec3(.54,.87,1.),density*.36);
+     gl_FragColor=vec4(side>0.?vec3(.99,.52,.32):vec3(.54,.87,1.),density*.196);
     }`,
   });
   const wisps = new T.InstancedMesh(

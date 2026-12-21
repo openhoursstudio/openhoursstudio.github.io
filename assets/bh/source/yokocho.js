@@ -1,6 +1,6 @@
 import { streetShadows, turbulence, vents } from "./weather";
 import * as T from "three/src/Three.js";
-import { plate, grainPlate, streetLife } from "./roji";
+import { plate, grainPlate, streetLife, lightVolume } from "./roji";
 import { streetMaterial, wetStreet, shafts, haze } from "./rain-light";
 import { machinePrint, shopDoor, streetPrint } from "./street-print";
 import { skyline } from "./horizon";
@@ -146,7 +146,7 @@ function shopSigns() {
   return t;
 }
 
-function build(scene, material) {
+export function build(scene, material) {
   const town = batch(material),
     details = batch(material);
   const { box, face, rod } = town;
@@ -540,7 +540,7 @@ function build(scene, material) {
       vertexShader:
         "varying vec3 tint; varying vec2 coord; void main(){coord=uv*2.-1.;tint=instanceColor;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}",
       fragmentShader:
-        "varying vec3 tint;varying vec2 coord;void main(){float v=dot(coord,coord);float intensity=.42*exp(-6.*v)+.15*exp(-24.*v);gl_FragColor=vec4(tint,intensity);}",
+        "varying vec3 tint;varying vec2 coord;void main(){float v=dot(coord,coord);float intensity=.239*exp(-6.*v)+.113*exp(-24.*v);gl_FragColor=vec4(tint,intensity);}",
     }),
     lights.length,
   );
@@ -567,11 +567,12 @@ const sources = [
 ];
 export async function district(scene, renderer) {
   const loader = new T.TextureLoader();
-  const [windows, stone, relief, roji] = await Promise.all([
+  const [windows, stone, relief, roji, spill] = await Promise.all([
     loader.loadAsync("assets/bh/shop-atlas.webp"),
     loader.loadAsync("assets/bh/stone.webp"),
     plate("sumi"),
     plate("roji"),
+    plate("spill"),
   ]);
   windows.colorSpace = T.SRGBColorSpace;
   windows.anisotropy = 4;
@@ -583,6 +584,9 @@ export async function district(scene, renderer) {
   const shadow = streetShadows(scene, renderer);
   const noise = turbulence();
   shadow.uniforms.dawn = { value: 0 };
+  shadow.uniforms.spillLight = { value: lightVolume(spill) };
+  renderer.domElement.dataset.bounce =
+    spill?.byteLength === 45396 ? "baked" : "base";
   shadow.uniforms.sumi = { value: grainPlate(relief) };
   scene.add(skyline(batch, shadow.uniforms.dawn, noise));
   const print = streetPrint();

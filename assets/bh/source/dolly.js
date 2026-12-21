@@ -1,52 +1,106 @@
 ﻿import * as T from "three/src/Three.js";
 
-// Each knot is [travel, eye xyz, subject xyz, vertical field of view, roll].
-// Nonuniform Hermite tangents slow the camera at the details without
-// restarting the whole move at each stop.
+// Knots are [travel, eye xyz, subject xyz, vertical field of view, roll].
+// Convert a rigid spline into a stabilized travelling shot once. Filtering the
+// *path* instead of the frame time makes interrupted scroll fully reversible.
 const subject = new T.Vector3(),
-  pose = new Float32Array(8);
-export function follow(keys, t, camera) {
-  let i = 0;
-  while (i < keys.length - 2 && t > keys[i + 1][0]) i++;
-  const a = keys[i],
-    b = keys[i + 1],
-    before = keys[i - 1] || a,
-    after = keys[i + 2] || b;
-  const dt = b[0] - a[0],
-    x = Math.min(1, Math.max(0, (t - a[0]) / dt));
-  for (let k = 1; k <= 8; k++) {
-    const l = ((b[k] - before[k]) * dt) / (b[0] - before[0]),
-      r = ((after[k] - a[k]) * dt) / (after[0] - a[0]);
-    pose[k - 1] =
-      a[k] +
-      (b[k] - a[k]) * x * x * (3 - 2 * x) +
-      x * (1 - x) * (l * (1 - x) - r * x);
+  right = new T.Vector3(),
+  up = new T.Vector3(0, 1, 0);
+const weights = [20, 15, 6, 1];
+const samples = 480,
+  paths = new WeakMap();
+const mix = (a, b, u) => a + (b - a) * u;
+function makePath(keys) {
+  const raw = new Float64Array((samples + 1) * 8);
+  const path = new Float32Array((samples + 1) * 9);
+  const start = keys[0][0],
+    span = keys.at(-1)[0] - start;
+  const lane = span === 1;
+  let knot = 0;
+  for (let j = 0; j <= samples; j++) {
+    const t = start + (span * j) / samples;
+    while (knot < keys.length - 2 && t > keys[knot + 1][0]) knot++;
+    const a = keys[knot],
+      b = keys[knot + 1],
+      before = keys[knot - 1] || a,
+      after = keys[knot + 2] || b;
+    const dt = b[0] - a[0],
+      x = (t - a[0]) / dt;
+    for (let k = 1; k <= 8; k++) {
+      const l = ((b[k] - before[k]) * dt) / (b[0] - before[0]);
+      const r = ((after[k] - a[k]) * dt) / (after[0] - a[0]);
+      raw[j * 8 + k - 1] =
+        mix(a[k], b[k], x * x * (3 - 2 * x)) +
+        x * (1 - x) * (l * (1 - x) - r * x);
+    }
   }
-  camera.position.fromArray(pose);
-  // A small, continuous sway of the rig. Zero at both ends of each track.
-  const scale = Math.sin(
-    Math.PI *
-      Math.min(
-        1,
-        Math.max(0, (t - keys[0][0]) / (keys[keys.length - 1][0] - keys[0][0])),
-      ),
-  );
-  // Travel distance, not time, controls the footfall. A lateral rock
-  // every two strides and a subtler vertical impulse on each step.
-  const street = keys[0][0] === 0;
-  const gait = t * (street && keys[keys.length - 1][0] === 1 ? 17.95 : 31.6);
-  const drift = (street ? 0.019 : 0.005) * scale * Math.sin(gait);
-  camera.position.x += drift;
-  camera.position.y +=
-    scale *
-    ((street ? 0.01 : 0.002) * Math.cos(2 * gait) + 0.002 * Math.sin(23 * t));
-  subject.fromArray(pose, 3);
-  subject.x += drift * 0.36;
+  let metres = 0;
+  for (let j = 0; j <= samples; j++) {
+    // The operator turns their head a moment before shifting weight.
+    const blend = Math.min(1, j / 30, (samples - j) / 30);
+    const radius = (lane ? 33 : span < 1 ? 10 : 8) * blend;
+    const base = 9 * j;
+    for (let k = 0; k < 8; k++) {
+      const aim = k >= 3 && k < 6;
+      const centre = j + (aim ? (lane ? 4 : 1.45) : 0) * blend;
+      const width = radius * (aim ? 1.27 : 1);
+      let value = 0;
+      // Symmetric seven-point kernel. Narrow it to zero at each door.
+      for (let d = -3; d <= 3; d++) {
+        const sample = Math.max(0, Math.min(samples, centre + (width * d) / 3));
+        const i = Math.min(samples - 1, Math.floor(sample));
+        const weight = weights[Math.abs(d)] / 64;
+        value += weight * mix(raw[i * 8 + k], raw[i * 8 + k + 8], sample - i);
+      }
+      path[base + k] = value;
+    }
+    if (j)
+      metres += Math.hypot(
+        path[base] - path[base - 9],
+        path[base + 2] - path[base - 7],
+      );
+    path[base + 8] = metres;
+  }
+  paths.set(keys, path);
+  return path;
+}
+export function follow(keys, t, camera) {
+  const path = paths.get(keys) || makePath(keys);
+  const start = keys[0][0],
+    span = keys.at(-1)[0] - start;
+  const fraction = Math.min(1, Math.max(0, (t - start) / span));
+  const index = Math.min(samples - 1, Math.floor(fraction * samples));
+  const f = fraction * samples - index,
+    offset = index * 9;
+  const value = (k) => mix(path[offset + k], path[offset + k + 9], f);
+  camera.position.set(value(0), value(1), value(2));
+  subject.set(value(3), value(4), value(5));
+  const metres = value(8);
+  const focus = camera.position.distanceTo(subject);
+  const travel = metres * (Math.PI / 0.717) + 0.21 * Math.sin(metres * 1.93);
+  const ease = Math.min(1, fraction * 8, (1 - fraction) * 8);
+  // Dampen the operator's stride as the lens dips to the street or closes
+  // on a small object. Move on the camera's right axis through each turn.
+  const balance =
+    ease *
+    ease *
+    (3 - 2 * ease) *
+    Math.min(1, focus * 0.45) *
+    Math.min(1, camera.position.y * 0.86) *
+    (start === 0 ? 1 : 0.49);
+  const sway =
+    (0.018 * Math.sin(travel) + 0.0045 * Math.sin(0.63 * metres)) * balance;
+  const rise =
+    (0.009 * Math.cos(2 * travel - 0.54) + 0.0027 * Math.sin(travel + 0.49)) *
+    balance;
+  right.subVectors(subject, camera.position).cross(up).normalize();
+  camera.position.addScaledVector(right, sway);
+  camera.position.y += rise;
+  subject.addScaledVector(right, 0.58 * sway);
+  subject.y += 0.61 * rise;
   camera.lookAt(subject);
-  camera.rotateZ(
-    pose[7] + (street ? 0.0038 : 0.0015) * scale * Math.sin(gait - 0.4),
-  );
-  camera.fov = pose[6];
+  camera.rotateZ(value(7) * 0.78 + 0.0032 * balance * Math.sin(travel - 0.56));
+  camera.fov = value(6);
   camera.updateProjectionMatrix();
   return camera.position.distanceTo(subject);
 }
@@ -75,25 +129,26 @@ const alley = (m) => [
     0.815,
     m ? 1.34 : 0.14,
     m ? 0.82 : 1.84,
-    m ? 1.31 : -0.93,
+    m ? 0.96 : -0.93,
     m ? 1.32 : 0.14,
-    m ? 0.82 : 1.84,
+    m ? 0.97 : 1.84,
     -5,
     42,
     0,
   ],
   [
-    0.875,
-    m ? 1.21 : 0.39,
-    m ? 1.03 : 1.78,
-    m ? 0.87 : -1.64,
-    m ? 1.56 : 1.12,
-    1.55,
-    -4.9,
-    42,
+    0.857,
+    m ? 0.96 : 0.31,
+    m ? 1.23 : 1.72,
+    m ? -0.56 : -1.65,
+    m ? 1.63 : 1.21,
+    1.58,
+    -4.67,
+    47,
     -0.017,
   ],
-  [0.901, 0.57, 1.56, -2.99, 2.69, 1.72, -3.85, 56, 0.006],
+  [0.882, 0.54, 1.48, -2.31, 2.1, 1.63, -4.19, 53, -0.009],
+  [0.904, 0.67, 1.56, -3.13, 2.86, 1.66, -3.84, 56, 0.005],
   [0.925, 1.08, 1.53, -3.6, 3.45, 1.57, -3.75, 58, 0.003],
   [0.956, 2.28, 1.49, -3.75, 4, 1.49, -3.75, m ? 67 : 60, 0],
 ];

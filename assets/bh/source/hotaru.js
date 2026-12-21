@@ -1,4 +1,4 @@
-import { dress } from "./machiya";
+import { dress, grain } from "./machiya";
 import * as T from "three/src/Three.js";
 
 import { makeRamen } from "./ramen";
@@ -72,21 +72,6 @@ function tickets() {
   a.anisotropy = 4;
   return a;
 }
-function grain() {
-  const data = new Uint8Array(256 * 256);
-  let seed = 127;
-  for (let i = 0; i < data.length; i++) {
-    seed = Math.imul(seed, 1664525) + 1013904223;
-    data[i] = seed >>> 24;
-  }
-  const n = new T.DataTexture(data, 256, 256, T.RedFormat);
-  n.wrapS = n.wrapT = T.RepeatWrapping;
-  n.magFilter = T.LinearFilter;
-  n.minFilter = T.LinearMipmapLinearFilter;
-  n.generateMipmaps = true;
-  n.needsUpdate = true;
-  return n;
-}
 const material = (noise) =>
   new T.ShaderMaterial({
     uniforms: { noiseMap: { value: noise }, paper: { value: tickets() } },
@@ -113,6 +98,15 @@ const material = (noise) =>
     float noise(vec2 v){return texture2D(noiseMap,v/256.).r;}
     float sat(float x){return clamp(x,0.,1.);}
     float spot(vec3 x){return 1./(1.+dot(x,x));}
+    // Soft axial sconces along the pass, warmer where the paper lanterns hang.
+    // These are position-based irradiance lobes. The colour stays on the wall as the eye moves.
+    vec3 bounced(vec3 x,vec3 n){
+      float b=spot((x-vec3(.29,1.05,.26))*vec3(.84,3.8,2.4));
+      float a=spot(vec3(min(abs(x.x+1.71),abs(x.x-1.065)),x.y-1.534,x.z-.38)*2.12);
+      float t=spot(vec3(x.x*.41,x.y-1.45,x.z+1.15)*vec3(.61,2.64,1.8));
+      return b*vec3(.247,.089,.027)*sat(.58-n.y)
+             +a*vec3(.73,.095,.028)+t*vec3(.083,.137,.151)*sat(.59-n.z);
+    }
     float glint(vec3 dir, vec3 r, float k){return pow(sat(dot(normalize(dir),r)),k);}
     void main(){
       vec3 v=cameraPosition-p;
@@ -133,10 +127,21 @@ const material = (noise) =>
         // Wet lacquer on the counter and flamed cedar on the walls.
         float knot=noise(s*vec2(4.,54.));
         float lines=noise(s*vec2(26.,840.)+2.6*knot);
+        float grainSlope=(lines-.5)*.045;
         base*=.43+.75*knot+.46*lines+.13*grain;
-        gloss=.13;
-        shininess=38.;
-        N=normalize(N+.018*vec3(lines-.5,0.,grain-.5));
+        gloss=.069+.092*knot;
+        shininess=34.+21.*lines;
+        // Chamfer the hand-polished counter lip in shading. Worn lacquer
+        // changes gloss sooner than it alters the underlying cedar colour.
+        if(abs(p.y-.896)<.091 && p.z>.44 && p.z<.59){
+          float lip=1.-smoothstep(.0,.009,length(vec2(p.y-.9,p.z-.581)));
+          float wear=smoothstep(.43,.58,p.z)*(.3+.59*lines);
+          base=mix(base,vec3(.702,.332,.113),wear*.263+lip*.271);
+          N=normalize(mix(N,vec3(.0,.707,.707),lip));
+          gloss+=lip*.23+wear*.092;
+          shininess+=35.*lip;
+        }
+        N=normalize(N+vec3((grain-.5)*.01,0.,grainSlope));
         if(abs(p.y-.9)<.001){
           ao*=.12+.88*smoothstep(.056,.178,d);
           ao*=.33+.67*smoothstep(.08,.33,p.z);
@@ -145,12 +150,13 @@ const material = (noise) =>
           ao*=.28+.72*smoothstep(.007,.017,abs(p.z-.47)+max(0.,abs(p.x-.32)-.116));
         }
       }else if(k==2){
-        base*=.7+.3*grain;
-        gloss=.74;
-        shininess=38.;
-        float strip=pow(max(0.,1.-abs(N.x+.29)),17.);
-        base+=vec3(.18,.15,.13)*strip;
-        base*=.91+.2*noise(p.xy*vec2(65.,810.));
+        // Brushed steel has a broad reflection across the grain and a narrow
+        // anisotropic strip along the nearest lamp.
+        float scratch=noise(vec2(p.x+p.z,p.y)*vec2(39.,967.));
+        base*=.67+.12*grain+.23*scratch;
+        gloss=.51+.26*scratch;
+        shininess=18.+48.*scratch;
+        N=normalize(N+vec3(.0,(scratch-.5)*.034,.0));
       }else if(k==12){
         float theta=atan(N.x,N.z);
         vec2 jar=vec2(.5+theta*1.04,(p.y-.938)/.042);
@@ -229,6 +235,7 @@ const material = (noise) =>
       light+=vec3(1.,.53,.21)*spot(fill*1.83)*(.15+1.45*sat(dot(N,normalize(fill))));
       light+=vec3(.23,.72,1.)*spot(street*.87)*(.1+1.4*sat(dot(N,normalize(street))));
       light+=vec3(1.,.083,.014)*spot(red*2.7)*(.34+2.5*sat(dot(N,normalize(red))));
+      light+=bounced(p,N);
       vec3 c=base*light;
       vec3 shine=vec3(1.,.8,.53)*(glint(key,r,shininess)*3.2*warm+glint(fill,r,shininess)*.69);
       shine+=glint(red,r,shininess*.55)*vec3(1.,.095,.018);
@@ -236,16 +243,32 @@ const material = (noise) =>
       shine+=vec3(.85,.58,.36)*pow(1.-sat(dot(v,N)),4.)*(.24+warm);
       c=(c+gloss*shine)*ao;
       if(k==3)c=base;
-      if(k==2&&p.z<-.21){
-        c+=base*vec3(.41,.34,.244)*(.24+.76*sat(N.z))*(.84+.16*grain);
-        c+=vec3(.19,.168,.117)*pow(sat(1.-abs(N.x+.018)),28.);
+      if(k==2){
+        float band=1.-smoothstep(.032,.184,abs(r.x+.374));
+        float hot=1.-smoothstep(.012,.138,abs(r.y-.32));
+        float edge=smoothstep(.52,.97,abs(r.x));
+        c+=base*(vec3(.891,.693,.47)*band+vec3(.24,.459,.62)*edge)*gloss;
+        c+=vec3(.31,.185,.092)*hot*sat(r.z+.26)*gloss;
+        if(p.z<-.21){
+          c+=base*vec3(.365,.311,.244)*(.28+.71*sat(N.z))*(.85+.17*grain);
+          c*=.67+.33*smoothstep(.811,.953,p.y);
+        }
+        if(p.y<.60)c*=.58+.42*smoothstep(.036,.16,p.y);
       }
       if(k==11){
         float band=sin(353.*p.y);
         float i=1.-(.6*pow(max(0.,1.-abs(dot(N,v))),1.7)+.67*pow(abs(p.y-1.609)*4.,2.));
-        c=base*(.48+i*.62+.12*band)+vec3(.3,.102,.017)*i*i;
+        float fibre=noise(s*vec2(213.,462.));
+        float core=sat(1.-abs(p.y-1.61)*3.47);
+        c=base*(.39+i*.59+.114*band+.104*fibre);
+        c+=vec3(.526,.174,.02)*i*i*(.397+.71*core);
       }
-      if(k==4)c+=base*.46;
+      if(k==4){
+        // Ink and the parchment diffuser are matte, uneven near the frame.
+        float edge=abs(fract((p.x+1.42)/.177+.5)-.5);
+        float shade=p.y>1.82?.69+.31*(1.-smoothstep(.21,.475,edge)):1.;
+        c=(c+base*.408)*shade*(.958+.072*grain);
+      }
       if(k==6)c*=.48+.52*smoothstep(.006,.021,.086-d);
       c=mix(c,vec3(.047,.031,.028),smoothstep(.62,5.6,depth)*.63);
       // Falloff from the downlight onto the cedar, dark slate shadows at the far seats.
@@ -267,22 +290,40 @@ const material = (noise) =>
           c*=.21+.79*smoothstep(.043,.112,plant);
           float contact=length(vec2(mod(p.x-.205+.312,.624)-.312,p.z-.108));
           c*=.14+.86*smoothstep(.04,.087,contact);
-          float bottle=length(vec2(mod(p.x-.365+.312,.624)-.312,p.z-.092));
-          c*=.21+.79*smoothstep(.055,.175,bottle);
+          vec2 rack=vec2(mod(p.x-.453+.312,.624)-.312,p.z-.092);
+          float bottle=length(vec2(rack.x-.088*clamp(round(rack.x/.088),-1.,1.),rack.y));
+          c*=.13+.87*smoothstep(.029,.069,bottle);
           c*=.28+.72*smoothstep(.078,.186,d);
           c*=.58+.42*smoothstep(.012,.068,length(p.xz-vec2(.144,.407)));
           c*=.57+.43*smoothstep(.022,.061,length(p.xz-vec2(.544,.113)));
           c*=.56+.44*smoothstep(.052,.185,length(p.xz-vec2(.351,.392)));
           float lamp=exp(-abs(p.x-.295)*37.-abs(p.z-.336)*4.);
           c+=vec3(.045,.018,.005)*lamp*(.11+grain);
-          c*=.89+.37*noise(s*vec2(8.,212.))+.16*noise(s*vec2(37.,2810.));
+          float satin=noise(s*vec2(8.,212.));
+          float pore=noise(s*vec2(37.,2810.));
+          c*=.816+.437*satin+.216*pore;
+          // A faint broken ring on the lacquer where a yunomi stood earlier.
+          float ring=abs(length(p.xz-vec2(.108,.348))-.036+.0011*(satin-.5));
+          float damp=(1.-smoothstep(.0008,.0032,ring))*smoothstep(.27,.649,pore);
+          c*=1.-.142*damp;
+          c+=vec3(.022,.016,.011)*damp*sat(r.y);
+          // Cool porcelain and the red bowl reflected into the top clear coat.
+          c+=vec3(.002,.013,.014)*spot((p-vec3(.142,.9,.42))*vec3(19.,5.,27.));
+          c+=vec3(.037,.004,.001)*spot((p-vec3(.333,.9,.4))*vec3(14.,5.,24.));
           c*=.47+.53*smoothstep(.035,.117,length(p.xz-vec2(.342,.365)));
+          // Anchor the actual 27 mm tea cup foot and the 45 mm ramen foot.
+          float cup=length(p.xz-vec2(.128,.385));
+          c*=.26+.74*smoothstep(.025,.037,cup);
+          c*=.14+.86*smoothstep(.042,.078,d);
+          c*=.58+.42*smoothstep(.025,.051,length(p.xz-vec2(.123,.405)));
           c*=.32+.68*smoothstep(.017,.041,length((p.xz-vec2(.488,.374))*vec2(1.,.67)));
           c*=.38+.62*smoothstep(.026,.079,length(p.xz-vec2(.453,.109)));
           c*=.41+.59*smoothstep(.006,.021,length((p.xz-vec2(.496,.332))*vec2(1.,.168)));
           c*=.43+.57*smoothstep(.007,.017,length((p.xz-vec2(.263,.469))*vec2(1.,.56)));
         }
         if(k==8||k==5)c*=.65+.35*smoothstep(.89,.99,p.y);
+        if(k==5&&p.y>.899&&p.y<1.042)c*=.34+.66*smoothstep(.9,.948,p.y);
+        if(k==9&&p.y<.03)c*=.42+.58*smoothstep(.49,1.09,p.z);
         if(k==5&&p.y<.70&&p.z>.706){
           float seat=length(vec2(mod(p.x-.008,.624)-.312,p.z-.959));
           c+=vec3(.228,.057,.032)*(.68+.32*grain)*(.41+.59*sat(N.y));
@@ -833,7 +874,14 @@ function vapour(time) {
   ];
   for (let i = 0; i < 4; i++)
     jets.push([0.32 + (i - 1) * 0.624, 1.085, -0.697, 0.546, 0.65]);
-  return steamPlumes(time, jets, [0.994, 0.878, 0.804], 0.418);
+  const plume = steamPlumes(time, jets, [0.994, 0.878, 0.804], 0.418);
+  // Over dark nori and tiles, linear alpha blending gives the steam a much
+  // brighter shoulder. Preserve its translucency through the offscreen pass.
+  plume.onBeforeRender = (renderer) => {
+    const offscreen = renderer.getRenderTarget();
+    plume.material.uniforms.density.value = offscreen ? 0.206 : 0.418;
+  };
+  return plume;
 }
 function route(mobile) {
   const m = mobile;
@@ -873,8 +921,8 @@ function route(mobile) {
       m ? 0.423 : 0.372,
       m ? 84 : 44,
     ],
-    [0.748, 0.511, 1.205, 0.651, 0.296, 0.982, 0.368, 45],
-    [0.832, 0.552, 1.349, 1.133, 0.613, 1.236, 0.165, 53],
+    [0.748, 0.511, 1.205, 0.651, 0.296, 0.982, 0.368, m ? 74 : 45],
+    [0.832, 0.552, 1.349, 1.133, 0.613, 1.236, 0.165, m ? 62 : 53],
     [1, 0.144, 1.635, 3.453, 0.165, 1.234, 0.063, 62],
   ];
   return keys;
@@ -885,7 +933,7 @@ export async function hotaru(idle = () => Promise.resolve()) {
     noise = grain(),
     time = { value: 0 };
   scene.background = new T.Color(0x171217);
-  const setPromise = dress(true, time).catch(() => null);
+  const setPromise = dress(true, time, noise).catch(() => null);
   const dish = makeRamen(noise).catch(() => null);
   await idle();
   const [bowl, set] = await Promise.all([dish, setPromise]);
