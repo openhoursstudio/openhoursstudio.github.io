@@ -2,10 +2,30 @@
 // only. rAF intervals in headless Chrome are diagnostic, not phone benchmarks.
 const assert = require("node:assert/strict");
 const { chromium } = require("playwright-core");
-const origin = "http://127.0.0.1:8117/";
+const origin = process.env.BH_TEST_ORIGIN || "http://127.0.0.1:8117/";
 
 function probe() {
   const state = (window.alleyPerf = { draws: 0, triangles: 0, mirrors: 0 });
+  const protoGL = WebGL2RenderingContext.prototype;
+  const lookup = protoGL.getUniformLocation,
+    send = protoGL.uniform1f;
+  const names = new WeakMap();
+  state.clocks = { footTime: 0, railTime: 0, travel: 0 };
+  protoGL.getUniformLocation = function (program, name) {
+    const id = lookup.call(this, program, name);
+    if (
+      id &&
+      Object.hasOwn(state.clocks, name) &&
+      this.canvas.classList?.contains("paper-lights")
+    )
+      names.set(id, name);
+    return id;
+  };
+  protoGL.uniform1f = function (id, value) {
+    const name = names.get(id);
+    if (name) state.clocks[name] = value;
+    return send.call(this, id, value);
+  };
   let active = null,
     last = null;
   for (const key of [
@@ -121,6 +141,26 @@ async function run(browser, width, height) {
         idle: stats.draws - counts.draws,
       };
     }, start);
+  // Pause and scrub backwards. No input must be needed to keep the
+  // pedestrian moving and the rail service must not follow scroll direction.
+  await p.waitForSelector(
+    ".paper-lights[data-uwakai=ready][data-nokiba=ready][data-neko=ready][data-amagasa=ready]",
+    { state: "attached" },
+  );
+  const clocks = () => p.evaluate(() => window.alleyPerf.clocks);
+  const beforePause = await clocks();
+  await p.waitForFunction(
+    (t) => window.alleyPerf.clocks.footTime > t + 0.17,
+    beforePause.footTime,
+  );
+  const later = await clocks();
+  assert.ok(later.railTime > beforePause.railTime);
+  await p.evaluate(() => window.seekAlley(0.25));
+  await p.waitForFunction(
+    (t) => window.alleyPerf.clocks.footTime > t,
+    later.footTime,
+  );
+  console.log("Street clocks advancing at rest and on reversal", width);
   const report = await measure(0.24);
   console.log(width, report);
   assert.ok(report.sizes[0] * report.sizes[1] <= (touch ? 810000 : 1460000));

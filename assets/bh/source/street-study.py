@@ -11,7 +11,9 @@ out = Path(sys.argv[sys.argv.index('--')+1])
 points, faces, surfaces = [], [], []
 windows = [(1.,.34,.104),(.88,.4,.19),(.17,.55,.72),(1.,.26,.081)]
 signs = [(1.,.092,.014),(1.,.49,.106),(1.,.048,.013),(1.,.218,.014),
-         (.008,.84,1.),(1.,.112,.008),(1.,.058,.01),(1.,.046,.003)]
+         (.008,.84,1.),(1.,.112,.008),(1.,.058,.01),(1.,.046,.003),
+         (.76,.34,.21),(.42,.3,.19),(.61,.044,.019),(.77,.38,.12),
+         (.54,.3,.09),(.88,.54,.175),(.32,.53,.52),(.74,.18,.063)]
 for xyz, col, kind, uv, indices in json.loads((out/'town.json').read_text()):
     base = len(points)
     points.extend(zip(*[iter(xyz)]*3))
@@ -22,7 +24,9 @@ for xyz, col, kind, uv, indices in json.loads((out/'town.json').read_text()):
         if k == 1: # position of the window in the 2x2 atlas
             emitted = .39 * Vector(windows[int(2*uv[a*2])+2*int(2*uv[a*2+1])])
         if k == 2:
-            emitted = 2.8 * Vector(signs[int(8*uv[2*a])])
+            emitted = 2.8 * Vector(signs[int(16*uv[2*a])])
+        if k in (9,10):
+            emitted = Vector((.17,.091,.045))
         if k in (3,7):
             emitted = color * 1.8
         if k in (5,6):
@@ -38,6 +42,45 @@ for x,y,z,r,g,b in struct.iter_unpack('<3h3x3Bx',raw[8:8+13*count]):
 for a,b,c in struct.iter_unpack('<3H',raw[8+13*count:]):
     faces.append((base+a,base+b,base+c))
     surfaces.append((tints[a],Vector()))
+# Bake the same architecture as the upper floor and eaves shaders, in metres.
+# Include static occlusion and light emitted by paper shades and window panes.
+def surface(indices, color, glow):
+    faces.append(indices)
+    surfaces.append((color,glow))
+
+def tint(rgb):
+    return Vector([(c/255)**2 for c in rgb])
+
+root = Path(__file__).resolve().parents[1]
+data = gzip.decompress((root/'uwakai.bin').read_bytes())
+assert data[:4] == b'UWK1'
+cursor = 4
+for _ in range(20):
+    _,quads = struct.unpack_from('<hH',data,cursor)
+    cursor += 4
+    for _ in range(quads):
+        color = tint(data[cursor:cursor+3])
+        kind = data[cursor+3]
+        glow = color*(.46 if kind in (6,9,10) else 0.)
+        first = len(points)
+        for x,y,z in struct.iter_unpack('<3h',data[cursor+4:cursor+28]):
+            points.append((x/8000,y/4000,z/960))
+        for a,b,c in ((0,1,2),(0,2,3)):
+            surface((first+a,first+b,first+c),color,glow)
+        cursor += 28
+assert cursor == len(data)
+data = gzip.decompress((root/'nokiba.bin').read_bytes())
+magic,count,tris = struct.unpack_from('<4sII',data)
+assert magic == b'NKB1' and len(data)==12+count*12+tris*6
+base = len(points)
+colors=[]
+for x,y,z,r,g,b,k in struct.iter_unpack('<3h4B2x',data[12:12+count*12]):
+    points.append((x/8000,y/8000,z/1000))
+    color=tint((r,g,b))
+    glow=Vector((1.01,.53,.14)) if k in (5,16,23) else Vector()
+    colors.append((color,glow))
+for a,b,c in struct.iter_unpack('<3H',data[12+count*12:]):
+    surface((base+a,base+b,base+c),*colors[a])
 base = len(points)
 points.extend([(-4,0,-34),(-4,0,13),(4,0,13),(4,0,-34)])
 faces.extend([(base,base+1,base+2),(base,base+2,base+3)])

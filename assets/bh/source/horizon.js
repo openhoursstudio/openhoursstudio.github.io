@@ -2,30 +2,34 @@ import * as T from "three/src/Three.js";
 
 // Forced perspective beyond the mouth of the alley. Three overlapping
 // rooflines, lit windows, aerials and the rising sun share one opaque pass.
-export function skyline(batch, dawn, noise) {
+export function skyline(batch, dawn, noise, travel, railTime) {
   const material = new T.ShaderMaterial({
-    uniforms: { dawn, noise: { value: noise } },
+    uniforms: { dawn, travel, railTime, noise: { value: noise } },
     vertexShader: `
       attribute float kind;
+      uniform float railTime;
       varying vec3 p;
       varying vec2 grid;
       varying float part;
       void main(){
         p=position;grid=uv;part=kind;
-        gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);
+        // A whole consist slides on the same elevated track, with the
+        // turnaround outside both views. Time never follows scroll velocity.
+        if(kind>=5.)p.x+=mod(railTime*1.83+5.8,34.)-8.;
+        gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
       }`,
     fragmentShader: `
       varying vec3 p;
       varying vec2 grid;
       varying float part;
-      uniform float dawn;
+      uniform float dawn, travel;
       uniform sampler2D noise;
       void main(){
         float light=smoothstep(.23,1.,dawn);
         float haze=exp(-max(0.,p.y)*.28);
         vec3 c;
         if(part<.5){
-          float strand=texture2D(noise,p.xy*vec2(.014,.138)+vec2(.045*dawn,0.)).r;
+          float strand=texture2D(noise,p.xy*vec2(.014,.138)+vec2(.045*dawn+.0012*travel,.002*travel)).r;
           vec2 sun=p.xy-vec2(.47,1.08+2.42*light);
           float r=length(sun);
           float rim=exp(-r*.36);
@@ -36,6 +40,45 @@ export function skyline(batch, dawn, noise) {
           sky+=vec3(.6,.81,1.)*(1.-smoothstep(.546,.612,r));
           c=mix(vec3(.004,.027,.059)+haze*vec3(.0,.076,.095),sky,light);
           c=mix(c,vec3(.002,.011,.021),smoothstep(10.,28.,p.y));
+        }else if(part>3.5){
+          // Steel viaduct, catenary and the early commuter service.
+          float city=1.-smoothstep(-25.,-9.,cameraPosition.z);
+          vec3 steel=vec3(.012,.032,.047)+vec3(.121,.049,.037)*light;
+          c=steel;
+          if(part<4.5){
+            float rib=1.-smoothstep(.035,.105,abs(fract(p.x*3.3)-.5));
+            float edge=smoothstep(.8,1.,grid.y);
+            c*=.71+.42*rib+.59*edge;
+          }else if(part<5.5){
+            vec2 uv=grid;
+            float y=uv.y;
+            float panel=fract(uv.x*4.);
+            vec2 aa=max(fwidth(vec2(panel,y)),vec2(.004));
+            float x=abs(panel-.5);
+            float door=smoothstep(.301-aa.x,.301+aa.x,x);
+            float seam=abs(x-.315);
+            float trim=smoothstep(.002,.026+aa.x,seam);
+            float rim=smoothstep(.38,.462,y)*(1.-smoothstep(.79,.84,y));
+            float edge=mix(.261,.43,door);
+            float glass=rim*trim*smoothstep(.007,.027+aa.x,x)*
+              (1.-smoothstep(edge-aa.x*.6,edge+aa.x*.6,x));
+            float stripe=smoothstep(.19,.22,y)*(1.-smoothstep(.31,.34,y));
+            vec3 shell=steel*(1.26+1.17*y+.22*door);
+            shell=mix(shell,vec3(.048,.244,.213),stripe);
+            shell*=.68+.32*trim;
+            float seed=fract(sin(17.32*floor(uv.x*16.))*95.63);
+            float people=1.-smoothstep(.034,.086,length(vec2((fract(uv.x*16.)-.5)*.26,y-.51-.17*seed)));
+            vec3 inside=mix(vec3(.41,.84,1.),vec3(1.,.685,.323),seed);
+            inside*=(.52+.39*y)*(.91-.62*people-.24*door);
+            c=mix(shell,inside,glass);
+            c+=vec3(.48,.3,.145)*smoothstep(.957,1.,y)*light;
+          }else if(part<6.5){
+            c=steel*.72;
+          }else if(part<7.5){
+            c=vec3(1.54,.98,.63);
+          }else c=vec3(1.,.04,.008);
+          vec3 air=mix(vec3(.003,.075,.098),vec3(.39,.148,.077),light);
+          c=mix(c,air,.31+.53*(1.-city));
         }else{
           float depth=clamp((-p.z-30.)*.079,.08,.93);
           vec2 index=floor(grid);
@@ -56,7 +99,10 @@ export function skyline(batch, dawn, noise) {
             c+=vec3(.015,.032,.055)*win.x*win.y;
             c+=mix(vec3(.125,.482,.68),vec3(1.,.51,.18),step(.77,seed))*lamps*(.66-.42*depth);
             c+=vec3(.071,.047,.015)*light*step(.949,fract(grid.x*.125));
-          }else if(part>2.5)c+=vec3(.95,.047,.012);
+          }else if(part>2.5){
+            float blink=smoothstep(.47,.98,cos(11.*travel+floor(p.x)));
+            c+=vec3(.95,.047,.012)*(.22+.74*blink);
+          }
           c=mix(c,vec3(.005,.074,.096)+light*vec3(.27,.072,.028),
             min(1.,haze*.63+depth*.18));
         }
@@ -126,6 +172,37 @@ export function skyline(batch, dawn, noise) {
       plane(x, h + 0.44, z, 0.036, 0.034, 3);
     }
   });
+  // At this distance an 18m carriage spans 1.94 scenic units. Keep the
+  // piers, contact wire and passengers in the existing skyline draw.
+  const track = -31.59;
+  plane(0, 0.915, track, 15, 0.175, 4);
+  plane(0, 1.078, track + 0.01, 15, 0.022, 4);
+  plane(0, 1.618, track, 15, 0.008, 4);
+  for (let i = -2; i <= 2; i++) {
+    const x = i * 2.88 + 0.86;
+    plane(x, 0, track, 0.132, 0.915, 4);
+    plane(x, 0.77, track + 0.002, 0.35, 0.14, 4);
+    plane(x, 1.084, track + 0.02, 0.026, 0.66, 4);
+    plane(x, 1.646, track + 0.02, 0.285, 0.024, 4);
+    plane(x - 0.102, 1.617, track + 0.02, 0.021, 0.038, 4);
+  }
+  for (let i = 0; i < 7; i++) {
+    const x = -0.98 - 1.96 * i;
+    plane(x, 1.134, track - 0.035, 1.935, 0.323, 5);
+    plane(x, 1.09, track - 0.049, 1.948, 0.049, 6);
+    plane(x, 1.452, track - 0.05, 1.83, 0.029, 6);
+    for (const side of [-1, 1])
+      plane(x + side * 0.46, 1.48, track - 0.05, 0.42, 0.038, 6);
+    if (i === 0 || i === 6)
+      plane(
+        x + (i === 0 ? 0.944 : -0.944),
+        1.235,
+        track - 0.02,
+        0.044,
+        0.036,
+        i === 0 ? 7 : 8,
+      );
+  }
   plane(0, 0, -46, 78, 52, 0);
   const mesh = town.finish();
   mesh.renderOrder = 1; // draw only into the gap left by the existing facades

@@ -1,3 +1,4 @@
+import { displayPrint } from "./showcases";
 import { takingLens } from "./focus";
 import { makeRoom } from "./izakaya";
 import { shadeFunctions } from "./weather";
@@ -37,6 +38,7 @@ export function streetMaterial(shops, signs, grain, noise, light, print) {
       ...light,
       noise: { value: noise },
       shops: { value: shops },
+      displayPaper: { value: displayPrint() },
       signs: { value: signs },
       grain: { value: grain },
       decals: { value: print },
@@ -60,7 +62,7 @@ export function streetMaterial(shops, signs, grain, noise, light, print) {
     varying vec3 vPos,vNormal,vTint;
     varying vec2 vUV;
     varying float style;
-    uniform sampler2D shops,signs,grain,noise,decals,sumi;
+    uniform sampler2D shops,signs,grain,noise,decals,sumi,displayPaper;
     void main(){
       vec3 p=vPos,n=normalize(vNormal);
       vec3 c;
@@ -71,11 +73,36 @@ export function streetMaterial(shops, signs, grain, noise, light, print) {
       vec3 toLamp=lampCentre()-p;
       float bounce=max(0.,dot(n,normalize(toLamp)))/(.54+dot(toLamp,toLamp));
       float shade=visibility(p+n*.024);
-      if(style>6.5){
+      if(style>8.5){
+        // The stock sits a little behind wet glass. The drift is limited
+        // at grazing angles so neither half can sample the neighbouring shop.
+        float pane=step(9.5,style);
+        float moisture=texture2D(sumi,p.zy*vec2(2.67,.4)).b;
+        float reeds=sin(p.z*197.)*(1.-smoothstep(.003,.02,fwidth(p.z)));
+        vec2 drift=vec2(-v.z*sign(p.x),-v.y)*vec2(.078,.12)/(.46+abs(v.x));
+        vec2 st=clamp((vUV-.5)*vec2(.855,.593)+.5+drift+vec2(.0019,.00043)*reeds+.005*(moisture-.5),.014,.986);
+        vec3 display=texture2D(displayPaper,vec2(.5*(pane+st.x),st.y)).rgb;
+        vec2 paneEdge=min(vUV,1.-vUV);
+        float edge=smoothstep(.014,.22,min(paneEdge.x,paneEdge.y));
+        vec3 ray=reflect(-v,n);
+        float band=exp(-15.*abs(ray.z+.28*sin(1.52*p.z)+.02*reeds));
+        float shade=exp(-11.*abs(ray.y-.33));
+        float spots=.5+.5*cos(5.14*p.z+.42);
+        c=display*vec3(1.16,.81,.574)*(.12+.84*edge)*(.7+.5*moisture)*(.32+.94*spots);
+        c+=vec3(.11,.047,.016)*spots*edge*smoothstep(.52,.86,st.y);
+        c+=vec3(.01,.024,.031)*(.2+.9*moisture);
+        c+=vec3(.061,.16,.24)*(.28*rim+.34*band)+vec3(.16,.072,.028)*shade;
+      }else if(style>7.5){
+        // A wrapped cable reads as a continuous silhouette. The wood edge
+        // pass would otherwise brighten every join of a sagging span.
+        c=vec3(.004,.006,.008)+(.11+.78*max(0.,n.y))*
+          (vec3(.014,.026,.034)+vec3(.087,.035,.018)*dawn+indirect(p,n)*.09);
+      }else if(style>6.5){
         float ribs=sin(p.y*306.)*(1.-smoothstep(.004,.012,fwidth(p.y)));
-        float warmth=.59+.71*max(0.,dot(n,v))+.104*ribs;
+        float middle=1.-smoothstep(.0,.49,abs(vUV.y-.5));
+        float warmth=.21+.52*max(0.,dot(n,v))+.42*middle+.086*ribs;
         c=vTint*warmth*(.69+.38*texture2D(grain,p.xy*3.).r);
-        c+=vec3(.39,.094,.018)*vTint.g;
+        c+=vec3(.39,.094,.018)*vTint.g*middle;
       }else if(style>4.5){
         c=texture2D(decals,vUV).rgb;
         if(style>5.5){
@@ -95,7 +122,7 @@ export function streetMaterial(shops, signs, grain, noise, light, print) {
         float pulse=.95+.05*sin(17.*travel+p.z);
         vec2 edge=min(vUV,1.-vUV);
         c=texture2D(signs,vUV).rgb*(1.46*pulse+.12*shade);
-        float side=fract(vUV.x*8.);
+        float side=fract(vUV.x*16.);
         float lip=smoothstep(.01,.12,edge.y)*smoothstep(.0,.121,min(side,1.-side));
         c*=.39+.51*lip+.13*cos((vUV.y-.5)*5.97);
         c+=vec3(.11,.043,.016)*pow(1.-abs(n.z),2.);
@@ -113,6 +140,18 @@ export function streetMaterial(shops, signs, grain, noise, light, print) {
         float film=(1.-smoothstep(.0,.13,min(bay,1.-bay)))*.52+
               (1.-smoothstep(.08,.27,top))*.4;
         c*=1.-film*.52*smoothstep(.33,.63,condensation+.16*wet);
+        // Muted activity behind a few lit panes. Silhouettes move under
+        // the reflections and the grille, never on top of the glass.
+        if(vUV.y>.5 && p.y<2.14 && p.y>1.01){
+          float bayIndex=floor((p.z-(p.x>0.?8.68:8.)+1.925)/3.85);
+          float shift=fract(bayIndex*.347+sign(p.x)*.17+travel*.321);
+          vec2 person=vec2((bay-.5)*3.64-(shift-.5)*12.,p.y-1.55);
+          person.x+=v.z*.17*sign(p.x);
+          person.y+=.022*cos(shift*132.)+.037*cos(shift*26.);
+          float head=length(person*vec2(1.23,1.))-.15;
+          float shoulders=length(vec2(person.x*1.16,max(0.,person.y+.396)))-.29;
+          c*=.24+.76*smoothstep(-.056,.094,min(head,shoulders));
+        }
         float level=sin(p.z*1.72+ray.z*3.1+wet*.13);
         float glint=exp(-19.*abs(level-.36));
         c*=.63+.29*inset+.17*wet;
@@ -282,6 +321,7 @@ export function wetStreet(
    varying vec3 ground;
    varying vec4 projected;
    uniform sampler2D pavement,image,noise,iron,sumi;
+   uniform float footTime;
    uniform bool compact;
    void main(){
      vec2 st=ground.xz*.52;
@@ -372,6 +412,13 @@ export function wetStreet(
      cycle.y=abs(cycle.y)-.54;
      float contact=exp(-44.*dot(cycle,cycle))+.52*exp(-dot(cycle*vec2(3.71,1.31),cycle*vec2(3.71,1.31)));
      c*=1.-.576*contact;
+     if(footTime>=0. && footTime<13.1){
+       float path=-6.6-1.1*footTime;
+       vec2 offset=ground.xz-vec2(-.38,path);
+       float visibility=smoothstep(4.,6.25,cameraPosition.z-path)*smoothstep(-21.,-18.,path);
+       // Soft occlusion in the pool of light below the moving umbrella.
+       c*=1.-visibility*(.44*exp(-4.*dot(offset,offset))+.27*exp(-dot(offset*vec2(21.,6.),offset)));
+     }
      c*=.14+.86*edge;
      gl_FragColor=vec4(mist(c,ground),1.);
      #include <colorspace_fragment>
@@ -421,6 +468,11 @@ export function wetStreet(
       shadow.bake(uniforms.compact.value);
       uniforms.travel.value = (this.living?.time ?? 0) * 0.24;
       uniforms.dawn.value = dawn;
+      uniforms.railTime.value = this.living?.rail ?? 0;
+      uniforms.footTime.value =
+        stroll == null && renderer.domElement.dataset.amagasa === "ready"
+          ? (this.living?.foot ?? 0)
+          : -1;
       // Reflected pose about y=0. All the above-ground geometry stays on the
       // visible side of this plane. Skip fine props and the water itself.
       mirror.position.copy(camera.position);

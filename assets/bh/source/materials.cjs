@@ -2,7 +2,9 @@
 // Browser emulation checks workload and fallbacks, not handset FPS.
 const { chromium } = require("playwright-core");
 const assert = require("node:assert/strict");
-const origin = process.argv[2] || "http://127.0.0.1:8117/";
+const origin =
+  process.argv[2] || process.env.BH_TEST_ORIGIN || "http://127.0.0.1:8117/";
+const district = ["uwakai", "nokiba", "neko", "amagasa"];
 const additions = [
   "roji",
   "spill",
@@ -43,7 +45,7 @@ async function pass(b, missing) {
   });
   if (missing)
     await p.route("**/*.bin", (r) =>
-      additions.slice(0, -1).some((name) =>
+      [...district, ...additions.slice(0, -1)].some((name) =>
         r
           .request()
           .url()
@@ -128,12 +130,19 @@ async function pass(b, missing) {
     await p.locator(".paper-lights").getAttribute("data-bounce"),
     missing ? "base" : "baked",
   );
+  for (const kit of district) {
+    assert.equal(
+      await p.locator(".paper-lights").getAttribute("data-" + kit),
+      missing ? "base" : "ready",
+      kit,
+    );
+  }
   if (!missing) {
     assert.equal(
       await p.locator(".paper-lights").getAttribute("data-craft"),
       "ready",
     );
-    for (const name of additions) {
+    for (const name of [...additions, ...district]) {
       bytes[name] = await p.evaluate(
         (n) =>
           performance
@@ -144,7 +153,11 @@ async function pass(b, missing) {
       assert.ok(bytes[name] > 1000, name);
     }
     assert.ok(
-      Object.values(bytes).reduce((a, b) => a + b, 0) < 1300000,
+      additions.reduce((sum, key) => sum + bytes[key], 0) < 1300000,
+      JSON.stringify(bytes),
+    );
+    assert.ok(
+      district.reduce((sum, key) => sum + bytes[key], 0) < 115000,
       JSON.stringify(bytes),
     );
     console.log("Packed assets", JSON.stringify(bytes));

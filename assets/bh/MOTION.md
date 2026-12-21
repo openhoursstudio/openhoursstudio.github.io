@@ -2,6 +2,14 @@
 
 A visitor moves from a stained-red moon above a wet street to a folded crane over Tokyo, descends through a lantern-lit alley, follows the closing order to a supplier and browses the portfolio. A clock reveals the shop opening at sunrise before the studio contact link. Japanese is primary. A business owner must be able to skip directly to work or contact.
 
+## Life on the street
+
+The entrance tilts high enough to see occupied rooms above the lanterns. A red umbrella echoes the opening frame. The pedestrian walks away once at 1.1 metres per second, with a planted foot during the support phase. Use the street clock for sway and gait and native scroll for the camera. Do not retrace the gait when the user scrolls backward. The umbrella and its reflection fade together before the camera can overtake the figure. Re-entering the top wipe resets this encounter.
+
+After the vending glass the operator briefly looks down and left towards the cat, then drops to pavement level. Stay near 2.8 flight heights to see the ears turn, the gaze follow and the tail move. Curtain shadows pass at different intervals. Warm steam rises from the food stands. In the later walk, check the flower pails and the record sleeves at 11.62 and 16 walk heights. At 20.26, a seven-car local service passes on the viaduct between the buildings. Its clock resets inside the record shop. The track uses forced perspective and shares the skyline draw.
+
+The existing visible-scene clock also drives the new details. The alley test checks the time reaching the GPU during a pause and after a reversal. There is no extra animation loop. Depth bands skip distant fine geometry. The large lantern uses its finer profile after the pull to the drain cover. Keep the original draw and triangle limits when changing these assets.
+
 ## Focus and camera motion
 
 The opening, five walks and counter move use stabilized tracks in dolly.js. A seven-sample filter applies a small lead to the gaze and narrows at the doors. Step timing follows integrated distance in the ground plane. The handheld movement damps near the ground and at close range. The path is sampled from scroll position so a reversal has no catch-up animation. The ticket reader keeps its pause and the screen takeover retains its original timing.

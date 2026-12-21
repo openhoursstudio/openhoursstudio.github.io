@@ -2,7 +2,7 @@ import { filmCamera } from "./dolly";
 import { shopTaps } from "./taps";
 import { secondShift } from "./second-shift";
 import { cuts, shot, streetTime, last as routeEnd } from "./route";
-import { district } from "./yokocho";
+import { district, lanternSites } from "./yokocho";
 import * as T from "three/src/Three.js";
 
 // Shaded washi under the bamboo coil. Draw the lettering before wrapping the
@@ -163,15 +163,14 @@ function halo() {
     depthWrite: false,
   });
 }
-function paper(fine) {
-  const n = fine ? 120 : 9;
+function paper(fine, n = fine ? 120 : 9) {
   const points = [];
   for (let i = 0; i <= n; i++) {
     const t = i / n;
     const r =
       0.356 +
       0.235 * Math.pow(Math.sin(Math.PI * t), 0.52) +
-      0.0045 * Math.cos(t * 80 * Math.PI);
+      (n === 120 ? 0.0045 * Math.cos(t * 80 * Math.PI) : 0);
     points.push(new T.Vector2(r, 1.68 * (t - 0.5)));
   }
   return new T.LatheGeometry(points, fine ? 40 : 14, -Math.PI);
@@ -199,8 +198,8 @@ function fittings() {
       [0.32, 0.99],
       [0.023, 0.99],
       [0.023, 1.04],
-      [0.013, 1.05],
-      [0.013, 2.45],
+      [0.021, 1.05],
+      [0.021, 2.4],
     ].map(([x, y]) => new T.Vector2(x, y)),
     18,
   );
@@ -238,6 +237,7 @@ export async function enterAlley(stage) {
   // Don't build the washi texture and both shop batches in one main-thread task.
   await new Promise((resolve) => setTimeout(resolve, 0));
   const fine = paper(true),
+    distant = paper(true, 24),
     coarse = paper(false),
     ink = shade(true),
     plain = shade(false),
@@ -247,7 +247,8 @@ export async function enterAlley(stage) {
   const aura = new T.Sprite(glow);
   aura.scale.set(3.35, 3.8, 1);
   aura.position.z = -0.12;
-  main.add(new T.Mesh(fine, ink), new T.Mesh(caps, lacquer), aura);
+  const shadeMesh = new T.Mesh(fine, ink);
+  main.add(shadeMesh, new T.Mesh(caps, lacquer), aura);
   const proxy = new T.Mesh(coarse, ink);
   proxy.layers.set(1);
   main.add(proxy);
@@ -265,7 +266,7 @@ export async function enterAlley(stage) {
     main.add(trim);
   }
 
-  const count = 22;
+  const count = lanternSites.length;
   const shades = new T.InstancedMesh(coarse, plain, count);
   const ends = new T.LatheGeometry(
     [
@@ -274,8 +275,8 @@ export async function enterAlley(stage) {
       [0.37, -0.81],
       [0.37, 0.81],
       [0.35, 0.96],
-      [0.019, 0.96],
-      [0.019, 2.54],
+      [0.03, 0.96],
+      [0.03, 2.54],
     ].map(([x, y]) => new T.Vector2(x, y)),
     10,
   );
@@ -299,27 +300,22 @@ export async function enterAlley(stage) {
   // Rotate each fitting and shade as one body about its hanging cord.
   function sway(t) {
     let j = 0;
-    for (let i = 0; i < 12; i++) {
-      for (const sign of [-1, 1]) {
-        if (sign === 1 && (i === 4 || i === 5)) continue;
-        const z = 8 - i * 2.7 + sign * 0.44;
-        pose.position.set(sign * 1.98, 2.31 + 0.12 * Math.cos(i), z);
-        const scale = 0.35 + 0.095 * Math.sin(i * 9.3 + sign);
-        pose.scale.setScalar(scale);
-        pose.rotation.z =
-          0.112 * Math.sin(13 * t + z * 0.51 + sign) +
-          0.024 * Math.sin(28 * t + i);
-        pose.position.x += 2.54 * scale * Math.sin(pose.rotation.z);
-        pose.position.y += 2.54 * scale * (1 - Math.cos(pose.rotation.z));
-        pose.updateMatrix();
-        shades.setMatrixAt(j, pose.matrix);
-        bases.setMatrixAt(j, pose.matrix);
-        pose.scale.multiplyScalar(4.4);
-        pose.position.z += 0.08;
-        pose.updateMatrix();
-        auras.setMatrixAt(j, pose.matrix);
-        j++;
-      }
+    for (const { i, side: sign, x, y, z, scale } of lanternSites) {
+      pose.position.set(x, y, z);
+      pose.scale.setScalar(scale);
+      pose.rotation.z =
+        0.112 * Math.sin(13 * t + z * 0.51 + sign) +
+        0.024 * Math.sin(28 * t + i);
+      pose.position.x += 2.54 * scale * Math.sin(pose.rotation.z);
+      pose.position.y += 2.54 * scale * (1 - Math.cos(pose.rotation.z));
+      pose.updateMatrix();
+      shades.setMatrixAt(j, pose.matrix);
+      bases.setMatrixAt(j, pose.matrix);
+      pose.scale.multiplyScalar(4.4);
+      pose.position.z += 0.08;
+      pose.updateMatrix();
+      auras.setMatrixAt(j, pose.matrix);
+      j++;
     }
     for (const group of [shades, bases, auras])
       group.instanceMatrix.needsUpdate = true;
@@ -413,7 +409,7 @@ export async function enterAlley(stage) {
     traffic = null,
     nextCar = 0;
   let inFrame = false;
-  const living = { time: 0, car: 0, power: 0 };
+  const living = { time: 0, car: 0, power: 0, foot: 0, rail: 0 };
   world.living = living;
   new IntersectionObserver(([entry]) => {
     inFrame = entry.isIntersecting;
@@ -466,6 +462,13 @@ export async function enterAlley(stage) {
     stamp = now;
     clock += secs;
     living.time = clock;
+    // Walk once, in real seconds. Only reset behind the opening wipe, so a
+    // pause, a reversal or a jump between shops cannot reverse a footstep.
+    if (progress < 0.018) living.foot = 0;
+    else if (live && !preparing) living.foot = Math.min(14, living.foot + secs);
+    // Start the morning service at the cut hidden inside the record shop.
+    if (live && onStreet && !preparing) living.rail += secs;
+    if (i === 8) living.rail = 0;
     living.idle = still ? Math.max(0, (now - lastTime) / 1000) : 0;
     if (atBar && live) {
       if (!nextCar) nextCar = clock + 1.6 + Math.random() * 1.1;
@@ -509,6 +512,9 @@ export async function enterAlley(stage) {
     if (progress > 1.3) second.prepare(x);
     const weatherTime = x >= 0 ? streetTime(x) : progress;
     if (x >= 0 ? shot(x) % 2 : progress < 0.956) {
+      // The focus pull on the manhole hides the change to the close mesh.
+      // In distant shots retain the same profile and shade the ribs in ink.
+      shadeMesh.geometry = x < 0 && progress > 0.532 ? fine : distant;
       main.position.set(1.33, 1.87, -5);
       main.rotation.z = 0.0456 * Math.sin(weatherTime * 10.8 + clock * 0.93);
       main.position.x += Math.sin(main.rotation.z) * 2.37;

@@ -127,6 +127,8 @@ export function vents(noise, travel) {
   const sites = [
     [-1.85, 0.89, 2.4],
     [1.84, 0.85, -2.62],
+    [2.47, 1.735, 0.884, 0.42],
+    [2.47, 1.735, -18.282, 0.42],
     [-1.8, 1.05, -6.8],
     [1.67, 0.88, -10.65],
     [-1.64, 0.8, -14],
@@ -142,13 +144,14 @@ export function vents(noise, travel) {
     varying float side,strength;
     void main(){
       vec4 w=instanceMatrix*vec4(position,1.);
+      float scale=instanceMatrix[0].x;
       vec4 mv=viewMatrix*vec4(instanceMatrix[3].xyz,1.);
       side=sign(instanceMatrix[3].x);
       strength=smoothstep(.35,2.4,-mv.z);
       st=uv;
       float breeze=sin(uv.y*3.+travel*12.+w.z);
-      mv.x+=position.x-.43*side*uv.y+.23*breeze*uv.y;
-      mv.y+=position.y;
+      mv.x+=scale*(position.x-.43*side*uv.y+.23*breeze*uv.y);
+      mv.y+=scale*position.y;
       gl_Position=projectionMatrix*mv;
     }`,
     fragmentShader: `
@@ -172,7 +175,12 @@ export function vents(noise, travel) {
     sites.length,
   );
   sites.forEach((v, i) =>
-    wisps.setMatrixAt(i, new T.Matrix4().makeTranslation(...v)),
+    wisps.setMatrixAt(
+      i,
+      new T.Matrix4()
+        .makeScale(v[3] ?? 1, v[3] ?? 1, 1)
+        .setPosition(v[0], v[1], v[2]),
+    ),
   );
   return wisps;
 }

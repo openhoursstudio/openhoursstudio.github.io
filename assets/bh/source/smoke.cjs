@@ -1,6 +1,6 @@
 const { chromium } = require("playwright-core");
 const assert = require("node:assert/strict");
-const origin = "http://127.0.0.1:8117/";
+const origin = process.env.BH_TEST_ORIGIN || "http://127.0.0.1:8117/";
 (async () => {
   const b = await chromium.launch({
     channel: "chrome",

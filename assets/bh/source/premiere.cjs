@@ -1,7 +1,8 @@
 // End-to-end preview check. All inputs are local demo interactions.
 const { chromium } = require("playwright-core");
 const assert = require("node:assert/strict");
-const origin = process.argv[2] || "http://127.0.0.1:8117/";
+const origin =
+  process.argv[2] || process.env.BH_TEST_ORIGIN || "http://127.0.0.1:8117/";
 async function journey(b, width, height) {
   const touch = width < 700;
   const p = await b.newPage({

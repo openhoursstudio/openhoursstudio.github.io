@@ -2,6 +2,25 @@
 
 The web implementation is the current design reference. The earlier Figma artboards predate the change of direction. Japanese is the default. Use the header or append `?lang=en` to preview English. The Open Hours product is at `/products/orders/`. Its interactive example never submits an order or talks to LINE.
 
+## Upper floors and shopfronts
+
+The street runs in metres along negative Z with Y up in Three.js. `yokocho.js` owns the floor plan, shop signs and shared lantern anchors. The upper kit dresses twenty bays in five architectural styles. The lower kit includes canvas awnings, bamboo screens, paper signs, tiled food counters and flower buckets. The two specialty shop windows use the local artwork in `showcases.js`, sampled behind the frames with a small view-dependent offset. The shop-window artwork adds no image requests.
+
+Run these Blender 5.3 generators from the repo root before the light bake below. Keep their scratch directory outside the public tree. Hanamise must run before Nokiba in the same directory. The latter incorporates the flowers before baking contact shade and sorting the triangles. The editable flower scene stays separate. Python writes coordinates and deformation tags. Animation itself runs on the GPU in the browser.
+
+```powershell
+$dest = '../beyond-temp/studies'
+foreach ($name in 'hanamise', 'nokiba', 'uwakai', 'neko', 'amagasa') {
+    blender -t 4 -b --factory-startup --python-exit-code 1 --python "assets/bh/source/$name.py" -- $dest
+    if ($LASTEXITCODE) { throw "Blender failed for $name" }
+}
+foreach ($name in 'nokiba','uwakai','neko','amagasa') {
+    Copy-Item -LiteralPath "$dest/$name.bin" -Destination "assets/bh/$name.bin"
+}
+```
+
+Four optional gzip streams load after the base street plates. Each can fail independently. Inspect the four matching data attributes on `.paper-lights` for `ready` or `base`. A late static kit invalidates the shared shadow atlas. The pedestrian participates in the wet reflection. The upper floors, awnings and cat stay out of the mirror. Geometry cutoffs apply to perspective views only. Keep all occluders for the orthographic bake.
+
 ## Wet street and six interiors
 
 Use Blender 5.3 from the repository root. Keep the editable studies outside the public directory. They contain model geometry and material studies. The web shaders, signs, animation, lighting and cameras complete the look in the browser.
@@ -18,7 +37,7 @@ foreach ($asset in 'roji','bounce','sumi','counter-study','hotaru-set','kaede-se
 npm.cmd --prefix assets/bh/source run build
 ```
 
-The street light volume uses the current exported Roji geometry. Run the following **after** the previous copy. Repeat after changing lamp positions, the street builder or its static meshes.
+The street light volume uses the current exported Roji, Uwakai and Nokiba geometry. Run the following **after** the previous copy. Repeat after changing lamp positions, the street builder or its static meshes.
 
 ```powershell
 node assets/bh/source/street-study.cjs $dest
@@ -28,11 +47,11 @@ if ($LASTEXITCODE) { throw 'Street bake failed' }
 Copy-Item -LiteralPath "$dest/spill.bin" -Destination "assets/bh/spill.bin"
 ```
 
-The node script extracts the two production mesh batches without launching a browser. The Blender script adds the Roji objects and road before tracing 128 rays from each of 11,349 grid points. The packed volume stores square-root encoded RGB and a sky term. Its sample spacing, origin and orientation match `indirect` in rain-light.js. When adjusting the atlas, update the window and sign emission palette in street-study.py as well. This is a static approximation of one diffuse bounce. Direct light, weather and reflections are dynamic.
+The node script extracts the two production mesh batches without launching a browser. The Blender script adds the Roji objects, the road, upper floors and shopfronts before tracing 128 rays from each of 11,349 grid points. The packed volume stores square-root encoded RGB and a sky term. Its sample spacing, origin and orientation match `indirect` in rain-light.js. When adjusting the atlas, update the window and sign emission palette in street-study.py as well. This is a static approximation of one diffuse bounce. Direct light, weather and reflections are dynamic.
 
 Regenerate `bounce.bin` with `light-study.py` whenever the Blender export of `yoi.bin` changes. It samples the checked-in geometry in vertex order. Keep the compressed streams as plain binary files. The browser decodes the inner gzip layer. Rebuild the runtime together with the streams when changing a binary layout.
 
-With Chrome available and the local site running on port 8117, run `npm.cmd --prefix assets/bh/source run test:materials`. It traverses two street positions and six interiors at 390 × 844 and DPR 3, then corrupts seven optional detail streams locally and checks the base route. Pass a preview root with a trailing slash as the argument to `node assets/bh/source/materials.cjs` for the intact-stream test only. The eight measured assets total 1,264,622 bytes including the replacement café. This is a subset of the site's transfer size.
+With Chrome available and the local site running on port 8117, run `npm.cmd --prefix assets/bh/source run test:materials`. It traverses two street positions and six interiors at 390 × 844 and DPR 3, then corrupts eleven optional detail streams locally and checks the base route. Pass a preview root with a trailing slash as the argument to `node assets/bh/source/materials.cjs` for the intact-stream test only. The original group of eight assets totals 1,263,889 bytes. The four new files together are 112,969 bytes and have a separate 115,000 byte budget. This is a subset of the site's transfer size. For another local port set `$env:BH_TEST_ORIGIN` to the full local URL with a trailing slash. Local fault injection still runs with this variable set.
 
 ## Art direction
 
