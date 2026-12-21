@@ -1,3 +1,4 @@
+import { fibres } from "./fibres";
 export { actorIndices, frameActor } from "./portrait-mask.mjs";
 import {
   TextureLoader,
@@ -113,44 +114,20 @@ vec3 tailoring(vec3 color, vec3 q, vec3 N, vec3 V, vec3 L, vec3 light){
  float nap=.028+.043*soft;
  return color*max(.61,1.+ridge+.75*thread)+light*nap*soft*(.28+max(0.,N.y));
 }
-// Shade the eye socket separately from the cornea. Only a small glint
-// sees the lamp. The sclera should stay below the luminance of the lamp.
-vec3 eyeLight(vec3 pigment,float joint,vec3 q,vec3 N,vec3 V,vec3 L){
- float lid=1.-smoothstep(-.014,-.006,q.y);
- float rim=1.-smoothstep(.007,.016,abs(abs(q.x)-.031));
- vec3 halfVec=normalize(L+V);
- float shine=pow(max(0.,dot(N,halfVec)),104.);
- if(joint==14.)return vec3(.73,.625,.574)*(.48+.25*rim+.13*lid);
- if(pigment.r>.95) return vec3(.96,.871,.758);
- vec3 iris=pigment*vec3(.73,.76,.77)*(.65+.47*lid);
- return iris + vec3(.112,.101,.089)*shine+.018*rim;
-}
+${fibres}
 vec3 palmLight(vec3 ink,vec3 N,vec3 V,vec3 L,vec3 key,vec3 rim,float grain){
  float l=dot(N,L);
+ // Warmer thin edges, a broader diffuse response over the palm and a
+ // filtered sheen along the curved pads. Grain is the existing woven mip.
+ float grazing=1.-abs(dot(V,N));
  vec3 wrap=clamp((l+vec3(.48,.35,.31))/vec3(1.48,1.35,1.31),0.,1.);
- vec3 light=vec3(.237,.202,.194)+key*wrap+.157*rim*max(0.,dot(N,vec3(-.61,.26,.74)));
- float edge=1.-abs(dot(V,N));
- float spec=pow(max(0.,dot(N,normalize(V+L))),28.);
+ vec3 light=vec3(.178,.158,.16)+key*wrap+.163*rim*max(0.,dot(N,vec3(-.61,.26,.74)));
+ float edge=grazing*grazing;
+ float spec=pow(max(0.,dot(N,normalize(V+L))),33.);
  vec3 c=ink*ink*light;
  c+=vec3(.041,.008,.003)*smoothstep(-.54,.45,l)*(1.-smoothstep(.15,.7,l));
- c+=.043*key*spec+.024*rim*edge*edge;
- return sqrt(c)*(.983+.033*grain);
+ c+=.029*key*spec+.031*rim*edge;
+ c+=vec3(.044,.008,.003)*edge*(1.-smoothstep(-.24,.72,l));
+ return sqrt(c)*(.938+.092*grain);
 }
-vec3 locks(vec3 base,vec3 q,vec3 N,vec3 V,vec3 L,vec3 key,vec3 rim,float grain){
- // Two shifted reflection bands run along the comb instead of a
- // white plastic sheen. The beard and lash roots stay darker.
- vec3 D=normalize(vec3(.29,.92,-.4));
- vec3 tangent=normalize(D-N*dot(N,D)+vec3(.0001));
- vec3 H=normalize(V+L);
- float shift=dot(tangent,H);
- float keyDot=max(0.,dot(N,L));
- float edge=1.-abs(dot(N,V));
- float fibre=q.x-.58*q.y+.28*q.z+.004*sin(116.*q.y);
- float strand=(1.-smoothstep(.00046,.0032,fwidth(fibre)))*sin(3364.*fibre+7.*grain);
- float shine=.12*exp(-65.*(shift-.21)*(shift-.21))+.055*exp(-19.*(shift+.16)*(shift+.16));
- float roots=smoothstep(-.01,.055,q.y);
- vec3 dye=base*(vec3(.44,.406,.48)+key*.66*keyDot);
- dye+=key*(shine*(.18+.82*keyDot)+.048*edge)*(.19+.81*roots);
- dye+=rim*(edge*edge)*(.058+.112*roots);
- return dye*(.845+.27*grain+.22*strand);
-}`;
+`;

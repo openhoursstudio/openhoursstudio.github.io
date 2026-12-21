@@ -1,5 +1,13 @@
 BEYOND HOURS STUDIO  /  Tokyo cast
 
+HSRD-100 by Digital Reality Lab (www.digitalrealitylab.com), 2025
+https://huggingface.co/datasets/digitalrealitylab/HSRD-100
+Licensed under CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+HSR0028-Body-010 and HSR0040-Body-012 (Scan LOD1).
+Beyond Hours reduced the meshes, remapped the supplied colour plates, fitted
+a handset case, and added lighting and motion. The two people in the lane
+are part of a fictional scene. No affiliation or endorsement is implied.
+
 Infinite, 3D Head Scan by Lee Perry-Smith
 https://github.com/keijiro/InfiniteScan/tree/150b6c46ebb6a011b93ed2e0fee9b612df78281b/Assets/InfiniteScan
 Creative Commons Attribution 3.0 Unported

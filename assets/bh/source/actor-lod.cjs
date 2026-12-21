@@ -12,7 +12,7 @@ async function pack() {
   await simplify.ready;
   assert.ok(simplify.supported);
   for (const [name, stride, target] of [
-    ["amagasa", 13, 1940],
+    ["amagasa", 13, 1260],
     ["kanpai", 16, 3460],
     ["bartender", 16, 2190],
   ]) {

@@ -1,0 +1,185 @@
+import * as T from "three/src/Three.js";
+import { plate } from "./roji";
+import { decodeVisitor } from "./visitor-mesh.mjs";
+
+// Two separate stops on the rail. Shoes are planted in the captured stance.
+// Everything above the hips follows one sway. The listening hand and handset
+// turn with the ear, not independently. No clock advances in a paused street.
+const marks = [
+  ["message", 1.82, -1.65, -0.77],
+  ["call", -1.58, -12.62, 0.91],
+];
+const vertexShader = `
+attribute vec3 dye;
+varying vec3 p, norm, pigment, local;
+varying vec2 st;
+uniform float travel;
+uniform bool caller;
+mat2 rotate2(float a){
+  float c=cos(a),s=sin(a);
+  return mat2(c,s,-s,c);
+}
+void main(){
+  vec3 v=position,n=normal;
+  local=position;
+  pigment=dye;
+  st=uv;
+  float t=travel*4.166667;
+  float h=v.y;
+  float high=smoothstep(.75,1.48,h);
+  float phase=sin(1.59*t+.2*sin(.83*t));
+  float shift=sin(.69*t+.52*sin(.5*t));
+  float tick=mod(t+2.2,8.57);
+  float check=smoothstep(2.,2.9,tick)-smoothstep(4.34,5.48,tick);
+  float voice=smoothstep(.08,.21,tick)*(1.-smoothstep(3.,4.1,tick));
+  float nod=voice*(.017*sin(t*5.95)+.012*sin(t*8.2+.29));
+  float neck=caller?smoothstep(1.33,1.595,h):smoothstep(1.344,1.462,h);
+  mat2 tilt=rotate2(neck*(caller?nod+.015*shift:-.135*check+.014*phase));
+  mat2 turn=rotate2(neck*(caller?.086*shift:.176*check));
+  v.y-=caller?1.535:1.406;
+  v.yz=tilt*v.yz;n.yz=tilt*n.yz;
+  v.y+=caller?1.535:1.406;
+  v.xz=turn*v.xz;n.xz=turn*n.xz;
+  float torso=smoothstep(.16,1.14,h);
+  v.x+=torso*.017*shift;
+  v.z+=high*(.0045*phase+.008*sin(t*.88));
+  v.y+=high*.0035*phase;
+  p=(modelMatrix*vec4(v,1.)).xyz;
+  norm=mat3(modelMatrix)*n;
+  gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
+}`;
+const fragment = `
+varying vec3 p,norm,pigment,local;
+varying vec2 st;
+uniform bool caller, textured;
+uniform sampler2D cloth;
+void main(){
+  vec3 N=normalize(norm), V=normalize(cameraPosition-p);
+  float d=distance(cameraPosition,p);
+  if(d>10.){
+    float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+    if(smoothstep(10.,13.,d)>grain)discard;
+  }
+  vec3 fabric=pigment*pigment;
+  if(textured&&st.x>0.)fabric=texture2D(cloth,st).rgb;
+  vec3 lantern=caller?vec3(-1.87,2.48,-11.32):vec3(1.94,2.36,.21);
+  vec3 key=normalize(lantern-p);
+  vec3 window=normalize(caller?vec3(.73,.14,-.42):vec3(-.88,.26,-.23));
+  vec3 copper=vec3(1.55,.686,.274), sea=vec3(.138,.571,.72);
+  float f=1.-clamp(dot(N,V),0.,1.);
+  float l=max(0.,dot(N,key));
+  float edge=max(0.,dot(N,window));
+  vec3 fill=indirect(p,N);
+  vec3 light=vec3(.093,.115,.135)+1.35*fill+sea*.8*edge+copper*(.105+.89*l);
+  float skin=smoothstep(.012,.088,fabric.r-fabric.b)*smoothstep(.18,.49,fabric.r);
+  vec3 lit=fabric*light;
+  lit+=copper*pow(max(0.,dot(N,normalize(V+key))),24.)*(.018+.032*skin)*l;
+  lit+=sea*(.032+.144*edge)*f*f;
+  lit+=skin*vec3(.047,.009,.004)*(1.-l);
+  if(!caller){
+    // The cool screen lights fingers, scarf and the chin under the brim.
+    vec3 q=local-vec3(-.101,1.211,.299);
+    float glow=.91+.09*sin(travel*7.);
+    lit+=glow*vec3(.235,.567,.932)*(.07+fabric)*max(.12,-N.y)/(1.+dot(q,q)*39.);
+  }
+  lit*=.39+.61*smoothstep(.00,.175,p.y);
+  gl_FragColor=vec4(mist(lit,p),1.);
+  #include <colorspace_fragment>
+}`;
+
+export function streetVisitors(scene, shared, haze, target) {
+  const maps = new T.TextureLoader();
+  function load(i) {
+    const [name, x, z, angle] = marks[i];
+    const state = target.dataset;
+    state[name] = "loading";
+    plate(name)
+      .then((raw) => {
+        const payload = decodeVisitor(raw);
+        if (!payload) {
+          state[name] = "base";
+          return;
+        }
+        const g = new T.BufferGeometry();
+        g.setAttribute("position", new T.BufferAttribute(payload.xyz, 3));
+        g.setAttribute(
+          "normal",
+          new T.BufferAttribute(payload.normals, 3, true),
+        );
+        g.setAttribute("dye", new T.BufferAttribute(payload.dye, 3, true));
+        g.setAttribute("uv", new T.BufferAttribute(payload.uv, 2, true));
+        g.setIndex(new T.BufferAttribute(payload.indices, 1));
+        g.computeBoundingSphere();
+        g.boundingSphere.radius += 0.12;
+        const material = new T.ShaderMaterial({
+          uniforms: {
+            ...shared,
+            caller: { value: !!i },
+            textured: { value: false },
+            cloth: { value: null },
+          },
+          vertexShader,
+          fragmentShader: haze + fragment,
+        });
+        const figure = new T.Mesh(g, material);
+        figure.name = name;
+        figure.layers.enable(1);
+        g.computeBoundingBox();
+        const bounds = g.boundingBox.clone(),
+          frustum = new T.Frustum(),
+          vp = new T.Matrix4();
+        figure.position.set(x, 0.002, z);
+        figure.rotation.y = angle;
+        figure.onBeforeRender = (_r, _s, eye) => {
+          const dist = eye.position.distanceToSquared(figure.position);
+          const mirror = eye.layers.mask === 2;
+          // A reflected head above the top of the mirrored frame used to
+          // keep the entire body in the render list. Clip to the actual box.
+          bounds
+            .copy(g.boundingBox)
+            .applyMatrix4(figure.matrixWorld)
+            .expandByScalar(0.087);
+          frustum.setFromProjectionMatrix(
+            vp.multiplyMatrices(eye.projectionMatrix, eye.matrixWorldInverse),
+          );
+          const visible =
+            dist < 14 * 14 &&
+            (!mirror || dist < 6 * 6) &&
+            frustum.intersectsBox(bounds);
+          const far = mirror || dist > 7.6 * 7.6;
+          g.setDrawRange(
+            far ? payload.near : 0,
+            !visible ? 0 : far ? payload.far : payload.near,
+          );
+        };
+        scene.add(figure);
+        shared.bystanders.value.setComponent(i, 1);
+        state[name] = "tinted";
+        maps.load(
+          "assets/bh/" + name + ".webp",
+          (map) => {
+            map.colorSpace = T.SRGBColorSpace;
+            material.uniforms.cloth.value = map;
+            material.uniforms.textured.value = true;
+            state[name] = "ready";
+          },
+          undefined,
+          () => {
+            state[name] = "tinted";
+          },
+        );
+      })
+      .catch(() => {
+        state[name] = "base";
+      });
+  }
+  load(0);
+  // The second phone call is beyond the next two doorways.
+  // Do not compete for bytes while the first visitor approaches.
+  let requested = false;
+  return () => {
+    if (requested) return;
+    requested = true;
+    load(1);
+  };
+}

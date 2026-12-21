@@ -13,6 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.dont_write_bytecode = True
 import acting
 import complexion
+import grooming
 
 out = Path(sys.argv[sys.argv.index("--")+1])
 out.mkdir(exist_ok=True, parents=True)
@@ -179,7 +180,8 @@ def pack_mesh():
         g=ob.data
         g.calc_loop_triangles()
         m=g.materials[0].name
-        coords=complexion.encoded(ob)
+        mapped=complexion.encoded(ob)
+        coords=mapped or grooming.encoded(ob)
         start=len(vertices)
         faces.extend(tuple(i+start for i in tri.vertices) for tri in g.loop_triangles)
         for vert in g.vertices:
@@ -187,7 +189,7 @@ def pack_mesh():
             a,b,c=vert.normal
             vertices.append(V((x,z,-y)))
             normals.append(V((a,c,-b)).normalized())
-            attrs.append((ob['joint'],9 if coords else int(m[0]),coords[vert.index] if coords else bytes.fromhex(m[1:]),ob.get('fine',False)))
+            attrs.append((ob['joint'],9 if mapped else int(m[0]),coords[vert.index] if coords else bytes.fromhex(m[1:]),ob.get('fine',False)))
     tree=BVHTree.FromPolygons(vertices,faces,all_triangles=True)
     payload=bytearray(struct.pack('<4sHH',b'KNP1',len(vertices),len(faces)))
     for p,n,(joint,kind,col,fine) in zip(vertices,normals,attrs):

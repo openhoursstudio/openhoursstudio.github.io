@@ -150,7 +150,9 @@ async function inspect(b, touch) {
     await seek(-4.18);
     const lamp = await action("lamp");
     if (touch) await lamp.tap();
-    else await hit(0.58, 0.51);
+    // After the focus pull to the right-hand shop, the lantern is near
+    // (600,280) at 1280x800. Exercise its mesh, not the shop window.
+    else await hit(0.47, 0.35);
     await p.waitForFunction(
       () => Math.abs(clips.pose.lampX - 1.33) > 0.15,
       undefined,

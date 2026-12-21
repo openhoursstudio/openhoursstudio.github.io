@@ -335,6 +335,7 @@ export function wetStreet(
    varying vec4 projected;
    uniform sampler2D pavement,image,noise,iron,sumi,roadScan;
    uniform float footTime,afterRain,roadWeight;
+   uniform vec2 bystanders;
    uniform vec3 splashHit;
    uniform bool compact;
    void main(){
@@ -466,6 +467,18 @@ export function wetStreet(
      cycle.y=abs(cycle.y)-.54;
      float contact=exp(-44.*dot(cycle,cycle))+.52*exp(-dot(cycle*vec2(3.71,1.31),cycle*vec2(3.71,1.31)));
      c*=1.-.576*contact;
+     if(abs(ground.x)> .8){
+       bool call=ground.x<0.;
+       vec2 shoe=ground.xz-(call?vec2(-1.58,-12.62):vec2(1.82,-1.65));
+       if(dot(shoe,shoe)<1.2){
+         float yaw=call?.91:-.77;
+         mat2 inverseYaw=mat2(cos(yaw),sin(yaw),-sin(yaw),cos(yaw));
+         shoe=inverseYaw*shoe;
+         vec2 a=(shoe-(call?vec2(-.203,-.075):vec2(-.079,.026)))*vec2(10.,6.);
+         vec2 b=(shoe-(call?vec2(.198,.018):vec2(.05,.045)))*vec2(10.,6.);
+         c*=1.-(call?bystanders.y:bystanders.x)*(.57*exp(-min(dot(a,a),dot(b,b)))+.34*exp(-4.9*dot(shoe,shoe)));
+       }
+     }
      if(footTime>=0. && footTime<13.1){
        float path=mix(-3.6,-14.05,afterRain)+1.1*footTime;
        vec2 offset=ground.xz-vec2(mix(-.58,.33,afterRain),path);
@@ -515,6 +528,7 @@ export function wetStreet(
         beam.material.uniforms.compact.value = compact;
     },
     paint(camera, t, focus, dawn = 0, portal = false, stroll) {
+      if (t >= 0.87 || stroll != null) this.prepareCaller?.();
       if (t >= 0.956) {
         if (room) room.paint(camera, t, focus, this.living);
         if ((!portal && t <= 1.17) || !room) curtain.paint(camera, t, !room);

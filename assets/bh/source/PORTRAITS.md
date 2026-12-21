@@ -44,14 +44,14 @@ npm.cmd --prefix assets/bh/source run test:performance
 
 | Performance | Main triangles | Compact | Background or mirror |
 | --- | ---: | ---: | ---: |
-| Amagasa | 10,826 | 10,826 | 1,940 in the wet street only |
-| Kei and Nao | 23,616 | 20,518 | 12,876 |
-| Bartender | 12,415 | 9,849 | 6,468 |
-| Hotaru | 11,027 | 9,909 | — |
-| Kaede | 11,913 | 9,995 | — |
+| Amagasa | 11,078 | 11,078 | 1,260 in the wet street only |
+| Kei and Nao | 23,246 | 21,524 | 12,499 |
+| Bartender | 12,142 | 10,290 | 6,268 |
+| Hotaru | 10,552 | 9,932 | — |
+| Kaede | 11,574 | 10,402 | — |
 
 KSA2 and KNP2 retain the original vertex buffer and main index list. A little-endian uint16 count and that many indexed triangles follow. For KNP2 the decoder reuses the complete facial islands from the main stream to finish the second range. Both passes use the same joints, pose and materials. The original KNP1 kitchen records remain valid. A framing change can make a distant figure fill the screen, so the street model uses its simplified indices only on the reflected camera.
 
-The four actor binaries occupy 810,761 bytes. The four shared WebPs use 188,270 bytes. Together these add 30,665 bytes relative to the previous cast. No additional character draw calls are needed. These are on-disk sizes for the cast alone.
+The four speaking actor binaries occupy 790,733 bytes. The four shared WebPs use 188,270 bytes. The new hair and grip meshes use the existing batches. For full-body visitors and their separate footprint, see [VISITORS.md](VISITORS.md).
 
 Run test:portraits for range bounds, truncated input, UV coverage, compact detail and identical facial triangles across bar focus changes. Run test:materials on the local site to check requests, missing maps and damaged models. Use test:alley for rendered workload and context restoration, test:acting for voice and GPU pose alignment, and test:encounters for input. See ../MOTION.md for camera marks. Check frame pacing and heat on actual phones before publishing device-specific performance claims.

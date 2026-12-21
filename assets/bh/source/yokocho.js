@@ -8,6 +8,7 @@ import { skyline } from "./horizon";
 import { upperFloors } from "./uwakai";
 import { shopEaves } from "./nokiba";
 import { alleyCat } from "./neko";
+import { streetVisitors } from "./visitors";
 import { pedestrian } from "./amagasa";
 
 // Y up, one unit = one metre. Street runs from +Z to -Z.
@@ -831,6 +832,7 @@ export async function district(scene, renderer) {
   shadow.uniforms.pet = { value: -1 };
   shadow.uniforms.lampX = { value: 1.33 };
   shadow.uniforms.splashHit = { value: new T.Vector3(0, 0, -1) };
+  shadow.uniforms.bystanders = { value: new T.Vector2() };
   shadow.uniforms.footTime = { value: 0 };
   shadow.uniforms.railTime = { value: 0 };
   scene.add(
@@ -882,5 +884,11 @@ export async function district(scene, renderer) {
         console.warn("Optional street kit", name, error);
       });
   }
+  world.prepareCaller = streetVisitors(
+    scene,
+    shadow.uniforms,
+    haze,
+    renderer.domElement,
+  );
   return world;
 }

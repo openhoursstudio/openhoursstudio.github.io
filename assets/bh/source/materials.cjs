@@ -5,6 +5,7 @@ const assert = require("node:assert/strict");
 const origin =
   process.argv[2] || process.env.BH_TEST_ORIGIN || "http://127.0.0.1:8117/";
 const district = ["uwakai", "nokiba", "neko", "amagasa", "kanpai", "bartender"];
+const visitors = ["message", "call"];
 const additions = [
   "roji",
   "spill",
@@ -45,17 +46,19 @@ async function pass(b, missing, noMaps = false) {
       errors.push(req.url());
   });
   if (noMaps) {
-    await p.route(/\/(complexions|tailoring|relief|mimic)\.webp$/, (r) =>
-      r.fulfill({
-        status: 200,
-        contentType: "image/webp",
-        body: Buffer.from("truncated"),
-      }),
+    await p.route(
+      /\/(complexions|tailoring|relief|mimic|message|call)\.webp$/,
+      (r) =>
+        r.fulfill({
+          status: 200,
+          contentType: "image/webp",
+          body: Buffer.from("truncated"),
+        }),
     );
   }
   if (missing)
     await p.route("**/*.bin", (r) =>
-      [...district, ...additions.slice(0, -1)].some((name) =>
+      [...district, ...visitors, ...additions.slice(0, -1)].some((name) =>
         r
           .request()
           .url()
@@ -101,6 +104,31 @@ async function pass(b, missing, noMaps = false) {
     ready + "[data-bloom=ready][data-vinyl=ready][data-kissaten=ready]",
     { state: "attached" },
   );
+  const expected = missing ? "base" : noMaps ? "tinted" : "ready";
+  await p.waitForSelector(
+    ready +
+      visitors.map((name) => "[data-" + name + "=" + expected + "]").join(""),
+    { state: "attached" },
+  );
+  if (!missing) {
+    const sizes = await p.evaluate(
+      (names) =>
+        names.flatMap((name) =>
+          ["bin", "webp"].map((ext) => {
+            const hits = performance
+              .getEntriesByType("resource")
+              .filter((r) => r.name.endsWith("/" + name + "." + ext));
+            if (hits.length !== 1)
+              throw Error("unexpected requests " + name + "." + ext);
+            return hits[0].decodedBodySize;
+          }),
+        ),
+      visitors,
+    );
+    assert.ok(sizes.reduce((a, b) => a + b, 0) < 625000);
+    if (noMaps) assert.equal(sizes[1] + sizes[3], 18);
+    console.log("Visitor bytes", sizes, expected);
+  }
   for (const [name, at] of shots) {
     const metrics = await p.evaluate(async (at) => {
       const h = document.querySelector(".vista").offsetHeight,

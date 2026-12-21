@@ -41,69 +41,16 @@ def sweep(K, name, material, joint, path, sides, broad, pleat=0):
 
 
 def digit(K, joint, path, normal, scale=1, thumb=False, nail=True):
-    # Finger pad, interphalangeal constrictions, knuckle and metacarpal.
-    points = [Vector(p) for p in path]
-    radii = (10.8,10.1,9.3,9.65,8.1,7.8,6.4,3.6)
-    shape = [(*p,r*scale,r*scale*(.94 if i<5 else .83))
-             for i,(p,r) in enumerate(zip(points,radii))]
-    sweep(K,'Thumb' if thumb else 'Finger',K.skin,joint,shape,6,normal)
-    if not nail:
-        return
-    # Tangent nail plate, tapered at its tip. This is a shell facing out.
-    centre = .5*(points[5]+points[6])
-    direction = (points[-1]-points[4]).normalized()
-    axis = Vector(normal)
-    axis = (axis-direction*axis.dot(direction)).normalized()
-    width = axis.cross(direction)
-    vertices = []
-    for length,w,h in [(-5,2.8,7.5),(-2,4.7,7.65),(3,4.45,7.1),(5,3.7,6.35)]:
-        for side in (-1,0,1):
-            vertices.append(centre+(length*direction+w*width*side+(h-.94*abs(side))*axis)*scale)
-    quads = [(i,i+3,i+4,i+1) for i in (0,1,3,4,6,7)]
-    nail_tint = {'1df9566':'1edb599','1ffb88b':'1ffd3c0','1d69268':'1e4aa91',
-                 '1edaf87':'1f5bba5','1f0ae84':'1ffd2b8'}.get(K.skin,K.skin)
-    K.mesh('Nail',nail_tint,joint,vertices,quads,True)
+    import grip as sculpt
+    def emit(name,tint,v,f,fine):
+        K.mesh(name,tint,joint,v,f,fine)
+    sculpt.digit(emit,K.skin,sculpt.free_rows(path,normal,scale),
+                 'Thumb' if thumb else 'Finger',nail)
 
 
 def grip(K, joint, x, y, z, radius, sign, wrist, scale=1., bowl=False):
-    """A four-finger curl and opposing thumb. Radius is the outer vessel,
-    sampled at the height of each pad for the tapered bowl."""
-    def at(theta, r, h):
-        return (x+r*sin(theta),y+h,z+sign*r*cos(theta))
-    # The side of the palm cushions the glass. Stop at the proximal joints.
-    sweep(K,'Thenar and palm',K.skin,joint,[
-        (*wrist,25*scale,22*scale),(*at(-1.02,radius+13,2),30*scale,20*scale),
-        (*at(-.66,radius+14,4),36*scale,18*scale),
-        (*at(-.38,radius+12,3),36*scale,16*scale),
-        (*at(-.18,radius+10,1),31*scale,13*scale),
-        (*at(-.025,radius+9,1),27*scale,7*scale)],9,UP)
-    for i in range(4):
-        # Four unequal lengths, wrapping progressively farther as the grip
-        # moves from the little finger to the middle finger and index.
-        length = (62,76,84,77)[i]*scale
-        height = (i-1.5)*16.1*scale
-        if bowl:
-            r = radius*(.91+.06*i) if radius<55 else radius*(.74+.087*i)
-        else:
-            r = radius+height*.035
-        span = length/(r+10)
-        start = (-.38,-.29,-.25,-.21)[i]
-        end = start+span
-        path=[]
-        for s, lift, h in zip((0,.18,.37,.51,.73,.84,.941,1),
-                              (13,11,9,10,8.2,7.5,6.7,5),
-                              (0,1,2,2.4,3,3.3,3.5,3.7)):
-            a = start+span*s
-            bend = sin(s*pi)*(i-1.6)*.95
-            path.append(at(a, r+lift*scale+(radius-r)*max(0,1-s*3),
-                           height+h*scale+bend))
-        outward = (sin(end-.16),0,sign*cos(end-.16))
-        digit(K,joint,path,outward,scale*(.87,.96,1,.97)[i])
-    r = radius+2
-    thumb = [at(-a, r+h*scale,dy*scale) for a,h,dy in [
-        (.64,10,11),(.93,10,19),(1.17,9,23),(1.53,9,27),
-        (1.85,8,32),(2.06,8,34),(2.21,8,34),(2.28,7,32)]]
-    digit(K,joint,thumb,(-.86,.28,-.43*sign),1.19*scale,True)
+    import grip as sculpt
+    sculpt.grasp(K,joint,x,y,z,radius,sign,wrist,scale,bowl)
 
 
 def forearm(K, joint, path, cloth=None):
@@ -119,14 +66,14 @@ def staff_sleeve(K, s, shirt, cuff, bar, cafe):
     z = 213*s-25
     h = 1068+30*s if not bar else 1064+8*s
     sweep(K,'Sleeve',shirt,1,[(x,y,-25+s*r,a,b) for x,y,r,a,b in [
-          (51,1324,128,33,21),(42,1306,158,54,44),
-          (39,1275,181,64,58),(37,1249,190,68,61),
-          (37,1218,199,66,59),(42,1193,206,63,55),
-          (47,1176,210,65,58),(48,1166,210,58,53),
-          (43,1151,211,64,58),(49,h+39,212,58,53),
+          (51,1322,119,39,28),(46,1301,149,54,39),
+          (43,1283,168,59,49),(41,1256,181,62,56),
+          (41,1224,191,61,54),(43,1196,199,59,51),
+          (47,1179,202,61,55),(48,1166,204,56,50),
+          (46,1151,207,60,53),(49,h+39,211,56,51),
           (55,h+25,214,62,57),(57,h+14,214,56,55),
           (62,h,215,59,51),(79,h-3,214,52,49),
-          (109,h+12,207,44,44)]],14,FRONT,3.7)
+          (109,h+12,207,44,44)]],13,FRONT,2.85)
     sweep(K,'Turned cuff',cuff,j,[
           (74,h+4,z,54,52),(81,h+7,z-3*s,59,55),
           (89,h+10,z-5*s,60,54),(94,h+11,z-7*s,57,52),
@@ -143,31 +90,17 @@ def staff_sleeve(K, s, shirt, cuff, bar, cafe):
 
 
 def stirring_hand(K):
-    # Pinch the spiral shaft between the thumb and the crook of the index.
-    # Lower fingers curl toward the palm in progressively shallower arcs.
-    sweep(K,'Stirring arm',K.skin,4,[(83,1083,188,41,43),(110,1091,179,43,39),
-                 (147,1117,161,42,37),(170,1142,140,38,34),
-                 (202,1178,110,33,31),(241,1221,80,28,25),
-                 (256,1236,71,24,22),(265,1244,65,25,21),
-                 (276,1255,56,30,21),(295,1268,41,37,21),
-                 (304,1276,31,39,18),(314,1281,20,35,12)],12,UP)
-    for i in range(4):
-        # Offset the index so the shaft sits between finger and thumb.
-        y=1253+15.6*i
-        reach=(23,27,29,29)[i]
-        z=31-1.5*i
-        x=299+3*i
-        f=(.80,.89,1,.99)[i]
-        path=[(x-7,y-2,z+13),(x+12,y+1,z+7),
-              (x+reach*.86,y+4,z-1),(x+reach,y+6,z-7),
-              (x+reach+1,y+8,z-16),(x+reach-1,y+10,z-21),
-              (x+reach-6,y+12,z-25),(x+reach-9,y+13,z-26)]
-        digit(K,4,path,(1,.15,-.25),f)
-    digit(K,4,[(274,1266,51),(278,1280,35),(286,1294,24),
-          (294,1302,20),(300,1309,18),(309,1314,20),
-          (318,1315,24),(323,1313,26)],(-.2,.88,-.35),1.15,True)
+    # The hand and the spiral shaft stay in one frame as the elbow turns.
+    arm=[(83,1083,188,41,43),(110,1091,179,43,39),
+         (147,1117,161,42,37),(170,1142,140,38,34),
+         (202,1178,110,33,31),(241,1221,80,28,25),
+         (256,1236,71,24,22),(265,1244,65,25,21)]
+    import grip as sculpt
+    def emit(name,tint,v,f,fine):
+        K.mesh(name,tint,4,v,f,fine)
+    sculpt.pour(emit,K.skin,arm)
     # Bar spoon with a helically knurled handle and a turned counterweight.
-    K.tube('Spoon','3b7c8c7',4,[(319,1198,-51,3),(321,1278,8,2.7),(323,1369,69,2.6)],8)
+    K.tube('Spoon','3b7c8c7',4,[(319,1202,-64,3),(321,1278,8,2.7),(323,1369,69,2.6)],8)
     seam(K,'Fluted stirrer',K.brass,4,[(322+3.1*cos(i*1.03),1328+i*1.18,
            41.8+.79*i+2.65*sin(i*1.03)) for i in range(30)],.73)
     K.tube('Counterweight',K.brass,4,[(323,1365,66,3),(323,1368,68,5),
@@ -176,10 +109,10 @@ def stirring_hand(K):
 
 def polishing_hand(K, linen, cafe):
     sweep(K,'Polishing arm',K.skin,4,[(89,1102,184,43,43),(124,1116,165,46,44),
-                 (155,1129,144,41,38),(186,1143,121,35,34),
-                 (235,1165,92,29,31),(255,1171,76,24,29),
-                 (268,1176,67,25,27),(282,1181,55,26,31),
-                 (304,1187,36,20,38),(319,1191,18,16,36),(324,1195,8,13,31)],11,UP)
+                 (155,1135,144,41,38),(186,1151,121,35,34),
+                 (235,1178,92,29,31),(255,1188,76,24,29),
+                 (268,1193,67,25,27),(282,1197,55,26,31),
+                 (304,1200,36,20,38),(319,1198,18,16,36),(324,1198,8,13,31)],11,UP)
     edge=406 if not cafe else 372
     sweep(K,'Folded polishing cloth',linen,4,[
         (315,1131,-20,22,12),(332,1159,-11,32,21),
@@ -190,15 +123,15 @@ def polishing_hand(K, linen, cafe):
         seam(K,'Towel line','0ab7962',4,[(edge+10,y,-12),(edge+14,y,8),
              (edge+13,y,24),(edge+11,y,43)],1.2)
     for i in range(4):
-        x=298+16*i
-        y=1193+2*sin(i)
+        x=298+16.6*i
+        y=1196+2*sin(i)
         z=9+7*(i-1.6)**2
         digit(K,4,[(x,y,z+7),(x+2,y+4,z-6),(x+5,y+7,z-20),
               (x+7,y+6,z-27),(x+11,y+1,z-39),
               (x+12,y-4,z-47),(x+13,y-10,z-52),(x+12,y-13,z-53)],
               (0,.56,-.83),(.8,.94,.96,.95)[i]*(.92 if cafe else 1))
-    digit(K,4,[(308,1176,49),(320,1176,43),(330,1178,38),(337,1180,34),
-          (345,1181,32),(354,1179,30),(360,1176,26),(364,1173,24)],(.38,.49,.79),1.1,True)
+    digit(K,4,[(308,1188,49),(320,1186,43),(330,1186,38),(337,1186,34),
+          (345,1185,32),(354,1183,30),(360,1179,26),(364,1175,24)],(.38,.49,.79),1.1,True)
 
 
 def service(K, cafe, bar, shirt, cuff, linen, radius):
@@ -211,8 +144,9 @@ def service(K, cafe, bar, shirt, cuff, linen, radius):
     h=1056 if bar else 1038
     wrist=(x-radius-31,y-11,z-10)
     forearm(K,5,[(85,h+8,-234,41,42),(123,h+21,-218,46,44),
-             (157,h*.67+y*.33,-199,38,39),
-             (181,h*.48+y*.52,-182,35,35),(203,h*.34+y*.66,-167,30,31),
+             (wrist[0]*.32+82,h*.67+y*.33,-197,40,38),
+             (wrist[0]*.55+54,h*.48+y*.52,-181,35,33),
+             (wrist[0]*.71+29,h*.34+y*.66,-163,31,30),
              (wrist[0]-17,y-20,z-18,27,25),
              (*wrist,27,23),(wrist[0]+10,y-6,z-7,25,20)])
     grip(K,5,x,y,-56 if bar else -25,radius,-1,wrist,.89 if cafe else .99,not bar)

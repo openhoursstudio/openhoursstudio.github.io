@@ -111,7 +111,7 @@ void main(){
     if(joint==5.){
       // Supinate the hand against elbow rotation to keep the drink level.
       vec3 wrist=vec3(.291,1.152,.195);
-      float radial=smoothstep(.24,.31,v.x);
+      float radial=smoothstep(.224,.28,v.x);
       mat2 steady=turn(-radial*lower*.926);
       v.xy=wrist.xy+steady*(v.xy-wrist.xy);
       N.xy=steady*N.xy;
@@ -182,7 +182,11 @@ void main(){
     if(kind==1.&&(rest.y<=1.402||bone==1.)){
       c=palmLight(base,N,V,L,vec3(.86,.644,.446),T,detail);
       if(bone==1.) c=mix(c,base*vec3(.64,.59,.62),.52)*(.95-.17*smoothstep(1.335,1.433,rest.y));
-      else c+=vec3(.091,.049,.037)*ao;
+      else {
+        float gap=abs(length(rest.xz-vec2(.377,.177))-.037);
+        c+=vec3(.076,.045,.032)*ao;
+        c*=mix(vec3(.81,.731,.739),vec3(1.),smoothstep(.001,.019,gap));
+      }
     }
     if(kind==6.) c=eyeLight(base,bone,(rest-vec3(.099,1.508,-.025)).zyx,N,V,L);
   }else if(kind==2.){

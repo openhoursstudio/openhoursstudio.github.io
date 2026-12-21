@@ -77,10 +77,10 @@ function check(raw, role, stride, full, compact, far, heads) {
   }
   console.log(role, full, compact, far, mapped.size);
 }
-check(unpack("kanpai"), "Kei and Nao", 16, 23616, 20518, 12876, 2);
-check(unpack("bartender"), "Bartender", 16, 12415, 9849, 6468, 1);
-check(unpack("amagasa"), "Pedestrian", 13, 10826, 10826, 1940, 1);
+check(unpack("kanpai"), "Kei and Nao", 16, 23246, 21524, 12499, 2);
+check(unpack("bartender"), "Bartender", 16, 12142, 10290, 6268, 1);
+check(unpack("amagasa"), "Pedestrian", 13, 11078, 11078, 1260, 1);
 const kit = unpack("chef");
 const split = 8 + new DataView(kit).getUint32(4, true);
-check(kit.slice(8, split), "Hotaru", 16, 11027, 9909, 0, 1);
-check(kit.slice(split), "Kaede", 16, 11913, 9995, 0, 1);
+check(kit.slice(8, split), "Hotaru", 16, 10552, 9932, 0, 1);
+check(kit.slice(split), "Kaede", 16, 11574, 10402, 0, 1);

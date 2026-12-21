@@ -252,30 +252,14 @@ textile('Umbrella sleeve',1,wool,[
     (224,1184,-63,63,79),(216,1262,-53,72,87),(204,1323,-55,74,84),
     (192,1351,-54,69,78),(171,1376,-57,59,64),(146,1386,-62,34,36)],12,sleeve)
 shaft('Raised cuff',1,wool,[(236,1067,-78,55),(230,1072,-109,64),
-    (219,1088,-145,59),(213,1109,-166,62),(207,1121,-177,57),
-    (199,1140,-197,56),(191,1161,-218,54),(187,1172,-230,53)],12)
-shaft('Cuff tab',1,'344756',[(200,1139,-198,59),(198,1146,-206,60),
-    (194,1157,-217,58),(191,1160,-220,56)],12)
-shaft('Grip cuff lining',1,'425464',[(191,1161,-218,43),(184,1184,-236,42)],11)
-shaft('Cuff button',1,'AE8043',[(207,1123,-244,8),(210,1119,-255,9)],9)
-loft('Grip',5,skin,[(187,1159,-217,26,25),(186,1186,-228,29,23),
-    (187,1199,-233,33,25),(188,1223,-235,31,26),(186,1245,-232,27,27),
-    (181,1256,-233,19,18)],11)
-for j in range(4):
-    h=1199+16.1*j
-    x=173-j*3
-    z=-248+j*3
-    shift=(7,2,0,2)[j]
-    scale=(.82,.96,1.,.99)[j]
-    shaft('Curled finger',5,'D99475',[(x+dx,h+dy,z+dz,r*scale)
-        for dx,dy,dz,r in [(31,0,7,11),(30,.6,-8,10.8),
-                            (24,1,-20,10),(14,2,-25,9.5),
-                            (0,2,-26,8.8),(-11,3,-23,8.1),
-                            (-20+shift,4,-16,7.2),(-22+shift,3,-10,5.5),
-                            (-22+shift,2,-8,2.7)]],6)
-shaft('Opposing thumb',5,skin,[(169,1230,-216,13),(147,1241,-222,13),
-    (138,1248,-234,12),(137,1249,-245,11),(138,1247,-257,10),
-    (144,1243,-266,9.5),(153,1239,-273,8.2),(158,1235,-276,4)],8)
+    (225,1088,-132,59),(218,1109,-149,62),(218,1121,-158,57),
+    (215,1140,-167,56),(214,1161,-176,54),(212,1172,-180,53)],12)
+shaft('Cuff tab',1,'344756',[(215,1139,-167,59),(215,1146,-170,60),
+    (214,1157,-174,58),(214,1160,-176,56)],12)
+shaft('Grip cuff lining',1,'425464',[(214,1161,-176,43),(209,1184,-194,42)],11)
+shaft('Cuff button',1,'AE8043',[(225,1124,-211,8),(228,1118,-222,9)],9)
+import grip
+grip.umbrella(mesh,skin)
 # City satchel and cross-body strap.
 mesh('Shoulder strap',[(x+u,y,z) for x,y,z in
      [(-179,1368,10),(-136,1311,77),(-66,1222,119),
@@ -296,7 +280,7 @@ ribbon('Strap on front',1,'512E21',[(-146,1369,-148,15,0,18),
                                    (141,958,-112,16,0,22),
                                    (202,904,105,7,0,20)])
 # A 16-panel kasa. The projected centre of its shaft runs through the fist.
-loft('Shaft',5,'9A724F',[(179,1128,-250,11,11),(31,1964,-121,11,11)],5)
+loft('Shaft',5,'9A724F',[(163,1251,-237,11,11),(31,1964,-121,11,11)],5)
 loft('Washi',6,'EA2E21',[(38,1726,-118,576,576),(34,1799,-118,516,516),
                          (30,1880,-118,374,374),(29,1946,-118,147,147),
                          (28,1963,-118,9,9)],32,True)
@@ -305,7 +289,7 @@ loft('Ferrule',5,'332A27',[(28,1956,-118,60,60),(27,1971,-118,29,29),
 
 
 loft('Runner',5,'C49760',[(68,1715,-152,18,18),(61,1754,-150,23,25)],8)
-loft('Rosewood grip',5,'572F22',[(188,1111,-268,16,16),(163,1255,-236,18,18)],7)
+loft('Rosewood grip',5,'572F22',[(188,1111,-268,16,16),(163,1255,-236,18,18)],14)
 # Lacquered spokes. Barely separated from the washi so their gold edge
 # survives a grazing angle on the underside as the passer raises the frame.
 for i in range(16):
@@ -324,7 +308,8 @@ vertices,triangles=[],[]
 for obj in bpy.context.scene.objects:
     g = obj.data
     g.calc_loop_triangles()
-    coords=complexion.encoded(obj)
+    mapped=complexion.encoded(obj)
+    coords=mapped or grooming.encoded(obj)
     base=len(vertices)
     triangles += [tuple(base+i for i in f.vertices) for f in g.loop_triangles]
     for pt in g.vertices:
@@ -333,7 +318,7 @@ for obj in bpy.context.scene.objects:
         vertices.append(struct.pack('<3h3b4B',
             *(round(p*12000) for p in (x,z,-y)),
             *(round(p*127) for p in (a,c,-b)),
-            22 if coords else obj['zone'], *(coords[pt.index] if coords else bytes.fromhex(g.materials[0].name))))
+            22 if mapped else obj['zone'], *(coords[pt.index] if coords else bytes.fromhex(g.materials[0].name))))
 data=struct.pack('<4sHH',b'KSA1',len(vertices),len(triangles))+b''.join(vertices)
 payload=gzip.compress(data+b''.join(struct.pack('<3H',*f) for f in triangles),9,mtime=0)
 (out/'amagasa.bin').write_bytes(payload)

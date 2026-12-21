@@ -82,7 +82,7 @@ void main(){
     float polish=(1.-greet)*(.67+.33*sin(t*1.73));
     float side=joint==4.?1.:-1.;
     vec3 elbow=vec3(-side*.196,1.068+.03*side,.093);
-    float radius=smoothstep(.085,.28,v.z);
+    float radius=smoothstep(.085,.19,v.z);
     float circle=bar?4.26*t:6.26*t;
     mat2 wrist=turn(side*polish*radius*sin(circle)*(side>0.?(bar?.066:.124):.023));
     v-=elbow;
@@ -91,7 +91,7 @@ void main(){
     if(bar&&side>0.) v.z+=radius*polish*.016*cos(circle);
     v+=elbow;
   }
-  float weight=smoothstep(.85,1.16,v.y);
+  float weight=smoothstep(.85,1.07,v.y);
   mat2 bend=turn(weight*(.033+breath+motion.x-.031*greet));
   v.y-=.9;
   v.yz=bend*v.yz; N.yz=bend*N.yz;
@@ -148,7 +148,15 @@ void main(){
     if(kind==1.&&(rest.y<=1.402||bone==1.)){
       C=palmLight(textile.rgb,N,V,L,vec3(.93,.66,.46),rim,grain);
       if(bone==1.) C*=.74-.26*smoothstep(1.35,1.425,rest.y);
-      else C*=vec3(.905,.911,.97);
+      else {
+        // Finger pads sit in the object's shadow. Centre and radius follow
+        // the axial coordinates used by the grip fitter in Blender.
+        vec2 delta=rest.xz-(bar?vec2(.031,.318):vec2(0.,.319));
+        float rad=bar?.045:cafe?.049:.085;
+        float pressure=1.-smoothstep(.0,.022,abs(length(delta)-rad));
+        C*=mix(vec3(.935,.921,.966),vec3(.745,.65,.648),pressure);
+        C+=.025*rim*(.5+.5*grain)*edge;
+      }
     }
     if(kind==6.) {
       if(bone==7.||bone==14.)C=eyeLight(textile.rgb,bone,rest-vec3(0.,1.508,.099),N,V,L);
@@ -157,6 +165,27 @@ void main(){
   }else if(kind==4.){
     float strip=1.-smoothstep(.013,.069,abs(abs(R.x)-.54));
     C=C*(.53+.45*key)+vec3(1.,.8,.47)*(fresnel+.44*strip+.32*edge);
+    if(bar){
+      // A cut crystal tumbler. The facets live in vessel space, while the
+      // brass shelf and blue shoji highlights slide with the view.
+      vec2 q=rest.xz-vec2(.031,.318);
+      float phi=atan(q.x,q.y+.000001);
+      float h=(rest.y-1.099)/.122;
+      float facing=abs(dot(V,N));
+      float wall=smoothstep(.036,.042,length(q));
+      float flute=cos(12.*phi+.084*sin(h*6.));
+      float rail=pow(max(0.,flute),9.)*(1.-smoothstep(.27,.73,fwidth(phi)*12.));
+      float meniscus=1.-smoothstep(.005,.024,abs(h-.813-.01*sin(6.*phi)));
+      float liquid=1.-smoothstep(.8,.83,h);
+      vec3 whisky=mix(vec3(.061,.073,.084),vec3(.235,.085,.028),liquid);
+      whisky+=vec3(.49,.174,.021)*liquid*pow(facing,3.)*(.51+.36*flute);
+      vec3 shoji=vec3(.43,.76,.85)*smoothstep(.87,.998,cos(8.7*R.x+.32))*wall;
+      vec3 shelf=vec3(.9,.6,.31)*(.1+.6*strip+.57*rail+.44*meniscus);
+      vec3 crystal=whisky+shoji*.42+shelf*(.6+.23*h)+.19*rim*edge;
+      crystal+=vec3(1.,.73,.38)*pow(max(0.,cos(44.*h+.39*flute)),14.)*.121;
+      float bevel=max(1.-smoothstep(.09,.16,h),smoothstep(.94,.98,h));
+      C=mix(crystal,C,.08+.66*bevel)+.145*edge;
+    }
   }else if(kind==2.){
     C=locks(C,rest-vec3(0.,1.508,.099),N,V,L,counter,rim,grain);
     if(bone==8.) C=mix(C,vec3(.235,.126,.092),.336);

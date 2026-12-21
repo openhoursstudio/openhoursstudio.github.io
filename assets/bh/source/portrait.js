@@ -26,7 +26,7 @@ vec3 skinLight(vec3 world,vec3 q,vec3 n,vec3 v,vec3 key,vec3 bounce,
     relief=clamp(scan.z,-.25,.14)*fade;
   }
   float l=dot(n,key);
-  float grazing=1.-max(0.,dot(n,v));
+  float grazing=1.-clamp(dot(n,v),0.,1.);
   float f=grazing*grazing;
   float frontal=smoothstep(.023,.066,q.z);
   vec2 pos=vec2(abs(q.x),q.y);
@@ -41,7 +41,16 @@ vec3 skinLight(vec3 world,vec3 q,vec3 n,vec3 v,vec3 key,vec3 bounce,
   float shade=(1.-.127*socket-.15*root-.185*nostril-.09*lip)*(.79+.21*chin);
   // Approximate longer transport of red under the terminator and backlight
   // through thinner ears. Preserve the hue of a lamp or blue vending sign.
-  vec3 wrap=clamp((l+vec3(.43,.27,.206))/vec3(1.43,1.27,1.206),0.,1.);
+  // Two scattering distances vary with the thickness of the cartilage
+  // and the roundness of the surface. Broad red response across a narrow
+  // shadow edge, with less leakage in the sockets and below the lip.
+  float thin=clamp(ear+.49*tip+.28*cheek,0.,1.);
+  vec3 radius=vec3(.35,.213,.162)+thin*vec3(.27,.121,.068);
+  vec3 wrap=clamp((l+radius)/(1.+radius),0.,1.);
+  float slope=dot(n,normalize(vec3(-.81,.22,-.52)));
+  float through=pow(max(0.,dot(-v,key)),3.);
+  vec3 bounceSkin=vec3(1.,.25,.135)*thin*through*(.21+.64*grazing);
+  float sideFill=max(0.,slope)*(.38+.62*f);
   vec3 albedo=mix(tint,vec3(dot(tint,vec3(.24,.63,.13))),.077);
   albedo*=vec3(1.,1.-.065*cheek-.036*tip,1.-.083*cheek)*(1.+.99*relief);
   // Lips, nostrils and eye sockets sit in partial shadow even when the
@@ -50,13 +59,21 @@ vec3 skinLight(vec3 world,vec3 q,vec3 n,vec3 v,vec3 key,vec3 bounce,
   float hollow=frontal*softSpot((pos-vec2(.045,-.057))*vec2(57.,83.));
   shade*=1.-.034*fold-.05*hollow-.027*socket-.046*nostril;
   float scatter=smoothstep(-.82,.01,l)*(1.-smoothstep(-.05,.46,l));
-  vec3 luminance=wash+ink*wrap+.158*bounce*max(0.,-n.y);
+  // Keep the window on the shadow side cool and the underside of the
+  // jaw warm. The same normal field follows each head as it rotates.
+  vec3 luminance=wash*.87+ink*wrap+.166*bounce*max(0.,-n.y)
+    +vec3(.027,.097,.15)*sideFill+bounceSkin;
   vec3 c=albedo*albedo*luminance*shade*shade;
   c+=albedo*vec3(.077,.021,.014)*scatter*(.34+.78*cheek);
   c+=vec3(.205,.039,.016)*ear*(.19+.81*max(0.,-l));
   // Broad lobe on cheeks, tighter on the nose and moist lip margin.
   float halfDot=clamp(dot(n,normalize(key+v)),0.,1.);
-  float spec=(pow(halfDot,21.)*.045+pow(halfDot,94.)*(.04+.068*tip+.014*surface))*(1.+relief);
+  float oil=clamp(.68*tip+.34*cheek+.22*root+.19*lip-.47*socket,0.,1.);
+  float spec=(pow(halfDot,19.)*.033+pow(halfDot,64.+80.*oil)*
+    (.024+.1*oil+.012*surface))*(1.+relief);
+  // Soft reflected bar light rolls off the temple as the actor turns.
+  float strip=dot(reflect(-v,n),normalize(vec3(-.75,.5,.41)));
+  c+=vec3(.031,.042,.055)*smoothstep(.79,.99,strip)*shade*(.44+f);
   c+=ink*(spec+.013*f)*smoothstep(-.08,.54,l)*shade;
   c+=bounce*.084*f*max(.0,dot(n,vec3(.71,.25,-.61)));
   return sqrt(max(c,vec3(0.)))*(.984+.032*grain);

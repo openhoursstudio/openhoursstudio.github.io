@@ -1890,5 +1890,23 @@
   "license": "MIT",
   "landing": "https://github.com/USC-ICT/ICT-FaceKit/tree/da5f95a607f5e6b37755b38d3385d7f2853732e5",
   "terms": "../bh/ICT-LICENSE.txt"
+ },
+ {
+  "file": "../bh/message.webp",
+  "title": "Retopologized and retextured pedestrian HSR0028-Body-010 (with message.bin)",
+  "creator": "Digital Reality Lab (2025)",
+  "source": "HSRD-100",
+  "license": "CC BY 4.0",
+  "landing": "https://huggingface.co/datasets/digitalrealitylab/HSRD-100",
+  "terms": "https://creativecommons.org/licenses/by/4.0/"
+ },
+ {
+  "file": "../bh/call.webp",
+  "title": "Retopologized and retextured pedestrian HSR0040-Body-012 (with call.bin)",
+  "creator": "Digital Reality Lab (2025)",
+  "source": "HSRD-100",
+  "license": "CC BY 4.0",
+  "landing": "https://huggingface.co/datasets/digitalrealitylab/HSRD-100",
+  "terms": "https://creativecommons.org/licenses/by/4.0/"
  }
 ]

@@ -135,7 +135,15 @@ export function takingLens(renderer) {
       let focus = rack(distance, mark(camera, -1.92, 1.41, 2.76), vend);
       focus = rack(focus, mark(camera, 0.075, 0.016, 0.84), iron);
       focus = rack(focus, mark(camera, 1.33, 1.86, -4.59), lantern);
+      // Hand the focus from the wet pavement to the phone, then to the
+      // lantern. Only pull to the mark when its surface is actually loaded.
+      const reader =
+        renderer.domElement.dataset.message === "ready"
+          ? fade(t, 0.547, 0.637) * (1 - fade(t, 0.664, 0.758))
+          : 0;
+      focus = rack(focus, mark(camera, 1.79, 1.515, -1.61), reader);
       const stop =
+        (1 - 0.48 * reader) *
         fade(t, 0.075, 0.182) *
         (1 - fade(t, 0.816, 0.877)) *
         (0.29 + vend * 0.48 + iron * 0.51 + lantern * 0.74);

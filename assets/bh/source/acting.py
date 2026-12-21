@@ -23,49 +23,53 @@ def features(emit, skin, lip, hair, delicate=False, senior=False, compact=False,
         n=len(rows[0])
         faces=[(a,a+1,a+1+n,a+n) for row in range(len(rows)-1)
                for a in range(row*n,row*n+n-1)]
-        emit(name,colour,joint,sum(rows,[]),[f[::-1] for f in faces] if flip else faces,fine)
+        return emit(name,colour,joint,sum(rows,[]),[f[::-1] for f in faces] if flip else faces,fine)
 
     import head
     import grooming
     head.sculpt(emit,skin,style)
-    # The mobile silhouette keeps both lids, iris and brow. The tear line,
-    # corneal highlights and upper fold are a second LOD index range.
+    # Keep both lids and the corneal meniscus through reduced detail. The
+    # upper crease and receding iris pigment are additional close geometry.
     for side in (-1,1):
-        count=10 if compact else 14
+        count=9 if compact else 12
         almond={'kaede':.86,'hotaru':-.4,'bar':.18,'nao':1.07,'ame':.56,'kei':.08}[style]
         hood={'kaede':.8,'hotaru':-.58,'bar':-.29,'nao':.1,'ame':.4,'kei':.12}[style]
+        # Lower tarsus is supported at the medial canthus. Set the
+        # temporal corner according to the individual skull.
         def eye(t, h=0., depth=0.):
             x=31+16*t
-            y=-10.6+(1.4+almond)*t+(.23*side+hood*.2)*(1-t*t)
+            y=-10.6+(.61+.8*almond)*t+(.19*side+hood*.2)*(1-t*t)
             z=75.9-6.4*t-4.*t*t
             return side*x,y+h,z+depth
         def ribbon(name,colour,joint,funcs,fine=False):
             rows=[[eye(t,*f(t,1.-t*t)) for t in (i*2/count-1 for i in range(count+1))] for f in funcs]
             patch(name,colour,joint,rows,side<0,fine)
-        ribbon('Sclera','6e2c6b2',SCLERA,[
-            lambda t,a:(-3.2*a-.25,-.4),lambda t,a:(.9*a,1.4*a),
-            lambda t,a:(5.6*a+.25,-.4)])
-        ribbon('Lower tarsus',skin,LOWER_LID,[
-            lambda t,a:(-7.5*a-1.8,-8.2),
-            lambda t,a:(-4.84*a-.6,-.58),lambda t,a:(-3.36*a-.16,1.11)])
-        ribbon('Lower rim','1ba7664',LOWER_LID,[
-            lambda t,a:(-3.58*a-.21,1.16),
-            lambda t,a:(-3.12*a-.125,1.22)])
-        ribbon('Upper tarsus',skin,UPPER_LID,[
-            lambda t,a:(5.05*a+.2,1.),
-            lambda t,a:((6.75+hood-.34*t)*a+.92,1.63*a),
-            lambda t,a:((8.2+hood-.41*t)*a+1.12,1.78*a),
-            lambda t,a:(10.1*a+2.6,-6.6)])
+        def shadow(amount):
+            return '1'+''.join('%02x'%round(x*q) for x,q in zip(bytes.fromhex(skin[1:]),amount))
+        ribbon('Sclera','6d2b5ab',SCLERA,[
+            lambda t,a:(-3.4*a-.13,-.77),lambda t,a:(.81*a,1.32*a),
+            lambda t,a:(5.33*a+.12,-.72)])
+        ribbon('Lower tarsus',shadow((.95,.886,.89)),LOWER_LID,[
+            lambda t,a:(-5.21*a-.34,-2.73),
+            lambda t,a:(-4.74*a-.36,.67-.55*t*t),lambda t,a:(-3.67*a-.13,1.13-.53*t*t)])
+        ribbon('Lower rim','1965347',LOWER_LID,[
+            lambda t,a:(-3.69*a-.21,1.43-.34*t*t),
+            lambda t,a:(-3.11*a-.11,1.54-.34*t*t)])
+        ribbon('Upper tarsus',shadow((.847,.758,.75)),UPPER_LID,[
+            lambda t,a:((4.38-.21*t)*a+.15,1.1-.38*t*t),
+            lambda t,a:((6.33+hood-.63*t)*a+.56,1.31*a),
+            lambda t,a:((8.68+hood*.64-.24*t)*a+.95,.41+.61*a),
+            lambda t,a:((9.25+hood*.64-.24*t)*a+1.033,-1.14-.81*t*t)])
         ribbon('Lash line','2271619',UPPER_LID,[
-            lambda t,a:((3.68-.46*t+hood*.43)*a+.12,1.8),
-            lambda t,a:((5.33 if delicate else 4.97)*a+.51+.32*t,1.64)])
+            lambda t,a:((3.95-.38*t+hood*.29)*a+.13,1.9-.67*t*t),
+            lambda t,a:((5.29 if delicate else 4.83)*a+.42+.26*t,1.83-.51*t*t)])
         if not compact:
-            ribbon('Lid crease','1b87663',UPPER_LID,[
-                lambda t,a:((7.57+hood-.4*t)*a+.58,1.93*a),
-                lambda t,a:((7.88+hood-.4*t)*a+.62,1.89*a)],True)
-            ribbon('Tear line','6efc7a2',LOWER_LID,[
-                lambda t,a:(-3.36*a-.35,1.23),
-                lambda t,a:(-3.1*a-.2,1.25)],True)
+            ribbon('Lid crease','19e5845',UPPER_LID,[
+                lambda t,a:((6.34+hood-.67*t)*a+.49,1.91*a),
+                lambda t,a:((6.8+hood-.69*t)*a+.58,1.83*a)],True)
+            ribbon('Tear line','6c78b75',LOWER_LID,[
+                lambda t,a:(-3.39*a-.16,1.79-.34*t*t),
+                lambda t,a:(-3.15*a-.16,1.83-.34*t*t)],True)
         # Clipped iris with limbal ring, lighter lower half, pupil and glint.
         def oval(name,colour,radius,dx,dy,dz,count=10,fine=False):
             def position(x,y):
@@ -76,28 +80,33 @@ def features(emit, skin, lip, hair, delicate=False, senior=False, compact=False,
                       for i in range(count))
             fs=[(0,i+1,(i+1)%count+1) for i in range(count)]
             emit(name,colour,IRIS,vs,[f[::-1] for f in fs] if side<0 else fs,fine)
-        oval('Limbus','6231716',5.87,-.6,.69,2.64,16)
+        oval('Limbus','6231716',5.92,-.55,.58,2.64,16)
         if not compact:
-            oval('Amber iris','6553222',4.74,-.6,.57,2.84,16,True)
-            oval('Pupil','6171014',3.10,-.6,.82,3.14,14,True)
-        oval('Wet glint','6ffecd6',.82,-.6-side*1.57,2.15,3.7,6)
+            oval('Amber iris','6553222',4.87,-.55,.58,2.84,12,True)
+            oval('Pupil','6171014',2.71,-.55,.58,3.08,10,True)
+        # The web material tracks the reflected light on the moving iris.
+        oval('Wet glint','6ffecd6',.51,-.55-side*1.68,1.7,3.5,5)
         row=[]
-        for x,y,z,half in [(12,10.8,81,.8),(17,12.1,80.9,2.55),(26,15,79,3.2),
-                           (35,16.1,75.7,3.2),(43,14.7,69.6,2.06),(52,9.,59.1,.3)]:
+        for x,y,z,half in [(13,12.5,81,.86),(17,13.1,80.9,2.05),(26,14.1,79,2.6),
+                           (35,14.42,75.7,2.65),(43,13.22,69.6,1.64),(52,7.8,59.1,.24)]:
             half*=.58 if delicate else .78 if senior else .7
             y-=.42*(y-9.5)+1.5
             y+=dict(kaede=1.6,hotaru=-1.85,bar=-.63,nao=-2.,ame=.6,kei=-1.1)[style]*(x-29)/19
             y+=dict(kaede=.7,hotaru=-.84,bar=.6,nao=.27,ame=.4,kei=-1.33)[style]*exp(-((x-34)/11)**2)
             y+=(-.35 if delicate else -2.85 if senior else -2.2)+side*.68*(x/48.)
             y-=(1.5 if style in ('hotaru','nao') else .73)*exp(-((x-35)/13)**2)
-            row.append([(side*x,y+half*f,z+(1.-abs(f))*1.2) for f in (-1.,0.,1.)])
-        patch('Brow arch','245302a' if delicate else '2382826',BROW,[list(r) for r in zip(*row)],side<0)
+            row.append([(side*x,y+half*f,z+(1.-abs(f))*.62) for f in (-1.,0.,1.)])
+        arch=patch('Brow arch','2593629' if delicate else '2523933',BROW,
+                   [list(r) for r in zip(*row)],side<0)
+        fibres=arch.data.attributes.new('Fibre weave','INT','POINT').data
+        fibres.foreach_set('value',[(v*34<<16)+(u*51<<8)+254
+                                    for v in range(3) for u in range(6)])
         grooming.brow(emit,row,side,compact)
-        if style in ('kei','hotaru','bar'):
+        if style=='hotaru':
             row=[]
             for x,y,z in [(18,-16,76.2),(26,-17.5,74.4),(33,-18.1,72.9),(40,-17,69.7),(46,-14,64.9)]:
                 row.append([(side*x,y+f,z) for f in (-.19,.19)])
-            patch('Under-eye fold','1d38a68',LOWER_LID,[list(r) for r in zip(*row)],side<0,True)
+            patch('Under-eye fold','1bd7458',LOWER_LID,[list(r) for r in zip(*row)],side<0,True)
 
     # Upper and lower lip are separate shells and remain continuous at the
     # corners. Mouth interior, incisal edge and tongue each have their own
@@ -115,30 +124,27 @@ def features(emit, skin, lip, hair, delicate=False, senior=False, compact=False,
                 if joint in (LOWER,UPPER):
                     up*=thick
                 row.append((23.5*t,-65+1.07*t*t+up+smirk,
-                            83.95-9.52*t*t+forward))
+                            83.95-9.99*t*t+forward-1.01*t**6))
             rows.append(row)
         patch(name,colour,joint,rows,False,fine)
 
     mouth('Mouth interior','15d2527',MOUTH,[
-        lambda t,a:(-.62*a-.34,-.89),lambda t,a:(.62*a+.34,-.89)])
+        lambda t,a:(-.72*a-.25,-.85),lambda t,a:(.72*a+.25,-.85)])
     # An ivory arc with gently scalloped incisal edges. The jaw opens
     # underneath. Tooth roots remain concealed by the upper lip.
-    mouth('Incisors','1ffe9cf',TEETH,[
-        lambda t,a:(.14*a+.1*cos(20*t),-.54-.23*t*t),
-        lambda t,a:(.67*a+.21,-.49-.24*t*t)],.71)
+    mouth('Incisors','1d6b4a0',TEETH,[
+        lambda t,a:(.151*a+.088*cos(19*t)+.042*sin(t*13),-.56-.65*t*t),
+        lambda t,a:(.62*a+.18,-.51-.53*t*t)],.642)
     if not compact:
         mouth('Tongue','1b7615c',TONGUE,[
             lambda t,a:(-.66*a,-.7),lambda t,a:(-.19*a,-.7)],.56,True)
     mouth('Lower vermilion',lip,LOWER,[
-        lambda t,a:(-6.6*a-.3,-5.9),lambda t,a:(-4.25*a-.2,.98*a),
-        lambda t,a:(-2.1*a-.1,1.76*a+.2),lambda t,a:(-.43*a-.05,.46)])
+        lambda t,a:(-5.92*a-.15,-2.76),lambda t,a:(-5.17*a-.049,.9*a-.57*t*t),
+        lambda t,a:(-2.54*a-.15,1.32*a+.22-.41*t*t),lambda t,a:(-.218*a-.014,.42)])
     mouth('Cupid bow',lip,UPPER,[
-        lambda t,a:(.34*a+.02,.49),lambda t,a:(2.07*a+.1,1.53*a+.2),
+        lambda t,a:(.17*a+.02,.45),lambda t,a:(2.21*a+.083,1.22*a+.14),
         lambda t,a:(a*(5.36-1.62*exp(-39*t*t))+.19,1.02*a),
         lambda t,a:(6.14*a+.5,-5.34)])
-    if not compact:
-        mouth('Lower lip highlight','1ed9678',LOWER,[
-            lambda t,a:(-3.26*a,1.46*a+.30),lambda t,a:(-3.01*a,1.61*a+.28)],.33,True)
 
 def smooth(a,b,x):
     t=max(0,min(1,(x-a)/(b-a)))
