@@ -12,6 +12,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.dont_write_bytecode = True
 import acting
+import complexion
 
 out = Path(sys.argv[sys.argv.index('--')+1])
 out.mkdir(parents=True, exist_ok=True)
@@ -33,6 +34,7 @@ def mesh(name, points, polygons, zone, color):
     ob = bpy.data.objects.new(name, g)
     ob['zone'] = zone
     bpy.context.collection.objects.link(ob)
+    return ob
 
 
 def loft(name, zone, color, rows, n=6, panel=False):
@@ -86,71 +88,110 @@ def ribbon(name, zone, color, nodes):
     mesh(name, pts, quads, zone, color)
 
 
-loft('Herringbone overcoat',1,wool,[
-    (0,534,20,220,175),(0,553,20,220,175),(0,596,12,217,166),
-    (0,882,0,177,135),(0,1030,-15,155,117),(0,1218,-40,177,135),
-    (0,1351,-52,190,107),(0,1378,-61,170,89),(0,1413,-69,99,80)
-],14)
-loft('Half belt',1,'3F5565',[(0,1005,-15,160,125),(0,1045,-15,162,123)],10)
-loft('Storm flap',1,'5D7480',[(0,1220,-37,180,143),(0,1360,-55,193,121),
-                             (0,1408,-69,109,88)],12)
-for s in (-1,1):
-    ribbon('Peak lapel',1,'779298',[(s*123,1374,-142,s*31,0,21),
-            (s*83,1300,-175,s*62,18,20),(s*14,1141,-168,s*10,0,3)])
-    ribbon('Storm pocket',1,'4F6472',[(s*150,918,-80,18*s,0,16),
-                                      (s*93,817,-126,16*s,0,13)])
-    for i,z in enumerate((-176,-145,-145,-146,-153)):
-        block('Horn button',1,'382626',s*43,1156-114*i,z,16,16,8)
-loft('Scarf',1,carmine,[(0,1345,-83,88,120),(0,1403,-79,144,137),
-                        (0,1441,-78,117,116),(0,1470,-72,90,98)],12)
-loft('Folded collar',1,'C4341E',[(-10,1374,-88,120,130),(1,1405,-89,141,140),(8,1424,-85,133,134),
-                        (-5,1430,-77,114,109)],16)
-loft('Scarf end',11,carmine,[(-86,1020,-193,48,10),(-77,1104,-199,47,14),(-68,1160,-214,51,19),
-                              (-78,1217,-212,52,20),(-87,1265,-210,58,19),(-68,1341,-208,52,20),(-39,1396,-197,49,20)],10)
-for h in (1045,1063):
-    ribbon('Scarf border',11,'DF8953',[(-125,h,-201,0,3,0),(-109,h,-207,0,3,0),
-                                      (-82,h,-211,0,3,0),(-57,h,-208,0,3,0),
-                                      (-42,h,-203,0,3,0)])
+# Smooth wool. Oblique tension creases appear at the elbows and the
+# waist belt. The lower half still follows the planted foot on each side.
+def textile(name,zone,color,rows,n,fold):
+    pts=[]
+    faces=[]
+    for i,(x,y,z,a,b) in enumerate(rows):
+        for j in range(n):
+            u=tau*j/n
+            r,h=fold(i,u)
+            pts.append((x+(a+r)*cos(u),y+h,z+(b+r)*sin(u)))
+            if i:
+                k,l=i*n+j,i*n+(j+1)%n
+                faces.append((k-n,k,l,l-n))
+    faces.extend([tuple(range(n)),tuple(range(len(pts)-1,len(pts)-n-1,-1))])
+    mesh(name,pts,faces,zone,color)
 
-# Ten radial samples face the camera. Use separate brows, lashes,
-# a small nose bridge and a faint smile to read in the reflected shop light.
-loft('Neck',7,skin,[(0,1398,-82,55,68),(0,1528,-85,54,72)])
-loft('Head',7,skin,[(0,1441,-153,22,33),(0,1451,-138,39,60),(0,1463,-130,53,70),
-                    (0,1473,-127,58,74),
-                    (0,1492,-117,68,85),(0,1513,-117,75,89),(0,1529,-112,79,94),
-                    (0,1543,-107,81,90),(0,1550,-107,81,92),(0,1574,-107,81,98),
-                    (0,1623,-101,78,94),(0,1662,-89,55,65),
-                    (0,1677,-93,25,36)],20)
+
+def shaft(name,zone,color,rows,n=7):
+    # Transport the cross section over the curve without sudden twists.
+    from mathutils import Vector
+    pts=[]
+    faces=[]
+    axis=None
+    for i,(x,y,z,r) in enumerate(rows):
+        end=Vector(rows[min(i+1,len(rows)-1)][:3])
+        d=(end-Vector(rows[max(0,i-1)][:3])).normalized()
+        axis=d.orthogonal().normalized() if axis is None else (axis-d*axis.dot(d)).normalized()
+        side=axis.cross(d)
+        for j in range(n):
+            t=tau*j/n
+            pts.append(Vector((x,y,z))+r*(axis*cos(t)+side*sin(t)))
+            if i:
+                k,l=i*n+j,i*n+(j+1)%n
+                faces.append((k-n,k,l,l-n))
+    faces.extend([tuple(range(n)),tuple(range(len(pts)-1,len(pts)-n-1,-1))])
+    mesh(name,pts,faces,zone,color)
+
+
+def drape(i,t):
+    crease=sin(6*t+.1*i)+.55*sin(9*t-.14*i)
+    amount=6 if i<5 else 3.3 if i<10 else 1.85
+    return (amount*crease, .86*amount*sin(t*3.+.12*i)+1.7*cos(t*7+.43*i))
+
+
+textile('Herringbone overcoat',1,wool,[
+    (0,534,20,224,179),(0,553,20,223,178),(0,600,12,217,170),
+    (0,738,3,198,153),(0,882,0,177,135),(0,977,-13,166,129),
+    (0,1011,-14,158,119),(0,1040,-17,157,119),(0,1065,-19,167,127),
+    (0,1144,-30,170,133),(0,1218,-40,177,135),(0,1304,-51,190,114),
+    (0,1353,-52,189,106),(0,1386,-64,151,89),(0,1413,-69,99,80)
+],18,drape)
+loft('Half belt',1,'3F5565',[(0,1003,-15,165,129),(0,1007,-15,167,131),
+                             (0,1045,-15,165,131),(0,1049,-15,162,128)],18)
+textile('Storm flap',1,'5D7480',[(0,1214,-37,183,147),(0,1222,-37,184,147),
+    (0,1290,-51,197,138),(0,1357,-55,202,126),(0,1385,-63,157,106),
+    (0,1402,-69,115,89)],16,lambda i,t:(1.6*sin(7*t+i),7*sin(t-.3*i)+3*cos(4*t)))
 for s in (-1,1):
-    loft('Ear',7,'CC7D5E',[(s*75,1490,-111,7,10),(s*80,1522,-120,14,19),
-                            (s*78,1548,-109,8,12)],7)
-    loft('Earring',7,'FFC475',[(s*83,1470,-117,3,3),(s*83,1477,-117,7,8),
-                                (s*83,1495,-117,3,3)],6)
+    ribbon('Peak lapel',1,'75919D',[(s*125,1395,-147,s*32,0,18),
+            (s*112,1351,-171,s*52,-4,15),(s*92,1324,-184,s*34,-4,12),
+            (s*98,1321,-184,s*50,7,12),(s*63,1257,-191,s*37,22,11),
+            (s*16,1151,-174,s*10,0,3)])
+    ribbon('Storm pocket',1,'4F6472',[(s*150,918,-85,18*s,0,16),
+                                      (s*93,817,-129,16*s,0,13)])
+    for i,z in enumerate((-165,-145,-135,-144,-148)):
+        x,y=s*48,1156-114*i
+        shaft('Horn button',1,'4C352A',[(x,y,z+9,11),(x,y,z-6,9)],7)
+        ribbon('Thread',1,'AA8B6E',[(x-3,y,z-6.4,0,1.,0),(x+3,y,z-6.4,0,1.,0)])
+
+def knit(i,t):
+    return (2.3*sin(5*t+.57*i), 11*cos(t-.13*i)+4*sin(3*t+.55*i))
+
+
+textile('Scarf',1,carmine,[(0,1342,-83,90,113),(0,1367,-79,132,132),
+      (0,1393,-79,143,139),(0,1430,-78,122,121),(0,1460,-72,94,99)],16,knit)
+textile('Folded collar',1,'BC3924',[(-10,1378,-88,117,130),(1,1395,-89,139,141),
+        (8,1407,-85,140,143),(8,1419,-85,132,136),(-5,1437,-77,114,115)],20,
+        lambda i,t:(3.2*cos(6*t-.3*i),-16*cos(t)+6*sin(t*2+.13*i)))
+textile('Scarf end',11,carmine,[(-86,1017,-193,48,10),(-85,1032,-194,48,12),
+        (-79,1104,-199,47,14),(-68,1160,-214,51,19),(-78,1217,-212,52,20),
+        (-83,1265,-212,54,21),(-68,1341,-216,52,22),(-39,1380,-227,48,24),
+        (-31,1394,-208,39,21),(-25,1401,-179,30,19)],13,
+        lambda i,t:(3.2*sin(5*t+.22*i),2.7*sin(3*t)))
+for h in (1042,1057):
+    ribbon('Scarf border',11,'DB8958',[(-124,h,-205,0,2,0),(-109,h,-210,0,2,0),
+                                      (-82,h,-213,0,2,0),(-57,h,-211,0,2,0),
+                                      (-42,h,-204,0,2,0)])
+for i in range(13):
+    x=-127+7*i
+    ribbon('Tassel',11,carmine,[(x,1022,-194,2.8,0,0),(x+1,1011,-195,2.6,0,0),
+                                  (x+4*sin(i),993+4*cos(i),-196,1.1,0,0)])
+
+loft('Neck',7,skin,[(0,1398,-82,55,68),(0,1528,-85,54,72)])
+for s in (-1,1):
+    loft('Earring',7,'FFC475',[(s*74,1490,-121,1,1),(s*74,1497,-121,4,4),
+                                (s*74,1503,-121,1,1),(s*74,1509,-121,2,2),
+                                (s*73,1512,-121,3,3)],6)
 
 def face_patch(name,mat,joint,points,polys,fine):
-    mesh(name,[(x,y+1554,-124-z) for x,y,z in points],
+    return mesh(name,[(x,y+1554,-124-z) for x,y,z in points],
          [f[::-1] for f in polys],acting.STREET[joint],mat[1:].upper())
 
-acting.features(face_patch,'1'+skin,'1A34E49','23E2225',delicate=True,compact=True)
-for s in (-1,1):
-    for i in range(4):
-        ribbon('Strays',7,'50312B',[(s*(79+i*2),1487+i*5,-148,1,0,0),
-             (s*(81+i),1545,-147,3,0,2),(s*(53+i*4),1609,-183+i,4,0,1),
-             (s*(32+i),1641,-194+i,2,0,2)])
-loft('Swept hair',7,hair,[(0,1454,-21,51,52),(0,1538,-55,88,83),
-                          (0,1605,-77,96,127),(0,1644,-88,84,118),
-                          (0,1682,-83,53,82),(0,1691,-78,29,40)],14)
-loft('Chignon',7,'39262A',[(0,1492,32,17,35),(0,1526,47,56,53),
-                            (0,1579,38,48,60),(0,1594,34,25,27)],9)
-for s in (-1,1):
-    loft('Swept fringe',7,hair,[(79*s,1510,-136,3,6),(74*s,1584,-151,14,28),
-                           (47*s-10,1619,-171,38,32),
-                           (-7,1659,-137,49,43)],11)
-    ribbon('Sideburn',7,'362127',[(82*s,1461,-140,1,0,0),(76*s,1530,-150,5,0,-7),
-                        (61*s,1583,-180,12,0,9),(21*s,1631,-198,17,0,7)])
-for i in range(4):
-    ribbon('Forelock',7,'442828',[(-67+i*21,1585+(i%2)*13,-183-7*i,1,0,0),
-                   (-49+i*15,1613,-205-i*2,9,0,-4),(-13,1638,-199,10,0,0)])
+acting.features(face_patch,'1'+skin,'1A34E49','23E2225',delicate=True,compact=True,style="ame")
+import grooming
+grooming.design(face_patch,'ame')
 
 for side in [-1,1]:
     x=80*side
@@ -162,39 +203,79 @@ for side in [-1,1]:
     loft('Sole',2,'1E191F',[(x,2,-54,63,151),(x,17,-54,63,151)],8)
     loft('Rolled cuff',2,'3E4553',[(x,114,5,67,83),(x,153,8,67,82)],7)
 
-# Moving elbow seam is hidden by the turned-up folds in the overcoat.
-loft('Free upper sleeve',3,wool,[(-253,1025,8,49,57),(-253,1075,8,69,78),
-                  (-232,1207,-17,74,80),(-220,1285,-39,74,89),(-209,1336,-43,69,81),
-                  (-187,1367,-53,52,61),(-171,1371,-63,37,39)],11)
-loft('Free elbow',8,wool,[(-249,832,-59,50,54),(-251,964,-22,61,64),(-252,998,-12,68,74),
-                 (-255,1037,1,65,67),(-253,1075,8,71,75),(-250,1128,6,45,53)],9)
-loft('Cuff belt',8,'43535E',[(-249,843,-55,57,57),(-248,867,-50,55,61)],9)
-loft('Wrist',8,skin,[(-249,805,-68,31,21),(-249,850,-56,33,29)],7)
-loft('Palm',9,skin,[(-249,742,-74,33,16),(-249,764,-72,39,19),
-                    (-249,811,-65,32,20),(-249,819,-64,26,16)],8)
+# A raglan cap centred inside each shoulder. Rounded lower sections
+# overlap throughout abduction and the cuff covers the hand pivot.
+def sleeve(i,t):
+    return (2.5*sin(4*t+.76*i)+1.54*cos(2*t-1.4*i),
+            4*cos(2*t+.54*i)+3.2*sin(t+.75*i))
+
+
+textile('Free upper sleeve',3,wool,[
+    (-253,1017,8,27,29),(-253,1038,8,53,56),(-253,1074,6,65,70),
+    (-252,1101,0,67,72),(-250,1117,-5,61,64),(-247,1129,-7,66,67),
+    (-246,1141,-10,60,64),(-235,1209,-20,67,77),(-223,1251,-35,73,84),
+    (-205,1310,-45,80,84),(-196,1340,-49,77,82),(-169,1373,-53,76,70),
+    (-150,1384,-55,54,50),(-130,1387,-63,29,32)],13,sleeve)
+textile('Free elbow',8,wool,[
+    (-249,822,-62,47,49),(-249,833,-60,51,54),(-249,868,-53,52,55),
+    (-250,919,-39,56,60),(-251,971,-25,62,67),(-253,1006,-11,64,69),
+    (-254,1020,-6,59,65),(-254,1033,-3,64,68),(-253,1046,2,62,67),
+    (-253,1076,8,61,65),(-253,1103,8,55,59),(-253,1123,6,39,44)],11,sleeve)
+loft('Cuff belt',8,'43535E',[(-249,835,-59,53,56),(-249,839,-58,55,58),
+                             (-249,865,-53,56,60),(-249,869,-53,53,58)],12)
+loft('Wool lining',8,'3B4C57',[(-249,801,-65,37,37),(-249,817,-64,44,40),
+                               (-249,842,-59,42,41)],10)
+
+# One continuous wrist and palm. The finger roots start inside the web
+# so there are no exposed end caps even on the full wave.
+loft('Waving hand',9,skin,[
+    (-249,732,-73,29,9),(-249,741,-74,36,14),(-249,755,-72,38,18),
+    (-249,777,-71,36,19),(-249,791,-68,32,19),(-249,806,-66,26,19),
+    (-249,820,-64,25,20),(-249,837,-60,28,24)],11)
 for j in range(4):
-    x=-249+17*(j-1.5)
-    y=(691,676,671,680)[j]
-    loft('Finger',9,'E29B7A',[(x*1.46+115,y,-75,5,5),(x*1.39+97,y+8,-78,7,8),
-                               (x*1.27+67,y+28,-81,8,9),
-                               (x,751,-76,9,10)],6)
-loft('Thumb',9,'DD9273',[(-181,723,-99,6,8),(-193,744,-96,10,12),
-                           (-221,784,-74,16,16)],6)
-loft('Umbrella sleeve',1,wool,[(240,1010,-75,49,63),(233,1086,-81,75,123),
-                               (214,1262,-53,70,89),(209,1323,-55,67,80),
-                               (181,1367,-53,52,67),(164,1371,-62,38,43)],10)
-loft('Raised cuff',1,wool,[(235,1035,-98,46,70),(215,1124,-165,62,100),
-                           (179,1199,-241,49,66)],9)
-loft('Grip',1,skin,[(173,1182,-241,47,45),(161,1238,-240,51,52),
-                    (154,1271,-245,30,40)],9)
-loft('Leather strap on cuff',1,'30465A',[(187,1164,-218,59,80),(179,1193,-240,54,72)],9)
+    x=-249+17.3*(j-1.5)
+    length=(64,79,84,74)[j]
+    reach=(-16,-4,5,16)[j]
+    factor=(.85,.98,1.,.98)[j]
+    shaft('Finger',9,'DA9777',[(x+reach*f,751-length*f,-74-z,r*factor)
+          for f,z,r in [(0,0,9.3),(.19,0,9.7),(.38,1,8.6),(.52,1.6,9.1),
+              (.71,1.4,7.7),(.8,1,7.45),(.93,0,6.2),(.984,-.4,4.1),(1,-.4,2)]],6)
+loft('Thumb pad',9,skin,[(-223,749,-78,12,11),(-222,763,-77,17,16),
+                          (-225,778,-77,15,16),(-233,797,-71,9,12)],7)
+shaft('Waving thumb',9,skin,[(-225,775,-74,12),(-212,761,-78,14),
+        (-205,752,-81,12.1),(-195,741,-86,10.1),(-189,734,-87,10),
+        (-184,728,-88,8.8),(-181,723,-87,7.1),(-180,720,-86,3)],6)
+
+textile('Umbrella sleeve',1,wool,[
+    (238,1009,-75,36,47),(236,1034,-84,58,75),(231,1078,-82,66,87),
+    (229,1113,-74,60,82),(230,1131,-72,64,85),(227,1148,-68,58,71),
+    (224,1184,-63,63,79),(216,1262,-53,72,87),(204,1323,-55,74,84),
+    (192,1351,-54,69,78),(171,1376,-57,59,64),(146,1386,-62,34,36)],12,sleeve)
+shaft('Raised cuff',1,wool,[(236,1067,-78,55),(230,1072,-109,64),
+    (219,1088,-145,59),(213,1109,-166,62),(207,1121,-177,57),
+    (199,1140,-197,56),(191,1161,-218,54),(187,1172,-230,53)],12)
+shaft('Cuff tab',1,'344756',[(200,1139,-198,59),(198,1146,-206,60),
+    (194,1157,-217,58),(191,1160,-220,56)],12)
+shaft('Grip cuff lining',1,'425464',[(191,1161,-218,43),(184,1184,-236,42)],11)
+shaft('Cuff button',1,'AE8043',[(207,1123,-244,8),(210,1119,-255,9)],9)
+loft('Grip',5,skin,[(187,1159,-217,26,25),(186,1186,-228,29,23),
+    (187,1199,-233,33,25),(188,1223,-235,31,26),(186,1245,-232,27,27),
+    (181,1256,-233,19,18)],11)
 for j in range(4):
-    y=1200+17*j
-    x=164-(j-2)*4
-    loft('Curled fingers',1,'D89170',[(x,y,-279,30,9),(x,y+7,-279,38,15),
-                                      (x,y+15,-279,35,9)],7)
-loft('Grip thumb',1,'E39C78',[(169,1220,-290,8,6),(195,1242,-281,13,13),
-                          (193,1256,-259,13,11)],6)
+    h=1199+16.1*j
+    x=173-j*3
+    z=-248+j*3
+    shift=(7,2,0,2)[j]
+    scale=(.82,.96,1.,.99)[j]
+    shaft('Curled finger',5,'D99475',[(x+dx,h+dy,z+dz,r*scale)
+        for dx,dy,dz,r in [(31,0,7,11),(30,.6,-8,10.8),
+                            (24,1,-20,10),(14,2,-25,9.5),
+                            (0,2,-26,8.8),(-11,3,-23,8.1),
+                            (-20+shift,4,-16,7.2),(-22+shift,3,-10,5.5),
+                            (-22+shift,2,-8,2.7)]],6)
+shaft('Opposing thumb',5,skin,[(169,1230,-216,13),(147,1241,-222,13),
+    (138,1248,-234,12),(137,1249,-245,11),(138,1247,-257,10),
+    (144,1243,-266,9.5),(153,1239,-273,8.2),(158,1235,-276,4)],8)
 # City satchel and cross-body strap.
 mesh('Shoulder strap',[(x+u,y,z) for x,y,z in
      [(-179,1368,10),(-136,1311,77),(-66,1222,119),
@@ -207,11 +288,12 @@ for x in (90,248):
     block('Satchel tape',4,'522C20',x,860,177,16,181,6)
     block('Fastener',4,'C19058',x,846,181,23,9,4)
 
-ribbon('Strap on front',1,'512E21',[(-169,1369,-115,15,0,18),
-                                   (-72,1231,-181,17,0,-3),
-                                   (1,1167,-182,17,0,0),
+ribbon('Strap on front',1,'512E21',[(-146,1369,-148,15,0,18),
+                                   (-113,1310,-177,17,0,6),
+                                   (-72,1231,-198,17,0,-3),
+                                   (1,1167,-192,17,0,0),
                                    (60,1098,-156,19,0,9),
-                                   (141,958,-107,16,0,22),
+                                   (141,958,-112,16,0,22),
                                    (202,904,105,7,0,20)])
 # A 16-panel kasa. The projected centre of its shaft runs through the fist.
 loft('Shaft',5,'9A724F',[(179,1128,-250,11,11),(31,1964,-121,11,11)],5)
@@ -242,6 +324,7 @@ vertices,triangles=[],[]
 for obj in bpy.context.scene.objects:
     g = obj.data
     g.calc_loop_triangles()
+    coords=complexion.encoded(obj)
     base=len(vertices)
     triangles += [tuple(base+i for i in f.vertices) for f in g.loop_triangles]
     for pt in g.vertices:
@@ -250,7 +333,7 @@ for obj in bpy.context.scene.objects:
         vertices.append(struct.pack('<3h3b4B',
             *(round(p*12000) for p in (x,z,-y)),
             *(round(p*127) for p in (a,c,-b)),
-            obj['zone'], *bytes.fromhex(g.materials[0].name)))
+            22 if coords else obj['zone'], *(coords[pt.index] if coords else bytes.fromhex(g.materials[0].name))))
 data=struct.pack('<4sHH',b'KSA1',len(vertices),len(triangles))+b''.join(vertices)
 payload=gzip.compress(data+b''.join(struct.pack('<3H',*f) for f in triangles),9,mtime=0)
 (out/'amagasa.bin').write_bytes(payload)

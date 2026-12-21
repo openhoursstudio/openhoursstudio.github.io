@@ -26,7 +26,7 @@ const shots = [
   ["lane", 20.36],
   ["kissaten", 22.94],
 ];
-async function pass(b, missing) {
+async function pass(b, missing, noMaps = false) {
   const p = await b.newPage({
     viewport: { width: 390, height: 844 },
     isMobile: true,
@@ -44,6 +44,15 @@ async function pass(b, missing) {
     if (req.method() !== "GET" || !req.url().startsWith(origin))
       errors.push(req.url());
   });
+  if (noMaps) {
+    await p.route(/\/(complexions|tailoring)\.webp$/, (r) =>
+      r.fulfill({
+        status: 200,
+        contentType: "image/webp",
+        body: Buffer.from("truncated"),
+      }),
+    );
+  }
   if (missing)
     await p.route("**/*.bin", (r) =>
       [...district, ...additions.slice(0, -1)].some((name) =>
@@ -154,38 +163,54 @@ async function pass(b, missing) {
       assert.ok(bytes[name] > 1000, name);
     }
     assert.ok(
-      bytes.chef < 101000 &&
+      bytes.chef < 245000 &&
         additions.reduce((sum, key) => sum + bytes[key], 0) - bytes.chef <
           1300000,
       JSON.stringify(bytes),
     );
     assert.ok(
       district.slice(0, 3).reduce((sum, key) => sum + bytes[key], 0) < 104000 &&
-        bytes.amagasa < 40000 &&
-        bytes.kanpai < 117000 &&
-        bytes.bartender < 55000 &&
-        bytes.bartender + bytes.chef + bytes.amagasa + bytes.kanpai < 311000,
+        bytes.amagasa < 122000 &&
+        bytes.kanpai < 310000 &&
+        bytes.bartender < 161000 &&
+        bytes.bartender + bytes.chef + bytes.amagasa + bytes.kanpai < 830000,
       JSON.stringify(bytes),
     );
     console.log("Packed assets", JSON.stringify(bytes));
   }
   if (!missing) {
     const surfaces = await p.evaluate(() =>
-      ["urushi", "asphalt"].map(
-        (n) =>
-          performance
-            .getEntriesByType("resource")
-            .find((o) => o.name.endsWith("/" + n + ".webp"))?.decodedBodySize,
-      ),
+      ["urushi", "asphalt", "complexions", "tailoring"].map((n) => {
+        const hits = performance
+          .getEntriesByType("resource")
+          .filter((o) => o.name.endsWith("/" + n + ".webp"));
+        if (hits.length !== 1)
+          throw new Error(n + " fetched " + hits.length + " times");
+        return hits[0].decodedBodySize;
+      }),
     );
+    if (noMaps) assert.deepEqual(surfaces.slice(2), [9, 9]);
+    else
+      assert.ok(
+        surfaces[2] > 100000 && surfaces[3] > 30000,
+        JSON.stringify(surfaces),
+      );
     assert.ok(
-      surfaces.every((n) => n > 0) && surfaces[0] + surfaces[1] < 500000,
+      surfaces.every((n) => n > 0) &&
+        surfaces[0] + surfaces[1] < 500000 &&
+        surfaces[2] + surfaces[3] < 160000,
       JSON.stringify(surfaces),
     );
   }
   assert.deepEqual(errors, []);
   await p.close();
-  console.log(missing ? "Fallback passed" : "Full materials passed");
+  console.log(
+    missing
+      ? "Fallback passed"
+      : noMaps
+        ? "Actors without images passed"
+        : "Full materials passed",
+  );
 }
 (async () => {
   const b = await chromium.launch({
@@ -194,7 +219,10 @@ async function pass(b, missing) {
   });
   try {
     await pass(b, false);
-    if (!process.argv[2]) await pass(b, true);
+    if (!process.argv[2]) {
+      await pass(b, true);
+      await pass(b, false, true);
+    }
   } finally {
     await b.close();
   }

@@ -1,5 +1,6 @@
 ﻿import * as T from "three/src/Three.js";
 import { plate } from "./roji";
+import { frameActor, wardrobe, makeup, fittings } from "./atelier";
 import { facial } from "./facial";
 import { micro, tissue } from "./portrait";
 import { speaking } from "./performance";
@@ -12,6 +13,7 @@ import { characterMesh } from "./kanpai";
 let kitchen;
 const vertex = `
 ${facial}
+${makeup}
 ${micro}
 uniform vec4 motion, speech;
 uniform bool bar;
@@ -21,7 +23,7 @@ uniform float time,since;
 uniform bool cafe;
 varying vec4 textile;
 varying vec3 p,n,rest;
-flat varying float kind;
+flat varying float kind,bone;
 mat2 turn(float a){
   float c=cos(a),s=sin(a);
   return mat2(c,s,-s,c);
@@ -32,6 +34,8 @@ float hold(float t,float a,float b,float c,float d){
 void main(){
   textile=tint;
   kind=rig.y;
+  bone=rig.x;
+  palette=patchUV(tint.rgb,bar?0.:cafe?4.:2.);
   float joint=rig.x;
   vec3 v=position,N=normal;
   rest=position;
@@ -46,9 +50,9 @@ void main(){
     float viewer=clamp(atan(-delta.x,max(.2,delta.z))+(bar?-.19:0.),-.74,.74);
     float side=.29*listen+viewer*greet+.044*sin(t*1.94)*(1.-greet);
     float blink=max(blinkCycle(t,cafe?.44:bar?3.98:6.72)*(1.-greet),blinkAt(since,.569));
-    float smile=.055+.39*greet+.18*listen+.27*hold(since,1.12,1.47,1.96,2.39);
+    float smile=.047+.32*greet+.12*listen+.181*hold(since,1.12,1.47,1.96,2.39);
     float narrow=.085+.177*smile+.3*bow;
-    float brow=.13+.52*hold(since,.024,.221,.32,.57)+.26*hold(since,.928,1.24,1.61,1.889)-.2*bow;
+    float brow=.048+.29*hold(since,.024,.221,.32,.57)+.26*hold(since,.928,1.24,1.61,1.889)-.2*bow;
     vec3 pivot=vec3(0.,1.508,.099);
     vec3 q=v-pivot;
     if(joint==7.){
@@ -95,10 +99,11 @@ void main(){
 
 const fragment = `
 ${tissue}
+${fittings}
 uniform bool bar;
 varying vec4 textile;
 varying vec3 p,n,rest;
-flat varying float kind;
+flat varying float kind,bone;
 uniform bool cafe;
 uniform sampler2D clothMap;
 void main(){
@@ -116,32 +121,44 @@ void main(){
   float grain=texture2D(clothMap,rest.xy*3.2+rest.z*.57).r;
   vec3 light=vec3(.27,.231,.207)+.21*rim*side+counter*max(0.,-N.y)*.22;
   vec3 C=textile.rgb;
-  if(kind==1.||kind==6.||kind==8.){
+  if(kind==1.||kind==6.||kind==8.||kind==9.){
     C*=light+vec3(1.,.77,.58)*wrap*.86;
     C+=counter*(.113*fresnel+.081*edge);
-    if(kind==8.||(kind==1.&&rest.y>1.402)){
+    if(kind==8.||kind==9.||(kind==1.&&bone!=1.&&rest.y>1.402)){
       vec3 q=rest-vec3(0.,1.508,.099);
       vec3 skylight=normalize(cafe?vec3(-.46,.23,.88):vec3(.66,.11,.74));
-      vec3 wash=vec3(.127,.124,.138)+rim*side*.16+
+      vec3 wash=vec3(.124,.13,.155)+rim*side*.16+
         vec3(.241,.229,.226)*max(0.,dot(N,skylight));
-      C=skinLight(q,N,V,L,counter,textile.rgb,vec3(.887,.65,.485),wash,grain,float(kind==1.));
-      C+=.061*rim*edge*side;
+      C=skinLight(q,N,V,L,counter,kind==9.?faceInk(q):textile.rgb,vec3(.86,.667,.505),wash,grain,float(kind==1.));
+      // Shade from fringe and jaw stays attached to the head, even during a bow.
+      float fringe=smoothstep(.004,.055,q.y+.21*q.x);
+      float temple=smoothstep(.038,.089,abs(q.x));
+      C*=1.-.27*fringe-.117*temple;
+      C+=rim*edge*side*(.062+.135*temple);
     }
-    if(kind==6.) C+=vec3(1.,.86,.63)*smoothstep(.83,.98,dot(R,L))*.54;
+    if(kind==1.&&(rest.y<=1.402||bone==1.)){
+      C=palmLight(textile.rgb,N,V,L,vec3(.93,.66,.46),rim,grain);
+      if(bone==1.) C*=.88-.26*smoothstep(1.35,1.425,rest.y);
+    }
+    if(kind==6.) {
+      if(bone==7.||bone==14.)C=eyeLight(textile.rgb,bone,rest-vec3(0.,1.508,.099),N,V,L);
+      else C+=vec3(1.,.86,.63)*pow(max(0.,dot(R,L)),54.)*.32;
+    }
   }else if(kind==4.){
     float strip=1.-smoothstep(.013,.069,abs(abs(R.x)-.54));
     C=C*(.53+.45*key)+vec3(1.,.8,.47)*(fresnel+.44*strip+.32*edge);
   }else if(kind==2.){
-    C*=light+counter*key;
-    C+=.12*counter*exp(-41.*(R.y-.47)*(R.y-.47))+.33*edge*rim;
+    C=locks(C,rest-vec3(0.,1.508,.099),N,V,L,counter,rim,grain);
+    if(bone==8.) C=mix(C,vec3(.235,.126,.092),.336);
   }else{
     C*=light+vec3(1.,.815,.62)*key*.86;
     float grainY=rest.y+.27*rest.x;
     float weave=(1.-smoothstep(.001,.004,fwidth(grainY)))*sin(1104.*grainY);
-    C*=.902+.19*grain+.058*weave;
+    C*=.927+.15*grain+.027*weave;
+    if(kind==0.||kind==5.) C=tailoring(C,rest,N,V,L,counter);
     C+=edge*.18*rim+counter*fresnel*(kind==3.?.73:.061);
   }
-  C*=textile.a*(.37+.63*smoothstep(.88,1.21,rest.y));
+  C*=((bone==3.||bone>=7.)?max(.77,textile.a):textile.a)*(.37+.63*smoothstep(.88,1.21,rest.y));
   float air=smoothstep(.84,5.,length(cameraPosition-p));
   if(bar){
     C+=vec3(.76,.34,.094)*edge*key*.47+vec3(.13,.33,.38)*side*edge;
@@ -177,6 +194,7 @@ export function attendant(scene, time, grain, cafe) {
           time,
           since,
           motion,
+          ...wardrobe(),
           speech: cafe ? speaking.kaede : speaking.hotaru,
           cafe: { value: cafe },
           bar: { value: false },
@@ -230,6 +248,7 @@ export function bartender(scene, props, canvas) {
           uniforms: {
             since,
             motion,
+            ...wardrobe(),
             speech: speaking.bar,
             time: clock,
             cafe: { value: false },
@@ -263,7 +282,10 @@ export function bartender(scene, props, canvas) {
     cast.position.x = 0.38 - 1.526 * leave;
     cast.position.y = 0.103 + 0.013 * Math.sin(leave * 12.566);
     cast.rotation.y = -0.19 - 0.67 * Math.sin(leave * Math.PI);
-    const low = props.compact.value || t < 1.28 || t > 1.49;
-    geo.setDrawRange(0, low ? geo.userData.short : geo.index.count);
+    frameActor(
+      geo,
+      t < 1.23 || t > 1.5,
+      props.compact.value || t < 1.28 || t > 1.49,
+    );
   };
 }

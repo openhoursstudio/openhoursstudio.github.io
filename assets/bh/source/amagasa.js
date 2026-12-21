@@ -1,3 +1,4 @@
+import { actorIndices, wardrobe, makeup, fittings } from "./atelier";
 import { facial } from "./facial";
 import { micro, tissue } from "./portrait";
 import { speaking } from "./performance";
@@ -22,13 +23,8 @@ export function pedestrian(scene, raw, shared, haze) {
   const d = new DataView(raw),
     count = d.getUint16(4, true),
     tris = d.getUint16(6, true);
-  if (
-    d.getUint32(0) !== 0x4b534131 ||
-    !count ||
-    !tris ||
-    8 + 13 * count + 6 * tris !== raw.byteLength
-  )
-    return false;
+  const index = actorIndices(raw, 0x4b534131, 13, count, tris);
+  if (!index) return false;
   const g = new T.BufferGeometry(),
     xyz = new Float32Array(count * 3),
     norm = new Int8Array(count * 3),
@@ -39,12 +35,6 @@ export function pedestrian(scene, raw, shared, haze) {
       norm[3 * i + j] = d.getInt8(k + 6 + j);
     }
     for (let j = 0; j < 4; j++) skin[4 * i + j] = d.getUint8(k + 9 + j);
-  }
-  const index = new Uint16Array(3 * tris);
-  for (let i = 0; i < index.length; i++) {
-    const v = d.getUint16(8 + count * 13 + 2 * i, true);
-    if (v >= count) return false;
-    index[i] = v;
   }
   g.setIndex(new T.BufferAttribute(index, 1));
   g.setAttribute("position", new T.BufferAttribute(xyz, 3));
@@ -58,6 +48,7 @@ export function pedestrian(scene, raw, shared, haze) {
     uniforms: {
       ...shared,
       ...gait.uniforms,
+      ...wardrobe(),
       greet: shared.greet ?? { value: -1 },
       afterRain,
       nightLine: speaking.walker,
@@ -68,13 +59,15 @@ export function pedestrian(scene, raw, shared, haze) {
     vertexShader: `
       uniform vec4 torso,sleeve,bootR,bootL,kneeR,kneeL;
       ${facial}
+      ${makeup}
       ${micro}
       uniform vec4 nightLine,dayLine;
       uniform float footTime,greet,afterRain;
       uniform vec3 chest;
       attribute vec4 skin;
       varying vec3 p,N,coat,local;
-      varying float part,fade;
+      flat varying float part;
+      varying float fade;
       mat2 turn(float a){
         float c=cos(a),s=sin(a);
         return mat2(c,s,-s,c);
@@ -107,6 +100,8 @@ export function pedestrian(scene, raw, shared, haze) {
         local=position;
         float zone=skin.x;
         part=zone;
+        palette=patchUV(skin.yzw/255.,3.+2.*afterRain);
+        if(zone==22.)zone=7.;
         coat=skin.yzw/255.;
         if(afterRain>.5){
           // A second cut of the same articulated figure. Short honey trench,
@@ -238,9 +233,11 @@ export function pedestrian(scene, raw, shared, haze) {
       haze +
       `
       ${tissue}
+      ${fittings}
       uniform float afterRain;
       varying vec3 p,N,coat,local;
-      varying float part,fade;
+      flat varying float part;
+      varying float fade;
       void main(){
         // World distance controls both passes. Dither instead of alpha blending
         // so the front of the canopy never shows through the back.
@@ -284,26 +281,28 @@ export function pedestrian(scene, raw, shared, haze) {
             c*=red*(.59+.43*edge+.37*fold+.44*lit);
           }
           c+=.12*fill+.29*rim*cyan+.46*polish*amber;
-        }else if(part>11.5||(part>6.5&&part<7.5)||(part>8.5&&part<9.5)||((part<1.5||part>7.5)&&coat.r>.82&&coat.g>.49&&coat.b>.39)){
+        }else if(part>11.5||(part>6.5&&part<7.5)||(part>8.5&&part<9.5)||((part<1.5||part==5.||part>7.5)&&coat.r>.82&&coat.g>.49&&coat.b>.39)){
           // Warm transmitted light under the umbrella and a bounce from
           // shop windows soften the facial shadow without lifting the hair.
           c+=coat*coat*vec3(.255,.112,.059);
           c+=.071*amber*polish+.053*rim*cyan;
           if((part>6.5&&part<7.5)||part>=12.){
             vec3 q=vec3(local.x,local.y-1.554,-local.z-.124);
-            if(coat.r>.47&&coat.g<.85&&part!=12.&&part!=20.){
-              vec3 wrap=skinLight(q,n,v,key,amber,coat,amber*.74,
+            if(part==22.||(coat.r>.47&&coat.g<.85&&part!=12.&&part!=20.)){
+              vec3 wrap=skinLight(q,n,v,key,amber,part==22.?faceInk(q):coat,amber*.74,
                  vec3(.21,.169,.15)+.49*fill+.42*cyan*cool,grain,float(part==13.||part==17.));
               c=wrap*wrap+.068*rim*cyan;
             }else if(part==12.||part==20.){
-              c+=amber*polish*.185;
+              vec3 wet=eyeLight(coat,part==20.?14.:7.,q,n,v,key);
+              c=wet*wet*.78;
             }else{
-              float fibre=local.y+local.x*.41;
-              float strand=sin(1283.*fibre)*(1.-smoothstep(.001,.004,fwidth(fibre)));
-              c+=cyan*(.082+.038*strand)*rim;
+              vec3 hair=locks(coat,q,n,v,key,amber,cyan,.5);
+              if(part==7.||part==14.) c=hair*hair+.067*cyan*rim;
+              if(part==14.)c+=vec3(.011,.006,.003);
             }
           }
         }else{
+          if(part==1.||part==3.||part==8.||part==11.) c=tailoring(c,local,n,v,key,amber);
           float weave=local.y+.4*abs(fract(local.x*51.)-.5)*.013;
           c*=1.+.053*sin(1164.*weave)*(1.-smoothstep(.001,.004,fwidth(weave)));
           float pleats=sin(91.*local.x+2.*sin(12.*local.y));
@@ -333,7 +332,12 @@ export function pedestrian(scene, raw, shared, haze) {
     commuter(t, chest, afterRain.value);
     const visible = t >= 0 && t < 13.1 && eye.position.z - chest.z > 0.6;
     if (visible) gait.pose(t, afterRain.value, material.uniforms.greet.value);
-    g.setDrawRange(0, visible ? index.length : 0);
+    const far = index.length > tris * 3 && eye.layers.mask === 2;
+    const first = far ? tris * 3 : 0;
+    g.setDrawRange(
+      first,
+      visible ? (far ? index.length - first : tris * 3) : 0,
+    );
   };
   scene.add(walker);
   return true;

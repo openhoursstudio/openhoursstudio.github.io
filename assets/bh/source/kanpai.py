@@ -12,6 +12,7 @@ from mathutils.bvhtree import BVHTree
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.dont_write_bytecode = True
 import acting
+import complexion
 
 out = Path(sys.argv[sys.argv.index("--")+1])
 out.mkdir(exist_ok=True, parents=True)
@@ -44,6 +45,7 @@ def mesh(label, mat, joint, points, faces, fine=False):
     ob['joint']=joint+16*person
     ob['fine']=fine or label in {'Nostril','Helix','Pearl','Drop','Catchlight','Twist','Hands','Buckle','Stitch','Hair strand','Stud','Bow folds','Buttons','Chain','Dial','Pin','Glass detail','Smile line','Label trim'}
     collection.objects.link(ob)
+    return ob
 
 def strip(name,c,j,rows,cap=True):
     n=len(rows[0])
@@ -79,82 +81,28 @@ def tube(name,c,j,rs,n=7,aspect=1):
     strip(name,c,j,rows)
 
 def portrait(staff=False,bar=False):
-    # Brow break, cheek ridge, tapered jaw and a protruding muzzle.
-    def contour(k,t,x,y,z):
-        cheek=math.exp(-((abs(z)-40)/19)**2)*max(0,cos(t))**.3
-        front=max(0,cos(t))**4
-        # Offset the vermilion border and the under-lip shadow. Keep
-        # distinct jaw lines while preserving the eyes and speech hinges.
-        lip=math.exp(-(z/21)**2)
-        x+=cheek*(6 if k in (6,7) else -4 if k==8 else 1)
-        if k in (3,4,5):
-            x-=(4 if k==4 else 1.55)*front*lip
-        if k in (7,8):
-            x-=max(0,cos(t))*math.exp(-((abs(z)-29)/17)**2)*(4.1 if k==7 else .3)
-        if k<6:
-            z*=.955 if person else 1.065 if bar else 1.03
-            if k<3: y+=4 if person else -3 if bar else 0
-        return (x,y,z)
-    loft('Portrait','8'+skin[1:],2,[
-        (48,-110,0,14,17),(39,-103,0,33,29),(24,-95,0,55,43),
-        (13,-84,0,68,53),(8,-69,0,76,59),(6,-55,0,76,63),
-        (2,-36,0,79,69),(1,-20,0,79,72),(-3,-5,0,77,72),
-        (-3,9,0,84,74),(-6,27,0,88,75),(-9,51,0,86,73),
-        (-11,80,0,72,61),(-12,97,0,45,43),(-12,105,0,20,20)],26,warp=contour)
     for s in (-1,1):
-        ball('Pinna',skin,2,-7,-27,s*72,14,27,9)
-        ball('Helix','1ab5e47',2,-6,-25,s*79,9,17,4,7,4)
         if person:
-            ball('Pearl','3fff5bd',2,-6,-50,s*79,5,5,5,6,4)
-            tube('Drop',brass,2,[(-6,-54,s*79,1),(-8,-73,s*81,2)],4)
+            ball('Pearl','3fff5bd',2,-2,-43,s*71,4,4,4,6,4)
+            tube('Drop',brass,2,[(-2,-46,s*71,1),(-3,-61,s*72,2)],4)
         if not person and not staff:
             # Keyhole bridge and thin tortoiseshell temples.
-            tube('Lens rim',iron,2,[(80-7*cos(t),-9+18*sin(t),s*(32+23*cos(t)),1.9)
-                for t in [i*tau/12 for i in range(13)]],4)
-            tube('Temple',iron,2,[(74,-3,s*54,2.5),(53,-2,s*61,2.5),(-10,0,s*76,2)],5)
+            tube('Lens rim',iron,2,[(82-7*cos(t),-9+17.8*sin(t),s*(32+23*cos(t)),1.28+.36*sin(t))
+                for t in [i*tau/24 for i in range(25)]],5)
+            tube('Temple',iron,2,[(75,-3,s*54,1.75),(53,-2,s*61,1.6),(-10,0,s*76,1.25)],5)
+            ball('Hinge',brass,2,75,-3,s*54,1.62,2.1,1.5,6,4)
     if not person and not staff:
         tube('Bridge',iron,2,[(86,-4,-10,1.9),(88,-1,0,2),(86,-4,10,1.9)],6)
     def face_patch(label,material,joint,pts,polys,fine):
-        mesh(label,material,joint,[(z,y,x) for x,y,z in pts],[f[::-1] for f in polys],fine)
-    acting.features(face_patch,skin,lip,hair,delicate=bool(person),senior=bar)
-    # Fitted hairline with a low nape, a single part, and offset locks.
-    def line(k,t,x,y,z):
-        return x,y-min(1,max(0,(4-k)/4))*max(0,1-cos(t))**.65*(70 if person else 77),z
-    loft('Silhouette',hair,2,[
-        (-6,48,0,88,75),(-6,60,0,98,84),(-8,79,0,93,82),(-9,101,0,77,72),
-        (-14,115,0,53,47),(-13,121,0,20,19)],20,warp=line)
-    if bar:
-        for side in (-1,1):
-            tube('Sideburn',hair,2,[(27,44,side*69,16),(28,12,side*74,10),
-                 (22,-20,side*72,6),(20,-35,side*68,2)],7)
-            for i in range(5):
-                x=i*7
-                c='2392e29' if i%3 else '24b4240'
-                tube('Hair strand',c,2,[(57-x,77,side*44,7),
-                     (48-x,58,side*72,8),(14-x,41,side*77,5),(-27-x,11,side*63,1)],5)
-        for i in range(6):
-            tube('Pomade',hair if i%2 else strand,2,[(78,44+i*2,40-i*14,7),
-                 (76,73+i*3,38-i*14,13),(49,102+i*2,25-i*13,14),
-                 (14,119,12-i*12,12),(-36,114-i*2,12-i*10,4)],7)
-        return
-    if staff and not person:
-        return
-    if person:
-        ball('Loose chignon',hair,2,-105,64,0,53,49,52,10,6)
-        for i in range(5):
-            tube('Twist',strand,2,[(-113,94,-38+i*4,4),(-118-i*7,108-i*7,-13,8),
-                (-121-i*7,105-i*9,16,8),(-105,76,43,5)],6)
-        tube('Kanzashi',brass,2,[(-83,100,72,2.4),(-120,39,-59,2.2)])
-        ball('Coral','3ff6430',2,-83,100,72,7,7,7)
-    for s in [-1,1]:
-        tube('Temple lock',hair,2,[(46,61,s*57,16),(38,27,s*70,11),(21,-10,s*72,7),
-            (13,-60 if person else -26,s*71,1)],7)
-        for i in range(2 if staff else 4 if person else 3):
-            b=14*i
-            tube('Swept fringe',strand if i%2 else hair,2,[
-                (42-b,102+i*3,-20 if person else -47,10),(76-b,83,s*27,17),
-                (79-b,59,s*(47+6*i),16),(59-b,35,s*(58+6*i),13),
-                (34-b,8+i*7,s*74,6),(19-b,-23+i*11,s*73,.8)],6)
+        return mesh(label,material,joint,[(z,y,x) for x,y,z in pts],[f[::-1] for f in polys],fine)
+    style = 'bar' if bar else ('kaede' if person else 'hotaru') if staff else ('nao' if person else 'kei')
+    acting.features(face_patch,skin,lip,hair,delicate=bool(person),senior=bar,style=style)
+    import grooming
+    grooming.design(face_patch,style)
+    if style == 'nao':
+        tube('Kanzashi',brass,2,[(-83,88,67,2.4),(-120,29,-59,2.2)])
+        ball('Coral','3ff6430',2,-83,88,67,7,7,7)
+
 
 def tailor():
     def folds(k,t,x,y,z):
@@ -184,8 +132,8 @@ def tailor():
         loft('Mock neck','5872233',1,[(50,1312,-18,80,87),(62,1353,-22,66,69),(63,1380,-22,65,66),
             (66,1388,-24,61,64)],14,-.26)
         tube('Chain',brass,1,[(80,1330,-90,1.6),(126,1302,-108,1.6),(158,1250,-61,1.6),
-            (164,1234,-50,2),(171,1258,8,1.5),(130,1304,40,1.5),(76,1329,60,1.5)],5)
-        ball('Charm',brass,1,166,1227,-49,6,8,3)
+            (161,1234,-50,2),(157,1258,8,1.5),(128,1304,40,1.5),(76,1329,60,1.5)],5)
+        ball('Charm',brass,1,161,1227,-49,6,8,3)
     for s in (-1,1):
         # Bent thighs, shins and instep aligned to the foot rail.
         kx=314+42*s
@@ -201,52 +149,12 @@ def tailor():
             (kx-119,372,kz+31,51,44)],7,-.3)
 
 def arms():
-    # Joint 4 spans the sleeve from shoulder to elbow, 5 bends around
-    # that elbow, 6 the far arm, with the fingertips clear of the lacquer.
-    cuff='56d172a' if person else '0fff1d8'
-    for s in (-1,1):
-        if s==1:
-            j=4
-            path=[(82,1293,129,48),(78,1252,151,73),(76,1206,184,70),
-                  (72,1155,212,64),(69,1122,224,65),(66,1103,228,73),
-                  (63,1079,232,64),(64,1059,235,69),(69,1024,242,58),
-                  (100,1022,242,55),(128,1045,236,51)]
-            fore=[(73,1027,241,46),(127,1059,232,52),(171,1083,225,50),
-                  (222,1114,216,42),(281,1145,199,30),(300,1152,195,29)]
-        else:
-            j=6
-            path=[(10,1295,-163,43),(8,1252,-181,73),(26,1203,-229,68),
-                  (51,1162,-273,65),(57,1148,-296,70),(70,1131,-310,63),
-                  (72,1117,-318,69),(80,1105,-328,63),(88,1091,-340,57),
-                  (100,1084,-367,56),(115,1086,-389,53)]
-            fore=[(100,1084,-367,44),(127,1087,-413,48),(156,1087,-452,45),
-                  (185,1080,-474,40),(226,1070,-491,28),(249,1063,-499,27)]
-        tube('Sleeve',coat,j,path,10)
-        tube('Cuff',cuff,j,[(*p[:3],p[3]+3) for p in path[-3:]],10)
-        tube('Forearm',skin if not person else coat,5 if s==1 else 6,fore,10)
-        if person:
-            tube('Ribbing',cuff,5 if s==1 else 6,[(*p[:3],p[3]+4) for p in fore[-2:]],10)
+    import tailoring
+    tailoring.patrons(sys.modules[__name__])
     if person:
-        tube('Bangle',brass,5,[(293,1150,196,33),(298,1153,196,33)],12)
+        tube('Bangle',brass,5,[(290,1150,196,31),(296,1153,196,31)],12)
     else:
-        tube('Watch strap',shoes,5,[(255,1131,208,39),(279,1143,201,36)],10)
-        tube('Watch case',brass,5,[(268,1138,233,22),(266,1140,246,21)],12)
-        tube('Dial',iron,5,[(266,1140,245,17),(266,1140,248,17)],12)
-        tube('Hands',brass,5,[(259,1148,249,1),(266,1140,249,1),(274,1141,249,1)],4)
-    # One hand loosely rests beside the saucer while the other encircles the glass.
-    tube('Resting palm',skin,6,[(231,1065,-495,24),(271,1066,-499,29),(306,1059,-498,22)],8)
-    for i in range(4):
-        z=-468-i*18
-        tube('Fingers',skin,6,[(276,1064,z,11),(308,1062,z,10),(334-i*4,1056,z-4,9),
-            (348-i*3,1042,z-3,7)],5)
-    tube('Thumb',skin,6,[(269,1064,-485,13),(282,1053,-453,12),(313,1044,-438,9)],6)
-    tube('Grip',skin,5,[(287,1148,195,28),(316,1158,195,34),(340,1166,201,32),(350,1169,203,24)],9)
-    for i in range(4):
-        y=1142+17.5*i
-        tube('Grip fingers',skin,5,[(329+3*i,y-3,204,10),(360+2*i,y,215,10),(386+2*i,y+5,214,9.4),
-             (399+3*i,y+7,206,8.4),(403+4*i,y+8,197-3*i,6)],6)
-    tube('Thumb',skin,5,[(313,1171,184,17),(332,1196,166,15),(349,1202,144,11),
-         (371,1204,140,9)],7)
+        tailoring.timepiece(sys.modules[__name__])
     x,z=377,177
     loft('Cut crystal','4ef9c30',5,[(x,y,z,r,r) for y,r in [
          (1095,32),(1098,36),(1106,36),(1112,34),(1236,38),(1239,38)]],16)
@@ -271,6 +179,7 @@ def pack_mesh():
         g=ob.data
         g.calc_loop_triangles()
         m=g.materials[0].name
+        coords=complexion.encoded(ob)
         start=len(vertices)
         faces.extend(tuple(i+start for i in tri.vertices) for tri in g.loop_triangles)
         for vert in g.vertices:
@@ -278,7 +187,7 @@ def pack_mesh():
             a,b,c=vert.normal
             vertices.append(V((x,z,-y)))
             normals.append(V((a,c,-b)).normalized())
-            attrs.append((ob['joint'],int(m[0]),bytes.fromhex(m[1:]),ob.get('fine',False)))
+            attrs.append((ob['joint'],9 if coords else int(m[0]),coords[vert.index] if coords else bytes.fromhex(m[1:]),ob.get('fine',False)))
     tree=BVHTree.FromPolygons(vertices,faces,all_triangles=True)
     payload=bytearray(struct.pack('<4sHH',b'KNP1',len(vertices),len(faces)))
     for p,n,(joint,kind,col,fine) in zip(vertices,normals,attrs):

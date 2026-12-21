@@ -1856,5 +1856,21 @@
   "source": "Poly Haven",
   "license": "CC0 1.0",
   "landing": "https://polyhaven.com/a/asphalt_01"
+ },
+ {
+  "file": "../bh/complexions.webp",
+  "title": "System assets, six cropped HM08 face maps, colour atlas",
+  "creator": "MakeHuman Community",
+  "source": "MakeHuman system assets (CC0 pack)",
+  "license": "CC0 1.0",
+  "landing": "https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html"
+ },
+ {
+  "file": "../bh/tailoring.webp",
+  "title": "Rough Linen, packed weave relief and roughness",
+  "creator": "colormass and Rico Cilliers",
+  "source": "Poly Haven",
+  "license": "CC0 1.0",
+  "landing": "https://polyhaven.com/a/rough_linen"
  }
 ]

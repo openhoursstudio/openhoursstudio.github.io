@@ -838,7 +838,10 @@ export async function makeRoom(renderer, noise, sumi, plate) {
         ? visibleStart
         : 0;
       opaque.setDrawRange(first, opaque.index.count - first);
-      if (guests) guests.visible = t < 1.51 || t > 1.894;
+      if (guests) {
+        guests.visible = t < 1.51 || t > 1.894;
+        guests.userData.background = t > 1.23 && t < 1.932;
+      }
       props.mirror.value = false;
       renderer.setRenderTarget(plate);
       renderer.render(room, camera);

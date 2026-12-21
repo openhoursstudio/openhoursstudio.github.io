@@ -4,12 +4,20 @@ import { traffic } from "./night-air.js";
 // Two patrons, one opaque pass. Guest motion follows the room clock even
 // at rest. Only the toast is event-relative. Never write into the room,
 // reflection or camera uniforms from here.
+import {
+  actorIndices,
+  frameActor,
+  wardrobe,
+  makeup,
+  fittings,
+} from "./atelier";
 import { facial } from "./facial";
 import { micro, tissue } from "./portrait";
 import { speaking } from "./performance";
 import { sampleConversation } from "./gesture";
 const vertex = `
 ${facial}
+${makeup}
 ${micro}
 uniform vec4 guestA,guestB,speechA,speechB;
 uniform float guestTime,cheers;
@@ -17,7 +25,7 @@ attribute vec2 rig;
 attribute vec4 tint;
 varying vec3 p,n,rest;
 varying vec4 cloth;
-flat varying float kind;
+flat varying float kind,bone;
 mat2 turn(float a){
   float s=sin(a),c=cos(a);
   return mat2(c,s,-s,c);
@@ -29,6 +37,8 @@ void main(){
   kind=rig.y;
   cloth=tint;
   float b=step(16.,rig.x),joint=rig.x-16.*b;
+  bone=joint;
+  palette=patchUV(tint.rgb,1.+2.*b);
   float f=1.-2.*b;
   vec3 origin=mix(vec3(1.353,.764,.94),vec3(2.255,.764,.975),b);
   vec3 scale=vec3(f,1.-.07*b,1.);
@@ -55,8 +65,8 @@ void main(){
   if(joint==2.||joint==3.||joint>=7.){
     vec3 neck=vec3(.089,1.451,-.025);
     float blink=max(blinkCycle(t,1.31+3.72*b),blinkAt(greet,.805));
-    float smile=clamp(.095+.12*address+.67*ack+.31*nod+.26*phrase(t,9.24,9.79,11.53,12.66),0.,1.);
-    float brow=clamp(.16+.55*phrase(greet,.04,.28,.54,.97)+.37*phrase(beat,.16,.4,.71,1.04)-.34*nod+.075*breath,-1.,1.);
+    float smile=clamp(.055+.084*address+.51*ack+.21*nod+.193*phrase(t,9.24,9.79,11.53,12.66),0.,1.);
+    float brow=clamp(.065+.34*phrase(greet,.04,.28,.54,.97)+.37*phrase(beat,.16,.4,.71,1.04)-.34*nod+.075*breath,-1.,1.);
     vec4 mood=vec4(blink,.084+.24*smile+.08*nod,brow,smile);
     vec3 centre=vec3(.099,1.508,-.025);
     vec3 q=(v-centre).zyx,nn=N.zyx;
@@ -125,9 +135,10 @@ void main(){
 
 const fragment = `
 ${tissue}
+${fittings}
 varying vec3 p,n,rest;
 varying vec4 cloth;
-flat varying float kind;
+flat varying float kind,bone;
 uniform sampler2D noise;
 ${traffic}
 float line(float d,float r){
@@ -143,33 +154,35 @@ void main(){
   float lamp=pow(max(0.,dot(R,L)),24.);
   float room=pow(max(0.,dot(R,F)),31.);
   float visibility=smoothstep(.39,1.28,p.y);
-  float ao=cloth.a;
+  float ao=(bone==3.||bone>=7.)?max(.77,cloth.a):cloth.a;
   float detail=texture2D(noise,vec2(rest.x+.4*rest.z,rest.y)*4.12).r;
   vec3 base=cloth.rgb, c;
   vec3 fill=.35*vec3(.79,.79,.94)+.21*vec3(1.,.7,.53)*max(0.,dot(N,F));
   vec3 direct=vec3(1.,.62,.29)*warm;
   vec3 bounced=gold*.22*max(0.,-N.y)+T*.21*cool;
-  if(kind==1.||kind==6.||kind==8.){
+  if(kind==1.||kind==6.||kind==8.||kind==9.){
     // Soft, wraparound key from paper lanterns, warm bounce under the chin.
     direct=vec3(1.,.62,.36)*max(0.,.31+.76*dot(N,L));
     c=base*(fill+direct+bounced)*vec3(1.12,1.07,1.);
     float blush=1.-smoothstep(.002,.039,length(rest-vec3(.168,1.47,.011)));
     c+=vec3(.072,.012,.005)*blush;
     c+=gold*(lamp*.139+edge*.25*warm)+room*vec3(.12,.08,.07);
-    if(kind==8.||(kind==1.&&rest.y>1.402)){
+    if(kind==8.||kind==9.||(kind==1.&&bone!=1.&&rest.y>1.402)){
       vec3 q=(rest-vec3(.099,1.508,-.025)).zyx;
       vec3 ambient=vec3(.155,.124,.135)+vec3(.337,.29,.28)*max(0.,dot(N,F))+.18*T*cool;
-      c=skinLight(q,N,V,L,gold,base,vec3(.825,.56,.41),ambient,detail,float(kind==1.));
+      c=skinLight(q,N,V,L,gold,kind==9.?faceInk(q):base,vec3(.825,.56,.41),ambient,detail,float(kind==1.));
+      if(kind==9.) c*=.74+.26*smoothstep(-.034,.016,q.z);
       c+=T*edge*.117*cool;
     }
-    if(kind==6.) c+=vec3(1.,.85,.67)*smoothstep(.78,.94,dot(R,F));
+    if(kind==1.&&(rest.y<=1.402||bone==1.)){
+      c=palmLight(base,N,V,L,vec3(.86,.644,.446),T,detail);
+      if(bone==1.) c=mix(c,base*vec3(.64,.59,.62),.52);
+      else c+=vec3(.091,.049,.037)*ao;
+    }
+    if(kind==6.) c=eyeLight(base,bone,(rest-vec3(.099,1.508,-.025)).zyx,N,V,L);
   }else if(kind==2.){
-    float ribbon=exp(-51.*(R.y-.37)*(R.y-.37));
-    c=base*(fill+direct+bounced);
-    c+=gold*(ribbon*.115+lamp*.24+edge*.43*warm)+T*(.26*edge+.054*ribbon)*cool;
-    float fibres=rest.y-.85*rest.x*rest.z;
-    float strand=(1.-smoothstep(.001,.004,fwidth(fibres)))*sin(fibres*1240.);
-    c*=.84+.33*detail+.09*strand;
+    c=locks(base,(rest-vec3(.099,1.508,-.025)).zyx,N,V,L,gold,T,detail);
+    if(bone==8.) c=mix(c,vec3(.203,.116,.09),.333);
   }else if(kind==3.||kind==4.){
     float stripe=line(R.x-.68,.053)+line(R.x+.44,.023)+.5*line(R.y-.37,.066);
     float broad=line(R.x+.11,.121);
@@ -191,7 +204,7 @@ void main(){
     }else{
       base*=1.+k*.047*sin(471.*(rest.x+rest.y*.21));
     }
-    c=base*(fill+direct+bounced)*(.88+.21*detail);
+    c=tailoring(base*(fill+direct+bounced)*(.91+.174*detail),rest.zyx,N,V,L,gold);
     c+=gold*(edge*.28*warm+.05*lamp)+T*edge*.11*cool;
   }
   if(car.y>0.) c+=shaft(p)*(.3+.7*cool)*(.54+.46*edge);
@@ -203,15 +216,8 @@ export function characterMesh(raw) {
   const d = new DataView(raw),
     count = d.getUint16(4, true),
     triangles = d.getUint16(6, true);
-  if (
-    d.getUint32(0) !== 0x4b4e5031 ||
-    !count ||
-    !triangles ||
-    raw.byteLength !== 8 + 16 * count + 6 * triangles
-  )
-    return false;
-  const index = new Uint16Array(raw, 8 + count * 16);
-  if (index.some((i) => i >= count)) return false;
+  const index = actorIndices(raw, 0x4b4e5031, 16, count, triangles);
+  if (!index) return false;
   const pos = new Float32Array(count * 3),
     normal = new Int8Array(count * 3),
     tint = new Uint8Array(count * 4),
@@ -234,8 +240,12 @@ export function characterMesh(raw) {
   geo.computeBoundingSphere();
   geo.boundingSphere.radius += 0.16;
   // Tiny accessories are the final index range, never another draw.
-  const detail = index.findIndex((i) => d.getUint8(8 + 16 * i + 15) === 1);
-  geo.userData.short = detail > 0 ? detail : index.length;
+  geo.userData.full = triangles * 3;
+  const detail = index
+    .subarray(0, triangles * 3)
+    .findIndex((i) => d.getUint8(8 + 16 * i + 15) === 1);
+  geo.userData.short = detail > 0 ? detail : triangles * 3;
+  frameActor(geo, false, false);
   return geo;
 }
 
@@ -251,6 +261,7 @@ export function patrons(room, raw, props) {
       fragmentShader: fragment,
       uniforms: {
         ...props,
+        ...wardrobe(),
         guestA,
         guestB,
         speechA: speaking.regularA,
@@ -263,7 +274,7 @@ export function patrons(room, raw, props) {
   pair.onBeforeRender = (_, __, cam) => {
     sampleConversation(props.guestTime.value, guestA.value, guestB.value);
     const low = props.compact?.value || cam.position.z > 3.24;
-    geo.setDrawRange(0, low ? geo.userData.short : geo.index.count);
+    frameActor(geo, pair.userData.background, low);
   };
   room.add(pair);
   return true;

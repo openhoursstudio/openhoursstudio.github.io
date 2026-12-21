@@ -14,7 +14,7 @@ STREET = {j:j+6 for j in range(8,16)} | {SKULL:7, LOWER:13, IRIS:12}
 CHANNELS = ('jawOpen','mouthWide','mouthFunnel','lipSeal','blink','squint','brow','smile')
 
 
-def features(emit, skin, lip, hair, delicate=False, senior=False, compact=False):
+def features(emit, skin, lip, hair, delicate=False, senior=False, compact=False, style="kei"):
     """Raise the exposed features from the skull, with a tapered commissure,
     rolled vermilion edges, almond eye sockets and a split tarsal crease."""
     def patch(name, colour, joint, rows, flip=False, fine=False):
@@ -23,44 +23,18 @@ def features(emit, skin, lip, hair, delicate=False, senior=False, compact=False)
                for a in range(row*n,row*n+n-1)]
         emit(name,colour,joint,sum(rows,[]),[f[::-1] for f in faces] if flip else faces,fine)
 
-    # Sweep a tapered nose patch back into the cheek and glabella. A pair of
-    # shallow alar folds frames each nostril instead of a separate sphere.
-    width=.845 if delicate else 1.005 if senior else .92
-    bridge=[]
-    for y,profile in [
-        (-49,(78,77,77,76,75,74,72)),(-46,(87,86,84,83,82,81,76)),
-        (-43,(93,91,89,89,88,85,76)),(-40,(97,96,92,89,90,86,76)),
-        (-36,(99,98,94,89,87,84,76)),(-32,(97,96,92,87,84,82,76)),
-        (-24,(92,91,87,84,81,78,73)),(-15,(87,86,83,80,78,75,71)),
-        (-7,(84,83,80,78,76,73,70)),(2,(82,81,80,79,77,74,71)),
-        (9,(81.6,81,80,79,77,75,72)),(16,(79,79,79,78,77,75,72))]:
-        row=[]
-        for k in range(-6,7):
-            d=profile[abs(k)]
-            d+=(.85 if senior else -1.65 if delicate else 0.)*max(0,(d-82)/17)
-            flare=.72+.28*max(0,1-abs(y+40)/14)
-            radius=width*flare*k*2.92
-            if y>=-15:
-                d-=max(0,1-abs(y+6)/21)*(1.35+.5*abs(k))
-            row.append((radius,y,d))
-        bridge.append(row)
-    patch('Nasal bridge','8'+skin[1:],SKULL,bridge)
-    for s in (-1,1):
-        rows=[]
-        for offset in (-1.,1.):
-            rows.append([(s*.91*width*x,y+offset*h,z+offset*h)
-                for x,y,z,h in [(5,-44.8,89.2,.22),(7.3,-43.7,89.7,.98),
-                                (9.3,-43.1,89.4,1.18),(11.5,-43.2,88.7,.66),
-                                (12.7,-43.7,87.1,.12)]])
-        patch('Nostril','16c332b',SKULL,rows,s<0)
-
+    import head
+    import grooming
+    head.sculpt(emit,skin,style)
     # The mobile silhouette keeps both lids, iris and brow. The tear line,
     # corneal highlights and upper fold are a second LOD index range.
     for side in (-1,1):
-        count=8 if compact else 10
+        count=10 if compact else 14
+        almond={'kaede':.86,'hotaru':-.4,'bar':.18,'nao':1.07,'ame':.56,'kei':.08}[style]
+        hood={'kaede':.8,'hotaru':-.58,'bar':-.29,'nao':.1,'ame':.4,'kei':.12}[style]
         def eye(t, h=0., depth=0.):
             x=31+16*t
-            y=-10.6+1.4*t+(.82 if delicate else -.34 if senior else 0.)*t
+            y=-10.6+(1.4+almond)*t+(.23*side+hood*.2)*(1-t*t)
             z=75.9-6.4*t-4.*t*t
             return side*x,y+h,z+depth
         def ribbon(name,colour,joint,funcs,fine=False):
@@ -69,20 +43,24 @@ def features(emit, skin, lip, hair, delicate=False, senior=False, compact=False)
         ribbon('Sclera','6e2c6b2',SCLERA,[
             lambda t,a:(-3.2*a-.25,-.4),lambda t,a:(.9*a,1.4*a),
             lambda t,a:(5.6*a+.25,-.4)])
-        ribbon('Lower rim','1c68268',LOWER_LID,[
-            lambda t,a:(-4.8*a-.3,-4.6),
-            lambda t,a:(-3.55*a-.2,1.),lambda t,a:(-3.05*a-.1,1.1)])
+        ribbon('Lower tarsus',skin,LOWER_LID,[
+            lambda t,a:(-7.5*a-1.8,-8.2),
+            lambda t,a:(-4.84*a-.6,-.58),lambda t,a:(-3.36*a-.16,1.11)])
+        ribbon('Lower rim','1ba7664',LOWER_LID,[
+            lambda t,a:(-3.58*a-.21,1.16),
+            lambda t,a:(-3.12*a-.125,1.22)])
         ribbon('Upper tarsus',skin,UPPER_LID,[
             lambda t,a:(5.05*a+.2,1.),
-            lambda t,a:(7.6*a+1.,1.65*a),
-            lambda t,a:(11.8*a+1.4,-3.)])
+            lambda t,a:((6.75+hood-.34*t)*a+.92,1.63*a),
+            lambda t,a:((8.2+hood-.41*t)*a+1.12,1.78*a),
+            lambda t,a:(10.1*a+2.6,-6.6)])
         ribbon('Lash line','2271619',UPPER_LID,[
-            lambda t,a:(3.82*a+.1,1.8),
-            lambda t,a:((6.1 if delicate else 5.52)*a+.7,1.6)])
+            lambda t,a:((3.68-.46*t+hood*.43)*a+.12,1.8),
+            lambda t,a:((5.33 if delicate else 4.97)*a+.51+.32*t,1.64)])
         if not compact:
             ribbon('Lid crease','1b87663',UPPER_LID,[
-                lambda t,a:(8.1*a+.6,1.95*a),
-                lambda t,a:(8.9*a+.68,1.72*a)],True)
+                lambda t,a:((7.57+hood-.4*t)*a+.58,1.93*a),
+                lambda t,a:((7.88+hood-.4*t)*a+.62,1.89*a)],True)
             ribbon('Tear line','6efc7a2',LOWER_LID,[
                 lambda t,a:(-3.36*a-.35,1.23),
                 lambda t,a:(-3.1*a-.2,1.25)],True)
@@ -96,28 +74,33 @@ def features(emit, skin, lip, hair, delicate=False, senior=False, compact=False)
                       for i in range(count))
             fs=[(0,i+1,(i+1)%count+1) for i in range(count)]
             emit(name,colour,IRIS,vs,[f[::-1] for f in fs] if side<0 else fs,fine)
-        oval('Limbus','6271614',5.25,-.6,1.2,2.45,12)
+        oval('Limbus','6231716',5.87,-.6,.69,2.64,16)
         if not compact:
-            oval('Amber iris','66c3826',4.28,-.6,.94,2.69,12,True)
-            oval('Pupil','6171014',2.69,-.6,1.12,3.14,10,True)
-        oval('Catchlight','6fff8d5',1.17,-.6-side*1.57,2.15,3.7,6)
+            oval('Amber iris','6553222',4.74,-.6,.57,2.84,16,True)
+            oval('Pupil','6171014',3.10,-.6,.82,3.14,14,True)
+        oval('Wet glint','6ffecd6',.82,-.6-side*1.57,2.15,3.7,6)
         row=[]
         for x,y,z,half in [(12,10.8,81,.8),(17,12.1,80.9,2.55),(26,15,79,3.2),
                            (35,16.1,75.7,3.2),(43,14.7,69.6,2.06),(52,9.,59.1,.3)]:
-            half*=.86 if delicate else 1.25 if senior else 1
-            y+=(1.4 if delicate else -.8 if senior else 0.)+side*.52*(x/48.)
+            half*=.58 if delicate else .78 if senior else .7
+            y-=.42*(y-9.5)+1.5
+            y+=dict(kaede=1.6,hotaru=-1.85,bar=-.63,nao=-2.,ame=.6,kei=-1.1)[style]*(x-29)/19
+            y+=dict(kaede=.7,hotaru=-.84,bar=.6,nao=.27,ame=.4,kei=-1.33)[style]*exp(-((x-34)/11)**2)
+            y+=(-.35 if delicate else -2.85 if senior else -2.2)+side*.68*(x/48.)
+            y-=(1.5 if style in ('hotaru','nao') else .73)*exp(-((x-35)/13)**2)
             row.append([(side*x,y+half*f,z+(1.-abs(f))*1.2) for f in (-1.,0.,1.)])
-        patch('Brow arch',hair,BROW,[list(r) for r in zip(*row)],side<0)
-        if not compact:
+        patch('Brow arch','245302a' if delicate else '2382826',BROW,[list(r) for r in zip(*row)],side<0)
+        grooming.brow(emit,row,side,compact)
+        if style in ('kei','hotaru','bar'):
             row=[]
-            for x,y,z in [(18,-16,77.7),(26,-17.5,76.),(33,-18.1,73.9),(40,-17,70.7),(46,-14,66.9)]:
-                row.append([(side*x,y+f,z) for f in (-.47,.47)])
+            for x,y,z in [(18,-16,76.2),(26,-17.5,74.4),(33,-18.1,72.9),(40,-17,69.7),(46,-14,64.9)]:
+                row.append([(side*x,y+f,z) for f in (-.19,.19)])
             patch('Under-eye fold','1d38a68',LOWER_LID,[list(r) for r in zip(*row)],side<0,True)
 
     # Upper and lower lip are separate shells and remain continuous at the
     # corners. Mouth interior, incisal edge and tongue each have their own
     # motion response; none of them protrudes through the lips at rest.
-    steps=10 if compact else 14
+    steps=14 if compact else 22
     def mouth(name,colour,joint,funcs,width=1.,fine=False):
         rows=[]
         for func in funcs:
@@ -125,27 +108,35 @@ def features(emit, skin, lip, hair, delicate=False, senior=False, compact=False)
             for i in range(steps+1):
                 t=(2*i/steps-1)*width
                 up,forward=func(t,1.-t*t)
-                row.append((26*t,-65+3.3*t*t+up,84.35-7.1*t*t+forward))
+                smirk=(.16 if style in ('kaede','bar','ame') else -.11)*t
+                thick={'kaede':.84,'hotaru':.9,'bar':.83,'nao':1.1,'ame':1.,'kei':.88}[style]
+                if joint in (LOWER,UPPER):
+                    up*=thick
+                row.append((23.5*t,-65+1.07*t*t+up+smirk,
+                            83.95-9.52*t*t+forward))
             rows.append(row)
         patch(name,colour,joint,rows,False,fine)
 
-    mouth('Mouth interior','1331016',MOUTH,[
-        lambda t,a:(-.63*a-.2,-1.06),lambda t,a:(.62*a+.2,-1.06)])
-    mouth('Incisors','1e8c8a0',TEETH,[
-        lambda t,a:(.17*a+.12,-.72),lambda t,a:(.62*a+.18,-.72)],.68)
+    mouth('Mouth interior','15d2527',MOUTH,[
+        lambda t,a:(-.62*a-.34,-.89),lambda t,a:(.62*a+.34,-.89)])
+    # An ivory arc with gently scalloped incisal edges. The jaw opens
+    # underneath. Tooth roots remain concealed by the upper lip.
+    mouth('Incisors','1ffe9cf',TEETH,[
+        lambda t,a:(.14*a+.1*cos(20*t),-.54-.23*t*t),
+        lambda t,a:(.67*a+.21,-.49-.24*t*t)],.71)
     if not compact:
-        mouth('Tongue','19f4544',TONGUE,[
+        mouth('Tongue','1b7615c',TONGUE,[
             lambda t,a:(-.66*a,-.7),lambda t,a:(-.19*a,-.7)],.56,True)
     mouth('Lower vermilion',lip,LOWER,[
-        lambda t,a:(-7.2*a-.3,-5.9),lambda t,a:(-4.7*a-.2,1.15*a),
-        lambda t,a:(-2.3*a-.1,2.27*a+.2),lambda t,a:(-.62*a-.02,.4)])
+        lambda t,a:(-6.6*a-.3,-5.9),lambda t,a:(-4.25*a-.2,.98*a),
+        lambda t,a:(-2.1*a-.1,1.76*a+.2),lambda t,a:(-.43*a-.05,.46)])
     mouth('Cupid bow',lip,UPPER,[
-        lambda t,a:(.42*a+.02,.4),lambda t,a:(2.27*a+.1,2.28*a+.2),
+        lambda t,a:(.34*a+.02,.49),lambda t,a:(2.07*a+.1,1.53*a+.2),
         lambda t,a:(a*(5.36-1.62*exp(-39*t*t))+.19,1.02*a),
         lambda t,a:(6.14*a+.5,-5.34)])
     if not compact:
         mouth('Lower lip highlight','1ed9678',LOWER,[
-            lambda t,a:(-3.7*a,2.28*a+.56),lambda t,a:(-3.05*a,2.4*a+.56)],.4,True)
+            lambda t,a:(-3.26*a,1.46*a+.30),lambda t,a:(-3.01*a,1.61*a+.28)],.33,True)
 
 def smooth(a,b,x):
     t=max(0,min(1,(x-a)/(b-a)))
@@ -177,7 +168,7 @@ def pose(v,j,weights,correct=False):
             z+=.5*cut*(blink+smile)
     elif j==BROW:
         root=1-smooth(14,53,a)
-        y+=brow*(2.46+3.78*root)+.96*smile-1.55*narrow
+        y+=brow*(1.62+2.54*root)+.96*smile-1.55*narrow
         z+=.84*brow
         x-=s*1.62*narrow*root
     elif z>27 and y<35:
@@ -187,24 +178,26 @@ def pose(v,j,weights,correct=False):
             cheek=front*max(0,1-.45*(((a-36)*.045)**2+((y+40)*.035)**2))
             up=cheek*(smile+.41*narrow)
             browPad=front*(1-smooth(3,22,abs(y-12)))*(1-smooth(34,65,a))
-            y+=-11.1*chin+up*3.64+1.9*brow*browPad
-            z+=-3.2*chin+up*2.64
+            y+=-7.7*chin+up*3.64+1.9*brow*browPad
+            z+=-2.1*chin+up*2.64
             x+=s*cheek*(smile*1.83+wide*1.55)
         else:
-            u=a/26
+            u=a/23.5
             cut=max(0,1-u*u)
-            h=y+65-3.3*u*u
+            h=y+65-1.07*u*u
             low=float(j in (LOWER,TONGUE) or (j==MOUTH and h<0))
-            y+=smile*(.87+4.41*u*u+.34*x/26)+1.14*wide*u*u-2.6*jaw*u*u
-            x*=1+.158*wide-.32*purse+.089*smile
+            y+=smile*(.68+2.92*u*u+.3*x/23.5)+.63*wide*u*u-1.84*jaw*u*u
+            x*=1+.119*wide-.31*purse+.071*smile
             z+=purse*(1.4+3.42*cut)
-            opening=(-4.07 if correct else 11.65*jaw+1.49*smile+2.58*wide)*cut
+            opening=(-2.36 if correct else 7.82*jaw+.72*smile+1.64*wide)*cut
             y+=opening*(.104-low)
             z-=low*jaw*cut*2
             if j==TEETH:
-                y-=.23*opening*float(h<.4*cut+.12)
+                y-=.394*opening*float(h<.4*cut+.12)
+                z-=1.45*seal
             elif j==TONGUE:
-                y+=.164*opening*float(h>=-.4*cut)
+                y+=.212*opening*float(h>=-.4*cut)
+                z-=1.45*seal
             elif j in (LOWER,UPPER):
                 inner=1-smooth(.41,3.7,abs(h))
                 y+=(2*low-1)*.45*seal*cut*inner
@@ -280,7 +273,7 @@ def keys(collection,style,origin=None):
                 var.targets[0].id=control
                 var.targets[0].data_path='["'+name+'"]'
             if c=='sealCorrective':
-                driver.expression='lipSeal*(1.49*smile+2.58*mouthWide)/4.07'
+                driver.expression='lipSeal*(.72*smile+1.64*mouthWide)/2.36'
             else:
                 driver.expression=c if len(terms)==1 else c+'*(1.0-'+terms[1]+')'
             driven+=1

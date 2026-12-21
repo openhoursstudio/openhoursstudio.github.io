@@ -18,20 +18,20 @@ vec3 skinLight(vec3 q,vec3 n,vec3 v,vec3 key,vec3 bounce,
   float lip=frontal*softSpot((pos-vec2(.005,-.075))*vec2(41.,145.));
   float ear=smoothstep(.059,.075,pos.x)*softSpot((q.yz-vec2(-.023,.002))*vec2(34.,31.));
   float chin=smoothstep(-.153,-.074,q.y);
-  float shade=(1.-.26*socket-.18*root-.27*nostril-.145*lip)*(.79+.21*chin);
+  float shade=(1.-.147*socket-.15*root-.21*nostril-.09*lip)*(.79+.21*chin);
   // Approximate longer transport of red under the terminator and backlight
   // through thinner ears. Preserve the hue of a lamp or blue vending sign.
   vec3 wrap=clamp((l+vec3(.43,.27,.206))/vec3(1.43,1.27,1.206),0.,1.);
   vec3 albedo=mix(tint,vec3(dot(tint,vec3(.24,.63,.13))),.077);
-  albedo*=vec3(1.,1.-.102*cheek-.051*tip,1.-.083*cheek);
+  albedo*=vec3(1.,1.-.065*cheek-.036*tip,1.-.083*cheek);
   float scatter=smoothstep(-.82,.01,l)*(1.-smoothstep(-.05,.46,l));
   vec3 luminance=wash+ink*wrap+.158*bounce*max(0.,-n.y);
   vec3 c=albedo*albedo*luminance*shade*shade;
-  c+=albedo*vec3(.112,.023,.013)*scatter*(.34+.78*cheek);
+  c+=albedo*vec3(.077,.021,.014)*scatter*(.34+.78*cheek);
   c+=vec3(.205,.039,.016)*ear*(.19+.81*max(0.,-l));
   // Broad lobe on cheeks, tighter on the nose and moist lip margin.
   float halfDot=clamp(dot(n,normalize(key+v)),0.,1.);
-  float spec=pow(halfDot,19.)*.044+pow(halfDot,91.)*(.042+.058*tip+.05*surface);
+  float spec=pow(halfDot,19.)*.029+pow(halfDot,91.)*(.034+.048*tip+.004*surface);
   c+=ink*(spec+.013*f)*smoothstep(-.08,.54,l)*shade;
   c+=bounce*.084*f*max(.0,dot(n,vec3(.71,.25,-.61)));
   return sqrt(max(c,vec3(0.)))*(.984+.032*grain);
