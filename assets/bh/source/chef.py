@@ -198,7 +198,7 @@ def make(cafe,bar=False):
     for ob in list(K.collection.objects):
         # Face the doorway. Adjusted height at each counter in chef.js.
         ob['joint']=ob['joint']%16
-        ob.data.transform(Matrix.Rotation(-pi/2,4,'Z') @ Matrix.Translation((0,.025,0)))
+        ob.data.transform(Matrix.Rotation(-pi/2,4,'Z') @ Matrix.Translation((0,-.025,0)))
         ob.data.update()
     name='Bartender' if bar else 'Kaede' if cafe else 'Hotaru'
     cam=bpy.data.objects.new(name,bpy.data.cameras.new('50mm'))
@@ -217,6 +217,7 @@ def make(cafe,bar=False):
         ob.location=pos
         ob.rotation_euler=(Vector((0,0,1.36))-ob.location).to_track_quat('-Z','Y').to_euler()
     data=K.pack_mesh()
+    K.acting.keys(K.collection,'service')
     _,n,f=struct.unpack_from('<4sHH',data)
     print(name,n,f)
     bpy.ops.wm.save_as_mainfile(filepath=str(out/(name+'.blend')),compress=True)

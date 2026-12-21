@@ -4,38 +4,14 @@ import { traffic } from "./night-air.js";
 // Two patrons, one opaque pass. Guest motion follows the room clock even
 // at rest. Only the toast is event-relative. Never write into the room,
 // reflection or camera uniforms from here.
-// The facial rig is in head-local metres. Corners of the mouth, cheek
-// pads and lower jaw deform together rather than moving lips on a rigid mask.
-export const expression = `
-vec3 facePose(vec3 q, float blink, float smile, float vowel, float joint, float mat, float glance){
-  float front=smoothstep(.035,.073,q.z);
-  float horizontal=abs(q.x);
-  if(joint==7.){
-    if(mat==6.) q.x+=.0016*glance;
-    q.y=mix(q.y,-.011,.977*blink);
-    q.z-=blink*.001;
-  }else{
-    float jaw=front*(1.-smoothstep(-.079,-.055,q.y))*(1.-smoothstep(.019,.053,horizontal));
-    q.y-=.006*vowel*(joint==3.?1.:jaw);
-    q.z-=jaw*.0018*vowel;
-    float cheeks=front*exp(-1160.*dot(vec2(horizontal-.031,q.y+.053),vec2(horizontal-.031,q.y+.053)));
-    q.y+=cheeks*.0036*smile;
-    q.x*=1.+.058*smile*cheeks;
-    if(q.y>.004 && mat==2.)q.y+=front*.0025*smile;
-  }
-  return q;
-}`;
-export const complexion = `
-vec3 portraitLight(vec3 q,vec3 col,float noiseValue){
-  vec2 c=vec2(abs(q.x)-.043,q.y+.041);
-  float rose=exp(-1590.*dot(c,c));
-  float under=exp(-4200.*dot(c+vec2(.003,-.021),c+vec2(.003,-.021)));
-  float crown=smoothstep(.014,.067,q.y);
-  float face=smoothstep(.032,.069,q.z);
-  return col*(1.+.039*(noiseValue-.5)-.158*under-.16*crown)+face*rose*vec3(.079,-.008,-.011);
-}`;
+import { facial } from "./facial";
+import { micro, tissue } from "./portrait";
+import { speaking } from "./performance";
+import { sampleConversation } from "./gesture";
 const vertex = `
-${expression}
+${facial}
+${micro}
+uniform vec4 guestA,guestB,speechA,speechB;
 uniform float guestTime,cheers;
 attribute vec2 rig;
 attribute vec4 tint;
@@ -67,34 +43,43 @@ void main(){
   float local=t*(1.+.071*b)+1.73*b;
   float greet=cheers-.102*b;
   float ack=phrase(greet,0.,.48,1.48,2.34);
+  vec4 motion=mix(guestA,guestB,b)*(1.-ack);
+  vec4 mouth=mix(speechA,speechB,b);
   float lift=phrase(greet,.093,.764,1.12,1.98);
-  float speak=(phrase(beat,.15,.38,1.79,2.06)+phrase(beat,2.22,2.47,4.93,5.27)
-    +phrase(beat,5.62,5.85,6.07,6.25))*(1.-ack);
+  float address=(b<.5 ? phrase(t,.13,.41,4.73,5.11):phrase(t,6.77,7.05,11.86,12.29))*(1.-ack);
   float listening=phrase(beat,7.04,7.37,11.96,12.58);
   float nod=phrase(beat,8.34,8.57,8.63,8.95)+.64*phrase(beat,8.99,9.15,9.17,9.43)
     +.83*phrase(beat,11.84,12.15,12.19,12.48);
   float breath=sin(local*1.86+.47*sin(local*.93));
-  float lean=(.015+.009*breath+.024*listening-.017*speak+.02*ack);
-  if(joint==2.||joint==3.||joint==7.){
+  float lean=(.015+.009*breath+.013*listening-.01*address+.02*ack)+motion.x;
+  if(joint==2.||joint==3.||joint>=7.){
     vec3 neck=vec3(.089,1.451,-.025);
-    float syllable=.5+.25*sin(20.2*local)+.25*sin(32.3*local);
-    float blink=max(phrase(mod(local,4.97),.38,.443,.464,.565),
-      phrase(greet,.68,.804,.874,1.03));
-    float vowel=syllable*(speak+phrase(greet,.44,.59,.99,1.16));
+    float blink=max(blinkCycle(t,1.31+3.72*b),blinkAt(greet,.805));
+    float smile=clamp(.095+.12*address+.67*ack+.31*nod+.26*phrase(t,9.24,9.79,11.53,12.66),0.,1.);
+    float brow=clamp(.16+.55*phrase(greet,.04,.28,.54,.97)+.37*phrase(beat,.16,.4,.71,1.04)-.34*nod+.075*breath,-1.,1.);
+    vec4 mood=vec4(blink,.084+.24*smile+.08*nod,brow,smile);
     vec3 centre=vec3(.099,1.508,-.025);
-    vec3 q=facePose((v-centre).zyx,blink,.47*speak+.92*ack+.55*nod,vowel,joint,kind,.53*sin(local*1.81));
+    vec3 q=(v-centre).zyx,nn=N.zyx;
+    if(joint==7.){
+      q.x+=.00118*glance(local)+.00225*(phrase(greet,.03,.14,.41,.61)-.68*phrase(greet,1.28,1.46,1.8,2.01));
+      q.y-=.0011*phrase(beat,4.98,5.16,5.82,6.02);
+    }
+    expression(q,nn,joint,mouth,mood);
     v=q.zyx+centre;
-    float pitch=.04*breath+.04*speak*sin(5.44*local)+mix(-.111+.184*b,.051,ack)
-      -.182*nod*(1.-ack)-.102*phrase(greet,.66,.81,.92,1.18)
-      -.157*phrase(beat,12.72,13.,13.03,13.42)*(1.-ack);
-    float yaw=.012+.066*b+.055*sin(local*1.37)+.052*speak*sin(local*2.56)
-      +.51*phrase(beat,5.92,6.41,6.59,7.11);
+    N=nn.zyx;
+    float pitch=.023*breath+mix(-.103+.171*b,.051,ack)
+      -.053*nod*(1.-ack)-.102*phrase(greet,.66,.81,.92,1.18)
+      -.088*phrase(beat,12.72,13.,13.03,13.42)*(1.-ack)-motion.y;
+    float yaw=.012+.066*b+.016*sin(local*1.37)
+      +.33*phrase(beat,5.92,6.41,6.59,7.11);
     // Eyes find the viewer first. The chin follows, then dips.
     float viewer=atan(max(.65,cameraPosition.z-origin.z),f*(cameraPosition.x-origin.x)-.1);
-    yaw=mix(yaw,clamp(viewer,.72,1.64),ack);
+    yaw=mix(yaw,clamp(viewer,.72,1.64),ack)-motion.z*f;
     pitch-=.071*phrase(greet,.56,.84,.95,1.23);
     mat2 glance=turn(yaw), tilt=turn(pitch);
     v-=neck;
+    mat2 roll=turn(motion.w*f);
+    v.yz=roll*v.yz;N.yz=roll*N.yz;
     v.xy=tilt*v.xy;N.xy=tilt*N.xy;
     v.xz=glance*v.xz;N.xz=glance*N.xz;
     v+=neck;
@@ -120,7 +105,7 @@ void main(){
     }
     v.xy=shoulder.xy+elevate*(v.xy-shoulder.xy);N.xy=elevate*N.xy;
   }else if(joint==6.){
-    float explain=speak*(.5+.5*sin(local*6.2))*.36;
+    float explain=address*(.46+.49*sin(local*4.3))*.33;
     mat2 raise=turn(-explain);
     float a=smoothstep(.32,.42,-v.z);
     v.yz=mix(v.yz,vec2(1.087,-.377)+raise*(v.yz-vec2(1.087,-.377)),a);
@@ -139,7 +124,7 @@ void main(){
 }`;
 
 const fragment = `
-${complexion}
+${tissue}
 varying vec3 p,n,rest;
 varying vec4 cloth;
 flat varying float kind;
@@ -171,7 +156,12 @@ void main(){
     float blush=1.-smoothstep(.002,.039,length(rest-vec3(.168,1.47,.011)));
     c+=vec3(.072,.012,.005)*blush;
     c+=gold*(lamp*.139+edge*.25*warm)+room*vec3(.12,.08,.07);
-    if(kind==8.) c=portraitLight((rest-vec3(.099,1.508,-.025)).zyx,c,detail);
+    if(kind==8.||(kind==1.&&rest.y>1.402)){
+      vec3 q=(rest-vec3(.099,1.508,-.025)).zyx;
+      vec3 ambient=vec3(.155,.124,.135)+vec3(.337,.29,.28)*max(0.,dot(N,F))+.18*T*cool;
+      c=skinLight(q,N,V,L,gold,base,vec3(.825,.56,.41),ambient,detail,float(kind==1.));
+      c+=T*edge*.117*cool;
+    }
     if(kind==6.) c+=vec3(1.,.85,.67)*smoothstep(.78,.94,dot(R,F));
   }else if(kind==2.){
     float ribbon=exp(-51.*(R.y-.37)*(R.y-.37));
@@ -252,17 +242,26 @@ export function characterMesh(raw) {
 export function patrons(room, raw, props) {
   const geo = characterMesh(raw);
   if (!geo) return false;
+  const guestA = { value: new T.Vector4() },
+    guestB = { value: new T.Vector4() };
   const pair = new T.Mesh(
     geo,
     new T.ShaderMaterial({
       vertexShader: vertex,
       fragmentShader: fragment,
-      uniforms: props,
+      uniforms: {
+        ...props,
+        guestA,
+        guestB,
+        speechA: speaking.regularA,
+        speechB: speaking.regularB,
+      },
       side: T.DoubleSide,
     }),
   );
   pair.name = "Late regulars";
   pair.onBeforeRender = (_, __, cam) => {
+    sampleConversation(props.guestTime.value, guestA.value, guestB.value);
     const low = props.compact?.value || cam.position.z > 3.24;
     geo.setDrawRange(0, low ? geo.userData.short : geo.index.count);
   };

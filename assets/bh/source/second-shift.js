@@ -141,10 +141,26 @@ export function secondShift(renderer, world, camera, canvas, invalidate) {
         const room = await mod[key](idle);
         const probe = camera.clone();
         room.pose(probe, 0.45, canvas.clientWidth <= 720);
-        await renderer.compileAsync(room.scene, probe);
+        // Three specializes a shader for the output color space. Compile
+        // for the same destination as optics.detail or the first spoken
+        // frame stalls on a second shader link. Never hold the target
+        // across an await: the live alley shares this renderer.
+        const previousTarget = renderer.getRenderTarget();
+        let compiled;
+        try {
+          renderer.setRenderTarget(
+            i === 10 || canvas.dataset.quality === "eco"
+              ? null
+              : world.optics.film,
+          );
+          compiled = renderer.compileAsync(room.scene, probe);
+        } finally {
+          renderer.setRenderTarget(previousTarget);
+        }
+        await compiled;
         sets[i] = room;
         canvas.dataset[key] = "ready";
-        invalidate();
+        invalidate(i);
       } catch (err) {
         console.warn("Using shop still", key, err);
       }

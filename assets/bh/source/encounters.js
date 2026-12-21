@@ -1,5 +1,6 @@
 import * as T from "three/src/Three.js";
 import { commuter } from "./amagasa";
+import { act, articulate, resetCast } from "./performance";
 
 // One reachable alternative to the in-world targets. The three-dimensional
 // hit areas below are evaluated only on intent, never by scanning scene meshes.
@@ -71,8 +72,10 @@ export function encounters(canvas, stage, camera, life, shade, request) {
     bar = new T.Vector3(1.81, 1.326, 0.942),
     glass = new T.Vector3(0.62, 1.164, 0.226);
   const when = {},
-    audio = (kind) =>
+    audio = (kind) => {
+      act(kind, life.time);
       document.dispatchEvent(new CustomEvent("bh-encounter", { detail: kind }));
+    };
   const lang = () => +(document.documentElement.lang === "en");
   const cast = [{ step: 0 }, { step: 0 }];
   let current = "",
@@ -86,10 +89,15 @@ export function encounters(canvas, stage, camera, life, shade, request) {
     hostLine = -1;
   let count = 0,
     oldCue = -1,
+    lastCounter = 0,
     hover = null,
     spot = false,
     ready = false;
   const data = canvas.dataset;
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) resetCast();
+  });
+  document.addEventListener("motion", resetCast);
   function label(kind) {
     current = kind;
     action.hidden = !kind;
@@ -271,6 +279,9 @@ export function encounters(canvas, stage, camera, life, shade, request) {
   function tick(t, x, i, seconds) {
     if (t < 1.19) greetedAt = undefined;
     if (!t) {
+      resetCast();
+      lastCounter = 0;
+      oldCue = -1;
       delete when.greet;
       cast[0] = { step: 0 };
       cast[1] = { step: 0 };
@@ -330,15 +341,19 @@ export function encounters(canvas, stage, camera, life, shade, request) {
         : i === 4 && x > 8.14 && x < 8.54
           ? 4
           : 0;
-    if (
-      cue &&
-      data[cue === 2 ? "hotaru" : "kaede"] === "ready" &&
-      oldCue !== cue
-    ) {
+    // A direct jump can hit the first GPU upload of an entire room.
+    // Let one frame land before starting audio that can't wait for the GPU.
+    const counter =
+      (i === 2 || i === 4) && data[i === 2 ? "hotaru" : "kaede"] === "ready"
+        ? i
+        : 0;
+    if (cue && counter === cue && lastCounter === cue && oldCue !== cue) {
       audio(cue === 2 ? "welcome" : "coffee");
       oldCue = cue;
     }
-    if (i !== 2 && i !== 4) oldCue = -1;
+    lastCounter = counter;
+    if (!counter) oldCue = -1;
+    articulate(life.time);
   }
   function show(x) {
     ready = true;

@@ -855,8 +855,11 @@ export async function kaede(idle = () => Promise.resolve()) {
     if (mobile) target.y -= ((0.245 * width) / camera.aspect) * focus;
     camera.position.copy(target).addScaledVector(eye, dist);
     camera.position.x -= 0.59 * Math.sin(t * 6.72 - 0.085) * (1 - focus);
+    const welcome = ease(t / 0.121) * (1 - ease((t - 0.135) / 0.194));
+    target.x *= 1 - 0.72 * welcome;
+    target.y += 0.201 * welcome;
     camera.lookAt(target);
-    camera.fov = 43.55 + 9 * (1 - focus);
+    camera.fov = 43.55 + 9 * (1 - focus) - (mobile ? 17 : 20) * welcome;
     camera.updateProjectionMatrix();
     steam.rotation.y = pan;
   }

@@ -9,6 +9,10 @@ from pathlib import Path
 from mathutils import Vector as V
 from mathutils.bvhtree import BVHTree
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.dont_write_bytecode = True
+import acting
+
 out = Path(sys.argv[sys.argv.index("--")+1])
 out.mkdir(exist_ok=True, parents=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -18,7 +22,7 @@ mats = {}
 # cornea. Their base colours stay in the same space as the room.
 brass, iron, ink = '3dca352','3382521','11f1116'
 trousers, shoes = '0242b3a','0312022'
-def mesh(label, mat, joint, points, faces):
+def mesh(label, mat, joint, points, faces, fine=False):
     if mat not in mats:
         g = bpy.data.materials.new(mat)
         g.diffuse_color=tuple((x/255)**2.2 for x in bytes.fromhex(mat[1:]))+(1,)
@@ -27,7 +31,7 @@ def mesh(label, mat, joint, points, faces):
         mats[mat]=g
     vertices=[]
     for x,y,z in points:
-        if joint in (2,3,7):
+        if joint in acting.STREET:
             x,y,z=x+99,y+1508,z-25
         vertices.append(((base+sign*x)*.001,-(depth+z)*.001,(764+(y-764)*height)*.001))
     g=bpy.data.meshes.new(label)
@@ -38,7 +42,7 @@ def mesh(label, mat, joint, points, faces):
         face.use_smooth=True
     ob=bpy.data.objects.new(label,g)
     ob['joint']=joint+16*person
-    ob['fine']=label in {'Nostril','Helix','Pearl','Drop','Catchlight','Twist','Hands','Buckle','Stitch','Hair strand','Stud','Bow folds','Buttons','Chain','Dial','Pin','Glass detail','Smile line','Label trim'}
+    ob['fine']=fine or label in {'Nostril','Helix','Pearl','Drop','Catchlight','Twist','Hands','Buckle','Stitch','Hair strand','Stud','Bow folds','Buttons','Chain','Dial','Pin','Glass detail','Smile line','Label trim'}
     collection.objects.link(ob)
 
 def strip(name,c,j,rows,cap=True):
@@ -83,34 +87,26 @@ def portrait(staff=False,bar=False):
         # distinct jaw lines while preserving the eyes and speech hinges.
         lip=math.exp(-(z/21)**2)
         x+=cheek*(6 if k in (6,7) else -4 if k==8 else 1)
-        if k==4: x-=3*front*lip
-        if k<5:
+        if k in (3,4,5):
+            x-=(4 if k==4 else 1.55)*front*lip
+        if k in (7,8):
+            x-=max(0,cos(t))*math.exp(-((abs(z)-29)/17)**2)*(4.1 if k==7 else .3)
+        if k<6:
             z*=.955 if person else 1.065 if bar else 1.03
             if k<3: y+=4 if person else -3 if bar else 0
         return (x,y,z)
     loft('Portrait','8'+skin[1:],2,[
-        (48,-110,0,14,17),(39,-103,0,33,29),(24,-95,0,53,43),
-        (13,-84,0,67,53),(8,-69,0,76,59),(6,-55,0,76,63),
+        (48,-110,0,14,17),(39,-103,0,33,29),(24,-95,0,55,43),
+        (13,-84,0,68,53),(8,-69,0,76,59),(6,-55,0,76,63),
         (2,-36,0,79,69),(1,-20,0,79,72),(-3,-5,0,77,72),
         (-3,9,0,84,74),(-6,27,0,88,75),(-9,51,0,86,73),
         (-11,80,0,72,61),(-12,97,0,45,43),(-12,105,0,20,20)],26,warp=contour)
-    loft('Nasal bridge',skin,2,[(78,-47,0,7,6),(83,-43,0,10,13),(85,-39,0,11,14),(88,-35,0,12,10),
-        (81,-25,0,10,8),(76,-8,0,6,7),(76,8,0,5,8)],10)
     for s in (-1,1):
-        ball('Nostril','1824636',2,87,-43,s*9,4,2,3,6,3)
         ball('Pinna',skin,2,-7,-27,s*72,14,27,9)
         ball('Helix','1ab5e47',2,-6,-25,s*79,9,17,4,7,4)
         if person:
             ball('Pearl','3fff5bd',2,-6,-50,s*79,5,5,5,6,4)
             tube('Drop',brass,2,[(-6,-54,s*79,1),(-8,-73,s*81,2)],4)
-        # Almond lids, iris, lash line, brows.
-        tube('Sclera','6e0c3a2',7,[(73,-10,s*15,1),(72,-9,s*26,4.8),(68,-9,s*35,4.4),(60,-10,s*46,.5)],6)
-        ball('Iris','6301916',7,74.5,-9,s*30,3,4.6,5.1,7,4)
-        ball('Catchlight','6fff1d1',7,77.5,-7.8,s*30-1.1,1,.9,1,5,3)
-        tube('Lashes',ink,7,[(74,-10,s*15,.7),(74,-4,s*25,1.3),(69,-4,s*36,1.6),(61,-9,s*47,.6)],5)
-        tube('Arch',hair,2,[(80,11,s*14,1.3),(79,14,s*23,3.7 if bar else 3.1),
-             (74,15,s*36,3.6 if bar else 2.9),(61,8,s*51,.7)],6)
-        tube('Smile line','1bf7961',2,[(74,-15,20*s,.4),(71,-16,30*s,.82),(65,-14,41*s,.3)],4)
         if not person and not staff:
             # Keyhole bridge and thin tortoiseshell temples.
             tube('Lens rim',iron,2,[(80-7*cos(t),-9+18*sin(t),s*(32+23*cos(t)),1.9)
@@ -118,8 +114,9 @@ def portrait(staff=False,bar=False):
             tube('Temple',iron,2,[(74,-3,s*54,2.5),(53,-2,s*61,2.5),(-10,0,s*76,2)],5)
     if not person and not staff:
         tube('Bridge',iron,2,[(86,-4,-10,1.9),(88,-1,0,2),(86,-4,10,1.9)],6)
-    for k,(y,c,r) in enumerate([(-62,lip,2.2),(-65,'1452021',2.1),(-68,lip,2.8)]):
-        tube('Smile',c,3 if k==2 else 2,[(83.1-i*i*1.1,y+(-59-y)*i*i/9,i*8.7,r*(1.04-.083*i*i)) for i in range(-3,4)],6)
+    def face_patch(label,material,joint,pts,polys,fine):
+        mesh(label,material,joint,[(z,y,x) for x,y,z in pts],[f[::-1] for f in polys],fine)
+    acting.features(face_patch,skin,lip,hair,delicate=bool(person),senior=bar)
     # Fitted hairline with a low nape, a single part, and offset locks.
     def line(k,t,x,y,z):
         return x,y-min(1,max(0,(4-k)/4))*max(0,1-cos(t))**.65*(70 if person else 77),z
@@ -132,9 +129,9 @@ def portrait(staff=False,bar=False):
                  (22,-20,side*72,6),(20,-35,side*68,2)],7)
             for i in range(5):
                 x=i*7
-                c='2443f3c' if i%3 else '2696361'
+                c='2392e29' if i%3 else '24b4240'
                 tube('Hair strand',c,2,[(57-x,77,side*44,7),
-                     (48-x,58,side*72,10),(14-x,41,side*77,7),(-27-x,11,side*63,2)],5)
+                     (48-x,58,side*72,8),(14-x,41,side*77,5),(-27-x,11,side*63,1)],5)
         for i in range(6):
             tube('Pomade',hair if i%2 else strand,2,[(78,44+i*2,40-i*14,7),
                  (76,73+i*3,38-i*14,13),(49,102+i*2,25-i*13,14),
@@ -315,6 +312,7 @@ if __name__=='__main__':
         portrait()
         tailor()
         arms()
+        acting.keys(collection,"pair",(base,depth,height,sign))
 
     light('Lantern',(1.915,.43,2.08),87,(1.,.44,.16),.49)
     light('Window',(3.26,-1.66,1.47),23,(.24,.73,1.),.95)

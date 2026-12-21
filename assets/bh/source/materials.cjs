@@ -154,17 +154,17 @@ async function pass(b, missing) {
       assert.ok(bytes[name] > 1000, name);
     }
     assert.ok(
-      bytes.chef < 92000 &&
+      bytes.chef < 101000 &&
         additions.reduce((sum, key) => sum + bytes[key], 0) - bytes.chef <
           1300000,
       JSON.stringify(bytes),
     );
     assert.ok(
       district.slice(0, 3).reduce((sum, key) => sum + bytes[key], 0) < 104000 &&
-        bytes.amagasa < 35000 &&
-        bytes.kanpai < 109000 &&
-        bytes.bartender < 51000 &&
-        bytes.bartender + bytes.chef + bytes.amagasa + bytes.kanpai < 285000,
+        bytes.amagasa < 40000 &&
+        bytes.kanpai < 117000 &&
+        bytes.bartender < 55000 &&
+        bytes.bartender + bytes.chef + bytes.amagasa + bytes.kanpai < 311000,
       JSON.stringify(bytes),
     );
     console.log("Packed assets", JSON.stringify(bytes));

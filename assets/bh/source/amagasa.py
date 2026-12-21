@@ -9,6 +9,10 @@ import gzip
 from math import cos, sin, tau
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.dont_write_bytecode = True
+import acting
+
 out = Path(sys.argv[sys.argv.index('--')+1])
 out.mkdir(parents=True, exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -112,31 +116,22 @@ for h in (1045,1063):
 # a small nose bridge and a faint smile to read in the reflected shop light.
 loft('Neck',7,skin,[(0,1398,-82,55,68),(0,1528,-85,54,72)])
 loft('Head',7,skin,[(0,1441,-153,22,33),(0,1451,-138,39,60),(0,1463,-130,53,70),
-                    (0,1473,-127,58,76),
-                    (0,1492,-117,68,87),(0,1513,-117,75,89),(0,1529,-112,79,94),
-                    (0,1543,-107,81,95),(0,1550,-107,81,95),(0,1574,-107,81,98),
+                    (0,1473,-127,58,74),
+                    (0,1492,-117,68,85),(0,1513,-117,75,89),(0,1529,-112,79,94),
+                    (0,1543,-107,81,90),(0,1550,-107,81,92),(0,1574,-107,81,98),
                     (0,1623,-101,78,94),(0,1662,-89,55,65),
                     (0,1677,-93,25,36)],20)
-loft('Nose',7,'D89577',[(0,1508,-203,7,7),(0,1514,-207,13,11),(0,1522,-211,11,13),
-                       (0,1531,-205,9,12),(0,1557,-198,6,8)],10)
 for s in (-1,1):
     loft('Ear',7,'CC7D5E',[(s*75,1490,-111,7,10),(s*80,1522,-120,14,19),
                             (s*78,1548,-109,8,12)],7)
     loft('Earring',7,'FFC475',[(s*83,1470,-117,3,3),(s*83,1477,-117,7,8),
                                 (s*83,1495,-117,3,3)],6)
-    ribbon('Eyebrow',7,'4B2B26',[(s*11,1570,-205,0,2,0),(s*36,1576,-197,0,4,0),
-                                  (s*55,1572,-182,0,1,0)])
-    loft('Sclera',12,'EFD6B7',[(s*32,1540,-197,6,1),(s*32,1545,-196,15,5),
-                              (s*32,1549,-197,8,3)],8)
-    ribbon('Eyelid',12,'321C1D',[(s*18,1544,-204,0,1,0),(s*33,1549,-198,0,3,0),
-                                (s*51,1547,-186,0,1,0)])
-    loft('Iris',12,'371F1F',[(s*32,1540,-199,3,3),(s*32,1544,-199,5,5),(s*32,1549,-199,4,4)],7)
-    block('Eye glint',12,'FCDEAB',s*32-2,1546,-204,2,2,2)
-    loft('Nostril',7,'824832',[(s*8,1511,-215,2,2),(s*8,1514,-215,3,3)],5)
-ribbon('Smile',7,'83332B',[(-22,1493,-203,0,1,0),(-8,1487,-207,0,4,0),
-                            (8,1487,-207,0,4,0),(22,1493,-203,0,1,0)])
-ribbon('Lower lip',13,'BB6359',[(-21,1492,-203,0,1,0),(-7,1482,-207,0,2,0),
-                            (7,1482,-207,0,2,0),(21,1492,-203,0,1,0)])
+
+def face_patch(name,mat,joint,points,polys,fine):
+    mesh(name,[(x,y+1554,-124-z) for x,y,z in points],
+         [f[::-1] for f in polys],acting.STREET[joint],mat[1:].upper())
+
+acting.features(face_patch,'1'+skin,'1A34E49','23E2225',delicate=True,compact=True)
 for s in (-1,1):
     for i in range(4):
         ribbon('Strays',7,'50312B',[(s*(79+i*2),1487+i*5,-148,1,0,0),
@@ -154,8 +149,8 @@ for s in (-1,1):
     ribbon('Sideburn',7,'362127',[(82*s,1461,-140,1,0,0),(76*s,1530,-150,5,0,-7),
                         (61*s,1583,-180,12,0,9),(21*s,1631,-198,17,0,7)])
 for i in range(4):
-    ribbon('Forelock',7,'442828',[(-67+i*21,1560+(i%2)*24,-185-7*i,1,0,0),
-                   (-49+i*15,1594,-201-i*2,9,0,-4),(-13,1638,-199,10,0,0)])
+    ribbon('Forelock',7,'442828',[(-67+i*21,1585+(i%2)*13,-183-7*i,1,0,0),
+                   (-49+i*15,1613,-205-i*2,9,0,-4),(-13,1638,-199,10,0,0)])
 
 for side in [-1,1]:
     x=80*side
@@ -260,4 +255,5 @@ data=struct.pack('<4sHH',b'KSA1',len(vertices),len(triangles))+b''.join(vertices
 payload=gzip.compress(data+b''.join(struct.pack('<3H',*f) for f in triangles),9,mtime=0)
 (out/'amagasa.bin').write_bytes(payload)
 print('Commuter',len(vertices),len(triangles),len(payload))
+acting.keys(bpy.context.collection,'street')
 bpy.ops.wm.save_as_mainfile(filepath=str(out/'Amagasa.blend'),compress=True)

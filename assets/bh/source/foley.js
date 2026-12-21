@@ -1,4 +1,5 @@
 import lines from "./speech-cues.json";
+import { voiceStart, voiceStop } from "./performance";
 // The rain bed, droplets and contact sounds are generated locally. A single
 // Web Audio clock feeds this layer and the music. No camera-frame timers.
 const random = (a, b) => a + (b - a) * Math.random();
@@ -316,10 +317,19 @@ export function createFoley(ctx, destination, noise) {
     .catch(() => {
       /* The gesture, caption and foley stand alone. */
     });
-  let lastVoice = -10,
+  let voiceRoom = "",
+    lastVoice = -10,
     activeSpeech = [];
   function say(id, level, pan, delay = 0) {
     if (!voices || document.hidden || ctx.state !== "running") return;
+    voiceRoom =
+      id === 0 || id === 11
+        ? "lane"
+        : id === 9
+          ? "hotaru"
+          : id === 10
+            ? "kaede"
+            : "bar";
     const [at, duration] = lines[id],
       t = now() + delay;
     const src = ctx.createBufferSource(),
@@ -344,8 +354,11 @@ export function createFoley(ctx, destination, noise) {
       room.disconnect();
     };
     src.start(t, Math.max(0, at - 0.05), duration + 0.13);
+    voiceStart(ctx, id, t);
   }
   function hush() {
+    voiceRoom = "";
+    voiceStop(ctx);
     const t = now();
     for (const [s, amp] of activeSpeech) {
       amp.gain.cancelScheduledValues(t);
@@ -359,6 +372,7 @@ export function createFoley(ctx, destination, noise) {
     if (t - lastCue < 0.068 && kind !== "host") return;
     lastCue = t;
     if (kind === "greet" || kind === "morning") {
+      hush();
       air(1040, 1.7, 0.049, 0.09, 0.26, 0.09, 0.085, 2750);
       say(kind === "greet" ? 0 : 11, 0.39, -0.08, 0.26);
     } else if (kind === "cheers") {
@@ -469,12 +483,10 @@ export function createFoley(ctx, destination, noise) {
     engine(outside ? 0.19 : scene === "bar" ? 0.118 : 0.071);
     rail(friction * (1 - smooth(t - slideTime, 0.042, 0.154)), 0.025);
     if (arrived) {
-      if (
-        lastScene === "bar" ||
-        lastScene === "hotaru" ||
-        lastScene === "kaede"
-      )
-        hush();
+      // Rendering can start the next welcome before this slower audio
+      // tick observes a direct jump between two counters. Fade only the
+      // voice that belongs to the room we are actually leaving.
+      if (voiceRoom && lastScene === voiceRoom) hush();
       nextDetail = t + random(0.46, 1.52);
       walked = 0;
     }
@@ -564,6 +576,8 @@ export function createFoley(ctx, destination, noise) {
     cue,
     tick,
     pause() {
+      voiceRoom = "";
+      voiceStop(ctx);
       lastScene = "";
       lastDoor = null;
       friction = 0;

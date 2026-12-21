@@ -20,20 +20,28 @@ Measure the first section from the top of `.flight` in heights of `.vista`. Meas
 | Flight | 2.8 | Touch the cat. The head tilts, eyelids close, an ear moves and the tail follows. |
 | Flight | 3.39 | Tap two different places on the wet ground. Move forward while the second wave spreads. The centre stays on the pavement. |
 | Flight | 4.18 | Touch the large lantern. The capped shade, brass and halo swing together about the hanger. |
-| Flight | 6.8–7.1 | Wait for the regulars to talk, then touch either person or press the toast control. The looks change before the glasses lift. Let the arms settle before repeating. |
+| Flight | 6.8–7.1 | Allow 12 seconds for the full exchange, then touch either person or press the toast control. The looks change before the glasses lift. Let the arms settle before repeating. |
 | Flight | 7.63 | A car crosses the lattice behind the last stool. Reverse through the beam. |
 | Flight | 8.32 | Pause as the bartender meets your gaze and bows. With sound on, listen for the welcome and invitation to sit. Moving a few pixels backwards must not restart either line. |
 | Flight | 9.44 | Look for the rolled egg layers, the wisps above the plate and the grain of the counter. |
 | Flight | 10.06 | Tap the pint. Watch the surface tilt and the small bubbles rise underneath the foam. |
-| Walk | 3.7 | The Hotaru cook pauses at the counter and bows before returning to work. |
+| Walk | 3.72 | The Hotaru cook pauses at the counter and bows before returning to work. |
 | Walk | 6.97 | The second pedestrian uses the other hand and says good morning. The caption must clear the route selector and sound button. |
-| Walk | 8.18 | The Kaede barista looks up, welcomes the visitor and returns to the cup. |
+| Walk | 8.22 | The Kaede barista looks up, welcomes the visitor and returns to the cup. |
 
 Check both languages and sound off as well as on. The action below the frame doubles as a keyboard target. The morning prompt moves to the top. Dragging through a target must not activate it. In reduced motion the static shop alternatives remain available. No shop action requires a greeting.
 
+### Facial review
+
+At 7.04 stay still through both sides of the conversation. Look for a separate jaw rhythm on each side of the toast. At 8.32 the bartender looks up before the bow and speaks twice. Wait three seconds. Check the mouth closure on the last syllables of いらっしゃいませ and the pause before お好きな席へどうぞ. Jump directly to 3.72 of the next walk, then visit 6.97 and 8.22. A cold first frame at the next counter must not consume the welcome. Scrub through the threshold both ways. Enable sound only after checking the silent version.
+
+The source is the edited Japanese soundtrack. The 12 sets of 50 Hz controls in `articulation.json` contain 964 samples in total. Channels are jaw, spread, rounding and lip closure. The mouth anticipates the vowel nucleus by 22 ms. Pose handles begin 60 ms before the edit. The audio handle is 50 ms. Keep the difference when comparing the two clocks. The English interface retains the same spoken Japanese.
+
+Run `npm.cmd --prefix assets/bh/source run test:performance` for delayed frames, muted timing, interruption, latency and the measured upper-body tracks. Pass the preview URL with a trailing slash to `node assets/bh/source/acting.cjs` to exercise the full exchange. That test observes actual audio starts and submitted WebGL mouth controls in a touch viewport. It cannot certify hardware audio latency or sustained performance on a particular phone.
+
 ## Life on the street
 
-The entrance tilts high enough to see occupied rooms above the lanterns. A red umbrella echoes the opening frame. The pedestrian walks towards the visitor at 1.1 metres per second between greetings, with a planted foot during the support phase. Use the street clock for sway and gait and native scroll for the camera. Do not retrace the gait when the user scrolls backward. The umbrella and its reflection fade together before the camera can overtake the figure. Re-entering the top wipe resets this encounter.
+The entrance tilts high enough to see occupied rooms above the lanterns. A red umbrella echoes the opening frame. The pedestrian walks towards the visitor at 1.1 metres per second between greetings, with a planted foot during the support phase. The 1.11 and 1.17 second strides reuse a captured cycle, with a two-link knee solve and heel or toe contact on the ground. Use the street clock for sway and gait and native scroll for the camera. Do not retrace the gait when the user scrolls backward. The umbrella and its reflection fade together before the camera can overtake the figure. Re-entering the top wipe resets this encounter.
 
 After the vending glass the operator briefly looks down and left towards the cat, then drops to pavement level. Stay near 2.8 flight heights to see the ears turn, the gaze follow and the tail move. Curtain shadows pass at different intervals. Warm steam rises from the food stands. In the later walk, check the flower pails and the record sleeves at 11.62 and 16 walk heights. At 20.26, a seven-car local service passes on the viaduct between the buildings. Its clock resets inside the record shop. The track uses forced perspective and shares the skyline draw.
 

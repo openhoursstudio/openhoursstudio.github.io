@@ -5,6 +5,7 @@ import { secondShift } from "./second-shift";
 import { cuts, shot, streetTime, last as routeEnd } from "./route";
 import { district, lanternSites } from "./yokocho";
 import * as T from "three/src/Three.js";
+import { inDialogue } from "./performance";
 
 // Shaded washi under the bamboo coil. Draw the lettering before wrapping the
 // shade so the ink curves with the ribs as the camera passes the lantern.
@@ -420,7 +421,12 @@ export async function enterAlley(stage) {
     t * t * (3 - 2 * t)
   );
   shopTaps(canvas, camera, stage);
-  const second = secondShift(renderer, world, camera, canvas, () => {
+  const second = secondShift(renderer, world, camera, canvas, (loaded) => {
+    // Late kitchen assets can only enter the current shot through their
+    // own door. Do not invalidate the bar's idle timer while they load.
+    const x = Number(stage.dataset.walk ?? -1);
+    if (loaded !== undefined && (x < 0 || Math.abs(shot(x) - loaded) > 1))
+      return;
     if (Number(stage.dataset.travel) > 0.8) {
       last = -1;
       schedule();
@@ -518,7 +524,19 @@ export async function enterAlley(stage) {
     if (live)
       ambientTimer = setTimeout(
         schedule,
-        still ? (limited ? 58 : w <= 720 ? 42 : 33) : 205,
+        still
+          ? inDialogue()
+            ? limited
+              ? 32
+              : w <= 720
+                ? 21
+                : 12
+            : limited
+              ? 58
+              : w <= 720
+                ? 42
+                : 33
+          : 205,
       );
     const secs = stamp ? Math.min(0.22, Math.max(0, (now - stamp) / 1000)) : 0;
     stamp = now;

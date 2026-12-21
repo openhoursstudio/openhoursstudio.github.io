@@ -1,13 +1,19 @@
 ﻿import * as T from "three/src/Three.js";
 import { plate } from "./roji";
-import { characterMesh, expression, complexion } from "./kanpai";
+import { facial } from "./facial";
+import { micro, tissue } from "./portrait";
+import { speaking } from "./performance";
+import { sampleBow } from "./gesture";
+import { characterMesh } from "./kanpai";
 
 // Staff are a single shared optional plate. Each room uploads just its own
 // half. Let frustum culling account for each aspect ratio. Keep the same clock
 // as the steam so an interrupted scroll can also stop at the threshold.
 let kitchen;
 const vertex = `
-${expression}
+${facial}
+${micro}
+uniform vec4 motion, speech;
 uniform bool bar;
 attribute vec2 rig;
 attribute vec4 tint;
@@ -30,24 +36,33 @@ void main(){
   vec3 v=position,N=normal;
   rest=position;
   float t=time*(cafe?.94:1.);
-  float bow=hold(since,.32,.73,.882,1.38);
+  float bow=clamp(motion.x/.236,0.,1.);
   float greet=hold(since,0.,.256,1.63,2.24);
   float listen=hold(mod(t,11.31),5.01,5.61,7.26,8.06)*(1.-greet);
   float breath=.012*sin(1.86*t+.26*sin(1.07*t));
-  if(joint==2.||joint==3.||joint==7.){
+  if(joint==2.||joint==3.||joint>=7.){
     float gaze=mix(-.25+.026*sin(2.23*t),-.037,greet+listen);
     vec3 delta=cameraPosition-modelMatrix[3].xyz;
     float viewer=clamp(atan(-delta.x,max(.2,delta.z))+(bar?-.19:0.),-.74,.74);
     float side=.29*listen+viewer*greet+.044*sin(t*1.94)*(1.-greet);
-    float close=max(hold(mod(t,3.81),2.23,2.31,2.34,2.455),bow);
-    float speech=(.52+.29*sin(since*23.)+.18*sin(since*34.7))*hold(since,.09,.23,.83,1.33);
+    float blink=max(blinkCycle(t,cafe?.44:bar?3.98:6.72)*(1.-greet),blinkAt(since,.569));
+    float smile=.055+.39*greet+.18*listen+.27*hold(since,1.12,1.47,1.96,2.39);
+    float narrow=.085+.177*smile+.3*bow;
+    float brow=.13+.52*hold(since,.024,.221,.32,.57)+.26*hold(since,.928,1.24,1.61,1.889)-.2*bow;
     vec3 pivot=vec3(0.,1.508,.099);
-    v=pivot+facePose(v-pivot,close,greet,speech,joint,kind,-viewer*greet);
+    vec3 q=v-pivot;
+    if(joint==7.){
+      q.x+=.00086*glance(t)+.00225*viewer*(hold(since,0.,.088,.27,.52)-greet*.35);
+      q.y+=.00131*hold(since,0.,.094,.264,.46)-.00134*bow;
+    }
+    expression(q,N,joint,speech,vec4(blink,narrow,brow,smile));
+    v=pivot+q;
     gaze+=.025*hold(since,1.33,1.46,1.49,1.68);
     vec3 neck=vec3(0.,1.451,.089);
     v-=neck;
-    mat2 neckTilt=turn(-gaze+.088*bow);
-    mat2 look=turn(side);
+    mat2 roll=turn(motion.w);v.xy=roll*v.xy;N.xy=roll*N.xy;
+    mat2 neckTilt=turn(-gaze+motion.y);
+    mat2 look=turn(side-motion.z);
     v.yz=neckTilt*v.yz; N.yz=neckTilt*N.yz;
     v.xz=look*v.xz; N.xz=look*N.xz;
     v+=neck;
@@ -67,7 +82,7 @@ void main(){
     v+=elbow;
   }
   float weight=smoothstep(.85,1.16,v.y);
-  mat2 bend=turn(weight*(.033+breath+.236*bow-.031*greet));
+  mat2 bend=turn(weight*(.033+breath+motion.x-.031*greet));
   v.y-=.9;
   v.yz=bend*v.yz; N.yz=bend*N.yz;
   v.y+=.9;
@@ -79,7 +94,7 @@ void main(){
 }`;
 
 const fragment = `
-${complexion}
+${tissue}
 uniform bool bar;
 varying vec4 textile;
 varying vec3 p,n,rest;
@@ -104,7 +119,14 @@ void main(){
   if(kind==1.||kind==6.||kind==8.){
     C*=light+vec3(1.,.77,.58)*wrap*.86;
     C+=counter*(.113*fresnel+.081*edge);
-    if(kind==8.) C=portraitLight(rest-vec3(0.,1.508,.099),C,grain);
+    if(kind==8.||(kind==1.&&rest.y>1.402)){
+      vec3 q=rest-vec3(0.,1.508,.099);
+      vec3 skylight=normalize(cafe?vec3(-.46,.23,.88):vec3(.66,.11,.74));
+      vec3 wash=vec3(.127,.124,.138)+rim*side*.16+
+        vec3(.241,.229,.226)*max(0.,dot(N,skylight));
+      C=skinLight(q,N,V,L,counter,textile.rgb,vec3(.887,.65,.485),wash,grain,float(kind==1.));
+      C+=.061*rim*edge*side;
+    }
     if(kind==6.) C+=vec3(1.,.86,.63)*smoothstep(.83,.98,dot(R,L))*.54;
   }else if(kind==4.){
     float strip=1.-smoothstep(.013,.069,abs(abs(R.x)-.54));
@@ -135,7 +157,8 @@ void main(){
 }`;
 
 export function attendant(scene, time, grain, cafe) {
-  const since = { value: -1 };
+  const since = { value: -1 },
+    motion = { value: new T.Vector4() };
   let start;
   kitchen ??= plate("chef");
   kitchen.then((raw) => {
@@ -153,6 +176,8 @@ export function attendant(scene, time, grain, cafe) {
         uniforms: {
           time,
           since,
+          motion,
+          speech: cafe ? speaking.kaede : speaking.hotaru,
           cafe: { value: cafe },
           bar: { value: false },
           clothMap: { value: grain },
@@ -179,6 +204,7 @@ export function attendant(scene, time, grain, cafe) {
     if (start === undefined && t > (cafe ? 0.043 : 0) && t < 0.25)
       start = time.value;
     since.value = start === undefined ? -1 : time.value - start;
+    sampleBow(since.value, motion.value);
   };
 }
 
@@ -186,7 +212,8 @@ export function attendant(scene, time, grain, cafe) {
 // camera uses layer 1, never this optional actor.
 export function bartender(scene, props, canvas) {
   const since = { value: -1 },
-    clock = { value: 0 };
+    clock = { value: 0 },
+    motion = { value: new T.Vector4() };
   let cast, start;
   plate("bartender")
     .then((raw) => {
@@ -202,6 +229,8 @@ export function bartender(scene, props, canvas) {
           fragmentShader: fragment,
           uniforms: {
             since,
+            motion,
+            speech: speaking.bar,
             time: clock,
             cafe: { value: false },
             bar: { value: true },
@@ -227,6 +256,7 @@ export function bartender(scene, props, canvas) {
     if (start === undefined && t >= 1.308 && t < 1.48 && life)
       start = clock.value;
     since.value = start === undefined ? -1 : clock.value - start;
+    sampleBow(since.value, motion.value);
     // Move to the prep station as we pull focus. He stays on that
     // mark during the macro until the lens swings away from the glass.
     const leave = T.MathUtils.smoothstep(t, 1.421, 1.611);

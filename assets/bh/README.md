@@ -4,11 +4,18 @@ The web implementation is the current design reference. The earlier Figma artboa
 
 ## A conversation at the counter
 
-The six character masters are Wagasa, Amagasa, Kanpai, Bartender, Hotaru and Kaede. Use the kit commands below to regenerate them. The browser adds the poses, procedural cloth, lighting and glass. `amagasa.js` has two wardrobe and gesture variants sharing one mesh. `kanpai.js` draws both adults together in one opaque batch. `chef.js` uploads the matching half of a shared file to each counter. The four optional street and shop character files total 284,037 bytes. A separate 127,578-byte Wagasa kit supplies the woman, canopy, leaf and droplet. A failed optional plate leaves the base scene available.
+The six character masters are Wagasa, Amagasa, Kanpai, Bartender, Hotaru and Kaede. Use the kit commands below to regenerate them. The browser adds the poses, procedural cloth, lighting and glass. `amagasa.js` has two wardrobe and gesture variants sharing one mesh. `kanpai.js` draws both adults together in one opaque batch. `chef.js` uploads the matching half of a shared file to each counter. The four optional street and shop character files total 310,527 bytes. A separate 127,578-byte Wagasa kit supplies the woman, canopy, leaf and droplet. A failed optional plate leaves the base scene available.
 
-`encounters.js` projects the object targets through the current Three.js camera. A ray through the ground plane locates water impacts. Press distance and scroll distance guard against drags. No input listener takes control of scrolling. `lanterns.js` advances the live clock, filters the hanging fixtures against both lenses and lowers the render budget under pressure. The regulars are excluded from the bar mirror and the tight glass shot. The original room stays under 85,000 triangles per render. The pair adds 11,544 or 12,526 and the bartender adds 5,136 or 6,132. The bar's index buffer keeps a prefix of faces pointing away across the full range of camera positions. Staying within these bounds skips 9,937 triangles on the main pass. Stepping outside restores the full range. Reflections retain their own range. See [review positions](MOTION.md).
+`encounters.js` projects the object targets through the current Three.js camera. A ray through the ground plane locates water impacts. Press distance and scroll distance guard against drags. No input listener takes control of scrolling. `lanterns.js` advances the live clock, filters the hanging fixtures against both lenses and lowers the render budget under pressure. The regulars are excluded from the bar mirror and the tight glass shot. The original room stays under 85,000 triangles per render. The pair adds 11,752 or 12,870 and the bartender adds 5,240 or 6,304. The bar's index buffer keeps a prefix of faces pointing away across the full range of camera positions. Staying within these bounds skips 9,937 triangles on the main pass. Stepping outside restores the full range. Reflections retain their own range. See [review positions](MOTION.md).
 
 Run `npm.cmd --prefix assets/bh/source run test:encounters` against the local site. For the isolated preview, pass its root URL including the trailing slash to `node assets/bh/source/encounters.cjs`. The test monitors submitted pose uniforms and audio buffer starts in Chrome, verifies the first greeting is not repeated, tests touch, pointer drag rejection and keyboard activation, and checks that muting stops new lines. No audio upload, speech service or phone microphone is involved. Use a real iPhone and Android phone to assess sustained frame pacing and heat.
+
+### Reproducing the performances
+
+- [Walk](source/CAPTURE.md) and [upper body](source/GESTURE.md) describe the four Carnegie Mellon trials, credit, checksums and rebuild procedure. Motion is embedded as a short loop for the legs, a staff bow and two paired conversation tracks. The hands stay on their authored targets. There is no BVH download at runtime.
+- Five of the Blender masters use [acting.py](source/acting.py). In the Outliner select the object prefixed with `Expression`. Adjust jawOpen, mouthWide, mouthFunnel, lipSeal, blink, squint, brow and smile under Custom Properties. The eyes and mouth have separate surfaces. Drivers preserve the seal when opening the jaw and reduce squint during a blink. Kanpai has two rigs. The two street characters share one. The opening Wagasa is a different, non-speaking model.
+- [facial.js](source/facial.js) evaluates the deformations in head space for both mesh levels. [portrait.js](source/portrait.js) handles gaze, blinks, warm diffuse wrap, occlusion and specular response. This is art-directed skin shading. Facial animation uses hand-set timing, amplitude and procedural eye movements. Only parts of the body motion use optical recordings.
+- [performance.js](source/performance.js) advances the four speech controls from scene time when muted and from the scheduled Web Audio start when playing. A valid output timestamp is preferred, with bounded latency compensation as fallback. The two lines at the counter share an actor. Each guest at the toast has an independent cue. The existing render loop increases its update rate briefly during a line. A late frame samples the current pose directly.
 
 ### Reproducing the Japanese voices
 
@@ -16,6 +23,9 @@ The first sound opt-in loads one 166,893-byte synthetic Japanese reel. The page 
 
 ```powershell
 python assets/bh/source/voices.py $studioDirectory $ffmpegExecutable
+# Re-align the vowel and closure marks in articulation.py on every retake.
+# Requires NumPy and soundfile with MP3 support.
+python assets/bh/source/articulation.py
 node assets/bh/source/build.cjs
 ```
 
@@ -139,6 +149,9 @@ npm.cmd --prefix assets/bh/source run test:walk
 npm.cmd --prefix assets/bh/source run test:premiere
 npm.cmd --prefix assets/bh/source run test:materials
 npm.cmd --prefix assets/bh/source run test:tracking
+npm.cmd --prefix assets/bh/source run test:performance
+npm.cmd --prefix assets/bh/source run test:encounters
+npm.cmd --prefix assets/bh/source run test:acting
 ```
 
 Commit runtime/ including scene.js and its hashed ES modules together. The alley renderer loads separately on first scroll or when the skyline approaches. The first draw prewarms the scene before the descent when possible. Without WebGL2 the alley retains its background and story. The gallery chunk loads near #work and preserves the static links until React mounts. The chart module is only loaded on the demo page. night.js is a plain script so that navigation, the language toggle and motion controls can operate independently of React. Use HTTP for ES modules. A disk-only preview cannot show all interactions.

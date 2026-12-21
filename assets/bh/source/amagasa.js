@@ -1,4 +1,8 @@
-﻿import * as T from "three/src/Three.js";
+import { facial } from "./facial";
+import { micro, tissue } from "./portrait";
+import { speaking } from "./performance";
+import * as T from "three/src/Three.js";
+import { createGait } from "./gait";
 
 // Chest centre in world space for pointer projection. Keep this and the
 // wet street shadow on the same pausable foot clock as the stride.
@@ -48,16 +52,24 @@ export function pedestrian(scene, raw, shared, haze) {
   g.setAttribute("skin", new T.BufferAttribute(skin, 4));
   g.boundingSphere = new T.Sphere(new T.Vector3(0, 1, -1.6), 13.76);
   const afterRain = shared.afterRain ?? { value: 0 };
+  const gait = createGait();
   const chest = new T.Vector3();
   const material = new T.ShaderMaterial({
     uniforms: {
       ...shared,
+      ...gait.uniforms,
       greet: shared.greet ?? { value: -1 },
       afterRain,
+      nightLine: speaking.walker,
+      dayLine: speaking.morning,
       chest: { value: chest },
     },
     side: T.DoubleSide,
     vertexShader: `
+      uniform vec4 torso,sleeve,bootR,bootL,kneeR,kneeL;
+      ${facial}
+      ${micro}
+      uniform vec4 nightLine,dayLine;
       uniform float footTime,greet,afterRain;
       uniform vec3 chest;
       attribute vec4 skin;
@@ -80,19 +92,17 @@ export function pedestrian(scene, raw, shared, haze) {
       }
       void main(){
         float t=clamp(footTime,0.,13.15);
-        float phase=t/1.14+.5*afterRain;
-        float stepAngle=phase*6.283185;
+        float stepAngle=sleeve.z;
         float path=chest.z;
         float side=1.-2.*afterRain;
-        float pause=gesture(.04,.4,1.92,2.38);
+        float pause=sleeve.w;
         float regard=gesture(0.,.31,1.85,2.26);
         float face=-side*clamp(atan(cameraPosition.x-chest.x,max(.1,cameraPosition.z-path)),-.79,.79);
         float listen=gesture(.07,.51,1.73,2.18);
         float bow=gesture(.48,.909,1.01,1.49);
         if(afterRain>.5)bow=1.18*gesture(.17,.53,.68,1.19);
-        float swing=cos(stepAngle)*(1.-pause);
-        float lift=-.019*cos(2.*stepAngle-.41)*(1.-pause)+.003*pause*sin(4.*greet);
-        float lean=.027*sin(stepAngle+.37)*(1.-pause)+.017*pause;
+        float lift=torso.y+.003*pause*sin(4.*greet);
+        float lean=torso.x;
         vec3 v=position,n=normal;
         local=position;
         float zone=skin.x;
@@ -118,27 +128,29 @@ export function pedestrian(scene, raw, shared, haze) {
           }
         }
         if(zone==2.){
-          // While the sole bears weight its forward velocity is exactly zero.
-          // A mid-step greeting settles the released foot, never the planted one.
-          float u=fract(phase+step(0.,v.x)*.5);
-          float release=clamp((u-.54)/.46,0.,1.);
-          float arc=sin(3.141593*release)*(1.-pause);
-          float foot=(u-.27-smoothstep(0.,1.,release))*1.254;
-          float ankle=arc*arc*(.105+.049*cos(release*3.141593));
-          float below=1.-smoothstep(.135,.65,v.y);
-          float upper=smoothstep(.125,.84-.097*afterRain,v.y);
-          float knee=1.-smoothstep(.01,.35,abs(v.y-.449));
-          if(v.y<.133){
-            pivot(v.yz,n.yz,vec2(.07,0.),-.48*arc*arc*cos(3.141593*release));
+          vec4 boot=v.x<0. ? bootR : bootL;
+          vec4 knee=v.x<0. ? kneeR : kneeL;
+          if(v.y<.108){
+            pivot(v.yz,n.yz,vec2(.092,0.),boot.z);
+            v.yz+=boot.xy;
+          }else{
+            float upper=smoothstep(.334,.564,v.y);
+            mat2 hinge=turn(mix(knee.z,knee.w,upper));
+            v.yz=hinge*(v.yz-vec2(.449,-.03))+knee.xy;
+            n.yz=hinge*n.yz;
+            v.x+=lean*smoothstep(.15,.84,position.y);
           }
-          v.z+=foot*(1.-upper)-knee*(.085*arc+.025*sin(u*6.283185));
-          v.y+=below*ankle+upper*lift;
-          v.x+=upper*lean;
         }else{
           if(zone==1.){
-            float hem=1.-smoothstep(.531+.171*afterRain,.98,v.y);
-            v.z+=(.118-.086*afterRain)*hem*sin(v.x*7.)*cos(stepAngle-.32);
-            v.y+=.019*hem*sin(2.*stepAngle+v.x*4.);
+            // Follow the thigh beneath each side. The centre of the coat
+            // bridges the two knees instead of clipping the advancing leg.
+            float hem=clamp((.846-v.y)/.312,0.,1.);
+            float dr=kneeR.y-bootR.w,dl=kneeL.y-bootL.w;
+            float drape=mix(dr,dl,smoothstep(-.148,.148,v.x));
+            float bridge=mix(min(dr,dl),max(dr,dl),smoothstep(-.064,.064,v.z));
+            float centre=1.-smoothstep(0.,.175,abs(v.x));
+            v.z+=hem*(.8*mix(drape,bridge,centre)+.013*sin(stepAngle-.38)*(1.-pause));
+            v.y+=.014*hem*sin(2.*stepAngle+v.x*4.)*(1.-pause);
           }else if(zone==3. || zone==8. || zone==9.){
             float raise=gesture(.14,.62,1.61,2.19);
             float bend=gesture(.19,.65,1.68,2.11);
@@ -151,7 +163,7 @@ export function pedestrian(scene, raw, shared, haze) {
             vec3 elbow=vec3(-.253,1.075,.008);
             vec3 shoulder=vec3(-.209,1.327,-.044);
             float abduction=-.57*raise;
-            float swingArm=-.32*cos(stepAngle-.17)*(1.-pause)+.52*raise;
+            float swingArm=sleeve.x+.52*raise;
             if(zone==3.){
               pivot(v.xy,n.xy,shoulder.xy,abduction);
               pivot(v.yz,n.yz,shoulder.yz,swingArm);
@@ -168,7 +180,7 @@ export function pedestrian(scene, raw, shared, haze) {
                 pivot(v.xy,n.xy,vec2(-.249,.808),(.15*past-.07)*bend);
               }
               v-=elbow;
-              pivot(v.yz,n.yz,vec2(0.),swingArm+2.12*bend);
+              pivot(v.yz,n.yz,vec2(0.),swingArm+sleeve.y+2.12*bend);
               pivot(v.xy,n.xy,vec2(0.),.11*bend+.24*wave);
               elbow-=shoulder;
               elbow.xy=turn(abduction)*elbow.xy;
@@ -178,17 +190,20 @@ export function pedestrian(scene, raw, shared, haze) {
           }else if(zone==4.){
             v.z+=.027*sin(stepAngle-.53);
             v.y+=.008*sin(2.*stepAngle-.68);
-          }else if(zone==7.||zone==12.||zone==13.){
-            // The glance leads the shoulders. Mirror and eye agree in xz.
-            if(zone==12.){
-              float blink=max(bow*.83,1.-smoothstep(.024,.097,abs(mod(t,3.86)-1.47)));
-              v.y=mix(v.y,1.543,blink);
-              v.x+=.0018*face*regard;
+          }else if(zone==7.||zone>=12.){
+            float joint=zone==7.?2.:zone==12.?7.:zone==13.?3.:zone-6.;
+            vec3 q=vec3(v.x,v.y-1.554,-v.z-.124),nn=vec3(n.xy,-n.z);
+            vec4 line=mix(nightLine,dayLine,afterRain);
+            float blink=max(blinkCycle(t,3.91*afterRain)*(1.-regard),blinkAt(greet,mix(.862,.517,afterRain)));
+            float smile=.062+gesture(.09,.435,1.37,2.26)*.641;
+            float brow=.091+.46*gesture(.02,.174,.39,.63)+.135*regard;
+            if(joint==7.){
+              q.x+=.001*glance(t)+.0021*face*gesture(.0,.118,.65,1.13);
+              q.y-=.0012*bow;
             }
-            if(zone==13.) v.y-=.004*gesture(.2,.4,.96,1.42)*(.55+.45*sin(greet*23.));
-            if(v.z<-.177&&v.y<1.505&&v.y>1.472){
-              v.y+=.004*regard*smoothstep(.006,.022,abs(v.x));
-            }
+            expression(q,nn,joint,line,vec4(blink,.264*bow+.17*smile,brow,smile));
+            v=vec3(q.x,q.y+1.554,-q.z-.124);
+            n=vec3(nn.xy,-nn.z);
             pivot(v.xz,n.xz,vec2(0.,-.085),face*(regard-.46*listen));
             pivot(v.yz,n.yz,vec2(1.447,-.085),-.115*bow+.017*regard+.013*sin(stepAngle+.25)*(1.-pause));
             pivot(v.xy,n.xy,vec2(0.,1.456),-.08*listen);
@@ -203,10 +218,10 @@ export function pedestrian(scene, raw, shared, haze) {
             pivot(v.xy,n.xy,grip.xy,.025*sin(stepAngle-.59)+.038*sin(t*1.21)-.058*listen);
             pivot(v.yz,n.yz,grip.yz,-.114+.023*sin(stepAngle-.5)+.084*follow);
           }
-          float turnRibs=-.094*swing+.46*face*listen;
+          float turnRibs=torso.z+.46*face*listen;
           float spine=zone==1.||zone==4. ? smoothstep(.88,1.33,v.y) : 1.;
           pivot(v.yz,n.yz,vec2(1.01,-.015),-.204*bow*spine);
-          pivot(v.xz,n.xz,vec2(0.),turnRibs*spine);
+          pivot(v.xz,n.xz,vec2(0.),mix(torso.w,turnRibs,spine));
           v.y+=lift;
           v.x+=lean;
         }
@@ -222,6 +237,7 @@ export function pedestrian(scene, raw, shared, haze) {
     fragmentShader:
       haze +
       `
+      ${tissue}
       uniform float afterRain;
       varying vec3 p,N,coat,local;
       varying float part,fade;
@@ -273,18 +289,19 @@ export function pedestrian(scene, raw, shared, haze) {
           // shop windows soften the facial shadow without lifting the hair.
           c+=coat*coat*vec3(.255,.112,.059);
           c+=.071*amber*polish+.053*rim*cyan;
-          if(part>6.5&&part<7.5){
-            float front=1.-smoothstep(-.191,-.151,local.z);
-            vec2 cheeks=vec2(abs(local.x)-.044,local.y-1.523);
-            float blush=front*exp(-1210.*dot(cheeks,cheeks));
-            float brow=front*exp(-15200.*pow(abs(local.y-1.549),2.));
-            float fringe=front*smoothstep(1.559,1.619,local.y);
-            c*=vec3(1.,1.-.23*blush,1.-.27*blush)*(1.-.56*fringe-.38*brow);
-            c*=.55+.45*smoothstep(1.438,1.489,local.y);
-            float fibre=local.y+local.x*.41;
-            float strand=sin(1283.*fibre)*(1.-smoothstep(.001,.004,fwidth(fibre)));
-            if(coat.r<.46)c+=cyan*(.082+.038*strand)*rim;
-            else c+=vec3(.052,.016,.009)*blush;
+          if((part>6.5&&part<7.5)||part>=12.){
+            vec3 q=vec3(local.x,local.y-1.554,-local.z-.124);
+            if(coat.r>.47&&coat.g<.85&&part!=12.&&part!=20.){
+              vec3 wrap=skinLight(q,n,v,key,amber,coat,amber*.74,
+                 vec3(.21,.169,.15)+.49*fill+.42*cyan*cool,grain,float(part==13.||part==17.));
+              c=wrap*wrap+.068*rim*cyan;
+            }else if(part==12.||part==20.){
+              c+=amber*polish*.185;
+            }else{
+              float fibre=local.y+local.x*.41;
+              float strand=sin(1283.*fibre)*(1.-smoothstep(.001,.004,fwidth(fibre)));
+              c+=cyan*(.082+.038*strand)*rim;
+            }
           }
         }else{
           float weave=local.y+.4*abs(fract(local.x*51.)-.5)*.013;
@@ -315,6 +332,7 @@ export function pedestrian(scene, raw, shared, haze) {
     const t = shared.footTime.value;
     commuter(t, chest, afterRain.value);
     const visible = t >= 0 && t < 13.1 && eye.position.z - chest.z > 0.6;
+    if (visible) gait.pose(t, afterRain.value, material.uniforms.greet.value);
     g.setDrawRange(0, visible ? index.length : 0);
   };
   scene.add(walker);

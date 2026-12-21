@@ -1,0 +1,170 @@
+// Through a touch layout, correlate all 12 real Web Audio starts with the
+// four lip weights received by WebGL. No internal scene access or fake clocks.
+const assert = require("node:assert/strict");
+const { chromium } = require("playwright-core");
+const base =
+  process.argv[2] || process.env.BH_TEST_ORIGIN || "http://127.0.0.1:8117/";
+const cuts = require("./speech-cues.json");
+function instrument(cuts) {
+  const roles = [
+    "nightLine",
+    "speechA",
+    "speechB",
+    "speechA",
+    "speechA",
+    "speechB",
+    "speechB",
+    "speech",
+    "speech",
+    "speech",
+    "speech",
+    "dayLine",
+  ];
+  const log = (window.review = {
+    events: [],
+    errors: [],
+    starts: [],
+    frames: cuts.map(() => 0),
+    peaks: cuts.map(() => 0),
+    last: {},
+    moving: {},
+  });
+  document.addEventListener("bh-encounter", (e) => log.events.push(e.detail));
+  const playing = new Map(),
+    names = new WeakMap();
+  const audio = AudioBufferSourceNode.prototype,
+    start = audio.start;
+  audio.start = function (...args) {
+    if (args.length === 3 && Math.abs(this.buffer?.duration - 20.78) < 0.075) {
+      const id = cuts.findIndex(([t]) => Math.abs(t - 0.05 - args[1]) < 0.01);
+      if (id === -1) log.errors.push("unknown offset " + args[1]);
+      const list = playing.get(roles[id]) || [];
+      list.push({
+        id,
+        ctx: this.context,
+        start: args[0],
+        end: args[0] + args[2],
+      });
+      playing.set(roles[id], list);
+      log.starts.push(id);
+    }
+    return start.apply(this, args);
+  };
+  const gl = WebGL2RenderingContext.prototype,
+    lookup = gl.getUniformLocation,
+    send = gl.uniform4f;
+  gl.getUniformLocation = function (program, name) {
+    const id = lookup.call(this, program, name);
+    if (id && this.canvas.classList.contains("paper-lights"))
+      names.set(id, name);
+    return id;
+  };
+  gl.uniform4f = function (id, x, y, z, w) {
+    const key = names.get(id);
+    if (roles.includes(key)) {
+      const clips = playing.get(key) || [];
+      const it = clips.findLast((c) => c.ctx.currentTime >= c.start - 0.015);
+      if (it) {
+        const now = it.ctx.currentTime;
+        if (now < it.end + 0.18 && x > 0.04) {
+          log.frames[it.id]++;
+          log.peaks[it.id] = Math.max(log.peaks[it.id], Math.round(x * 1000));
+        }
+        // Three caches uniform values. The last write must bring the mouth
+        // to rest even when the final samples in a clip are silent.
+        log.last[it.id] = Math.round((x + y + z + w) * 1000);
+      }
+    }
+    if (
+      ["guestA", "guestB", "motion", "torso"].includes(key) &&
+      Math.max(Math.abs(x), Math.abs(y), Math.abs(z)) > 0.01
+    )
+      log.moving[key] = (log.moving[key] || 0) + 1;
+    return send.call(this, id, x, y, z, w);
+  };
+}
+(async () => {
+  const browser = await chromium.launch({
+    channel: "chrome",
+    args: ["--enable-unsafe-swiftshader"],
+  });
+  const p = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    deviceScaleFactor: 2,
+    hasTouch: true,
+    isMobile: true,
+  });
+  const errors = [];
+  p.on("pageerror", (e) => errors.push(e.message));
+  p.on("console", (m) => {
+    if (m.type() === "error") errors.push(m.text().slice(-220));
+  });
+  await p.addInitScript(instrument, cuts);
+  p.setDefaultTimeout(22000);
+  const at = (n) =>
+    p.evaluate((n) => {
+      const el = document.querySelector(n < 0 ? ".flight" : ".walk");
+      scrollTo({
+        top:
+          el.offsetTop +
+          Math.abs(n) * document.querySelector(".vista").offsetHeight,
+        behavior: "instant",
+      });
+    }, n);
+  const played = async (id, extra = 0) => {
+    await p.waitForFunction((id) => review.starts.includes(id), id);
+    await p.waitForTimeout(cuts[id][1] * 1000 + 400 + extra);
+  };
+  try {
+    await p.goto(base + "?lang=ja#walk", { timeout: 65000 });
+    await p.waitForSelector(
+      ".paper-lights[data-bartender=ready][data-kanpai=ready][data-amagasa=ready][data-kaede=ready][data-hotaru=ready]",
+      { state: "attached" },
+    );
+    await p.locator(".bh-score").tap();
+    await p.waitForFunction(
+      () =>
+        document.body.dataset.sound === "on" &&
+        performance
+          .getEntriesByType("resource")
+          .some((r) => r.name.endsWith("yokocho.mp3")),
+    );
+    await at(-0.4);
+    await p.waitForTimeout(460);
+    await at(-1.42);
+    await played(0, 460);
+    await at(-7.04);
+    await played(6);
+    await p.locator('.bh-invite[data-act="cheers"]').tap();
+    await played(2, 470);
+    await at(-8.32);
+    await played(8, 1150);
+    await at(3.72);
+    await played(9);
+    await at(6.97);
+    await played(11, 490);
+    await at(8.22);
+    await played(10, 340);
+    const result = await p.evaluate(() => review);
+    assert.deepEqual(result.starts, [0, 3, 4, 5, 6, 1, 2, 7, 8, 9, 11, 10]);
+    assert.ok(result.frames.every((n) => n >= 2));
+    assert.ok(result.peaks.every((n) => n > 120));
+    for (const k of ["guestA", "guestB", "motion", "torso"])
+      assert.ok(result.moving[k] > 2, k);
+    for (const i of [0, 2, 6, 8, 9, 10, 11])
+      assert.ok(result.last[i] === 0, "release " + i);
+    assert.deepEqual(errors.concat(result.errors), []);
+    console.log(
+      "12/12 audio starts and corresponding GPU poses",
+      JSON.stringify(result),
+    );
+  } catch (e) {
+    console.log(JSON.stringify(await p.evaluate(() => review)), errors);
+    throw e;
+  } finally {
+    await browser.close();
+  }
+})().catch((e) => {
+  console.error(e);
+  process.exitCode = 1;
+});

@@ -9,7 +9,9 @@
     "test:premiere": "node premiere.cjs",
     "test:materials": "node materials.cjs",
     "test:encounters": "node encounters.cjs",
-    "test:tracking": "node tracking.cjs"
+    "test:tracking": "node tracking.cjs",
+    "test:performance": "node performance-test.cjs && node gesture-test.cjs && node gait-test.cjs",
+    "test:acting": "node acting.cjs"
   },
   "devDependencies": {
     "border-beam": "1.4.1",
