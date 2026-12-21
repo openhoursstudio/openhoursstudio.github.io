@@ -28,6 +28,8 @@ function instrument(cuts) {
     peaks: cuts.map(() => 0),
     last: {},
     moving: {},
+    active: {},
+    fabric: {},
   });
   document.addEventListener("bh-encounter", (e) => log.events.push(e.detail));
   const playing = new Map(),
@@ -58,6 +60,24 @@ function instrument(cuts) {
     if (id && this.canvas.classList.contains("paper-lights"))
       names.set(id, name);
     return id;
+  };
+  const integer = gl.uniform1i,
+    vectors = gl.uniform4fv;
+  gl.uniform1i = function (id, x) {
+    const name = names.get(id);
+    if (x && ["acting", "scanned", "painted", "woven"].includes(name))
+      log.active[name] = true;
+    return integer.apply(this, arguments);
+  };
+  gl.uniform4fv = function (id, values) {
+    const key = names.get(id)?.replace(/\[0\]$/, "");
+    if (["hemMotion", "knit", "guestFolds", "workFolds"].includes(key)) {
+      if (!Array.from(values).every(Number.isFinite))
+        log.errors.push(key + " contains a non-finite value");
+      if (Array.from(values).some((v) => Math.abs(v) > 0.00001))
+        log.fabric[key] = (log.fabric[key] || 0) + 1;
+    }
+    return vectors.apply(this, arguments);
   };
   gl.uniform4f = function (id, x, y, z, w) {
     const key = names.get(id);
@@ -154,6 +174,10 @@ function instrument(cuts) {
     for (const i of [0, 2, 6, 8, 9, 10, 11])
       assert.ok(result.last[i] === 0, "release " + i);
     assert.deepEqual(errors.concat(result.errors), []);
+    for (const key of ["acting", "scanned", "painted", "woven"])
+      assert.ok(result.active[key], key);
+    for (const key of ["hemMotion", "knit", "guestFolds", "workFolds"])
+      assert.ok(result.fabric[key] > 2, key);
     console.log(
       "12/12 audio starts and corresponding GPU poses",
       JSON.stringify(result),

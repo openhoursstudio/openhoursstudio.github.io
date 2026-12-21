@@ -82,8 +82,58 @@ def ease(lo,hi,v):
     return t*t*(3-2*t)
 
 
+# A bounded projection onto the scanned surface preserves the tailored
+# silhouette, moving apertures, ear line and the individual asymmetry.
+DEPTH = json.loads(Path(__file__).with_name("planes.json").read_text())
+assert len(DEPTH)==40*40
+
+def relief(x,y,z,style):
+    if abs(x)>=62 or not -92<y<46 or z<=38:
+        return z
+    u,v=(x+80)/4,(50-y)/4
+    i=int(v)*40+int(u)
+    a,b=u%1,v%1
+    depth=.1*((DEPTH[i]*(1-a)+DEPTH[i+1]*a)*(1-b)
+              +(DEPTH[i+40]*(1-a)+DEPTH[i+41]*a)*b)
+    # Preserve the eyelid roll and the mobile upper lip and keep the
+    # source brow shelf away from the spectacle bridge.
+    side=abs(x)
+    mask=ease(38,67,z)*(1-ease(49,62,side))*ease(-92,-79,y)*(1-ease(28,46,y))
+    mask*=ease(.91,1.96,((side-31)/18)**2+((y+10)/11)**2)
+    mask*=ease(.86,1.63,(side/28)**2+((y+65)/15)**2)
+    mask*=ease(.4,1.3,((side-32)/29)**2+((y-6)/9)**2)
+    mix={'bar':.54,'kei':.49,'hotaru':.62,'kaede':.33,'ame':.41,'nao':.36}[style]
+    return z+max(-6.5,min(6.5,depth-z))*mix*mask
+
+
+def stabilize_folds(rows, faces):
+    """Flip six internal diagonals to keep the alae and lip corners
+    from turning inside out under smile, squint and speech shapes."""
+    # Two face slots, their shared directed edge a->b, then opposite
+    # vertices c and d. Pin the affected rest coordinates and UVs only.
+    pairs = (
+        (421, 1859, 86, 551, 550, 87),
+        (2576, 1135, 1277, 862, 1276, 863),
+        (301, 1739, 201, 197, 202, 203),
+        (2456, 1020, 964, 967, 968, 969),
+        (310, 1749, 202, 199, 201, 200),
+        (1029, 2466, 966, 968, 967, 959),
+    )
+    rest = [rows[v] for pair in pairs for v in pair[2:]]
+    digest = hashlib.sha256(json.dumps(rest, separators=(',', ':')).encode()).hexdigest()
+    if digest != '2e16d3c201a45b4bdaa98c682c35d20372afdb8b6d990de56f9c23849ebc6de6':
+        raise ValueError('Head points or UVs changed. Revalidate the six fold diagonals.')
+    def oriented(face, a, b, c):
+        return tuple(face) in ((a,b,c), (b,c,a), (c,a,b))
+    for i,j,a,b,c,d in pairs:
+        if not oriented(faces[i],a,b,c) or not oriented(faces[j],b,a,d):
+            raise ValueError(f'Unexpected head topology at triangles {i}, {j}')
+        faces[i], faces[j] = (b,c,d), (c,a,d)
+
+
 def sculpt(emit,skin,style):
     rows, faces = json.loads(DATA.read_text(encoding='utf8'))
+    stabilize_folds(rows, faces)
     jaw, temple, cheek, tip, chin, ear = CAST[style]
     # Width of alae, length of the bridge, height of cheekbone and
     # frontal fullness. Preserve the common neutral eye and mouth centres.
@@ -157,7 +207,7 @@ def sculpt(emit,skin,style):
             z-=pad(0,-76,14,4)*.72
             # Asymmetry sits behind the expression weights.
             z+=side*(pad(32,-26,17,15)*.69-pad(31,-59,13,15)*.58)
-        points.append((x,y,z))
+        points.append((x,y,relief(x,y,z,style)))
     # Close the old aperture underneath the mobile lips. A single
     # recessed fan prevents light leaking through from a grazing view.
     from collections import Counter

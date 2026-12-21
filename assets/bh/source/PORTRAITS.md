@@ -13,7 +13,7 @@ The cast in the street, bar, ramen shop and coffee counter has six editable face
 
 Open a study in Blender 5.3. Select the object named Expression in the Outliner and expand Object Properties → Custom Properties. Each controller exposes jawOpen, mouthWide, mouthFunnel, lipSeal, blink, squint, brow and smile. Reset properties to zero before judging a neutral pose. Use Material Preview for the packed face. The web shaders supply the final lantern exposure, cloth microstructure, wet reflections and speech. The studies hold the controls and rest poses. Scrubbing the Blender timeline will not play the Japanese dialogue.
 
-The neutral surface in head.py is fitted separately to the mouth, eyelids, jaw, brow and ears. grooming.py builds the hair and brow geometry. tailoring.py and amagasa.py fit the garments and hands around the actual props. On the mapped facial region the vertex dye bytes carry two 12-bit coordinates. Decode them before interpolation. The facial, tissue and atelier shaders use rest-space landmarks. Eye whites, iris, lips, hair and the moving jaw are separate. Keep zone 22 on the walker and material 9 indoors reserved for skin UVs.
+See [Scan transfer and cloth](SCANS.md) for the current relief layers and motion. The neutral surface in head.py is fitted separately to the mouth, eyelids, jaw, brow and ears. grooming.py builds the hair and brow geometry. tailoring.py and amagasa.py fit the garments and hands around the actual props. On the mapped facial region the vertex dye bytes carry two 12-bit coordinates. Decode them before interpolation. The facial, tissue and atelier shaders use rest-space landmarks. Eye whites, iris, lips, hair and the moving jaw are separate. Keep zone 22 on the walker and material 9 indoors reserved for skin UVs.
 
 ## Rebuild
 
@@ -44,7 +44,7 @@ npm.cmd --prefix assets/bh/source run test:performance
 
 | Performance | Main triangles | Compact | Background or mirror |
 | --- | ---: | ---: | ---: |
-| Amagasa | 10,826 | 10,826 | 1,939 in the wet street only |
+| Amagasa | 10,826 | 10,826 | 1,940 in the wet street only |
 | Kei and Nao | 23,616 | 20,518 | 12,876 |
 | Bartender | 12,415 | 9,849 | 6,468 |
 | Hotaru | 11,027 | 9,909 | — |
@@ -52,6 +52,6 @@ npm.cmd --prefix assets/bh/source run test:performance
 
 KSA2 and KNP2 retain the original vertex buffer and main index list. A little-endian uint16 count and that many indexed triangles follow. For KNP2 the decoder reuses the complete facial islands from the main stream to finish the second range. Both passes use the same joints, pose and materials. The original KNP1 kitchen records remain valid. A framing change can make a distant figure fill the screen, so the street model uses its simplified indices only on the reflected camera.
 
-The four actor binaries occupy 810,496 bytes. The two shared WebPs use 157,870 bytes. Together these add 657,839 bytes relative to the previous cast. No additional character draw calls are needed. These are on-disk sizes for the cast alone.
+The four actor binaries occupy 810,761 bytes. The four shared WebPs use 188,270 bytes. Together these add 30,665 bytes relative to the previous cast. No additional character draw calls are needed. These are on-disk sizes for the cast alone.
 
 Run test:portraits for range bounds, truncated input, UV coverage, compact detail and identical facial triangles across bar focus changes. Run test:materials on the local site to check requests, missing maps and damaged models. Use test:alley for rendered workload and context restoration, test:acting for voice and GPU pose alignment, and test:encounters for input. See ../MOTION.md for camera marks. Check frame pacing and heat on actual phones before publishing device-specific performance claims.

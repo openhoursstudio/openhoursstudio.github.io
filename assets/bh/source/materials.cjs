@@ -45,7 +45,7 @@ async function pass(b, missing, noMaps = false) {
       errors.push(req.url());
   });
   if (noMaps) {
-    await p.route(/\/(complexions|tailoring)\.webp$/, (r) =>
+    await p.route(/\/(complexions|tailoring|relief|mimic)\.webp$/, (r) =>
       r.fulfill({
         status: 200,
         contentType: "image/webp",
@@ -180,25 +180,31 @@ async function pass(b, missing, noMaps = false) {
   }
   if (!missing) {
     const surfaces = await p.evaluate(() =>
-      ["urushi", "asphalt", "complexions", "tailoring"].map((n) => {
-        const hits = performance
-          .getEntriesByType("resource")
-          .filter((o) => o.name.endsWith("/" + n + ".webp"));
-        if (hits.length !== 1)
-          throw new Error(n + " fetched " + hits.length + " times");
-        return hits[0].decodedBodySize;
-      }),
+      ["urushi", "asphalt", "complexions", "tailoring", "relief", "mimic"].map(
+        (n) => {
+          const hits = performance
+            .getEntriesByType("resource")
+            .filter((o) => o.name.endsWith("/" + n + ".webp"));
+          if (hits.length !== 1)
+            throw new Error(n + " fetched " + hits.length + " times");
+          return hits[0].decodedBodySize;
+        },
+      ),
     );
-    if (noMaps) assert.deepEqual(surfaces.slice(2), [9, 9]);
+    if (noMaps) assert.deepEqual(surfaces.slice(2), [9, 9, 9, 9]);
     else
       assert.ok(
-        surfaces[2] > 100000 && surfaces[3] > 30000,
+        surfaces[2] > 100000 &&
+          surfaces[3] > 30000 &&
+          surfaces[4] > 20000 &&
+          surfaces[5] > 4000,
         JSON.stringify(surfaces),
       );
     assert.ok(
       surfaces.every((n) => n > 0) &&
         surfaces[0] + surfaces[1] < 500000 &&
-        surfaces[2] + surfaces[3] < 160000,
+        surfaces[2] + surfaces[3] < 160000 &&
+        surfaces[4] + surfaces[5] < 38000,
       JSON.stringify(surfaces),
     );
   }

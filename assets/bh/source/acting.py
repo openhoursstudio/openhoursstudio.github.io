@@ -4,6 +4,8 @@ The shader evaluates the same eight weight fields analytically. Blender saves
 independent, editable shape keys and a control object per performer.
 """
 from math import exp, sin, cos, pi
+from pathlib import Path
+from functools import lru_cache
 import bpy
 
 # Joint 2 also carries the skull, ears, spectacles, hair and nose. The rest
@@ -143,6 +145,57 @@ def smooth(a,b,x):
     return t*t*(3.-2.*t)
 
 
+def pad(u,v):
+    # C1 compact support. Masks are evaluated on the neutral mesh so
+    # individual poses remain additive at arbitrary speech/gesture mixes.
+    return max(0.,1.-u*u-v*v)**2
+
+
+def tissue(x,y,z,jaw,wide,purse,seal,blink,narrow,brow,smile):
+    """Skin slide in local mm. Lip, tooth and gaze plates stay independent."""
+    front=smooth(27,73,z)
+    a=abs(x)
+    s=max(-1.,min(1.,x*.125))
+    lift=smile*(1.+.0024*x)
+    dx=dy=dz=0.
+    if y>-15:
+        # Frontalis and corrugator slide together at the inner eyebrow.
+        band=pad((a-18)*.023,(y-14)*.033)
+        knit=pad((a-12)*.048,(y-9)*.056)
+        raise_brow=brow*(1.-.003*x)
+        dx-=1.26*knit*narrow
+        dy+=band*(2.64*raise_brow+.47*lift)-knit*1.06*narrow
+        dz+=band*.54*raise_brow+knit*.58*narrow
+    if y<2:
+        # The cheek bunches below the outer eye. Squint raises the
+        # infraorbital pad more strongly than a small social smile.
+        cheek=pad((a-37)*.029,(y+38)*.026)
+        orbit=pad((a-34)*.043,(y+20)*.063)
+        up=cheek*(lift+.34*narrow)
+        bunch=orbit*(.9*lift+1.12*narrow+.28*blink)
+        dx+=cheek*(1.94*lift+1.38*wide-.63*purse)
+        dy+=3.56*up+1.07*bunch
+        dz+=2.33*up+.74*bunch
+    if y<-25:
+        # Alar wing and oblique nasolabial groove. The groove follows
+        # the corner as it spreads, the alar root rises only slightly.
+        wing=pad((a-12)*.086,(y+42)*.078)
+        fold=pad((a-22+.54*(y+51))*.1,(y+51)*.04)
+        traction=lift+.49*wide-.34*purse
+        dx+=wing*(.64*lift+.32*jaw)+fold*1.42*traction
+        dy+=wing*(.94*lift+.33*narrow)+fold*1.76*traction
+        dz+=wing*(.31*lift+.18*jaw)-fold*.94*traction
+        # The jaw recedes on opening. Buccinator tension hollows the
+        # lower cheek. Mentalis lifts the chin pad into a labial seal.
+        chin=(1-smooth(-83,-56,y))*(1-smooth(22,67,a))*jaw
+        hollow=pad((a-39)*.038,(y+61)*.039)
+        mental=pad(x*.041,(y+82)*.067)*(.82*seal+purse)
+        dx-=hollow*(.92*purse+.48*jaw)
+        dy+=.88*mental-7.7*chin-hollow*1.02*jaw
+        dz+=.93*mental-2.1*chin-hollow*(.95*jaw+.72*purse)
+    return x+s*front*dx,y+front*dy,z+front*dz
+
+
 def pose(v,j,weights,correct=False):
     """Shape deltas use local mm. Keep aligned to facial.js, including
     the active lid and lip corrective weights at blended poses."""
@@ -154,7 +207,7 @@ def pose(v,j,weights,correct=False):
         u=(a-31)/16
         cut=max(0,1-u*u)
         h=y+10.6-1.4*u
-        lift=smile*cut*.94
+        lift=smile*cut*(.94+.0024*x)
         if j in (IRIS,SCLERA):
             y+=lift-(h+.91*cut)*(blink+.53*narrow)
             z-=8.2*blink+1.5*narrow
@@ -165,22 +218,15 @@ def pose(v,j,weights,correct=False):
         else:
             rim=cut*(1-smooth(3.5,8,-h))
             y+=lift+rim*(2.21*blink+1.71*narrow)+.62*smile*cut
-            z+=.5*cut*(blink+smile)
+            z+=cut*(.5*blink+.64*smile+.32*narrow)
     elif j==BROW:
         root=1-smooth(14,53,a)
-        y+=brow*(1.62+2.54*root)+.96*smile-1.55*narrow
+        y+=brow*(1.-.003*x)*(1.62+2.54*root)+(.96+.0024*x)*smile-1.55*narrow
         z+=.84*brow
         x-=s*1.62*narrow*root
-    elif z>27 and y<35:
+    elif z>27 and y<45:
         if j==SKULL:
-            front=smooth(27,73,z)
-            chin=front*(1-smooth(-83,-56,y))*(1-smooth(22,67,a))*jaw
-            cheek=front*max(0,1-.45*(((a-36)*.045)**2+((y+40)*.035)**2))
-            up=cheek*(smile+.41*narrow)
-            browPad=front*(1-smooth(3,22,abs(y-12)))*(1-smooth(34,65,a))
-            y+=-7.7*chin+up*3.64+1.9*brow*browPad
-            z+=-2.1*chin+up*2.64
-            x+=s*cheek*(smile*1.83+wide*1.55)
+            return tissue(x,y,z,*weights)
         else:
             u=a/23.5
             cut=max(0,1-u*u)
@@ -203,6 +249,39 @@ def pose(v,j,weights,correct=False):
                 y+=(2*low-1)*.45*seal*cut*inner
                 z+=.54*inner*seal
     return x,y,z
+
+
+@lru_cache(maxsize=1)
+def atlas():
+    # Non-colour, linearly filtered as in atelier.js. Blender's first row
+    # is the bottom row. The browser requests flipY=false.
+    image=bpy.data.images.load(str(Path(__file__).resolve().parents[1]/'mimic.webp'))
+    image.colorspace_settings.name='Non-Color'
+    assert tuple(image.size)==(128,128)
+    pixels=bytes(round(v*255) for v in image.pixels[:])
+    bpy.data.images.remove(image)
+    return pixels
+
+
+BASIS={'jawOpen':(0,64,.107),'smile':(0,0,.209),
+       'squint':(64,0,.26),'brow':(64,64,.155)}
+
+
+def retarget(rest,posed,channel):
+    x,y,z=rest
+    if z<=24 or y>50:
+        return posed
+    sx,sy,weight=BASIS[channel]
+    t=smooth(24,62,z)*weight/8
+    u=sx+max(.008,min(.992,(x+80)/160))*64-.5
+    v=sy+max(.008,min(.992,(50-y)/160))*64-.5
+    pos=((127-int(v))*128+int(u))*4
+    a,b=u%1,v%1
+    field=atlas()
+    def sample(idx):
+        i=idx+pos
+        return (1-b)*((1-a)*field[i]+a*field[i+4])+b*((1-a)*field[i-512]+a*field[i-508])
+    return tuple(value+t*(sample(i)-128) for i,value in enumerate(posed))
 
 
 def keys(collection,style,origin=None):
@@ -250,6 +329,8 @@ def keys(collection,style,origin=None):
         for i,c in enumerate(CHANNELS+('sealCorrective',)):
             case=[float(i==k) for k in range(8)]
             form=[pose(v,j,case,c=='sealCorrective') for v in rest]
+            if c in BASIS and ob.get('portrait_uv'):
+                form=[retarget(v,p,c) for v,p in zip(rest,form)]
             if all(abs(a-b)<.025 for v,w in zip(rest,form) for a,b in zip(v,w)):
                 continue
             if not ob.data.shape_keys:

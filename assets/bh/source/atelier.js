@@ -1,6 +1,7 @@
 export { actorIndices, frameActor } from "./portrait-mask.mjs";
 import {
   TextureLoader,
+  LinearFilter,
   SRGBColorSpace,
   MirroredRepeatWrapping,
 } from "three/src/Three.js";
@@ -15,6 +16,10 @@ export function wardrobe() {
     tailors: { value: null },
     painted: { value: false },
     woven: { value: false },
+    captured: { value: null },
+    scanned: { value: false },
+    actions: { value: null },
+    acting: { value: false },
   });
   const load = new TextureLoader();
   load.load("assets/bh/complexions.webp", (t) => {
@@ -28,6 +33,18 @@ export function wardrobe() {
     maps.tailors.value = t;
     maps.woven.value = true;
   });
+  load.load("assets/bh/relief.webp", (t) => {
+    t.flipY = false;
+    maps.captured.value = t;
+    maps.scanned.value = true;
+  });
+  load.load("assets/bh/mimic.webp", (t) => {
+    t.flipY = false;
+    t.minFilter = LinearFilter;
+    t.generateMipmaps = false;
+    maps.actions.value = t;
+    maps.acting.value = true;
+  });
   return maps;
 }
 
@@ -35,6 +52,23 @@ export function wardrobe() {
 // region. Decode before interpolation so the low bits never carry.
 export const makeup = `
 varying vec3 palette;
+uniform bool acting;
+uniform sampler2D actions;
+// ICT corrective on top of the analytic muscle and aperture rig. Each
+// byte step is one eighth of a millimetre. Model space +Y is upward.
+vec3 response(vec2 uv){
+  return (texture2D(actions,uv).rgb*255.-128.)*.000125;
+}
+vec3 retarget(vec3 q,vec4 speech,vec4 mood){
+  if(!acting||q.z<.024||q.y>.05)return vec3(0.);
+  vec2 st=.5*clamp((vec2(q.x,-q.y)+vec2(.08,.05))/.16,.008,.992);
+  float close=mood.y*(1.-mood.x);
+  vec3 a=.209*mood.w*response(st);
+  a+=.26*close*response(st+vec2(.5,0.));
+  a+=.107*speech.x*(1.-speech.w)*response(st+vec2(0.,.5));
+  a+=.155*mood.z*response(st+.5);
+  return a*smoothstep(.024,.062,q.z);
+}
 vec3 patchUV(vec3 rgb,float index){
  vec3 b=floor(rgb*255.+.5);
  vec2 uv=(b.xy*16.+vec2(floor(b.z/16.),mod(b.z,16.)))/4095.;
@@ -89,7 +123,7 @@ vec3 eyeLight(vec3 pigment,float joint,vec3 q,vec3 N,vec3 V,vec3 L){
  if(joint==14.)return vec3(.73,.625,.574)*(.48+.25*rim+.13*lid);
  if(pigment.r>.95) return vec3(.96,.871,.758);
  vec3 iris=pigment*vec3(.73,.76,.77)*(.65+.47*lid);
- return iris + vec3(.045,.036,.029)*shine+.009*rim;
+ return iris + vec3(.112,.101,.089)*shine+.018*rim;
 }
 vec3 palmLight(vec3 ink,vec3 N,vec3 V,vec3 L,vec3 key,vec3 rim,float grain){
  float l=dot(N,L);
@@ -112,11 +146,11 @@ vec3 locks(vec3 base,vec3 q,vec3 N,vec3 V,vec3 L,vec3 key,vec3 rim,float grain){
  float keyDot=max(0.,dot(N,L));
  float edge=1.-abs(dot(N,V));
  float fibre=q.x-.58*q.y+.28*q.z+.004*sin(116.*q.y);
- float strand=(1.-smoothstep(.0004,.0027,fwidth(fibre)))*sin(3364.*fibre+7.*grain);
+ float strand=(1.-smoothstep(.00046,.0032,fwidth(fibre)))*sin(3364.*fibre+7.*grain);
  float shine=.12*exp(-65.*(shift-.21)*(shift-.21))+.055*exp(-19.*(shift+.16)*(shift+.16));
  float roots=smoothstep(-.01,.055,q.y);
  vec3 dye=base*(vec3(.44,.406,.48)+key*.66*keyDot);
  dye+=key*(shine*(.18+.82*keyDot)+.048*edge)*(.19+.81*roots);
  dye+=rim*(edge*edge)*(.058+.112*roots);
- return dye*(.88+.22*grain+.16*strand);
+ return dye*(.845+.27*grain+.22*strand);
 }`;

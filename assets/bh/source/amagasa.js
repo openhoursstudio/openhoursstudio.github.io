@@ -3,6 +3,7 @@ import { facial } from "./facial";
 import { micro, tissue } from "./portrait";
 import { speaking } from "./performance";
 import * as T from "three/src/Three.js";
+import { streetFabric, createStreetFabric } from "./drape";
 import { createGait } from "./gait";
 
 // Chest centre in world space for pointer projection. Keep this and the
@@ -42,12 +43,14 @@ export function pedestrian(scene, raw, shared, haze) {
   g.setAttribute("skin", new T.BufferAttribute(skin, 4));
   g.boundingSphere = new T.Sphere(new T.Vector3(0, 1, -1.6), 13.76);
   const afterRain = shared.afterRain ?? { value: 0 };
-  const gait = createGait();
+  const gait = createGait(),
+    layers = createStreetFabric();
   const chest = new T.Vector3();
   const material = new T.ShaderMaterial({
     uniforms: {
       ...shared,
       ...gait.uniforms,
+      ...layers.uniforms,
       ...wardrobe(),
       greet: shared.greet ?? { value: -1 },
       afterRain,
@@ -61,6 +64,7 @@ export function pedestrian(scene, raw, shared, haze) {
       ${facial}
       ${makeup}
       ${micro}
+      ${streetFabric}
       uniform vec4 nightLine,dayLine;
       uniform float footTime,greet,afterRain;
       uniform vec3 chest;
@@ -116,12 +120,13 @@ export function pedestrian(scene, raw, shared, haze) {
             else if(coat.r>.61&&coat.g<.27)coat=vec3(.098,.24,.37);
           }else if(zone==11.){
             coat=coat.g>.38 ? vec3(.78,.77,.59) : vec3(.109,.27,.39);
-          }else if(zone==7.&&coat.r<.3&&(v.z>-.179||v.y>1.583)){
+          }else if(part==7.&&coat.r<.3&&(v.z>-.179||v.y>1.583)){
             coat=vec3(.35,.341,.326);
             v.x*=1.06;
             v.y-=.074*(1.-smoothstep(1.46,1.63,v.y));
           }
         }
+        streetDrape(v,n,zone);
         if(zone==2.){
           vec4 boot=v.x<0. ? bootR : bootL;
           vec4 knee=v.x<0. ? kneeR : kneeL;
@@ -144,8 +149,7 @@ export function pedestrian(scene, raw, shared, haze) {
             float drape=mix(dr,dl,smoothstep(-.148,.148,v.x));
             float bridge=mix(min(dr,dl),max(dr,dl),smoothstep(-.064,.064,v.z));
             float centre=1.-smoothstep(0.,.175,abs(v.x));
-            v.z+=hem*(.8*mix(drape,bridge,centre)+.013*sin(stepAngle-.38)*(1.-pause));
-            v.y+=.014*hem*sin(2.*stepAngle+v.x*4.)*(1.-pause);
+            v.z+=hem*.8*mix(drape,bridge,centre);
           }else if(zone==3. || zone==8. || zone==9.){
             float raise=gesture(.14,.62,1.61,2.19);
             float bend=gesture(.19,.65,1.68,2.11);
@@ -196,14 +200,15 @@ export function pedestrian(scene, raw, shared, haze) {
               q.x+=.001*glance(t)+.0021*face*gesture(.0,.118,.65,1.13);
               q.y-=.0012*bow;
             }
-            expression(q,nn,joint,line,vec4(blink,.264*bow+.17*smile,brow,smile));
+            vec4 mood = vec4(blink,.264*bow+.17*smile,brow,smile);
+            vec3 shift = part==22. ? retarget(q,line,mood):vec3(0.);
+            expression(q,nn,joint,line,mood);
+            q+=shift;
             v=vec3(q.x,q.y+1.554,-q.z-.124);
             n=vec3(nn.xy,-nn.z);
             pivot(v.xz,n.xz,vec2(0.,-.085),face*(regard-.46*listen));
             pivot(v.yz,n.yz,vec2(1.447,-.085),-.115*bow+.017*regard+.013*sin(stepAngle+.25)*(1.-pause));
             pivot(v.xy,n.xy,vec2(0.,1.456),-.08*listen);
-          }else if(zone==11.){
-            v.z-=.014*sin(13.*v.y+stepAngle)*smoothstep(0.,.3,1.36-v.y);
           }
           if(zone==5. || zone==6.){
             // Counter-rotate the canopy at the grip as the passer nods.
@@ -289,8 +294,8 @@ export function pedestrian(scene, raw, shared, haze) {
           if((part>6.5&&part<7.5)||part>=12.){
             vec3 q=vec3(local.x,local.y-1.554,-local.z-.124);
             if(part==22.||(coat.r>.47&&coat.g<.85&&part!=12.&&part!=20.)){
-              vec3 wrap=skinLight(q,n,v,key,amber,part==22.?faceInk(q):coat,amber*.74,
-                 vec3(.21,.169,.15)+.49*fill+.42*cyan*cool,grain,float(part==13.||part==17.));
+              vec3 wrap=skinLight(p,q,n,v,key,amber,part==22.?faceInk(q):coat,amber*.74,
+                 vec3(.21,.169,.15)+.49*fill+.42*cyan*cool,grain,part==22.?2.:float(part==13.||part==17.),palette.z);
               c=wrap*wrap+.068*rim*cyan;
             }else if(part==12.||part==20.){
               vec3 wet=eyeLight(coat,part==20.?14.:7.,q,n,v,key);
@@ -331,7 +336,15 @@ export function pedestrian(scene, raw, shared, haze) {
     const t = shared.footTime.value;
     commuter(t, chest, afterRain.value);
     const visible = t >= 0 && t < 13.1 && eye.position.z - chest.z > 0.6;
-    if (visible) gait.pose(t, afterRain.value, material.uniforms.greet.value);
+    if (visible) {
+      gait.pose(t, afterRain.value, material.uniforms.greet.value);
+      layers.pose(
+        t,
+        afterRain.value,
+        material.uniforms.greet.value,
+        gait.uniforms,
+      );
+    }
     const far = index.length > tris * 3 && eye.layers.mask === 2;
     const first = far ? tris * 3 : 0;
     g.setDrawRange(

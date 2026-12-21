@@ -1,3 +1,4 @@
+import { streetWindow } from "./street-window.mjs";
 import * as T from "three/src/Three.js";
 
 // One local, mipmapped print run for menu tags, indigo curtains and andon.
@@ -196,6 +197,7 @@ export function shopEaves(scene, raw, shared, haze) {
       index += 3;
     return index;
   });
+  const visibleWindow = streetWindow(geo);
   mesh.onBeforeRender = (_r, _s, eye) => {
     const start = eye.isOrthographicCamera
       ? 0
@@ -203,7 +205,7 @@ export function shopEaves(scene, raw, shared, haze) {
     const end = eye.isOrthographicCamera
       ? indices.length
       : bands[Math.min(39, Math.ceil(33 - eye.position.z))];
-    geo.setDrawRange(start, end - start);
+    visibleWindow(eye, start, end);
   };
   scene.add(mesh);
   return true;

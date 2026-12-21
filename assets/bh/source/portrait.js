@@ -3,8 +3,28 @@
 // as the room. No history buffer, depth texture or screen-space blur.
 export const tissue = `
 float softSpot(vec2 d){return exp(-dot(d,d));}
-vec3 skinLight(vec3 q,vec3 n,vec3 v,vec3 key,vec3 bounce,
-               vec3 tint,vec3 ink,vec3 wash,float grain,float surface){
+uniform bool scanned;
+uniform sampler2D captured;
+vec3 skinLight(vec3 world,vec3 q,vec3 n,vec3 v,vec3 key,vec3 bounce,
+               vec3 tint,vec3 ink,vec3 wash,float grain,float surface,float skinID){
+  // Surface gradients in head space, transported along the posed mesh.
+  // The mip pyramid filters pores out on distant performers.
+  float relief=0.;
+  if(scanned && surface>1.5){
+    vec2 uv=clamp((vec2(q.x,-q.y)+vec2(.08,.05))/.16,.002,.998);
+    vec3 scan=texture2D(captured,uv).rgb-vec3(.501961);
+    float mature=step(1.8,mod(skinID+.05,3.));
+    float lower=1.-smoothstep(-.082,-.04,q.y);
+    float strength=mix(.92,.67,step(2.8,skinID))+.14*mature;
+    float fade=strength*smoothstep(.027,.067,q.z)*(1.-.47*lower);
+    vec3 dx=dFdx(world),dy=dFdy(world);
+    vec2 ax=dFdx(q.xy),ay=dFdy(q.xy);
+    vec3 d0=cross(dy,n),d1=cross(n,dx);
+    vec3 s=d0*ax.x+d1*ay.x, t=d0*ax.y+d1*ay.y;
+    float inv=sign(dot(dx,d0))*inversesqrt(max(max(dot(s,s),dot(t,t)),1e-24));
+    n=normalize(n+1.28*fade*inv*(s*scan.x+t*scan.y));
+    relief=clamp(scan.z,-.25,.14)*fade;
+  }
   float l=dot(n,key);
   float grazing=1.-max(0.,dot(n,v));
   float f=grazing*grazing;
@@ -18,12 +38,17 @@ vec3 skinLight(vec3 q,vec3 n,vec3 v,vec3 key,vec3 bounce,
   float lip=frontal*softSpot((pos-vec2(.005,-.075))*vec2(41.,145.));
   float ear=smoothstep(.059,.075,pos.x)*softSpot((q.yz-vec2(-.023,.002))*vec2(34.,31.));
   float chin=smoothstep(-.153,-.074,q.y);
-  float shade=(1.-.147*socket-.15*root-.21*nostril-.09*lip)*(.79+.21*chin);
+  float shade=(1.-.127*socket-.15*root-.185*nostril-.09*lip)*(.79+.21*chin);
   // Approximate longer transport of red under the terminator and backlight
   // through thinner ears. Preserve the hue of a lamp or blue vending sign.
   vec3 wrap=clamp((l+vec3(.43,.27,.206))/vec3(1.43,1.27,1.206),0.,1.);
   vec3 albedo=mix(tint,vec3(dot(tint,vec3(.24,.63,.13))),.077);
-  albedo*=vec3(1.,1.-.065*cheek-.036*tip,1.-.083*cheek);
+  albedo*=vec3(1.,1.-.065*cheek-.036*tip,1.-.083*cheek)*(1.+.99*relief);
+  // Lips, nostrils and eye sockets sit in partial shadow even when the
+  // broad room fill is bright. A slight cool key separates the temples.
+  float fold=frontal*softSpot((pos-vec2(.027-.41*(q.y+.061),-.051))*vec2(298.,62.));
+  float hollow=frontal*softSpot((pos-vec2(.045,-.057))*vec2(57.,83.));
+  shade*=1.-.034*fold-.05*hollow-.027*socket-.046*nostril;
   float scatter=smoothstep(-.82,.01,l)*(1.-smoothstep(-.05,.46,l));
   vec3 luminance=wash+ink*wrap+.158*bounce*max(0.,-n.y);
   vec3 c=albedo*albedo*luminance*shade*shade;
@@ -31,7 +56,7 @@ vec3 skinLight(vec3 q,vec3 n,vec3 v,vec3 key,vec3 bounce,
   c+=vec3(.205,.039,.016)*ear*(.19+.81*max(0.,-l));
   // Broad lobe on cheeks, tighter on the nose and moist lip margin.
   float halfDot=clamp(dot(n,normalize(key+v)),0.,1.);
-  float spec=pow(halfDot,19.)*.029+pow(halfDot,91.)*(.034+.048*tip+.004*surface);
+  float spec=(pow(halfDot,21.)*.045+pow(halfDot,94.)*(.04+.068*tip+.014*surface))*(1.+relief);
   c+=ink*(spec+.013*f)*smoothstep(-.08,.54,l)*shade;
   c+=bounce*.084*f*max(.0,dot(n,vec3(.71,.25,-.61)));
   return sqrt(max(c,vec3(0.)))*(.984+.032*grain);

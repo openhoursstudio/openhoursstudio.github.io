@@ -11,6 +11,8 @@
     "test:encounters": "node encounters.cjs",
     "test:tracking": "node tracking.cjs",
     "test:performance": "node performance-test.cjs && node gesture-test.cjs && node gait-test.cjs",
+    "test:visibility": "node street-window-test.mjs",
+    "test:drape": "node drape-test.cjs",
     "test:portraits": "node portraits-test.mjs",
     "test:acting": "node acting.cjs"
   },

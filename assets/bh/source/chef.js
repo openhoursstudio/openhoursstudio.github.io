@@ -1,6 +1,7 @@
 ﻿import * as T from "three/src/Three.js";
 import { plate } from "./roji";
 import { frameActor, wardrobe, makeup, fittings } from "./atelier";
+import { serviceFabric, createServiceFabric } from "./drape";
 import { facial } from "./facial";
 import { micro, tissue } from "./portrait";
 import { speaking } from "./performance";
@@ -15,6 +16,7 @@ const vertex = `
 ${facial}
 ${makeup}
 ${micro}
+${serviceFabric}
 uniform vec4 motion, speech;
 uniform bool bar;
 attribute vec2 rig;
@@ -39,6 +41,7 @@ void main(){
   float joint=rig.x;
   vec3 v=position,N=normal;
   rest=position;
+  serviceDrape(v,N,joint,kind);
   float t=time*(cafe?.94:1.);
   float bow=clamp(motion.x/.236,0.,1.);
   float greet=hold(since,0.,.256,1.63,2.24);
@@ -59,7 +62,10 @@ void main(){
       q.x+=.00086*glance(t)+.00225*viewer*(hold(since,0.,.088,.27,.52)-greet*.35);
       q.y+=.00131*hold(since,0.,.094,.264,.46)-.00134*bow;
     }
-    expression(q,N,joint,speech,vec4(blink,narrow,brow,smile));
+    vec4 mood=vec4(blink,narrow,brow,smile);
+    vec3 shift=kind==9.?retarget(q,speech,mood):vec3(0.);
+    expression(q,N,joint,speech,mood);
+    q+=shift;
     v=pivot+q;
     gaze+=.025*hold(since,1.33,1.46,1.49,1.68);
     vec3 neck=vec3(0.,1.451,.089);
@@ -129,16 +135,20 @@ void main(){
       vec3 skylight=normalize(cafe?vec3(-.46,.23,.88):vec3(.66,.11,.74));
       vec3 wash=vec3(.124,.13,.155)+rim*side*.16+
         vec3(.241,.229,.226)*max(0.,dot(N,skylight));
-      C=skinLight(q,N,V,L,counter,kind==9.?faceInk(q):textile.rgb,vec3(.86,.667,.505),wash,grain,float(kind==1.));
+      C=skinLight(p,q,N,V,L,counter,kind==9.?faceInk(q):textile.rgb,vec3(.86,.667,.505),wash,grain,kind==9.?2.:float(kind==1.),palette.z);
       // Shade from fringe and jaw stays attached to the head, even during a bow.
       float fringe=smoothstep(.004,.055,q.y+.21*q.x);
       float temple=smoothstep(.038,.089,abs(q.x));
-      C*=1.-.27*fringe-.117*temple;
+      float spill=smoothstep(-.051,.046,(cafe?-1.:1.)*q.x);
+      C*=1.-.32*fringe-.112*temple;
+      C*=mix(vec3(.78,.82,.93),vec3(1.08,1.026,.96),spill);
+      if(cafe)C+=vec3(.038,.017,.011)*max(0.,-N.y);
       C+=rim*edge*side*(.062+.135*temple);
     }
     if(kind==1.&&(rest.y<=1.402||bone==1.)){
       C=palmLight(textile.rgb,N,V,L,vec3(.93,.66,.46),rim,grain);
-      if(bone==1.) C*=.88-.26*smoothstep(1.35,1.425,rest.y);
+      if(bone==1.) C*=.74-.26*smoothstep(1.35,1.425,rest.y);
+      else C*=vec3(.905,.911,.97);
     }
     if(kind==6.) {
       if(bone==7.||bone==14.)C=eyeLight(textile.rgb,bone,rest-vec3(0.,1.508,.099),N,V,L);
@@ -155,7 +165,17 @@ void main(){
     float grainY=rest.y+.27*rest.x;
     float weave=(1.-smoothstep(.001,.004,fwidth(grainY)))*sin(1104.*grainY);
     C*=.927+.15*grain+.027*weave;
-    if(kind==0.||kind==5.) C=tailoring(C,rest,N,V,L,counter);
+    if(kind==0.||kind==5.){
+      C=tailoring(C,rest,N,V,L,counter);
+      vec2 under=vec2(rest.x*9.8,(rest.y-1.345)*13.);
+      float drop=exp(-dot(under,under));
+      // Contact under the jaw, crossed collar, and narrow shadow at the cuff.
+      float arm=smoothstep(.123,.202,abs(rest.x));
+      float crease=arm*(1.-smoothstep(.018,.063,abs(rest.y-1.062)));
+      C*=1.-.318*drop-.15*crease;
+      C*=mix(vec3(.762,.812,.919),vec3(1.01,.968,.92),smoothstep(-.267,.159,rest.x));
+      if(bar)C*=.95;
+    }
     C+=edge*.18*rim+counter*fresnel*(kind==3.?.73:.061);
   }
   C*=((bone==3.||bone>=7.)?max(.77,textile.a):textile.a)*(.37+.63*smoothstep(.88,1.21,rest.y));
@@ -174,6 +194,7 @@ void main(){
 }`;
 
 export function attendant(scene, time, grain, cafe) {
+  const layers = createServiceFabric();
   const since = { value: -1 },
     motion = { value: new T.Vector4() };
   let start;
@@ -195,6 +216,7 @@ export function attendant(scene, time, grain, cafe) {
           since,
           motion,
           ...wardrobe(),
+          ...layers.uniforms,
           speech: cafe ? speaking.kaede : speaking.hotaru,
           cafe: { value: cafe },
           bar: { value: false },
@@ -223,12 +245,14 @@ export function attendant(scene, time, grain, cafe) {
       start = time.value;
     since.value = start === undefined ? -1 : time.value - start;
     sampleBow(since.value, motion.value);
+    layers.pose(time.value, since.value, motion.value, false, cafe);
   };
 }
 
 // Own the clock only after the turn from the regulars. The reflected
 // camera uses layer 1, never this optional actor.
 export function bartender(scene, props, canvas) {
+  const layers = createServiceFabric();
   const since = { value: -1 },
     clock = { value: 0 },
     motion = { value: new T.Vector4() };
@@ -249,6 +273,7 @@ export function bartender(scene, props, canvas) {
             since,
             motion,
             ...wardrobe(),
+            ...layers.uniforms,
             speech: speaking.bar,
             time: clock,
             cafe: { value: false },
@@ -276,6 +301,7 @@ export function bartender(scene, props, canvas) {
       start = clock.value;
     since.value = start === undefined ? -1 : clock.value - start;
     sampleBow(since.value, motion.value);
+    layers.pose(clock.value, since.value, motion.value, true, false);
     // Move to the prep station as we pull focus. He stays on that
     // mark during the macro until the lens swings away from the glass.
     const leave = T.MathUtils.smoothstep(t, 1.421, 1.611);

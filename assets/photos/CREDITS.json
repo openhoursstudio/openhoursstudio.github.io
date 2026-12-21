@@ -1872,5 +1872,23 @@
   "source": "Poly Haven",
   "license": "CC0 1.0",
   "landing": "https://polyhaven.com/a/rough_linen"
+ },
+ {
+  "file": "../bh/relief.webp",
+  "title": "Infinite, 3D Head Scan. Surface relief and depth retargeted to six characters",
+  "creator": "Lee Perry-Smith. Source conversions by Morgan McGuire, Guedis Cardenas and Keijiro Takahashi",
+  "source": "Infinite Scan",
+  "license": "CC BY 3.0",
+  "landing": "https://github.com/keijiro/InfiniteScan/tree/150b6c46ebb6a011b93ed2e0fee9b612df78281b/Assets/InfiniteScan",
+  "terms": "https://creativecommons.org/licenses/by/3.0/"
+ },
+ {
+  "file": "../bh/mimic.webp",
+  "title": "Four retargeted surface displacement fields derived from ICT FaceKit",
+  "creator": "USC Institute for Creative Technologies",
+  "source": "ICT FaceKit",
+  "license": "MIT",
+  "landing": "https://github.com/USC-ICT/ICT-FaceKit/tree/da5f95a607f5e6b37755b38d3385d7f2853732e5",
+  "terms": "../bh/ICT-LICENSE.txt"
  }
 ]

@@ -52,6 +52,8 @@ function probe() {
           last = active;
           if (key === "drawElementsInstanced" && args[1] === 11 * 7 * 6)
             state.atmosphere = args.at(-1);
+          if (state.observe && !state.resumed)
+            state.resumed = performance.now();
           state.draws++;
           // These are the exact counts of the three index ranges in each cast asset.
           if (
@@ -128,7 +130,9 @@ async function run(browser, width, height) {
       let prev = await wait();
       const d = [];
       stats.cast = stats.draws = stats.triangles = stats.mirrors = 0;
+      let release;
       for (let i = 0; i < 48; i++) {
+        if (i === 47) release = performance.now();
         window.seekAlley(
           first + (i < 36 ? i : 70 - i) * (first > 1 ? 0.009 : 0.015),
         );
@@ -140,7 +144,22 @@ async function run(browser, width, height) {
       await wait();
       await wait();
       const counts = { ...stats };
-      for (let i = 0; i < 6; i++) await wait();
+      // lanterns.js schedules ambient motion 205 ms after the last move.
+      // Under load six frames can run past that deadline. Test the actual
+      // quiet interval AND require the first ambient draw to arrive.
+      stats.resumed = 0;
+      stats.observe = true;
+      let early = 0;
+      for (let i = 0; i < 6 || !stats.resumed; i++) {
+        await wait();
+        if (stats.resumed && stats.resumed - release < 200)
+          early = stats.draws - counts.draws;
+        if (performance.now() - release > 1800) break;
+      }
+      stats.observe = false;
+      const wake = stats.resumed - release;
+      if (!(wake >= 200 && wake < 1800))
+        throw new Error("Unexpected first ambient draw in ms: " + wake);
       d.sort((a, b) => a - b);
       return {
         sizes,
@@ -151,7 +170,8 @@ async function run(browser, width, height) {
         draws: counts.draws / 48,
         triangles: Math.round(counts.triangles / 48),
         mirrors: counts.mirrors,
-        idle: stats.draws - counts.draws,
+        idle: early,
+        firstAmbientMs: Math.round(wake),
       };
     }, start);
   // Pause and scrub backwards. No input must be needed to keep the

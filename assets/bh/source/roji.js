@@ -1,3 +1,4 @@
+import { streetWindow } from "./street-window.mjs";
 import * as T from "three/src/Three.js";
 
 // Optional detail streams are independent from the door and ordering demos.
@@ -148,6 +149,7 @@ export function streetLife(scene, raw, shared, haze) {
     while (i < indices.length && pts[3 * indices[i] + 2] > 9 - k) i += 3;
     return i;
   });
+  const visibleWindow = streetWindow(g);
   props.onBeforeRender = (_r, _s, eye) => {
     const from = eye.isOrthographicCamera
       ? 0
@@ -155,7 +157,7 @@ export function streetLife(scene, raw, shared, haze) {
     const to = eye.isOrthographicCamera
       ? indices.length
       : bands[Math.min(43, Math.ceil(27 - eye.position.z))];
-    g.setDrawRange(from, to - from);
+    visibleWindow(eye, from, to);
   };
   // Skip tiny leaves, grille wires and small fasteners in the half-res mirror.
   const ghost = new T.BufferGeometry();

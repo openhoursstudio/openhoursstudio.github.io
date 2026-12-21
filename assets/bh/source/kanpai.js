@@ -11,6 +11,7 @@ import {
   makeup,
   fittings,
 } from "./atelier";
+import { guestFabric, createGuestFabric } from "./drape";
 import { facial } from "./facial";
 import { micro, tissue } from "./portrait";
 import { speaking } from "./performance";
@@ -19,6 +20,7 @@ const vertex = `
 ${facial}
 ${makeup}
 ${micro}
+${guestFabric}
 uniform vec4 guestA,guestB,speechA,speechB;
 uniform float guestTime,cheers;
 attribute vec2 rig;
@@ -45,6 +47,7 @@ void main(){
   vec3 v=(position-origin)/scale+vec3(0.,.764,0.);
   vec3 N=normal*vec3(f,1.,1.);
   rest=v;
+  guestDrape(v,N,joint,kind,b);
 
   // A shared conversation beat, then the listener answers. Leave a
   // breath between phrases; neither face runs a continuous talking loop.
@@ -74,7 +77,9 @@ void main(){
       q.x+=.00118*glance(local)+.00225*(phrase(greet,.03,.14,.41,.61)-.68*phrase(greet,1.28,1.46,1.8,2.01));
       q.y-=.0011*phrase(beat,4.98,5.16,5.82,6.02);
     }
+    vec3 shift=kind==9.?retarget(q,mouth,mood):vec3(0.);
     expression(q,nn,joint,mouth,mood);
+    q+=shift;
     v=q.zyx+centre;
     N=nn.zyx;
     float pitch=.023*breath+mix(-.103+.171*b,.051,ack)
@@ -170,13 +175,13 @@ void main(){
     if(kind==8.||kind==9.||(kind==1.&&bone!=1.&&rest.y>1.402)){
       vec3 q=(rest-vec3(.099,1.508,-.025)).zyx;
       vec3 ambient=vec3(.155,.124,.135)+vec3(.337,.29,.28)*max(0.,dot(N,F))+.18*T*cool;
-      c=skinLight(q,N,V,L,gold,kind==9.?faceInk(q):base,vec3(.825,.56,.41),ambient,detail,float(kind==1.));
+      c=skinLight(p,q,N,V,L,gold,kind==9.?faceInk(q):base,vec3(.825,.56,.41),ambient,detail,kind==9.?2.:float(kind==1.),palette.z);
       if(kind==9.) c*=.74+.26*smoothstep(-.034,.016,q.z);
       c+=T*edge*.117*cool;
     }
     if(kind==1.&&(rest.y<=1.402||bone==1.)){
       c=palmLight(base,N,V,L,vec3(.86,.644,.446),T,detail);
-      if(bone==1.) c=mix(c,base*vec3(.64,.59,.62),.52);
+      if(bone==1.) c=mix(c,base*vec3(.64,.59,.62),.52)*(.95-.17*smoothstep(1.335,1.433,rest.y));
       else c+=vec3(.091,.049,.037)*ao;
     }
     if(kind==6.) c=eyeLight(base,bone,(rest-vec3(.099,1.508,-.025)).zyx,N,V,L);
@@ -252,6 +257,7 @@ export function characterMesh(raw) {
 export function patrons(room, raw, props) {
   const geo = characterMesh(raw);
   if (!geo) return false;
+  const layers = createGuestFabric();
   const guestA = { value: new T.Vector4() },
     guestB = { value: new T.Vector4() };
   const pair = new T.Mesh(
@@ -262,6 +268,7 @@ export function patrons(room, raw, props) {
       uniforms: {
         ...props,
         ...wardrobe(),
+        ...layers.uniforms,
         guestA,
         guestB,
         speechA: speaking.regularA,
@@ -273,6 +280,12 @@ export function patrons(room, raw, props) {
   pair.name = "Late regulars";
   pair.onBeforeRender = (_, __, cam) => {
     sampleConversation(props.guestTime.value, guestA.value, guestB.value);
+    layers.pose(
+      props.guestTime.value,
+      props.cheers.value,
+      guestA.value,
+      guestB.value,
+    );
     const low = props.compact?.value || cam.position.z > 3.24;
     frameActor(geo, pair.userData.background, low);
   };

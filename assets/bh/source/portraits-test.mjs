@@ -79,7 +79,7 @@ function check(raw, role, stride, full, compact, far, heads) {
 }
 check(unpack("kanpai"), "Kei and Nao", 16, 23616, 20518, 12876, 2);
 check(unpack("bartender"), "Bartender", 16, 12415, 9849, 6468, 1);
-check(unpack("amagasa"), "Pedestrian", 13, 10826, 10826, 1939, 1);
+check(unpack("amagasa"), "Pedestrian", 13, 10826, 10826, 1940, 1);
 const kit = unpack("chef");
 const split = 8 + new DataView(kit).getUint32(4, true);
 check(kit.slice(8, split), "Hotaru", 16, 11027, 9909, 0, 1);

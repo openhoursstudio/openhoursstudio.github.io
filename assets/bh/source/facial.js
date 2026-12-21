@@ -3,6 +3,65 @@
 // p in metres, +Z forward. Mouth = open, wide, round, seal.
 // Mood = blink, squint, signed forehead lift, smile.
 export const facial = `
+// Compact quartic masks in neutral space. The same fields drive editable
+// Blender keys. Depth derivatives rotate the existing normal into the fold
+// without a normal texture lookup or another vertex stream.
+float skinPad(vec2 v){
+  float r=max(0.,1.-dot(v,v));
+  return r*r;
+}
+void tissue(inout vec3 q,inout vec3 n,float jaw,float wide,float roundLip,float seal,
+            float blink,float narrow,float brow,float smile){
+  float x=abs(q.x), y=q.y;
+  float side=clamp(q.x*.125,-1.,1.);
+  float front=smoothstep(27.,73.,q.z);
+  float lift=smile*(1.+.0024*q.x);
+  vec3 d=vec3(0.);
+  vec2 slope=vec2(0.);
+  if(y>-15.){
+    float band=skinPad(vec2((x-18.)*.023,(y-14.)*.033));
+    float knit=skinPad(vec2((x-12.)*.048,(y-9.)*.056));
+    float rise=brow*(1.-.003*q.x);
+    d.x-=1.26*knit*narrow;
+    d.y+=band*(2.64*rise+.47*lift)-knit*1.06*narrow;
+    d.z+=band*.54*rise+knit*.58*narrow;
+  }
+  if(y<2.){
+    // Bunch the cheek beneath the lower lid and soften its outer corner.
+    vec2 c=vec2((x-37.)*.029,(y+38.)*.026);
+    float cr=max(0.,1.-dot(c,c));
+    float cheek=cr*cr;
+    float orbit=skinPad(vec2((x-34.)*.043,(y+20.)*.063));
+    float pull=lift+.34*narrow;
+    float up=cheek*pull;
+    float bunch=orbit*(.9*lift+1.12*narrow+.28*blink);
+    d.x+=cheek*(1.94*lift+1.38*wide-.63*roundLip);
+    d.y+=3.56*up+1.07*bunch;
+    d.z+=2.33*up+.74*bunch;
+    slope+=9.32*cr*pull*c*vec2(.029,.026);
+  }
+  if(y< -25.){
+    float wing=skinPad(vec2((x-12.)*.086,(y+42.)*.078));
+    vec2 f=vec2((x-22.+.54*(y+51.))*.1,(y+51.)*.04);
+    float fr=max(0.,1.-dot(f,f));
+    float fold=fr*fr;
+    float traction=lift+.49*wide-.34*roundLip;
+    d.x+=wing*(.64*lift+.32*jaw)+fold*1.42*traction;
+    d.y+=wing*(.94*lift+.33*narrow)+fold*1.76*traction;
+    d.z+=wing*(.31*lift+.18*jaw)-fold*.94*traction;
+    slope-=3.76*fr*traction*vec2(.1*f.x,.054*f.x+.04*f.y);
+
+    float chin=(1.-smoothstep(-83.,-56.,y))*(1.-smoothstep(22.,67.,x))*jaw;
+    float hollow=skinPad(vec2((x-39.)*.038,(y+61.)*.039));
+    float mental=skinPad(vec2(q.x*.041,(y+82.)*.067))*(.82*seal+roundLip);
+    d.x-=hollow*(.92*roundLip+.48*jaw);
+    d.y+=.88*mental-7.7*chin-hollow*1.02*jaw;
+    d.z+=.93*mental-2.1*chin-hollow*(.95*jaw+.72*roundLip);
+    slope.y+=.114*chin;
+  }
+  n.xy+=vec2(side,1.)*slope*(front*n.z);
+  q+=vec3(side,1.,1.)*d*front;
+}
 void expression(inout vec3 p,inout vec3 n,float joint,vec4 mouth,vec4 mood){
   vec3 q=p*1000.;
   float x=abs(q.x);
@@ -14,7 +73,7 @@ void expression(inout vec3 p,inout vec3 n,float joint,vec4 mouth,vec4 mood){
     float u=(x-31.)*.0625;
     float a=max(0.,1.-u*u);
     float y=q.y+10.6-1.4*u;
-    float lift=smile*a*.94;
+    float lift=smile*a*(.94+.0024*q.x);
     if(joint==7.||joint==14.){
       // Keep independently tracked pupils tangent to the eyeball and
       // clip at the eyelids before the wink, including extreme side looks.
@@ -35,32 +94,19 @@ void expression(inout vec3 p,inout vec3 n,float joint,vec4 mouth,vec4 mood){
     }else{
       float rim=a*(1.-smoothstep(3.5,8.,-y));
       q.y+=lift+rim*(2.21*blink+1.71*narrow)+.62*smile*a;
-      q.z+=.5*a*(blink+smile);
+      q.z+=a*(.5*blink+.64*smile+.32*narrow);
       n.y-=.18*rim*(blink+narrow);
     }
   }else if(joint==8.){
     float root=1.-smoothstep(14.,53.,x);
-    q.y+=brow*(1.62+2.54*root)+.96*smile-1.55*narrow;
+    q.y+=brow*(1.-.003*q.x)*(1.62+2.54*root)+(.96+.0024*q.x)*smile-1.55*narrow;
     q.z+=.84*brow;
     q.x-=side*1.62*narrow*root;
-  }else if(q.z>27.&&q.y<35.){
+  }else if(q.z>27.&&q.y<45.){
     float jaw=mouth.x*(1.-mouth.w);
     float wide=mouth.y, roundLip=mouth.z, seal=mouth.w;
     if(joint==2.){
-      // The mandible hinges back. Keep lips and soft tissue apart from
-      // the fixed bridges (nose and glasses) when the actor speaks.
-      float front=smoothstep(27.,73.,q.z);
-      float mandible=front*(1.-smoothstep(-83.,-56.,q.y))*(1.-smoothstep(22.,67.,x));
-      float chin=mandible*jaw;
-      n.y+=.114*chin*n.z;
-      vec2 c=vec2((x-36.)*.045,(q.y+40.)*.035);
-      float cheek=front*max(0.,1.-.45*dot(c,c));
-      float up=cheek*(smile+.41*narrow);
-      q.x+=side*cheek*(smile*1.83+wide*1.55);
-      n.y+=.085*up;
-      float browPad=front*(1.-smoothstep(3.,22.,abs(q.y-12.)))*(1.-smoothstep(34.,65.,x));
-      q.y+=1.9*brow*browPad+up*3.64-7.7*chin;
-      q.z+=up*2.64-2.1*chin;
+      tissue(q,n,jaw,wide,roundLip,seal,blink,narrow,brow,smile);
     }else{
       // Independently roll the lip borders. The small inner arch opens
       // with the jaw, leaving the teeth fixed to the upper maxilla.

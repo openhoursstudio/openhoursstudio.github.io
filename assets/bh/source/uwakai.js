@@ -1,3 +1,4 @@
+import { streetWindow } from "./street-window.mjs";
 import * as T from "three/src/Three.js";
 
 // Twenty separate Blender houses, one GPU batch. UVs & normals are rebuilt
@@ -141,6 +142,7 @@ export function upperFloors(scene, raw, shared, haze) {
   });
   const mesh = new T.Mesh(geo, material);
   mesh.layers.enable(2);
+  const visibleWindow = streetWindow(geo);
   mesh.onBeforeRender = (_r, _s, eye) => {
     const z = eye.position.z;
     const start = eye.isOrthographicCamera
@@ -149,7 +151,7 @@ export function upperFloors(scene, raw, shared, haze) {
     const end = eye.isOrthographicCamera
       ? index.length
       : (bays.find((b) => b.z < z - 25)?.start ?? index.length);
-    geo.setDrawRange(start, end - start);
+    visibleWindow(eye, start, end);
   };
   scene.add(mesh);
   return true;

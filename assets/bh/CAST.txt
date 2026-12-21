@@ -1,0 +1,27 @@
+BEYOND HOURS STUDIO  /  Tokyo cast
+
+Infinite, 3D Head Scan by Lee Perry-Smith
+https://github.com/keijiro/InfiniteScan/tree/150b6c46ebb6a011b93ed2e0fee9b612df78281b/Assets/InfiniteScan
+Creative Commons Attribution 3.0 Unported
+https://creativecommons.org/licenses/by/3.0/
+Based on a work at www.triplegangers.com. Morgan McGuire and Guedis Cardenas
+converted the original scan. Keijiro Takahashi adapted it for Unity.
+Beyond Hours projected the surface to a facial depth grid, blended it into
+six original characters, and extracted partial relief from the displacement
+and colour maps. The original scan and source images are not distributed here.
+
+ICT FaceKit, copyright (c) 2020 USC Institute for Creative Technologies
+https://github.com/USC-ICT/ICT-FaceKit/tree/da5f95a607f5e6b37755b38d3385d7f2853732e5
+MIT license in ICT-LICENSE.txt
+Neutral-to-expression displacements were aligned to the existing heads,
+masked near eye and speech apertures, reduced to four fields and mixed
+with local controls. Characters, gestures and dialogue are fictional.
+
+MakeHuman HM08, CC0. Copyright 2020 Data Collection AB, Joel Palmius and Jonas Hauquier.
+https://github.com/makehumancommunity/makehuman/blob/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data/3dobjs/base.obj
+Cropped and adapted head with six facial skin maps from MakeHuman system assets (CC0).
+https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html
+
+Rough Linen by colormass and Rico Cilliers, Poly Haven, CC0.
+https://polyhaven.com/a/rough_linen
+Relief and colour variation packed for cloth shading.

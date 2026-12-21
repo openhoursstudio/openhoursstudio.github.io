@@ -1,3 +1,4 @@
+import { streetWindow } from "./street-window.mjs";
 import { streetShadows, turbulence, vents } from "./weather";
 import * as T from "three/src/Three.js";
 import { plate, grainPlate, streetLife, lightVolume } from "./roji";
@@ -109,6 +110,7 @@ function batch(material) {
         return start;
       });
       limits.push(cursor);
+      const visibleWindow = streetWindow(g);
       mesh.onBeforeRender = (_r, _s, eye) => {
         const z = eye.position.z;
         const start = eye.isOrthographicCamera
@@ -117,7 +119,7 @@ function batch(material) {
         const end = eye.isOrthographicCamera
           ? cursor
           : limits[Math.min(46, Math.ceil(31 - z))];
-        g.setDrawRange(start, end - start);
+        visibleWindow(eye, start, end);
       };
     }
     return mesh;
