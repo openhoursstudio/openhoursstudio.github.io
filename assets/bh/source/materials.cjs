@@ -4,7 +4,7 @@ const { chromium } = require("playwright-core");
 const assert = require("node:assert/strict");
 const origin =
   process.argv[2] || process.env.BH_TEST_ORIGIN || "http://127.0.0.1:8117/";
-const district = ["uwakai", "nokiba", "neko", "amagasa"];
+const district = ["uwakai", "nokiba", "neko", "amagasa", "kanpai"];
 const additions = [
   "roji",
   "spill",
@@ -13,6 +13,7 @@ const additions = [
   "counter-study",
   "hotaru-set",
   "kaede-set",
+  "chef",
   "kissaten",
 ];
 const shots = [
@@ -153,11 +154,15 @@ async function pass(b, missing) {
       assert.ok(bytes[name] > 1000, name);
     }
     assert.ok(
-      additions.reduce((sum, key) => sum + bytes[key], 0) < 1300000,
+      bytes.chef < 88000 &&
+        additions.reduce((sum, key) => sum + bytes[key], 0) - bytes.chef <
+          1300000,
       JSON.stringify(bytes),
     );
     assert.ok(
-      district.reduce((sum, key) => sum + bytes[key], 0) < 115000,
+      district.slice(0, 3).reduce((sum, key) => sum + bytes[key], 0) < 104000 &&
+        bytes.amagasa < 32000 &&
+        bytes.kanpai < 105000,
       JSON.stringify(bytes),
     );
     console.log("Packed assets", JSON.stringify(bytes));

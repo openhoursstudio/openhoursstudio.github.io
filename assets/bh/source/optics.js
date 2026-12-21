@@ -3,6 +3,8 @@
 export const optics = `
 uniform sampler2D panorama;
 uniform bool compact;
+uniform float beerTap;
+uniform float guestTime;
 vec3 roomLight(vec3 d, float lod) {
   vec2 uv=vec2(atan(d.x,-d.z+1.e-6)*.15915494,asin(clamp(d.y,-1.,1.))*.31830989)+.5;
   vec3 rgb=textureLod(panorama,uv,lod).rgb;
@@ -35,16 +37,44 @@ float sparkle(vec2 uv) {
   return smoothstep(.45,.94,seed.z)*(disk(d+vec2(.0,.053),217.)+.43*strip(r-.72,.19)-.39*strip(r,.46));
 }
 
+// The clink releases streams of CO2 at the bottom of the glass. Follow
+// their fronts through the drink rather than brightening the entire image.
+float cascade(vec2 uv, float t){
+  float h=uv.y-1.058;
+  float lane=floor(uv.x*114.);
+  vec3 seed=hashCell(vec2(lane,1.8));
+  float front=t*(.107+.058*seed.x);
+  float plume=smoothstep(-.016,.013,front-h)*(1.-smoothstep(.02,.11,front-h));
+  vec2 offset=vec2(uv.x+.0016*sin(h*95.+lane+3.*t),h-front);
+  float fizz=sparkle(offset*vec2(114.,157.));
+  return plume*(.08+.17*seed.z+1.38*fizz);
+}
+
 vec3 coldGlass(vec3 N,vec3 V,float dist) {
   vec2 local=p.xz-vec2(.62,.226);
   vec2 radial=local/max(length(local),.0001);
   float a=atan(local.x,local.y+1.e-6);
   vec2 uv=vec2(a*.053,p.y);
   float fine=1.-smoothstep(.68,1.91,dist);
+  float pulse=0.;
+  if(beerTap>=0. && beerTap<2.5)
+    pulse=sin(beerTap*16.)*exp(-2.35*beerTap);
   vec3 bead=vec3(0.);
   if(fine>.001 && kind==5.) {
     bead=moisture(uv,85.,V.x);
     if(!compact)bead+=moisture(uv+vec2(.71,.2),206.,V.x)*.59;
+    // A trickle pulls water from the capillary film, briefly clearing its
+    // track. Phase varies per meridian. The reset is hidden below the heel.
+    float id=floor(uv.x*39.);
+    vec3 seed=hashCell(vec2(id,4.17));
+    float phase=fract(guestTime*(.116+.036*seed.y)+seed.x);
+    float below=p.y-1.236+.203*phase*phase;
+    float x=fract(uv.x*39.)-.28-.44*seed.z+.036*sin(p.y*143.+id);
+    float path=strip(x,.071)*smoothstep(-.002,.009,below)*(1.-smoothstep(.012,.059,below));
+    vec2 drop=vec2(x*8.21,below*208.);
+    float mask=(1.-smoothstep(.69,1.15,dot(drop,drop)))*smoothstep(1.059,1.07,p.y)*smoothstep(.1,.23,phase);
+    float lit=disk(drop-vec2(.12,.47),15.)+.5*disk(drop+vec2(.12,.56),9.);
+    bead=bead*(1.-.94*path)+vec3(lit-.38,drop)*mask;
     bead*=fine;
   }
   vec3 normal=normalize(N+vec3(radial.y*bead.y,bead.z,-radial.x*bead.y)*.23);
@@ -59,9 +89,12 @@ vec3 coldGlass(vec3 N,vec3 V,float dist) {
     vec2 coord=mix(uv,p.xz,step(.83,normal.y));
     float pores=texture2D(noise,coord*38.).r;
     float froth=texture2D(noise,coord*9.).r;
-    vec3 ivory=mix(vec3(.86,.61,.35),vec3(1.,.96,.84),smoothstep(1.23,1.258,p.y));
+    float wave=pulse*sin(a*3.+beerTap*2.)*.38;
+    vec3 ivory=mix(vec3(.87,.65,.41),vec3(1.,.96,.84),smoothstep(1.23,1.254,p.y));
     float micro=smoothstep(.22,.62,texture2D(noise,coord*128.).r);
-    colour=ivory*(.67+.12*pores+.15*froth+.1*normal.y-.23*border+.1*micro)+shine*.28;
+    float skin=.71+.17*pores+.14*froth+.1*normal.y-.23*border+.13*micro;
+    if(fine>.001)skin+=.28*fine*sparkle(coord*219.);
+    colour=ivory*(skin+wave*.28)+shine*.22;
   } else {
   // Two Snell interfaces through the local circular cross-section. The
   // liquid and thick clear foot have different optical paths and IORs.
@@ -76,7 +109,9 @@ vec3 coldGlass(vec3 N,vec3 V,float dist) {
   if(kind==13.) {
     float groove=pow(.5+.5*cos(p.y*584.+.7*normal.y),3.);
     vec3 baseGlass=mix(behind*vec3(.26,.41,.58),vec3(.65,.53,.38),step(1.19,p.y));
+    float foot=strip(p.y-1.052,.0016)+.61*strip(p.y-1.043,.0007);
     colour=baseGlass+.62*shine+.17*reflection+groove*vec3(.27,.2,.1)+vec3(.04,.04,.05);
+    colour+=vec3(.54,.25,.042)*foot*(.22+.78*sin(8.*a+V.x)*sin(8.*a+V.x));
   } else {
   float depth=clamp(chord*.5,0.,1.);
   float height=smoothstep(1.06,1.24,p.y);
@@ -89,16 +124,23 @@ vec3 coldGlass(vec3 N,vec3 V,float dist) {
   c+=mix(vec3(.25,.099,.009),vec3(.57,.4,.032),height)*(.72+.21*sin(a*3.+V.x));
   c+=vec3(.85,.51,.065)*(.35*caustic+heel*.58+.35*exp(-abs(p.y-1.227)*69.));
   if(fine>.001){
-    // Scroll is the sole time source so reversing also retraces the bubbles.
+    // Use the same clock as the regulars, even as the viewer steps back.
     vec2 stream=uv*vec2(101.,88.);
-    stream.y-=time*(51.+18.*sin(floor(stream.x)*8.));
+    stream.y-=guestTime*(3.71+1.08*sin(floor(stream.x)*8.));
     float bubbles=sparkle(stream);
-    if(!compact)bubbles+=.54*sparkle((uv-vec2(0.,time*.31))*182.);
+    if(!compact)bubbles+=.54*sparkle((uv-vec2(0.,guestTime*.021))*182.);
     c+=vec3(1.,.88,.55)*fine*bubbles*.49;
+    if(beerTap>=0. && beerTap<2.5){
+      float clink=cascade(uv,beerTap);
+      if(!compact)clink+=.54*cascade(uv+vec2(.052,0.),beerTap*1.233);
+      c+=vec3(1.,.79,.34)*clink*fine;
+    }
     c+=bead.x*vec3(.92,.9,.82);
   }
-  float collar=smoothstep(1.222,1.237,p.y+texture2D(noise,uv*34.).r*.007);
-  c=mix(c,vec3(.72,.49,.21),collar*.72);
+  float cap=p.y-1.232+texture2D(noise,uv*34.).r*.006-.006*pulse*sin(a);
+  float collar=smoothstep(-.009,.001,cap);
+  c=mix(c,vec3(.84,.61,.28),collar*.87);
+  c+=vec3(.25,.19,.08)*strip(cap+.005,.0011)*(.56+.41*sin(46.*a));
   c*=1.-.89*border;
   c+=vec3(.87,.64,.39)*strip(facing-.249,.023);
   vec2 crest=vec2(a*.69,(p.y-1.159)*12.)+.5;
@@ -120,6 +162,11 @@ vec3 bottleGlass(vec3 N,vec3 V,float dist) {
   vec3 tint=base*base*1.42+base*.16;
   vec3 c=base*(.14+.09*neck)+tint*(.27+.39*neck+.93*thin)*(.29+trans*.75);
   c+=reflection*(.27+.83*F)+pow(reflection,vec3(3.))*.12;
+  // Backlit glass gets warm at its shoulder and again at the thick punt.
+  float stripe=strip(N.x-.72,.055)+.33*strip(N.x+.53,.136);
+  c+=base*vec3(1.07,.89,.41)*(.25+.75*thin)*(.55+.47*stripe);
+  c+=vec3(.52,.26,.069)*stripe*(.24+.77*abs(N.y));
+  c+=vec3(.81,.31,.062)*strip(p.y-1.045,.004)*(.24+.76*stripe);
   return c+vec3(.12,.19,.19)*F;
 }
 `;

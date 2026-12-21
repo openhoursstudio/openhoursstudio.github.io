@@ -37,7 +37,7 @@ export function alleyCat(scene, raw, shared, haze) {
     uniforms: shared,
     side: T.DoubleSide,
     vertexShader: `
-    uniform float travel;
+    uniform float travel,pet;
     attribute float zone;
     attribute vec4 tint;
     varying vec3 p,N,q;
@@ -57,6 +57,9 @@ export function alleyCat(scene, raw, shared, haze) {
       float phase=mod(t,10.73);
       float look=pulse(phase,2.4,3.23,5.31,6.16);
       float flick=pulse(phase,2.15,2.28,2.31,2.6);
+      float nuzzle=pulse(pet,0.,.32,.88,1.48);
+      look=mix(look,1.,nuzzle);
+      flick=max(flick,pulse(pet,.044,.17,.246,.44));
       float breath=sin(t*2.52+.19*sin(.82*t));
       if(zone==1.){
         float chest=smoothstep(.1,.25,v.y);
@@ -64,20 +67,23 @@ export function alleyCat(scene, raw, shared, haze) {
         v.y+=chest*.0028*breath;
       }else if(zone>=2.&&zone<=4.){
         if(zone==3.) v.x+=sign(v.x)*max(0.,v.y-.343)*.37*(v.x<0.?flick:pulse(phase,5.2,5.29,5.32,5.55));
-        if(zone==4.) v.y=mix(v.y,.32,.97*pulse(mod(t,4.82),1.13,1.23,1.28,1.52));
+        if(zone==4.) v.y=mix(v.y,.32,.97*max(pulse(mod(t,4.82),1.13,1.23,1.28,1.52),pulse(pet,.23,.39,.76,.91)));
         mat2 yaw=turn(.65-.49*look+.043*sin(t*1.81));
-        mat2 pitch=turn(.046-.21*look+.049*sin(t*1.52));
+        mat2 pitch=turn(.046-.21*nuzzle-.21*look+.049*sin(t*1.52));
         vec3 hinge=vec3(0.,.296,.06);
         v-=hinge;
         v.yz=pitch*v.yz;
         n.yz=pitch*n.yz;
         v.xz=yaw*v.xz;
         n.xz=yaw*n.xz;
+        mat2 tilt=turn(nuzzle*.33);
+        v.xy=tilt*v.xy;n.xy=tilt*n.xy;
         v+=hinge;
+        v.y+=.018*nuzzle;
         v.y+=.0028*breath;
       }else if(zone==5.){
         float weight=smoothstep(.0,.194,-v.y);
-        mat2 sway=turn(weight*(.15*sin(t*2.8-weight)+.36*pulse(phase,2.79,3.43,3.51,4.17)));
+        mat2 sway=turn(weight*(.15*sin(t*2.8-weight)+.74*nuzzle*sin(pet*5.-weight)+.36*pulse(phase,2.79,3.43,3.51,4.17)));
         v.xy=sway*(v.xy+vec2(.1,0.))-vec2(.1,0.);
         n.xy=sway*n.xy;
       }

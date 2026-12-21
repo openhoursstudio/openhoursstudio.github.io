@@ -1,4 +1,5 @@
 import { dress, grain } from "./machiya";
+import { attendant } from "./chef";
 import * as T from "three/src/Three.js";
 
 import { makeRamen } from "./ramen";
@@ -887,6 +888,8 @@ function route(mobile) {
   const m = mobile;
   const keys = [
     [0, -0.116, 1.57, 3.54, -0.055, 1.255, 0.14, m ? 68 : 59],
+    // Catch the master's bow before turning left to the ticket machine.
+    [0.047, -0.166, 1.51, 3.07, -0.107, 1.326, 0.34, m ? 62 : 57],
     [0.105, -0.294, 1.413, 2.557, -0.827, 1.352, 1.438, 55],
     [0.16, -0.474, 1.316, 2.332, -1.06, 1.373, 1.676, m ? 76 : 51],
     [0.235, -0.386, 1.377, 1.865, -0.075, 1.226, 0.131, 55],
@@ -922,7 +925,7 @@ function route(mobile) {
       m ? 84 : 44,
     ],
     [0.748, 0.511, 1.205, 0.651, 0.296, 0.982, 0.368, m ? 74 : 45],
-    [0.832, 0.552, 1.349, 1.133, 0.613, 1.236, 0.165, m ? 62 : 53],
+    [0.832, 0.552, 1.349, 1.133, m ? 0.32 : 0.613, 1.236, 0.165, m ? 62 : 53],
     [1, 0.144, 1.635, 3.453, 0.165, 1.234, 0.063, 62],
   ];
   return keys;
@@ -933,6 +936,7 @@ export async function hotaru(idle = () => Promise.resolve()) {
     noise = grain(),
     time = { value: 0 };
   scene.background = new T.Color(0x171217);
+  const greet = attendant(scene, time, noise, false);
   const setPromise = dress(true, time, noise).catch(() => null);
   const dish = makeRamen(noise).catch(() => null);
   await idle();
@@ -975,6 +979,7 @@ export async function hotaru(idle = () => Promise.resolve()) {
     camera.fov = cameraPose[6];
     camera.updateProjectionMatrix();
     time.value = elapsed;
+    greet(t);
   }
   return { scene, pose };
 }

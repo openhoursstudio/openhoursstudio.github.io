@@ -8,6 +8,7 @@
     "test:walk": "node walk.cjs",
     "test:premiere": "node premiere.cjs",
     "test:materials": "node materials.cjs",
+    "test:encounters": "node encounters.cjs",
     "test:tracking": "node tracking.cjs"
   },
   "devDependencies": {

@@ -1,4 +1,4 @@
-import{F as q,K as b,e as A,h as x,k as S,r as F,s as P,t as D,w as E}from"./shared-F6DYLUTA.js";import{Ha as k,Ja as T,fa as g,i as w,kc as z,la as u,mc as M,na as y}from"./shared-66JEOQP4.js";function U(a){let p=document.createElement("canvas");p.width=p.height=1024;let t=p.getContext("2d");t.textAlign="center",t.textBaseline="middle";let l="#292221",o="#faeac9",h="#a33220",n="#153e3d",m=a?h:n;function r(e,i,f,d,c){t.fillStyle=c,t.fillRect(e,i,f,d)}function s(e,i,f,d,c){t.fillStyle=c,t.font="bold "+d+"px 'Yu Mincho','Hiragino Mincho ProN',serif",t.fillText(e,i,f)}r(0,0,1024,384,m);for(let e of[26,35,337,344])r(0,e,1024,2,o+"8e");let v=a?["\u9EBA\u3000\u5C4B","\u307B","\u305F","\u308B"]:["\u73C8","\u7432","\u6953"];for(let e=0;e<v.length;e++){let i=(e+.5)*1024/v.length;a&&!e?(s("\u9EBA",i,141,96,o),s("\u5C4B",i,245,96,o)):s(v[e],i,198,181,o)}for(let e=0;e<4;e++){let i=256*e;r(i,384,256,448,e===2?l:o),r(i+10,394,236,428,e===2?o:m),r(i+14,398,228,420,e===2?l:o)}s("\u7D14",896,550,93,l),s("\u7C8B",896,667,93,l),s(a?"\u6E05 \u9152":"\u73C8 \u7432",896,768,39,h),r(25,411,206,113,m),s(a?"\u9903\u5B50":"\u73C8\u7432",128,473,79,o),s(a?"\u624B\u4F5C\u308A\u713C\u304D\u9903\u5B50":"\u55AB\u8336\u3068\u66AE\u3089\u3057",128,574,31,l),s(a?"HOTARU":"KAEDE",128,758,39,l);for(let e=0;e<2;e++){let i=128+e*256;t.fillStyle=h,t.beginPath(),t.ellipse(i,e?535:668,48,!a&&e?79:53,0,0,6.284),t.fill()}return t.fillStyle=n,t.beginPath(),t.moveTo(281,730),t.lineTo(376,585),t.lineTo(409,585),t.lineTo(488,730),t.fill(),s("\u6771 \u4EAC",384,773,45,l),s(a?"\u304A\u54C1\u66F8\u304D":"COFFEE",640,459,44,o),r(539,502,202,2,o),(a?["\u91A4\u6CB9\u3089\u30FC\u3081\u3093","\u5869\u3089\u30FC\u3081\u3093","\u5473\u7389","\u713C\u304D\u9903\u5B50"]:["\u30D6\u30EC\u30F3\u30C9","\u30AB\u30D5\u30A7\u30E9\u30C6","\u30C9\u30EA\u30C3\u30D7","\u30AB\u30D7\u30C1\u30FC\u30CE"]).forEach((e,i)=>s(e,640,551+i*67,31,o)),r(0,832,1024,192,m),s(a?"\u9EBA \u5C4B \u307B \u305F \u308B":"K A E D E",512,934,123,o),new E(p)}function B(){let a=new Uint8Array(65536),p=127;for(let l=0;l<a.length;l++)p=Math.imul(p,1664525)+1013904223,a[l]=p>>>24;let t=new P(a,256,256,k);return t.wrapS=t.wrapT=g,t.magFilter=u,t.minFilter=y,t.generateMipmaps=!0,t.needsUpdate=!0,t}async function R(a,p,t){let l=await fetch(a?"assets/bh/hotaru-set.bin":"assets/bh/kaede-set.bin");if(!l.ok)throw Error("Shop fittings unavailable");let o=await new Response(l.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer(),h=new DataView(o),n=h.getUint32(0,!0),m=h.getUint32(4,!0);if(n>65535||o.byteLength!==8+n*13+m*6)throw Error("Shop fittings mesh truncated");let r=new Float32Array(n*3),s=new Int8Array(n*3),v=new Uint8Array(n*4);for(let f=0;f<n;f++){let d=8+f*13;for(let c=0;c<3;c++)r[3*f+c]=h.getInt16(d+2*c,!0)/9200,s[3*f+c]=h.getInt8(d+6+c);for(let c=0;c<4;c++)v[4*f+c]=h.getUint8(d+9+c)}let e=new S;return e.setAttribute("position",new x(r,3)),e.setAttribute("normal",new x(s,3,!0)),e.setAttribute("finish",new x(v,4)),e.setIndex(new x(new Uint16Array(o.slice(8+n*13)),1)),new F(e,new b({side:w,uniforms:{time:p,prints:{value:U(a)},grainMap:{value:t},night:{value:a},palette:{value:[6633250,3678230,11694917,13867076,2496533,11387592,3303524,16772046,10301473,16772010,15320730,9711908,2180154,14336666,5511442,14395520,2694682,13203756,6981428,2311220,16772521,15719109,5449499,16773082,7811605,13011522].map(f=>new A(f).convertLinearToSRGB())}},vertexShader:`
+import{a as L,g as R}from"./shared-XSIOKNHU.js";import{G as D,L as x,e as N,h as g,k as S,r as P,s as k,t as A,x as F}from"./shared-CCCX2CER.js";import{Ha as z,Ja as T,fa as y,i as u,kc as M,la as b,mc as C,na as w}from"./shared-66JEOQP4.js";function U(i){let f=document.createElement("canvas");f.width=f.height=1024;let t=f.getContext("2d");t.textAlign="center",t.textBaseline="middle";let o="#292221",n="#faeac9",l="#a33220",a="#153e3d",d=i?l:a;function r(e,c,m,h,v){t.fillStyle=v,t.fillRect(e,c,m,h)}function s(e,c,m,h,v){t.fillStyle=v,t.font="bold "+h+"px 'Yu Mincho','Hiragino Mincho ProN',serif",t.fillText(e,c,m)}r(0,0,1024,384,d);for(let e of[26,35,337,344])r(0,e,1024,2,n+"8e");let p=i?["\u9EBA\u3000\u5C4B","\u307B","\u305F","\u308B"]:["\u73C8","\u7432","\u6953"];for(let e=0;e<p.length;e++){let c=(e+.5)*1024/p.length;i&&!e?(s("\u9EBA",c,141,96,n),s("\u5C4B",c,245,96,n)):s(p[e],c,198,181,n)}for(let e=0;e<4;e++){let c=256*e;r(c,384,256,448,e===2?o:n),r(c+10,394,236,428,e===2?n:d),r(c+14,398,228,420,e===2?o:n)}s("\u7D14",896,550,93,o),s("\u7C8B",896,667,93,o),s(i?"\u6E05 \u9152":"\u73C8 \u7432",896,768,39,l),r(25,411,206,113,d),s(i?"\u9903\u5B50":"\u73C8\u7432",128,473,79,n),s(i?"\u624B\u4F5C\u308A\u713C\u304D\u9903\u5B50":"\u55AB\u8336\u3068\u66AE\u3089\u3057",128,574,31,o),s(i?"HOTARU":"KAEDE",128,758,39,o);for(let e=0;e<2;e++){let c=128+e*256;t.fillStyle=l,t.beginPath(),t.ellipse(c,e?535:668,48,!i&&e?79:53,0,0,6.284),t.fill()}return t.fillStyle=a,t.beginPath(),t.moveTo(281,730),t.lineTo(376,585),t.lineTo(409,585),t.lineTo(488,730),t.fill(),s("\u6771 \u4EAC",384,773,45,o),s(i?"\u304A\u54C1\u66F8\u304D":"COFFEE",640,459,44,n),r(539,502,202,2,n),(i?["\u91A4\u6CB9\u3089\u30FC\u3081\u3093","\u5869\u3089\u30FC\u3081\u3093","\u5473\u7389","\u713C\u304D\u9903\u5B50"]:["\u30D6\u30EC\u30F3\u30C9","\u30AB\u30D5\u30A7\u30E9\u30C6","\u30C9\u30EA\u30C3\u30D7","\u30AB\u30D7\u30C1\u30FC\u30CE"]).forEach((e,c)=>s(e,640,551+c*67,31,n)),r(0,832,1024,192,d),s(i?"\u9EBA \u5C4B \u307B \u305F \u308B":"K A E D E",512,934,123,n),new F(f)}function B(){let i=new Uint8Array(65536),f=127;for(let o=0;o<i.length;o++)f=Math.imul(f,1664525)+1013904223,i[o]=f>>>24;let t=new k(i,256,256,z);return t.wrapS=t.wrapT=y,t.magFilter=b,t.minFilter=w,t.generateMipmaps=!0,t.needsUpdate=!0,t}async function I(i,f,t){let o=await fetch(i?"assets/bh/hotaru-set.bin":"assets/bh/kaede-set.bin");if(!o.ok)throw Error("Shop fittings unavailable");let n=await new Response(o.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer(),l=new DataView(n),a=l.getUint32(0,!0),d=l.getUint32(4,!0);if(a>65535||n.byteLength!==8+a*13+d*6)throw Error("Shop fittings mesh truncated");let r=new Float32Array(a*3),s=new Int8Array(a*3),p=new Uint8Array(a*4);for(let m=0;m<a;m++){let h=8+m*13;for(let v=0;v<3;v++)r[3*m+v]=l.getInt16(h+2*v,!0)/9200,s[3*m+v]=l.getInt8(h+6+v);for(let v=0;v<4;v++)p[4*m+v]=l.getUint8(h+9+v)}let e=new S;return e.setAttribute("position",new g(r,3)),e.setAttribute("normal",new g(s,3,!0)),e.setAttribute("finish",new g(p,4)),e.setIndex(new g(new Uint16Array(n.slice(8+a*13)),1)),new P(e,new x({side:u,uniforms:{time:f,prints:{value:U(i)},grainMap:{value:t},night:{value:i},palette:{value:[6633250,3678230,11694917,13867076,2496533,11387592,3303524,16772046,10301473,16772010,15320730,9711908,2180154,14336666,5511442,14395520,2694682,13203756,6981428,2311220,16772521,15719109,5449499,16773082,7811605,13011522].map(m=>new N(m).convertLinearToSRGB())}},vertexShader:`
        uniform vec3 palette[26]; uniform float time;
        attribute vec4 finish;
        varying vec3 P,N,C; varying vec4 tag;
@@ -162,7 +162,113 @@ import{F as q,K as b,e as A,h as x,k as S,r as F,s as P,t as D,w as E}from"./sha
          if(night){
            #include <colorspace_fragment>
          }
-       }`}))}function L(a,p,t,l){let o=new Uint8Array(131072),h=437302;for(let r=0;r<o.length;r++)h=Math.imul(h,1664525)+1013904223,o[r]=h>>>24;let n=new P(o,256,256,T);n.wrapS=n.wrapT=g,n.minFilter=y,n.magFilter=u,n.generateMipmaps=!0,n.needsUpdate=!0;let m=new D(new q(1,1),new b({uniforms:{time:a,fogMap:{value:n},tint:{value:new z(...t)},density:{value:l}},depthWrite:!1,transparent:!0,vertexShader:`
+       }`}))}var E,q=`
+attribute vec2 rig;
+attribute vec4 tint;
+uniform float time,since;
+uniform bool cafe;
+varying vec4 textile;
+varying vec3 p,n,rest;
+flat varying float kind;
+mat2 turn(float a){
+  float c=cos(a),s=sin(a);
+  return mat2(c,s,-s,c);
+}
+float hold(float t,float a,float b,float c,float d){
+  return smoothstep(a,b,t)*(1.-smoothstep(c,d,t));
+}
+void main(){
+  textile=tint;
+  kind=rig.y;
+  float joint=rig.x;
+  vec3 v=position,N=normal;
+  rest=position;
+  float t=time*(cafe?.94:1.);
+  float bow=hold(since,.22,.59,.72,1.29);
+  float greet=hold(since,-.04,.2,1.69,2.26);
+  float listen=hold(mod(t,11.31),5.01,5.61,7.26,8.06)*(1.-greet);
+  float breath=.012*sin(1.86*t+.26*sin(1.07*t));
+  if(joint==2.||joint==3.||joint==7.){
+    float gaze=mix(-.25+.026*sin(2.23*t),-.037,greet+listen);
+    float side=.29*listen+(cafe?.04:.09)*greet+.058*sin(t*1.94);
+    if(joint==7.){
+      float close=max(hold(mod(t,3.81),2.23,2.31,2.34,2.455),bow);
+      v.y=mix(v.y,1.498,.96*close);
+    }
+    if(joint==3.)v.y-=.004*(.55+.45*sin(t*23.))*greet;
+    vec3 neck=vec3(0.,1.451,.089);
+    v-=neck;
+    mat2 neckTilt=turn(-gaze+.132*bow);
+    mat2 look=turn(side);
+    v.yz=neckTilt*v.yz; N.yz=neckTilt*N.yz;
+    v.xz=look*v.xz; N.xz=look*N.xz;
+    v+=neck;
+  }else if(joint==4.||joint==5.){
+    // The cloth traces a small oval inside the cup. Ease the movement
+    // to rest as the master makes eye contact, then resume.
+    float polish=(1.-greet)*(.67+.33*sin(t*1.73));
+    float side=joint==4.?1.:-1.;
+    vec3 elbow=vec3(-side*.196,1.068+.03*side,.093);
+    float radius=smoothstep(.085,.28,v.z);
+    mat2 wrist=turn(side*polish*radius*sin(6.26*t)*(side>0.?.153:.031));
+    v-=elbow;
+    v.xz=wrist*v.xz;N.xz=wrist*N.xz;
+    v.y+=radius*polish*.008*cos(6.26*t);
+    v+=elbow;
+  }
+  float weight=smoothstep(.85,1.16,v.y);
+  mat2 bend=turn(weight*(.033+breath+.236*bow-.031*greet));
+  v.y-=.9;
+  v.yz=bend*v.yz; N.yz=bend*N.yz;
+  v.y+=.9;
+  v.x+=weight*.013*sin(t*.96);
+  n=mat3(modelMatrix)*N;
+  vec4 w=modelMatrix*vec4(v,1.);
+  p=w.xyz;
+  gl_Position=projectionMatrix*viewMatrix*w;
+}`,_=`
+varying vec4 textile;
+varying vec3 p,n,rest;
+flat varying float kind;
+uniform bool cafe;
+uniform sampler2D clothMap;
+void main(){
+  vec3 N=normalize(n),V=normalize(cameraPosition-p),R=reflect(-V,N);
+  vec3 lamp=cafe?vec3(2.25,1.39,.71):vec3(.31,1.88,.314);
+  vec3 L=normalize(lamp-p);
+  vec3 counter=vec3(1.,.64,.32);
+  vec3 rim=cafe?vec3(1.,.61,.26):vec3(.22,.65,.84);
+  float edge=pow(1.-clamp(dot(N,V),0.,1.),3.);
+  float wrap=max(0.,.22+.81*dot(N,L));
+  float key=max(0.,dot(N,L));
+  float side=max(0.,dot(N,vec3(-.87,.19,.41)));
+  float fresnel=pow(max(0.,dot(R,L)),28.);
+  float grain=texture2D(clothMap,rest.xy*3.2+rest.z*.57).r;
+  vec3 light=vec3(.27,.231,.207)+.21*rim*side+counter*max(0.,-N.y)*.22;
+  vec3 C=textile.rgb;
+  if(kind==1.||kind==6.){
+    C*=light+vec3(1.,.77,.58)*wrap*.86;
+    C+=counter*(.113*fresnel+.081*edge);
+    if(kind==6.) C+=vec3(1.,.86,.63)*smoothstep(.83,.98,dot(R,L))*.54;
+  }else if(kind==2.){
+    C*=light+counter*key;
+    C+=.12*counter*exp(-41.*(R.y-.47)*(R.y-.47))+.33*edge*rim;
+  }else{
+    C*=light+vec3(1.,.815,.62)*key*.86;
+    C*=.902+.19*grain;
+    C+=edge*.18*rim+counter*fresnel*(kind==3.?.73:.061);
+  }
+  C*=textile.a*(.37+.63*smoothstep(.88,1.21,rest.y));
+  float air=smoothstep(.84,5.,length(cameraPosition-p));
+  if(cafe){
+    C+=vec3(.08,.054,.028)*air;
+    gl_FragColor=vec4(C,1.);
+  }else{
+    C=mix(pow(max(C,vec3(0.)),vec3(2.2)),vec3(.047,.031,.028),air*.57);
+    gl_FragColor=vec4(C,1.);
+    #include <colorspace_fragment>
+  }
+}`;function K(i,f,t,o){let n={value:-1},l;return E??=L("chef"),E.then(a=>{if(!a||a.byteLength<24)return;let d=new DataView(a),r=d.getUint32(4,!0)+8;if(d.getUint32(0)!==1263096881||r>a.byteLength-8)return;let s=R(o?a.slice(r):a.slice(8,r));if(!s)return;let p=new P(s,new x({vertexShader:q,fragmentShader:_,uniforms:{time:f,since:n,cafe:{value:o},clothMap:{value:t}},side:u}));p.name=o?"Kaede barista":"Hotaru master",p.position.set(o?.016:.058,o?-.902:.094,o?-.828:-.345),p.rotation.y=o?.035:-.046,i.add(p)}),a=>{a<=0&&(l=void 0),l===void 0&&a>(o?.043:0)&&a<.25&&(l=f.value),n.value=l===void 0?-1:f.value-l}}function W(i,f,t,o){let n=new Uint8Array(131072),l=437302;for(let r=0;r<n.length;r++)l=Math.imul(l,1664525)+1013904223,n[r]=l>>>24;let a=new k(n,256,256,T);a.wrapS=a.wrapT=y,a.minFilter=w,a.magFilter=b,a.generateMipmaps=!0,a.needsUpdate=!0;let d=new A(new D(1,1),new x({uniforms:{time:i,fogMap:{value:a},tint:{value:new M(...t)},density:{value:o}},depthWrite:!1,transparent:!0,vertexShader:`
     varying vec2 st;
     varying float seed;
     void main(){
@@ -201,4 +307,4 @@ import{F as q,K as b,e as A,h as x,k as S,r as F,s as P,t as D,w as E}from"./sha
       vapor*=smoothstep(.02,.158,h)*(1.-smoothstep(.19,.984,h));
       vapor*=1.-smoothstep(.37,.5,abs(st.x-.5));
       gl_FragColor=vec4(tint,clamp(vapor*density,0.,.64));
-    }`}),p.length);return p.forEach(([r,s,v,e,i],f)=>m.setMatrixAt(f,new M().makeScale(e,i,1).setPosition(r,s+i/2,v))),m}export{B as a,R as b,L as c};
+    }`}),f.length);return f.forEach(([r,s,p,e,c],m)=>d.setMatrixAt(m,new C().makeScale(e,c,1).setPosition(r,s+c/2,p))),d}export{B as a,I as b,K as c,W as d};

@@ -321,7 +321,8 @@ export function wetStreet(
    varying vec3 ground;
    varying vec4 projected;
    uniform sampler2D pavement,image,noise,iron,sumi;
-   uniform float footTime;
+   uniform float footTime,afterRain;
+   uniform vec3 splashHit;
    uniform bool compact;
    void main(){
      vec2 st=ground.xz*.52;
@@ -356,6 +357,19 @@ export function wetStreet(
      bend+=micro*vec2(.079,.23)*roughWet*close;
      bend+=bevel*.056*close;
      bend.y+=(water-.31)*.049;
+     float glint=0.;
+     if(splashHit.z>=0. && splashHit.z<1.5){
+       // The crest travels in street metres. The reflected image bends in
+       // opposite directions on either side of the impact.
+       vec2 d=ground.xz-splashHit.xy;
+       float rad=length(d),age=splashHit.z;
+       float front=rad-.87*age;
+       float train=1.-smoothstep(.025,.24,abs(front+.053));
+       float force=train*(1.-smoothstep(.12,1.5,age))*(.48+.72*pool);
+       float a=force*sin(front*64.+.72*aggregate);
+       bend+=a*d/(rad+.03)*vec2(.042,.099);
+       glint=max(a,0.)*max(a,0.)*(.45+.68*pebble.b);
+     }
      vec2 uv=projected.xy/projected.w*.5+.5+bend;
      vec2 offset=vec2(.002,.002+roughWet*.043+abs(water-.27)*.018);
      vec3 reflectance=texture2D(image,uv).rgb*.5;
@@ -413,12 +427,13 @@ export function wetStreet(
      float contact=exp(-44.*dot(cycle,cycle))+.52*exp(-dot(cycle*vec2(3.71,1.31),cycle*vec2(3.71,1.31)));
      c*=1.-.576*contact;
      if(footTime>=0. && footTime<13.1){
-       float path=-6.6-1.1*footTime;
-       vec2 offset=ground.xz-vec2(-.38,path);
-       float visibility=smoothstep(4.,6.25,cameraPosition.z-path)*smoothstep(-21.,-18.,path);
+       float path=mix(-3.6,-14.05,afterRain)+1.1*footTime;
+       vec2 offset=ground.xz-vec2(mix(-.58,.33,afterRain),path);
+       float visibility=smoothstep(.6,1.95,cameraPosition.z-path);
        // Soft occlusion in the pool of light below the moving umbrella.
        c*=1.-visibility*(.44*exp(-4.*dot(offset,offset))+.27*exp(-dot(offset*vec2(21.,6.),offset)));
      }
+     c+=glint*vec3(.112,.176,.206);
      c*=.14+.86*edge;
      gl_FragColor=vec4(mist(c,ground),1.);
      #include <colorspace_fragment>
@@ -469,8 +484,15 @@ export function wetStreet(
       uniforms.travel.value = (this.living?.time ?? 0) * 0.24;
       uniforms.dawn.value = dawn;
       uniforms.railTime.value = this.living?.rail ?? 0;
+      uniforms.afterRain.value = this.living?.afterRain ?? 0;
+      uniforms.greet.value = this.living?.greet ?? -1;
+      uniforms.pet.value = this.living?.pet ?? -1;
+      uniforms.lampX.value = this.living?.lampX ?? 1.33;
+      if (this.living?.splashHit)
+        uniforms.splashHit.value.copy(this.living.splashHit);
       uniforms.footTime.value =
-        stroll == null && renderer.domElement.dataset.amagasa === "ready"
+        (stroll == null || uniforms.afterRain.value > 0) &&
+        renderer.domElement.dataset.amagasa === "ready"
           ? (this.living?.foot ?? 0)
           : -1;
       // Reflected pose about y=0. All the above-ground geometry stays on the

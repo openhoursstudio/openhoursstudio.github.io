@@ -229,8 +229,12 @@ async function run(browser, width, height) {
   // Only fully rendered frames count towards the per-frame budget.
   const insideFrames = bar.mirrors / 2;
   const perRender = Math.round((bar.triangles * 48) / insideFrames);
-  assert.ok(perRender < 85000);
-  assert.equal((bar.draws * 48) / insideFrames, 5);
+  // Only the first portion of this pan sees the two regulars. One
+  // additional opaque batch (11,862 triangles), never in the reflection.
+  const guests = bar.draws * 48 - insideFrames * 5;
+  assert.ok(guests > 0 && guests <= insideFrames);
+  assert.ok(perRender < 97000);
+  assert.ok(perRender - (11862 * guests) / insideFrames < 85000);
   console.log("Indoor triangles per render", perRender);
   const bytes = await p.evaluate(() =>
     performance
@@ -269,10 +273,10 @@ async function run(browser, width, height) {
       return bright;
     }, png.toString("base64"));
   };
-  const before = await shoji(1.128),
-    beam = await shoji(1.156),
-    after = await shoji(1.232),
-    reverse = await shoji(1.156);
+  const before = await shoji(1.186),
+    beam = await shoji(1.248),
+    after = await shoji(1.318),
+    reverse = await shoji(1.248);
   console.log("Shoji", { before, beam, after, reverse });
   assert.ok(beam > Math.max(before, after) + 36);
   assert.ok(Math.abs(reverse - beam) < beam * 0.1 + 5);

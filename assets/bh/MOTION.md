@@ -2,9 +2,28 @@
 
 A visitor moves from a stained-red moon above a wet street to a folded crane over Tokyo, descends through a lantern-lit alley, follows the closing order to a supplier and browses the portfolio. A clock reveals the shop opening at sunrise before the studio contact link. Japanese is primary. A business owner must be able to skip directly to work or contact.
 
+## The people we meet
+
+Measure the first section from the top of `.flight` in heights of `.vista`. Measure later stops from `.walk`. These are landmarks for manual review, not autoplay timings. Scroll controls camera position. People have independent clocks and continue moving when the visitor stops. The illustrated cast and dialogue are fictional.
+
+| Section | Height | What to try |
+| --- | ---: | --- |
+| Flight | 1.42 | Wait for the red umbrella to approach or wave first by tapping it. Check the planted feet, the pause in the wet reflection and the bow before the walker resumes. |
+| Flight | 2.8 | Touch the cat. The head tilts, eyelids close, an ear moves and the tail follows. |
+| Flight | 3.39 | Tap two different places on the wet ground. Move forward while the second wave spreads. The centre stays on the pavement. |
+| Flight | 4.18 | Touch the large lantern. The capped shade, brass and halo swing together about the hanger. |
+| Flight | 6.8–7.1 | Wait for the regulars to talk, then touch either person or press the toast control. The looks change before the glasses lift. Let the arms settle before repeating. |
+| Flight | 7.63 | A car crosses the lattice behind the last stool. Reverse through the beam. |
+| Flight | 10.06 | Tap the pint. Watch the surface tilt and the small bubbles rise underneath the foam. |
+| Walk | 3.7 | The Hotaru cook pauses at the counter and bows before returning to work. |
+| Walk | 6.97 | The second pedestrian uses the other hand and says good morning. The caption must clear the route selector and sound button. |
+| Walk | 8.18 | The Kaede barista looks up, welcomes the visitor and returns to the cup. |
+
+Check both languages and sound off as well as on. The action below the frame doubles as a keyboard target. The morning prompt moves to the top. Dragging through a target must not activate it. In reduced motion the static shop alternatives remain available. No shop action requires a greeting.
+
 ## Life on the street
 
-The entrance tilts high enough to see occupied rooms above the lanterns. A red umbrella echoes the opening frame. The pedestrian walks away once at 1.1 metres per second, with a planted foot during the support phase. Use the street clock for sway and gait and native scroll for the camera. Do not retrace the gait when the user scrolls backward. The umbrella and its reflection fade together before the camera can overtake the figure. Re-entering the top wipe resets this encounter.
+The entrance tilts high enough to see occupied rooms above the lanterns. A red umbrella echoes the opening frame. The pedestrian walks towards the visitor at 1.1 metres per second between greetings, with a planted foot during the support phase. Use the street clock for sway and gait and native scroll for the camera. Do not retrace the gait when the user scrolls backward. The umbrella and its reflection fade together before the camera can overtake the figure. Re-entering the top wipe resets this encounter.
 
 After the vending glass the operator briefly looks down and left towards the cat, then drops to pavement level. Stay near 2.8 flight heights to see the ears turn, the gaze follow and the tail move. Curtain shadows pass at different intervals. Warm steam rises from the food stands. In the later walk, check the flower pails and the record sleeves at 11.62 and 16 walk heights. At 20.26, a seven-car local service passes on the viaduct between the buildings. Its clock resets inside the record shop. The track uses forced perspective and shares the skyline draw.
 
@@ -44,7 +63,7 @@ Numeric positions from descent to interior are viewport heights from #next at a 
 | Vending machine | Detail | 1.33 | To 2.78 | Move left to the drinks and the cold light on the cans | The camera rotates back to the paving |
 | Rain and lantern | Lead | 2.78 | To 5.36 | Follow the reflections inches above the wet stone, then rise beside 営業中 | Keep the words below the shade on mobile |
 | Kōshi | Transition | 5.55 | To 5.98 | Watch the timber and ribbed glass separate | Reach the shoji through the open leaves |
-| Shoji | Lead | 5.98 | To 7.7 | A gust reaches seven indigo panels as headlights sweep behind the lattice | Red tail light recedes as the camera turns |
+| Regulars and shoji | Lead | 5.98 | To 7.7 | The last two stools come into focus before the headlight crosses the lattice | Red tail light recedes as the camera turns |
 | Counter | Establish | 7.7 | To 8.75 | Follow the lanterns past the maple to the bar | Drift eases before the push in |
 | Dashimaki | Detail | 8.75 | To 9.65 | Approach the warm plate and follow the steam | Widen briefly in portrait to cross to the drink |
 | Glass | Lead | 9.65 | To 10.37 | Settle on the etched glass | The phone enters as the camera draws away |

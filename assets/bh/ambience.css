@@ -251,3 +251,128 @@ header:has(nav.open) + .bh-score {
     z-index: 41;
   }
 }
+
+/* The invitation lives in the lower matte. Captions share that footprint. */
+.bh-invite,
+.bh-whisper {
+  position: fixed;
+  bottom: max(26px, calc(env(safe-area-inset-bottom) + 18px));
+  left: 50%;
+  transform: translateX(-50%);
+  min-height: 46px;
+  z-index: 3;
+  border-radius: 100px;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: center;
+  color: var(--paper);
+  font:
+    500 14px/1.35 Space,
+    "Hiragino Kaku Gothic ProN",
+    sans-serif;
+  letter-spacing: 0.038em;
+  white-space: nowrap;
+}
+.bh-invite {
+  padding: 0 21px 0 18px;
+  border: 1px solid #ffe0c15e;
+  background: linear-gradient(112deg, #191019ed, #08171de6);
+  box-shadow:
+    inset 0 1px 0 #ffefd511,
+    0 5px 24px #0107135c;
+  transition:
+    opacity 0.2s var(--ease),
+    border-color 0.2s ease;
+  touch-action: manipulation;
+}
+.bh-invite::before {
+  content: "";
+  height: 7px;
+  width: 7px;
+  border-radius: 50%;
+  background: #ff684b;
+  box-shadow:
+    0 0 0 4px #ff705b2e,
+    0 0 14px #ff7047a6;
+}
+.bh-line {
+  position: fixed;
+  bottom: max(90px, calc(env(safe-area-inset-bottom) + 82px));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  width: max-content;
+  max-width: calc(100vw - 40px);
+  text-align: center;
+  color: var(--paper);
+  text-wrap: balance;
+  line-height: 1.48;
+  font-size: clamp(15px, 1.25vw, 22px);
+  letter-spacing: 0.035em;
+  pointer-events: none;
+  text-shadow:
+    0 2px 6px #030809,
+    0 0 16px #000;
+}
+.bh-line:empty,
+body:not(.play) .bh-line,
+body:has(header nav.open) .bh-line {
+  display: none;
+}
+.bh-invite.bh-dawn-hello,
+.bh-invite.bh-dawn-hello + .bh-whisper {
+  bottom: auto;
+  top: max(calc(6svh + 24px), calc(env(safe-area-inset-top) + 62px));
+}
+.bh-invite:active span {
+  transform: scale(0.96);
+}
+.bh-invite:focus-visible {
+  outline: 2px solid var(--paper);
+  outline-offset: 4px;
+}
+.bh-invite.answered {
+  opacity: 0;
+}
+.bh-whisper {
+  pointer-events: none;
+  font-size: 17px;
+  padding: 0 18px;
+  letter-spacing: 0.07em;
+  text-shadow: 0 2px 8px #000;
+  background: #050f14c9;
+}
+.bh-invite[hidden],
+.bh-whisper:empty,
+body:not(.play) :is(.bh-invite, .bh-whisper),
+body:has(header nav.open) :is(.bh-invite, .bh-whisper) {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bh-line:not(:empty),
+  .bh-whisper:not(:empty),
+  .bh-invite:not([hidden]) {
+    animation: invite-in 0.25s var(--ease) both;
+  }
+  .bh-invite.answered:not([hidden]) {
+    animation: none;
+  }
+  @keyframes invite-in {
+    from {
+      opacity: 0;
+      transform: translate(-50%, 5px);
+    }
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  .bh-invite:hover,
+  body[data-contact] .bh-invite {
+    border-color: #ffbd8b;
+  }
+  .play[data-contact] .bh-finder i {
+    background: #ff714138;
+    transform: scale(1.27);
+    border-color: #ffe1b8;
+  }
+}

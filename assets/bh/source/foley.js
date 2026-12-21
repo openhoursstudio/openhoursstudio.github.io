@@ -300,11 +300,121 @@ export function createFoley(ctx, destination, noise) {
     send(motor, amp, across, t, d + 0.01);
   }
   let lastCue = -1;
+  // One local Japanese dialogue reel, fetched only with sound enabled.
+  // A tap never queues speech while the network is unavailable.
+  let voices;
+  fetch("assets/bh/yokocho.mp3")
+    .then((res) => {
+      if (!res.ok) throw Error("Voices unavailable");
+      return res.arrayBuffer();
+    })
+    .then((bytes) => ctx.decodeAudioData(bytes))
+    .then((data) => {
+      voices = data;
+    })
+    .catch(() => {
+      /* The gesture, caption and foley stand alone. */
+    });
+  const lines = [
+    [0, 0.905],
+    [1.205, 0.706],
+    [2.211, 0.891],
+    [3.402, 1.332],
+    [5.034, 2.025],
+    [7.359, 1.356],
+    [9.015, 2.405],
+    [11.719, 0.708],
+    [12.728, 1.116],
+    [14.143, 1.084],
+    [15.528, 1.085],
+    [16.913, 1.297],
+  ];
+  let lastVoice = -10,
+    activeSpeech = [];
+  function say(id, level, pan, delay = 0) {
+    if (!voices || document.hidden || ctx.state !== "running") return;
+    const [at, duration] = lines[id],
+      t = now() + delay;
+    const src = ctx.createBufferSource(),
+      amp = gain(),
+      side = ctx.createStereoPanner();
+    const room = shape("lowpass", id >= 3 && id <= 8 ? 2380 : 4280, 0.56);
+    side.pan.value = pan;
+    src.buffer = voices;
+    src.connect(room).connect(amp).connect(side).connect(field);
+    amp.gain.setValueAtTime(0, t);
+    amp.gain.linearRampToValueAtTime(level, t + 0.036);
+    amp.gain.setValueAtTime(level, t + duration);
+    amp.gain.linearRampToValueAtTime(0, t + duration + 0.09);
+    live.add(src);
+    activeSpeech.push([src, amp]);
+    src.onended = () => {
+      live.delete(src);
+      activeSpeech = activeSpeech.filter(([s]) => s !== src);
+      src.disconnect();
+      amp.disconnect();
+      side.disconnect();
+      room.disconnect();
+    };
+    src.start(t, Math.max(0, at - 0.05), duration + 0.13);
+  }
+  function hush() {
+    const t = now();
+    for (const [s, amp] of activeSpeech) {
+      amp.gain.cancelScheduledValues(t);
+      amp.gain.setTargetAtTime(0, t, 0.024);
+      s.stop(t + 0.11);
+    }
+    activeSpeech = [];
+  }
   function cue(kind) {
     const t = now();
     if (t - lastCue < 0.068) return;
     lastCue = t;
-    if (kind === "drink") {
+    if (kind === "greet" || kind === "morning") {
+      air(1040, 1.7, 0.049, 0.09, 0.26, 0.09, 0.085, 2750);
+      say(kind === "greet" ? 0 : 11, 0.39, -0.08, 0.26);
+    } else if (kind === "cheers") {
+      hush();
+      say(1, 0.32, -0.28, 0.36);
+      say(2, 0.31, 0.27, 0.45);
+      hit("glass", 0.284, 0.07, 1.18, 0.829);
+      hit("glass", 0.145, -0.18, 1.42, 0.874);
+    } else if (kind === "beerTap") {
+      hit("glass", 0.26, 0.21, 0.92);
+      air(5190, 1.56, 0.053, 0.09, 0.76, 0.21, 0.1, 3110);
+    } else if (kind === "splash") {
+      hit("drop", 0.24, 0.03, 0.66);
+      hit("drop", 0.142, -0.085, 1.07, 0.052);
+      air(1470, 1.27, 0.096, 0.015, 0.187, 0.035, 0.005, 4460);
+    } else if (kind === "lamp") {
+      hit("canopy", 0.152, 0.29, 0.78);
+      hit("bell", 0.134, 0.32, 1.46, 0.17);
+      hit("bell", 0.062, 0.24, 1.63, 0.65);
+    } else if (kind === "pet") {
+      const start = t + 0.083,
+        src = ctx.createOscillator(),
+        env = gain();
+      src.setPeriodicWave(
+        ctx.createPeriodicWave(
+          new Float32Array(6),
+          new Float32Array([0, 0.75, 0.35, 0.29, 0.09, 0.04]),
+        ),
+      );
+      src.frequency.setValueAtTime(507, start);
+      src.frequency.linearRampToValueAtTime(793, start + 0.102);
+      src.frequency.exponentialRampToValueAtTime(448, start + 0.408);
+      env.gain.linearRampToValueAtTime(0.088, start + 0.11);
+      env.gain.exponentialRampToValueAtTime(0.001, start + 0.428);
+      send(src, env, -0.25, start, 0.443, shape("bandpass", 1420, 1.4));
+    } else if (kind === "welcome" || kind === "coffee") {
+      if (t - lastVoice > 1.85) say(kind === "welcome" ? 9 : 10, 0.29, 0.11);
+      lastVoice = t;
+    } else if (kind.startsWith("talk")) {
+      const n = Number(kind.slice(-1));
+      if (t - lastVoice > 1.49) say(3 + n, 0.19, n < 2 ? -0.224 : 0.18);
+      lastVoice = t;
+    } else if (kind === "drink") {
       hit("click", 0.096, -0.32);
       hit("latch", 0.145, -0.31, 1.42, 0.156);
       hit("glass", 0.056, -0.27, 1.27, 0.172);
@@ -363,6 +473,12 @@ export function createFoley(ctx, destination, noise) {
     engine(outside ? 0.19 : scene === "bar" ? 0.118 : 0.071);
     rail(friction * (1 - smooth(t - slideTime, 0.042, 0.154)), 0.025);
     if (arrived) {
+      if (
+        lastScene === "bar" ||
+        lastScene === "hotaru" ||
+        lastScene === "kaede"
+      )
+        hush();
       nextDetail = t + random(0.46, 1.52);
       walked = 0;
     }

@@ -1,3 +1,4 @@
+import { patrons } from "./kanpai";
 import { plate as lightPlate } from "./roji";
 import { nightAir, traffic } from "./night-air.js";
 import { optics } from "./optics.js";
@@ -105,13 +106,21 @@ function labels() {
 const vertex = `
 attribute vec4 ink;
 attribute vec3 visibilityField;
+uniform float beerTap;
 varying vec3 ambient;
 varying vec3 p,n,base;
 varying vec2 st;
 flat varying float kind;
 void main(){
  ambient=visibilityField;p=position; n=normal; base=ink.yzw/255.; st=uv; kind=ink.x;
- gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);
+ // The rising head tips against the lip, restoring under gravity. Keep the
+ // walls fixed, with the foam and lager bonded at their shared interface.
+ if(beerTap>=0. && beerTap<2.5 && (kind==5. || kind==6.)){
+   float amount=smoothstep(1.19,1.23,p.y)*(1.-.59*smoothstep(1.24,1.26,p.y));
+   float tilt=.12*sin(beerTap*16.)*exp(-2.35*beerTap);
+   p.y+=amount*(tilt*(p.x-.62)+.0029*sin(1.257*beerTap));
+ }
+ gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
 }`;
 
 // Work in display-referred colour here. Convert the vending material for the linear street.
@@ -167,6 +176,15 @@ void main(){
    vec3 paper=texture2D(printMap,(offset+mix(vec2(.012),vec2(.988),st))*.25).rgb;
    c=paper*(outside?vec3(.98,1.,1.):(irradiance+vec3(.15,.13,.09)))*(.88+.21*grit);
    if(i>=8. && i<12.)c=paper*vec3(.71,.46,.25)*(.64+.36*sin(st.y*2.6));
+   if(i<4.){
+     // Light follows the bottle shoulder. The paper at the seam picks up
+     // a copper grazing edge from the bar, never a glass-like highlight.
+     float curl=smoothstep(.0,.51,abs(st.x-.5));
+     float roll=.78+.28*max(0.,dot(V,N))-.32*curl;
+     c*=roll;
+     c+=paper*vec3(.33,.167,.05)*(.52+.48*curl)*(.35+.65*hot);
+     c+=vec3(.152,.081,.033)*strip(min(st.y,1.-st.y),.012)*grit;
+   }
    c+=.07*reflection;
  }else if(kind==1.){
    vec2 grain=mix(wood,wood.yx,step(.6,abs(N.y)));
@@ -174,12 +192,37 @@ void main(){
    c*=.28+1.01*fibre+.18*grit;
    c+=glow*.052*strip(R.y-.27,.026)*fibre;
    c+=glow*.19*sheen*(.51+rot)+edge*.085*teal;
+   if(shelf>.5){
+     float trim=strip(p.z+1.78,.009)*strip(shelfBand-.035,.006);
+     c+=vec3(.53,.31,.071)*trim*(.57+.43*rot);
+   }
+   // Thin speckled cork over a dark brass coaster. The glass sits inside
+   // the darker wet ring. Its heel focuses a small crescent of amber light.
+   if(p.y>1.03 && p.y<1.036 && abs(p.x-.62)<.086 && abs(p.z-.226)<.086){
+     vec2 at=p.xz-vec2(.62,.226);
+     float r=length(at);
+     float dry=texture2D(noise,p.xz*21.86).r;
+     float wet=smoothstep(.050,.056,r)*(1.-smoothstep(.058,.066,r+.002*dry));
+     c=vec3(.201,.072,.029)*(.41+.8*dry+.22*fibre)*(1.-.47*wet);
+     c+=vec3(.43,.26,.131)*strip(r-.079,.00057)*(.71+.31*grit);
+     c+=vec3(.66,.294,.045)*strip(r-.056,.0034)*smoothstep(.017,.05,at.y)*dry;
+     c+=wet*reflection*.37;
+   }
  }else if(kind==3.){
    c=albedo*(.14*irradiance+reflection*1.36+vec3(.17)*edge+.11*rot);
    if(!outside && p.z>-.74 && p.y>1.) c+=albedo*roomLight(R,2.6)*.64;
  }else if(kind==4.){
    if(shelf<.1 && !outside && !mirror)c=bottleGlass(N,V,distanceToEye);
-   else c=albedo*(.22+.57*edge+.43*key)+reflection*.54;
+   else {
+     // Inexpensive image of the top strip and the next bay on each of
+     // the 108 back-bar bottles. Only near bottles sample the panorama.
+     float shoulder=max(0.,N.y);
+     float lip=strip(N.x-.59,.055)+strip(N.x+.78,.030);
+     float backLit=(.19+.79*hot+.26*shoulder);
+     c=albedo*(.26+.77*edge+.43*key)+reflection*.62;
+     c+=vec3(.87,.56,.23)*(lip*.4+.54*shoulder)*backLit;
+     c+=vec3(.09,.33,.38)*edge*max(0.,-N.x);
+   }
  }else if(kind==5. || kind==6. || kind==13.){
    if(mirror)c=kind==5.?vec3(.93,.4,.042)+reflection*.41:albedo*.72;
    else c=coldGlass(N,V,distanceToEye);
@@ -191,16 +234,20 @@ void main(){
    float r=pow(pow(abs(cut.x),2.85)+pow(abs(cut.y),2.85),1./2.85);
    float crinkle=texture2D(noise,p.xy*28.+p.z*8.).r;
    float fleck=texture2D(noise,p.xz*32.).r;
+   float pores=texture2D(noise,(p.xz+p.yz)*61.).r;
    float roll=.5+.5*cos(r*32.+crinkle*4.8+.65*sin(17.*cut.x)+atan(cut.y,cut.x+.0001));
    float skin=1.-smoothstep(.64,.99,abs(N.z));
    vec3 fold=mix(vec3(.91,.42,.071),vec3(1.,.83,.34),.51+.49*roll);
    vec3 toast=mix(vec3(.72,.22,.036),vec3(1.09,.71,.143),smoothstep(.19,.62,fleck));
    c=mix(fold,toast,skin)*(.52+.28*key+.31*max(0.,N.y)+.169*crinkle);
-   c*=.39+.61*smoothstep(1.047,1.066,p.y);
+   c*=.43+.57*smoothstep(1.047,1.064,p.y);
    c*=.81+.21*smoothstep(.86,.99,1.-abs(cut.x)*.17);
-   c+=glow*.23*smoothstep(.71,.91,fleck);
+   c*=.84+.27*pores;
+   c+=vec3(.84,.432,.09)*(.156+.119*crinkle)*(1.-skin);
+   c+=vec3(1.,.72,.28)*skin*smoothstep(.57,.83,pores)*(.28+.42*sheen);
+   c+=vec3(.92,.6,.15)*skin*.22*smoothstep(.49,.85,abs(cut.x));
  }else if(kind==16.){
-   c=base*(.63+.39*max(N.y,0.)+.21*key);
+   c=base*(.36+.44*max(N.y,0.)+.28*key+.22*edge)+.48*reflection;
  }else if(kind==17.){
    vec2 d=vec2(p.x-(p.x<0.?-1.37:(p.x<1.?.255:1.454)),p.z-.21);
    float r=length(d);
@@ -208,6 +255,10 @@ void main(){
    c=base*(.41+glaze*.53)+.37*reflection;
    c+=vec3(.69,.41,.13)*strip(r-.113,.0016);
    c+=vec3(.74,.67,.42)*smoothstep(.77,.85,glaze);
+   c+=vec3(.108,.379,.34)*strip(r-.105,.00064);
+   c+=vec3(.67,.38,.127)*strip(r-.11,.00052);
+   c+=vec3(.23,.47,.42)*strip(r-.116,.0031)*glaze;
+   if(!compact && distanceToEye<1.27)c+=roomLight(R,2.81)*(.21+.23*glaze);
    c*=.27+.73*smoothstep(.04,.087,length(d*vec2(.82,1.53)));
  }else if(kind==14.){
    float ribs=.81+.19*pow(abs(sin(atan(N.x,N.z)*16.)),4.);
@@ -229,7 +280,15 @@ void main(){
    c=albedo*1.24;
    if(!outside && p.x< -3.5)c=vec3(.084,.42,.49)*(.48+.59*rot);
  }else if(kind==11.){
-   c=base*(shelf>.5?(.12+.69*hot):.44);
+   c=base*(shelf>.5?(.15+.87*hot):.44);
+   if(shelf>.5 && p.z< -2.1){
+     // The frosted backing loses light behind each bottle and toward the
+     // corners of each bay. Align the falloff with the real Blender grid.
+     float bay=mod(p.x+.33,.66)-.33;
+     float shadow=strip(mod(bay,.143)-.0715,.046)*step(abs(bay),.288);
+     c*=1.-.39*shadow*(1.-smoothstep(.41,.83,shelfBand));
+     c+=vec3(.62,.3,.088)*exp(-abs(shelfBand-.89)*17.)*(.68+.44*rot);
+   }
    if(p.x>3.55){
      vec2 glass=p.zy+vec2(R.z,R.y)*.035;
      float mist=texture2D(sumi,glass*vec2(.63,.26)).b;
@@ -238,6 +297,18 @@ void main(){
      c+=vec3(.04,.148,.19)*water;
      vec2 reflection=vec2(p.z+.43,p.y-2.06)-vec2(V.z,V.y)*.8;
      c+=vec3(.49,.12,.02)*disk(reflection,4.)*(.46+.39*mist);
+     // Defocused street lamps behind the wet shoji. Parallax is measured
+     // against the pane, so moving sideways changes what each sash reveals.
+     vec2 street=p.zy-V.zy*.84;
+     vec2 lane=street-vec2(-.56,1.64);
+     float hanging=mod(street.x+.195,.39)-.195;
+     float run=texture2D(noise,p.zy*vec2(12.7,.69)).r;
+     float diffusion=.54+.26*mist+.24*run;
+     float lamps=disk(vec2(hanging,lane.y+.095*sin(street.x*9.)),28.);
+     c+=vec3(.92,.22,.06)*lamps*exp(-abs(lane.x)*1.4)*diffusion;
+     c+=vec3(.14,.36,.47)*disk((lane-vec2(1.8,-.24))*vec2(1.82,.66),3.)*diffusion;
+     c+=vec3(.085,.191,.24)*smoothstep(.62,.81,run)*mist;
+     c+=vec3(.41,.123,.043)*disk(reflection-vec2(.43,-.29),8.);
    }
    // Silhouettes in the soft reflection stand in for the back row of bottles.
    if(mirror && shelf>.5){
@@ -291,17 +362,54 @@ void main(){
    vec3 d=p-vec3(-2.39,.148,2.72);
    vec3 local=d+V*(.506-dot(front,d))/max(.05,dot(front,V));
    vec2 pane=vec2(dot(local,side),local.y-1.37);
+   // The LED strip runs behind each can. Round off their lithographed
+   // labels and put specular bands on the clear lacquer above the print.
+   float width=dot(side,d);
+   float slot=mod(width+.0545,.109)-.0545;
+   float row=mod(d.y-1.008+.082,.291)-.082;
+   if(kind>=24. && kind<28.){
+     float limb=smoothstep(.3,.99,abs(slot)*25.64);
+     float top=smoothstep(.02,.183,row);
+     float lobe=dot(V,side)*.016;
+     float foil=strip(slot-.021-lobe,.0022)+strip(slot+.029-lobe,.0009);
+     c*=vec3(.91,.96,1.)*(.72+.42*top-.46*limb);
+     c+=vec3(.48,.72,.85)*limb*.28+vec3(.9,.98,1.)*foil*(.08+.22*top);
+     c+=vec3(.84,1.,1.)*strip(row-.177,.0015)*.45;
+     c*=.69+.31*smoothstep(.019,.038,row);
+   }
+   if(kind==10. && dot(front,d)>.36 && d.y>.91 && abs(width)<.509){
+     if(dot(front,d)<.39){
+       float grille=strip(mod(d.y,.011)-.0055,.00062);
+       float shadow=(1.-smoothstep(.01,.085,abs(slot)))*smoothstep(-.04,.09,row);
+       c=mix(vec3(.148,.3,.37),vec3(.76,1.16,1.19),smoothstep(-.045,.179,row));
+       c*=1.-.31*shadow-.071*grille;
+       c*=.48+.52*smoothstep(.0,.085,.513-abs(width));
+     } else if(row>-.047 && row<.002){
+       c=mix(vec3(.91,.34,.029),vec3(1.41,1.12,.57),strip(row+.019,.004));
+     }
+   }
    if(abs(pane.x)<.505 && abs(pane.y)<.446 && dot(V,front)>.05 && dot(front,d)>.3){
      vec2 ray=vec2(dot(V,side),V.y);
      float streak=pane.x-.34*pane.y+ray.x*1.6;
      float rain=0.;
-     if(distanceToEye<2.8)rain=moisture(pane,47.,ray.x).x*(1.-smoothstep(2.1,2.8,distanceToEye));
+     if(distanceToEye<2.8){
+       vec3 dew=moisture(pane,47.,ray.x);
+       rain=dew.x*(1.-smoothstep(2.1,2.8,distanceToEye));
+       streak+=.063*dew.y;
+     }
      float fog=texture2D(noise,pane*.64).r;
      vec3 coolGlass=vec3(.45,.87,1.);
      c*=.81+.12*dot(N,V)+.08*fog;
      c+=coolGlass*(.04+strip(streak-.2,.071)*.091+strip(streak-.09,.009)*.31+.041*fog);
      c+=vec3(.93,.18,.07)*disk(vec2(streak+.41,pane.y*1.38-.12),11.)*.22;
-     c+=.55*rain;
+     // Neighboring lanterns and narrow timber verticals reflected in the
+     // cover glass slide across labels with parallax as the camera passes.
+     vec2 back=pane+ray*1.13;
+     float timber=strip(mod(back.x,.113)-.0565,.012);
+     float flare=disk((back-vec2(-.29,.01))*vec2(1.21,.56),36.);
+     c+=vec3(1.,.51,.17)*flare*(.33-.19*timber);
+     c+=coolGlass*strip(streak+.29,.04)*(.12+.19*rain);
+     c+=coolGlass*.59*rain;
    }
    // Powder-coat chips accumulate around the cabinet seal. Keep paper
    // labels, price tags and cans behind the pane intact.
@@ -359,12 +467,19 @@ void main(){
  wood+=vec3(.31,.123,.023)*pool(d,4.)*line;
  vec2 light=vec2(mod(p.x+.056+.748,1.496)-.748,p.z+.23);
  wood+=vec3(.54,.25,.041)*pool(light,23.)*(1.-smoothstep(1.61,1.9,abs(p.x)));
- wood+=vec3(1.,.34,.055)*pool((p.xz-vec2(.623,.364))*vec2(1.85,.94),82.)*(.25+.64*fibre);
+ vec2 caustic=p.xz-vec2(.62,.226);
+ float tear=caustic.x-.16*caustic.y+.013*(fibre-.47);
+ float spot=pool((caustic-vec2(.003,.138))*vec2(1.85,.94),82.);
+ float arc=caustic.y-.191;
+ float fold=abs(tear)-6.2*arc*arc-.003;
+ float cusp=exp(-88.*abs(fold))*spot;
+ wood+=vec3(1.,.34,.055)*spot*(.25+.64*fibre);
  wood*=.64+.77*cedar;
  wood=mix(wood,vec3(.49,.233,.132),use*.36);
  image*=1.-.43*use;
  wood*=.69+.31*smoothstep(.0,.011,min(board,1.-board));
  vec3 c=wood*(baked*baked*1.18)+image*(.165+.46*fresnel)*(.28+.72*baked.r);
+ c+=vec3(1.,.56,.16)*(cusp*.86+spot*.18)*(.32+.76*line)*smoothstep(.08,.098,caustic.y);
  c+=vec3(.97,.63,.36)*pow(max(0.,dot(reflect(-V,n),normalize(vec3(-d.x,1.09,-p.z-.43)))),48.)*(.18+.32*cedar)*baked;
  if(car.y>0.)c+=shaft(p)*(.41+.41*fibre)*baked;
  if(n.y<.9)c=wood*.48+vec3(.48,.22,.07)*max(0.,n.y);
@@ -430,6 +545,7 @@ void main(){
 }`;
 
 export async function makeRoom(renderer, noise, sumi, plate) {
+  const group = lightPlate("kanpai");
   const [[machine, board, opaque, reflectStart], light, shadow] =
     await Promise.all([
       geometry(),
@@ -446,6 +562,9 @@ export async function makeRoom(renderer, noise, sumi, plate) {
     car: { value: new T.Vector3(0, 0, 1) },
     time: { value: 0 },
     mirror: { value: false },
+    guestTime: { value: 0 },
+    cheers: { value: -1 },
+    beerTap: { value: -1 },
   };
   function surface(outside) {
     return new T.ShaderMaterial({
@@ -486,6 +605,19 @@ export async function makeRoom(renderer, noise, sumi, plate) {
   );
   const air = nightAir(props);
   room.add(upper, bar, air);
+  // Never block the door or the base bar if the optional cast is late.
+  let guests;
+  group
+    .then((raw) => {
+      const n = room.children.length;
+      if (patrons(room, raw, props)) {
+        guests = room.children[n];
+        renderer.domElement.dataset.kanpai = "ready";
+      } else renderer.domElement.dataset.kanpai = "base";
+    })
+    .catch(() => {
+      renderer.domElement.dataset.kanpai = "base";
+    });
   const uniforms = {
     lamps: { value: lamps },
     plate: { value: plate.texture },
@@ -524,13 +656,16 @@ export async function makeRoom(renderer, noise, sumi, plate) {
       uniforms.pixel.value.set(1 / w, 1 / h);
     },
     paint(camera, t, focus, life) {
+      props.guestTime.value = life?.chat ?? 0;
+      props.cheers.value = life?.cheers ?? -1;
+      props.beerTap.value = life?.beerTap ?? -1;
       props.time.value = t + (life?.time ?? 0) * 0.053;
       air.count = props.compact.value ? 10 : 15;
-      const front = (t - 1.157) * 54;
+      const front = (t - 1.248) * 62;
       props.car.value.set(
         front,
-        T.MathUtils.smoothstep(t, 1.05, 1.116) *
-          (1 - T.MathUtils.smoothstep(t, 1.255, 1.32)),
+        T.MathUtils.smoothstep(t, 1.172, 1.232) *
+          (1 - T.MathUtils.smoothstep(t, 1.291, 1.365)),
         1,
       );
       if (life)
@@ -583,11 +718,13 @@ export async function makeRoom(renderer, noise, sumi, plate) {
       second.projectionMatrix.copy(camera.projectionMatrix);
       second.updateMatrixWorld();
       vp.multiplyMatrices(second.projectionMatrix, second.matrixWorldInverse);
+      if (guests) guests.visible = false;
       props.mirror.value = true;
       renderer.setRenderTarget(reflected);
       opaque.setDrawRange(reflectStart, opaque.index.count - reflectStart);
       renderer.render(room, second);
       opaque.setDrawRange(0, opaque.index.count);
+      if (guests) guests.visible = t < 1.51 || t > 1.894;
       props.mirror.value = false;
       renderer.setRenderTarget(plate);
       renderer.render(room, camera);

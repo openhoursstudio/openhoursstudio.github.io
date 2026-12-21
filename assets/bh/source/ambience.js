@@ -295,6 +295,9 @@ function soundtrack() {
     else if (!playing) start();
   }
   toggle.addEventListener("click", () => request(!wanted));
+  document.addEventListener("bh-encounter", (e) => {
+    if (playing) player.cue(0, e.detail);
+  });
   document.addEventListener("canopy-hit", (e) => {
     if (playing) player.canopy(e.detail?.pan || 0);
   });
@@ -324,7 +327,13 @@ function soundtrack() {
   });
   document.addEventListener("click", (e) => {
     const action = e.target.closest("button,a,summary");
-    if (!action?.parentElement || action === toggle || !playing) return;
+    if (
+      !action?.parentElement ||
+      action === toggle ||
+      action.matches(".bh-invite") ||
+      !playing
+    )
+      return;
     const kind = action.closest(".book,.send,.hold")
       ? "confirm"
       : action.closest(".vend-machine")

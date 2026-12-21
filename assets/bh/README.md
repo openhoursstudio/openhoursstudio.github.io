@@ -2,6 +2,18 @@
 
 The web implementation is the current design reference. The earlier Figma artboards predate the change of direction. Japanese is the default. Use the header or append `?lang=en` to preview English. The Open Hours product is at `/products/orders/`. Its interactive example never submits an order or talks to LINE.
 
+## A conversation at the counter
+
+The four Blender masters are Amagasa, Kanpai, Hotaru and Kaede. Use the kit commands below to regenerate them. The browser adds the poses, procedural cloth, lighting and glass. `amagasa.js` has two wardrobe and gesture variants sharing one mesh. `kanpai.js` draws both adults together in one opaque batch. `chef.js` uploads the matching half of a shared file to each counter. The packed cast totals 220,831 bytes. A failed optional plate leaves the base scene available.
+
+`encounters.js` projects the object targets through the current Three.js camera. A ray through the ground plane locates water impacts. Press distance and scroll distance guard against drags. No input listener takes control of scrolling. `lanterns.js` advances the live clock, filters the hanging fixtures against both lenses and lowers the render budget under pressure. The regulars are excluded from the bar mirror and the tight glass shot. The original room remains under 85,000 triangles per render, with at most 11,862 extra for the pair. See [review positions](MOTION.md).
+
+Run `npm.cmd --prefix assets/bh/source run test:encounters` against the local site. For the isolated preview, pass its root URL including the trailing slash to `node assets/bh/source/encounters.cjs`. The test monitors submitted pose uniforms and audio buffer starts in Chrome, verifies the first greeting is not repeated, tests touch, pointer drag rejection and keyboard activation, and checks that muting stops new lines. No audio upload, speech service or phone microphone is involved. Use a real iPhone and Android phone to assess sustained frame pacing and heat.
+
+### Reproducing the Japanese voices
+
+The site fetches a single 111,693-byte local MP3 on sound opt-in. Speech is synthetic. The [Kokoro model](https://huggingface.co/hexgrad/Kokoro-82M) and [ONNX export](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX) run offline during preparation only. Keep the weights out of the site. Use an isolated scratch directory with the original model's `config.json`, the ONNX export's `onnx/model_quantized.onnx` and the three voice files `voices/jf_alpha.bin`, `voices/jm_kumo.bin`, `voices/jf_gongitsune.bin`, all placed together at its root. The tested environment used Python 3.11, NumPy 2.3.5, onnxruntime 1.20.1, Misaki 0.9.4, pyopenjtalk-plus 0.4.1.post11, fugashi, unidic-lite, mojimoji and jaconv. Run `voices.py` from this directory, compare the printed cut points with `foley.js`, then encode with `ffmpeg -i dialogue.wav -c:a libmp3lame -b:a 48k yokocho.mp3`. Listen through before replacing the shipped reel. The gesture clock and subtitle timing live in `encounters.js`.
+
 ## Upper floors and shopfronts
 
 The street runs in metres along negative Z with Y up in Three.js. `yokocho.js` owns the floor plan, shop signs and shared lantern anchors. The upper kit dresses twenty bays in five architectural styles. The lower kit includes canvas awnings, bamboo screens, paper signs, tiled food counters and flower buckets. The two specialty shop windows use the local artwork in `showcases.js`, sampled behind the frames with a small view-dependent offset. The shop-window artwork adds no image requests.
@@ -10,11 +22,11 @@ Run these Blender 5.3 generators from the repo root before the light bake below.
 
 ```powershell
 $dest = '../beyond-temp/studies'
-foreach ($name in 'hanamise', 'nokiba', 'uwakai', 'neko', 'amagasa') {
+foreach ($name in 'hanamise', 'nokiba', 'uwakai', 'neko', 'amagasa', 'kanpai', 'chef') {
     blender -t 4 -b --factory-startup --python-exit-code 1 --python "assets/bh/source/$name.py" -- $dest
     if ($LASTEXITCODE) { throw "Blender failed for $name" }
 }
-foreach ($name in 'nokiba','uwakai','neko','amagasa') {
+foreach ($name in 'nokiba','uwakai','neko','amagasa','kanpai','chef') {
     Copy-Item -LiteralPath "$dest/$name.bin" -Destination "assets/bh/$name.bin"
 }
 ```
@@ -51,7 +63,7 @@ The node script extracts the two production mesh batches without launching a bro
 
 Regenerate `bounce.bin` with `light-study.py` whenever the Blender export of `yoi.bin` changes. It samples the checked-in geometry in vertex order. Keep the compressed streams as plain binary files. The browser decodes the inner gzip layer. Rebuild the runtime together with the streams when changing a binary layout.
 
-With Chrome available and the local site running on port 8117, run `npm.cmd --prefix assets/bh/source run test:materials`. It traverses two street positions and six interiors at 390 × 844 and DPR 3, then corrupts eleven optional detail streams locally and checks the base route. Pass a preview root with a trailing slash as the argument to `node assets/bh/source/materials.cjs` for the intact-stream test only. The original group of eight assets totals 1,263,889 bytes. The four new files together are 112,969 bytes and have a separate 115,000 byte budget. This is a subset of the site's transfer size. For another local port set `$env:BH_TEST_ORIGIN` to the full local URL with a trailing slash. Local fault injection still runs with this variable set.
+With Chrome available and the local site running on port 8117, run `npm.cmd --prefix assets/bh/source run test:materials`. It traverses two street positions and six interiors at 390 × 844 and DPR 3, then corrupts thirteen optional detail streams locally and checks the base route. Pass a preview root with a trailing slash as the argument to `node assets/bh/source/materials.cjs` for the intact-stream test only. The original group of eight assets totals 1,263,889 bytes. The two facade files and the cat together are 102,644 bytes. Their cap is 104,000. The pedestrian, seated pair and staff have separate limits of 32,000, 105,000 and 88,000 bytes. This is a subset of the site's transfer size. For another local port set `$env:BH_TEST_ORIGIN` to the full local URL with a trailing slash. Local fault injection still runs with this variable set.
 
 ## Art direction
 

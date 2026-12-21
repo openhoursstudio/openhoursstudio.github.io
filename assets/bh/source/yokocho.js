@@ -824,6 +824,11 @@ export async function district(scene, renderer) {
   renderer.domElement.dataset.bounce =
     spill?.byteLength === 45396 ? "baked" : "base";
   shadow.uniforms.sumi = { value: grainPlate(relief) };
+  shadow.uniforms.afterRain = { value: 0 };
+  shadow.uniforms.greet = { value: -1 };
+  shadow.uniforms.pet = { value: -1 };
+  shadow.uniforms.lampX = { value: 1.33 };
+  shadow.uniforms.splashHit = { value: new T.Vector3(0, 0, -1) };
   shadow.uniforms.footTime = { value: 0 };
   shadow.uniforms.railTime = { value: 0 };
   scene.add(

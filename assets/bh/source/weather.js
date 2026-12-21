@@ -69,8 +69,9 @@ export const shadeFunctions = `
            texture(shadeMap,q+vec3(-r.x,r.y,0.))+
            texture(shadeMap,q+vec3(r.x,-r.y,0.)))*.25;
  }
+ uniform float lampX;
  vec3 lampCentre(){
-   return vec3(1.33+.108*sin(travel*10.8),1.87,-5.);
+   return vec3(lampX,1.87,-5.);
  }
 `;
 

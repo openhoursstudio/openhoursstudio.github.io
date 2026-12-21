@@ -1,3 +1,4 @@
+import { encounters } from "./encounters";
 import { filmCamera } from "./dolly";
 import { shopTaps } from "./taps";
 import { secondShift } from "./second-shift";
@@ -298,9 +299,28 @@ export async function enterAlley(stage) {
   );
   const pose = new T.Object3D();
   // Rotate each fitting and shade as one body about its hanging cord.
-  function sway(t) {
+  const bounds = new T.Sphere(new T.Vector3(), 1);
+  const volume = new T.Frustum(),
+    vp = new T.Matrix4();
+  function sway(t, prune = false) {
+    // The main and reflected lenses see the same row in plan. Keep a
+    // generous envelope for the cord, the halo and the reflected foot.
+    if (prune) {
+      camera.updateMatrixWorld();
+      volume.setFromProjectionMatrix(
+        vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+      );
+    }
     let j = 0;
     for (const { i, side: sign, x, y, z, scale } of lanternSites) {
+      if (prune) {
+        bounds.center.set(x, y, z);
+        bounds.radius = scale * 3.3;
+        if (!volume.intersectsSphere(bounds)) {
+          bounds.center.y = -y;
+          if (!volume.intersectsSphere(bounds)) continue;
+        }
+      }
       pose.position.set(x, y, z);
       pose.scale.setScalar(scale);
       pose.rotation.z =
@@ -317,8 +337,11 @@ export async function enterAlley(stage) {
       auras.setMatrixAt(j, pose.matrix);
       j++;
     }
-    for (const group of [shades, bases, auras])
+    for (const group of [shades, bases, auras]) {
+      group.frustumCulled = false;
+      group.count = j;
       group.instanceMatrix.needsUpdate = true;
+    }
   }
   sway(0);
   shades.layers.enable(1);
@@ -411,12 +434,16 @@ export async function enterAlley(stage) {
   let inFrame = false;
   const living = { time: 0, car: 0, power: 0, foot: 0, rail: 0 };
   world.living = living;
+  const friends = encounters(canvas, stage, camera, living, main, schedule);
   new IntersectionObserver(([entry]) => {
     inFrame = entry.isIntersecting;
     if (inFrame) {
       stamp = 0;
       schedule();
-    } else clearTimeout(ambientTimer);
+    } else {
+      clearTimeout(ambientTimer);
+      friends.off();
+    }
   }).observe(canvas);
   function refreshMusic() {
     last = -1;
@@ -431,8 +458,16 @@ export async function enterAlley(stage) {
       h = canvas.clientHeight;
     const progress =
       Number(stage.dataset.travel || 0) || (preparing ? 0.001 : 0);
-    if (!w || !h || progress === 0 || !document.body.classList.contains("play"))
+    if (
+      !w ||
+      !h ||
+      progress === 0 ||
+      !document.body.classList.contains("play")
+    ) {
+      if (!progress) friends.tick(0, -1, 0, 0);
+      else friends.off();
       return;
+    }
     if (w !== width || h !== height) {
       size(w, h);
       last = -1;
@@ -456,7 +491,7 @@ export async function enterAlley(stage) {
     if (live)
       ambientTimer = setTimeout(
         schedule,
-        still ? (limited || w <= 720 ? 58 : 36) : 205,
+        still ? (limited ? 58 : w <= 720 ? 42 : 33) : 205,
       );
     const secs = stamp ? Math.min(0.22, Math.max(0, (now - stamp) / 1000)) : 0;
     stamp = now;
@@ -464,8 +499,7 @@ export async function enterAlley(stage) {
     living.time = clock;
     // Walk once, in real seconds. Only reset behind the opening wipe, so a
     // pause, a reversal or a jump between shops cannot reverse a footstep.
-    if (progress < 0.018) living.foot = 0;
-    else if (live && !preparing) living.foot = Math.min(14, living.foot + secs);
+    friends.tick(progress, x, i, live && !preparing ? secs : 0);
     // Start the morning service at the cut hidden inside the record shop.
     if (live && onStreet && !preparing) living.rail += secs;
     if (i === 8) living.rail = 0;
@@ -517,32 +551,43 @@ export async function enterAlley(stage) {
       shadeMesh.geometry = x < 0 && progress > 0.532 ? fine : distant;
       main.position.set(1.33, 1.87, -5);
       main.rotation.z = 0.0456 * Math.sin(weatherTime * 10.8 + clock * 0.93);
+      if (living.lamp > 0)
+        main.rotation.z +=
+          0.169 * Math.sin(living.lamp * 6.03) * Math.exp(-1.13 * living.lamp);
       main.position.x += Math.sin(main.rotation.z) * 2.37;
+      main.position.y += 2.37 * (1 - Math.cos(main.rotation.z));
+      living.lampX = main.position.x;
       main.rotation.y =
         (mobile ? -0.04 : -0.32) +
         0.49 * (1 - smooth(weatherTime / 0.735)) -
         smooth((weatherTime - 0.82) / 0.136) * 0.35;
       streaks.material.uniforms.travel.value = clock * 0.91;
-      sway(weatherTime + clock * 0.049);
+      if (x >= 0) sway(weatherTime + clock * 0.049);
     }
     if (x >= 0) {
       const loaded = second.paint(x, mobile, now, live);
       canvas.classList.toggle("inside", x < cuts[0] && !!loaded);
       canvas.classList.toggle("shop-still", !loaded);
       canvas.classList.add("painted");
+      if (live && onStreet) friends.show(x);
+      else friends.off();
       return;
     }
     canvas.classList.remove("shop-still");
     const focus = filmCamera(camera, progress, mobile);
+    if (onStreet) sway(weatherTime + clock * 0.049, true);
     const indoor = second.firstDoor(progress, mobile, focus);
     canvas.classList.toggle("inside", !!indoor);
     canvas.classList.add("painted");
+    if (live && !preparing) friends.show(x);
+    else friends.off();
   }
   function schedule() {
     if (!frame) frame = requestAnimationFrame(draw);
   }
   canvas.addEventListener("webglcontextlost", (e) => {
     e.preventDefault();
+    friends.off();
     hasContext = false;
     canvas.classList.remove("painted", "inside");
   });

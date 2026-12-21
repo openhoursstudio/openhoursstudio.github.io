@@ -1,4 +1,5 @@
 import { dress, grain } from "./machiya";
+import { attendant } from "./chef";
 import * as T from "three/src/Three.js";
 
 import { steamPlumes } from "./ramen-steam";
@@ -795,6 +796,7 @@ export async function kaede(idle = () => Promise.resolve()) {
   const setPromise = dress(false, uniforms.time, uniforms.grainMap.value).catch(
     () => null,
   );
+  const greet = attendant(scene, uniforms.time, uniforms.grainMap.value, true);
   await idle();
   const set = await setPromise;
   if (set) scene.add(set);
@@ -824,6 +826,7 @@ export async function kaede(idle = () => Promise.resolve()) {
   }
   function pose(camera, t, mobile, elapsed = 0) {
     uniforms.time.value = elapsed;
+    greet(t);
     const enter = ease(t / 0.45),
       exit = ease((t - 0.69) / 0.31),
       focus = enter - exit;
@@ -840,15 +843,18 @@ export async function kaede(idle = () => Promise.resolve()) {
       Math.cos(pan) * Math.cos(tilt),
     );
     right.crossVectors(up, eye).normalize();
+    // Keep the barista and the cup on opposite sides of the maple as the
+    // vertical frame narrows. Preserve both marks at the doorway and macro.
+    const sweep = 0.52 - (mobile ? 0.31 * ease(t / 0.19) * (1 - exit) : 0);
     target.set(
-      0.52 * Math.sin(t * 6.72) * (1 - focus),
+      sweep * Math.sin(t * 6.72) * (1 - focus),
       0.046 + 0.18 * (1 - focus),
       0,
     );
     target.addScaledVector(right, mobile ? 0 : -width * 0.177 * focus);
     if (mobile) target.y -= ((0.245 * width) / camera.aspect) * focus;
     camera.position.copy(target).addScaledVector(eye, dist);
-    camera.position.x -= 0.59 * Math.sin(t * 6.72 - .085) * (1 - focus);
+    camera.position.x -= 0.59 * Math.sin(t * 6.72 - 0.085) * (1 - focus);
     camera.lookAt(target);
     camera.rotateZ(0.014 * Math.sin(6.283 * t));
     camera.fov = 43.55 + 9 * (1 - focus);

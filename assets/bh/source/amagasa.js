@@ -1,6 +1,16 @@
 import * as T from "three/src/Three.js";
 
-// A single crossing in the distance. The lane clock belongs to the shot,
+// Chest centre in world space for pointer projection. Keep this and the
+// wet street shadow on the same pausable foot clock as the stride.
+export function commuter(footTime, targetVector3, afterRain = 0) {
+  return targetVector3.set(
+    afterRain ? 0.33 : -0.58,
+    afterRain ? 1.49 : 1.42,
+    (afterRain ? -14.05 : -3.6) + 1.1 * footTime,
+  );
+}
+
+// Two crossings share a single rig. The lane clock belongs to the shot,
 // so pausing a tab never consumes the moment and scrolling can't rewind feet.
 export function pedestrian(scene, raw, shared, haze) {
   if (!(raw instanceof ArrayBuffer) || raw.byteLength < 8 || !shared.footTime)
@@ -36,89 +46,179 @@ export function pedestrian(scene, raw, shared, haze) {
   g.setAttribute("position", new T.BufferAttribute(xyz, 3));
   g.setAttribute("normal", new T.BufferAttribute(norm, 3, true));
   g.setAttribute("skin", new T.BufferAttribute(skin, 4));
-  g.boundingSphere = new T.Sphere(new T.Vector3(-0.38, 1, -13.8), 8.15);
+  g.boundingSphere = new T.Sphere(new T.Vector3(0, 1, -1.6), 13.76);
+  const afterRain = shared.afterRain ?? { value: 0 };
+  const chest = new T.Vector3();
   const material = new T.ShaderMaterial({
-    uniforms: shared,
+    uniforms: {
+      ...shared,
+      greet: shared.greet ?? { value: -1 },
+      afterRain,
+      chest: { value: chest },
+    },
     side: T.DoubleSide,
     vertexShader: `
-      uniform float footTime;
+      uniform float footTime,greet,afterRain;
+      uniform vec3 chest;
       attribute vec4 skin;
       varying vec3 p,N,coat,local;
-      varying float canopy,fade;
+      varying float part,fade;
       mat2 turn(float a){
         float c=cos(a),s=sin(a);
         return mat2(c,s,-s,c);
       }
+
+      // The wrist turns before the elbow unbends. The umbrella is carried
+      // through the torso bend, then settles with the weight of the canopy.
+      float gesture(float start,float ready,float release,float end){
+        return smoothstep(start,ready,greet)*(1.-smoothstep(release,end,greet));
+      }
+      void pivot(inout vec2 p,inout vec2 n,vec2 centre,float angle){
+        mat2 m=turn(angle);
+        p=m*(p-centre)+centre;
+        n=m*n;
+      }
       void main(){
         float t=clamp(footTime,0.,13.15);
-        float phase=t/1.14;
+        float phase=t/1.14+.5*afterRain;
         float stepAngle=phase*6.283185;
-        float swing=cos(stepAngle);
-        float lift=-.019*cos(2.*stepAngle-.41);
-        float lean=.027*sin(stepAngle+.37);
+        float path=chest.z;
+        float side=1.-2.*afterRain;
+        float pause=gesture(.04,.4,1.92,2.38);
+        float regard=gesture(0.,.31,1.85,2.26);
+        float face=-side*clamp(atan(cameraPosition.x-chest.x,max(.1,cameraPosition.z-path)),-.79,.79);
+        float listen=gesture(.07,.51,1.73,2.18);
+        float bow=gesture(.61,.94,.98,1.37);
+        if(afterRain>.5)bow=1.18*gesture(.17,.53,.68,1.19);
+        float swing=cos(stepAngle)*(1.-pause);
+        float lift=-.019*cos(2.*stepAngle-.41)*(1.-pause)+.003*pause*sin(4.*greet);
+        float lean=.027*sin(stepAngle+.37)*(1.-pause)+.017*pause;
         vec3 v=position,n=normal;
         local=position;
         float zone=skin.x;
-        canopy=step(5.5,zone);
+        part=zone;
         coat=skin.yzw/255.;
+        if(afterRain>.5){
+          // A second cut of the same articulated figure. Short honey trench,
+          // dark indigo scarf, pale grey bob and opposite umbrella hand.
+          if(zone==1.||zone==3.||zone==8.){
+            if(zone==1.){
+              float cut=1.-smoothstep(.54,.98,v.y);
+              v.y+=.171*cut;
+              v.z*=1.+.11*cut;
+            }
+            if(coat.b>coat.r)coat*=vec3(1.92,1.27,.69);
+            else if(coat.r>.61&&coat.g<.27)coat=vec3(.098,.24,.37);
+          }else if(zone==11.){
+            coat=coat.g>.38 ? vec3(.78,.77,.59) : vec3(.109,.27,.39);
+          }else if(zone==7.&&coat.r<.3&&(v.z>-.179||v.y>1.583)){
+            coat=vec3(.35,.341,.326);
+            v.x*=1.06;
+            v.y-=.074*(1.-smoothstep(1.46,1.63,v.y));
+          }
+        }
         if(zone==2.){
-          // While the sole bears weight its forward velocity is exactly zero:
-          // the local ankle cancels the 1.10 m/s translation for 54% of a gait.
+          // While the sole bears weight its forward velocity is exactly zero.
+          // A mid-step greeting settles the released foot, never the planted one.
           float u=fract(phase+step(0.,v.x)*.5);
           float release=clamp((u-.54)/.46,0.,1.);
-          float arc=sin(3.141593*release);
+          float arc=sin(3.141593*release)*(1.-pause);
           float foot=(u-.27-smoothstep(0.,1.,release))*1.254;
           float ankle=arc*arc*(.105+.049*cos(release*3.141593));
           float below=1.-smoothstep(.135,.65,v.y);
-          float upper=smoothstep(.125,.84,v.y);
+          float upper=smoothstep(.125,.84-.097*afterRain,v.y);
           float knee=1.-smoothstep(.01,.35,abs(v.y-.449));
           if(v.y<.133){
-            mat2 toe=turn(-.48*arc*arc*cos(3.141593*release));
-            v.yz=toe*(v.yz-vec2(.07,0.))+vec2(.07,0.);
-            n.yz=toe*n.yz;
+            pivot(v.yz,n.yz,vec2(.07,0.),-.48*arc*arc*cos(3.141593*release));
           }
           v.z+=foot*(1.-upper)-knee*(.085*arc+.025*sin(u*6.283185));
           v.y+=below*ankle+upper*lift;
           v.x+=upper*lean;
         }else{
           if(zone==1.){
-            float hem=1.-smoothstep(.531,.98,v.y);
-            v.z+=.118*hem*sin(v.x*7.)*cos(stepAngle-.32);
+            float hem=1.-smoothstep(.531+.171*afterRain,.98,v.y);
+            v.z+=(.118-.086*afterRain)*hem*sin(v.x*7.)*cos(stepAngle-.32);
             v.y+=.019*hem*sin(2.*stepAngle+v.x*4.);
-          }else if(zone==3.){
-            mat2 arm=turn(-.32*cos(stepAngle-.17));
-            v.yz=arm*(v.yz-vec2(1.32,-.041))+vec2(1.32,-.041);
-            n.yz=arm*n.yz;
+          }else if(zone==3. || zone==8. || zone==9.){
+            float raise=gesture(.14,.62,1.61,2.19);
+            float bend=gesture(.19,.65,1.68,2.11);
+            float beat=11.4-4.45*afterRain;
+            float wave=gesture(.49,.68,1.44,1.78)*sin((greet-.59)*beat);
+            if(afterRain>.5){
+              raise=.75*gesture(.49,.97,1.47,2.01);
+              bend=gesture(.55,.95,1.55,1.96);
+            }
+            vec3 elbow=vec3(-.253,1.075,.008);
+            vec3 shoulder=vec3(-.209,1.327,-.044);
+            float abduction=-.57*raise;
+            float swingArm=-.32*cos(stepAngle-.17)*(1.-pause)+.52*raise;
+            if(zone==3.){
+              pivot(v.xy,n.xy,shoulder.xy,abduction);
+              pivot(v.yz,n.yz,shoulder.yz,swingArm);
+            }else{
+              // Two joint chain: preserve the elbow's position under the
+              // upper arm transform, rotate the forearm independently.
+              if(zone==9.){
+                // Fingers relax into a lightly curled hand between waves.
+                float past=sin((greet-.67)*beat);
+                float rest=1.-bend;
+                v.x+=(-.249-v.x)*rest*.28*(1.-smoothstep(.72,.765,v.y));
+                pivot(v.yz,n.yz,vec2(.754,-.076),.44*rest*(1.-smoothstep(.72,.765,v.y)));
+                pivot(v.xz,n.xz,vec2(-.249,-.066),1.07*rest);
+                pivot(v.xy,n.xy,vec2(-.249,.808),(.15*past-.07)*bend);
+              }
+              v-=elbow;
+              pivot(v.yz,n.yz,vec2(0.),swingArm+2.12*bend);
+              pivot(v.xy,n.xy,vec2(0.),.11*bend+.24*wave);
+              elbow-=shoulder;
+              elbow.xy=turn(abduction)*elbow.xy;
+              elbow.yz=turn(swingArm)*elbow.yz;
+              v+=elbow+shoulder;
+            }
           }else if(zone==4.){
             v.z+=.027*sin(stepAngle-.53);
             v.y+=.008*sin(2.*stepAngle-.68);
+          }else if(zone==7.){
+            // The glance leads the shoulders. Mirror and eye agree in xz.
+            if(v.z<-.177&&v.y<1.505&&v.y>1.472){
+              v.y+=.004*regard*smoothstep(.006,.022,abs(v.x));
+            }
+            pivot(v.xz,n.xz,vec2(0.,-.085),face*(regard-.46*listen));
+            pivot(v.yz,n.yz,vec2(1.447,-.085),-.188*bow+.046*regard);
+            pivot(v.xy,n.xy,vec2(0.,1.456),-.08*listen);
+          }else if(zone==11.){
+            v.z-=.014*sin(13.*v.y+stepAngle)*smoothstep(0.,.3,1.36-v.y);
           }
-          mat2 shoulder=turn(-.094*swing*smoothstep(.88,1.33,v.y));
-          v.xz=shoulder*v.xz;
-          n.xz=shoulder*n.xz;
-          if(zone>=5.){
-            // Pivot at the knuckles, with inertia from the shoulder.
-            mat2 yaw=turn(.028*sin(stepAngle-.59)+.041*sin(t*1.21));
-            mat2 tilt=turn(-.13+.023*sin(stepAngle-.5));
-            v-=vec3(.16,1.23,-.22);
-            v.xy=yaw*v.xy;v.yz=tilt*v.yz;
-            n.xy=yaw*n.xy;n.yz=tilt*n.yz;
-            v+=vec3(.16,1.23,-.22);
+          if(zone==5. || zone==6.){
+            // Counter-rotate the canopy at the grip as the passer nods.
+            vec3 grip=vec3(.16,1.23,-.24);
+            float follow=gesture(.63,.975,1.04,1.41);
+            if(afterRain>.5)follow=1.18*gesture(.21,.58,.72,1.29);
+            pivot(v.xy,n.xy,grip.xy,.025*sin(stepAngle-.59)+.038*sin(t*1.21)-.058*listen);
+            pivot(v.yz,n.yz,grip.yz,-.114+.023*sin(stepAngle-.5)+.084*follow);
           }
+          float turnRibs=-.094*swing+.46*face*listen;
+          float spine=zone==1.||zone==4. ? smoothstep(.88,1.33,v.y) : 1.;
+          pivot(v.yz,n.yz,vec2(1.01,-.015),-.155*bow*spine);
+          pivot(v.xz,n.xz,vec2(0.),turnRibs*spine);
           v.y+=lift;
           v.x+=lean;
         }
-        float path=-6.6-t*1.1;
-        p=v+vec3(-.38,0.,path);N=n;
-        fade=smoothstep(4.,6.25,cameraPosition.z-path)*smoothstep(-21.,-18.,path);
+        // Author facing down the lane, then approach the oncoming visitor.
+        v.xz*=vec2(-side,-1.);
+        n.xz*=vec2(-side,-1.);
+        v.y*=chest.y/1.42;
+        p=v+vec3(chest.x,0.,path);N=n;
+        fade=smoothstep(.6,1.95,cameraPosition.z-path);
         gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
       }
-    `,
+`,
     fragmentShader:
       haze +
       `
+      uniform float afterRain;
       varying vec3 p,N,coat,local;
-      varying float canopy,fade;
+      varying float part,fade;
       void main(){
         // World distance controls both passes. Dither instead of alpha blending
         // so the front of the canopy never shows through the back.
@@ -126,26 +226,70 @@ export function pedestrian(scene, raw, shared, haze) {
         if(fade<=grain)discard;
         vec3 v=normalize(cameraPosition-p),n=normalize(N);
         if(dot(v,n)<0.)n=-n;
+
         float rim=pow(1.-clamp(dot(v,n),0.,1.),2.25);
-        vec3 key=normalize(vec3(-.72,.56,-.39));
+        vec3 key=normalize(vec3(-.82,.37,.47));
+        vec3 cold=normalize(vec3(.71,.4,-.59));
         vec3 fill=indirect(p,n);
-        float cold=.5+.5*cos((p.z+7.3)*.897);
-        float edge=.25+.75*max(0.,dot(n,key));
-        vec3 tint=mix(vec3(1.,.24,.072),vec3(.12,.65,.98),cold);
-        vec3 c=coat*coat*(fill+vec3(.15,.19,.24)+tint*edge);
-        float pleats=sin(91.*local.x+2.*sin(12.*local.y));
-        c*=1.+.13*pleats*smoothstep(.98,1.2,1.9-local.y);
-        c+=rim*(.018+.32*edge)*tint;
-        c+=vec3(.22,.049,.014)*rim*max(0.,n.x);
-        if(canopy>.5){
+        float vending=exp(-.32*(p.z-2.89)*(p.z-2.89));
+        float edge=max(0.,dot(n,key));
+        float cool=max(0.,dot(n,cold));
+        vec3 gold=vec3(1.,.4,.169);
+        vec3 cyan=vec3(.11,.52,.74);
+        vec3 amber=mix(gold,vec3(.61,.87,1.),vending*.8);
+        vec3 light=vec3(.24,.23,.217)+fill+.78*amber*edge+cyan*cool;
+        vec3 c=coat*coat*light;
+        float polish=pow(max(0.,dot(reflect(-v,n),key)),19.);
+        if(part>5.5&&part<6.5){
+          // Inked radial seams and double gold keyline on lacquered washi.
           vec2 uv=local.xz-vec2(.03,-.118);
           float a=atan(uv.y,uv.x)*16.;
           float fold=.5+.5*cos(a);
-          float red=1.-.61*pow(fold,13.)-.42*smoothstep(.54,.563,length(uv));
-          float band=1.-smoothstep(.003,.016,abs(length(uv)-.529));
-          c=vec3(.68,.021,.011)*(.59+.5*edge+.27*fold+.15*band)*red;
-          c+=.19*fill+.29*rim*tint;
-          c+=vec3(.32,.27,.19)*pow(max(0.,dot(reflect(-v,n),key)),14.);
+          float radius=length(uv)+.008*(1.-fold);
+          float seams=pow(fold,13.);
+          float band=1.-smoothstep(.002,.008,abs(abs(radius-.529)-.01));
+          float red=1.-.5*seams-.48*smoothstep(.54,.564,radius);
+          c=vec3(.74,.021,.011)*(.56+.48*edge+.31*fold)*red;
+          c+=vec3(.33,.105,.026)*band;
+          float lit=smoothstep(.19,.53,radius)*max(0.,-n.y);
+          c+=vec3(.41,.018,.008)*lit;
+          if(afterRain>.5){
+            // Ivory scales on the turquoise parasol, overlaid on both
+            // sides of the canopy and visible from the low wet mirror.
+            float petal=smoothstep(.38,.41,radius+.037*fold)
+                       *(1.-smoothstep(.451,.468,radius+.037*fold));
+            c=mix(vec3(.015,.29,.32),vec3(.94,.79,.52),max(petal,.94*band));
+            c*=red*(.59+.43*edge+.37*fold+.44*lit);
+          }
+          c+=.12*fill+.29*rim*cyan+.46*polish*amber;
+        }else if((part>6.5&&part<7.5)||(part>8.5&&part<9.5)||((part<1.5||part>7.5)&&coat.r>.82&&coat.g>.49&&coat.b>.39)){
+          // Warm transmitted light under the umbrella and a bounce from
+          // shop windows soften the facial shadow without lifting the hair.
+          c+=coat*coat*vec3(.255,.112,.059);
+          c+=.071*amber*polish+.053*rim*cyan;
+          if(part>6.5&&part<7.5){
+            float front=1.-smoothstep(-.191,-.151,local.z);
+            vec2 cheeks=vec2(abs(local.x)-.044,local.y-1.523);
+            float blush=front*exp(-1210.*dot(cheeks,cheeks));
+            float brow=front*exp(-15200.*pow(abs(local.y-1.549),2.));
+            float fringe=front*smoothstep(1.559,1.619,local.y);
+            c*=vec3(1.,1.-.23*blush,1.-.27*blush)*(1.-.56*fringe-.38*brow);
+            c*=.55+.45*smoothstep(1.438,1.489,local.y);
+          }
+        }else{
+          float pleats=sin(91.*local.x+2.*sin(12.*local.y));
+          c*=1.+.13*pleats*smoothstep(.98,1.2,1.9-local.y);
+          // Occlusion under high collar and under the coat hem.
+          if(part<1.5){
+            vec2 scarf=(local.xy-vec2(-.065,1.241))*vec2(9.,4.);
+            c*=1.-.61*exp(-dot(scarf,scarf))*(1.-smoothstep(-.145,.0,local.z));
+            float fold=sin(92.*local.y+21.*local.x+19.*local.z);
+            c*=1.+.075*fold*smoothstep(.164,.24,abs(local.x));
+          }
+          if(part>1.5&&part<2.5)c*=1.-.78*smoothstep(.34,.586,local.y-.171*afterRain);
+          if(part>10.5)c*=.84+.15*sin(92.*local.x+6.*sin(11.*local.y));
+          c+=rim*(.036+.32*cool)*cyan+.143*polish*amber;
+          c+=vec3(.22,.049,.014)*rim*max(0.,-n.x);
         }
         c*=.52+.48*smoothstep(.0,.22,p.y);
         gl_FragColor=vec4(mist(c,p),1.);
@@ -157,7 +301,8 @@ export function pedestrian(scene, raw, shared, haze) {
   walker.layers.enable(1);
   walker.onBeforeRender = (_r, _s, eye) => {
     const t = shared.footTime.value;
-    const visible = t >= 0 && t < 13.1 && eye.position.z + 6.6 + 1.1 * t > 4;
+    commuter(t, chest, afterRain.value);
+    const visible = t >= 0 && t < 13.1 && eye.position.z - chest.z > 0.6;
     g.setDrawRange(0, visible ? index.length : 0);
   };
   scene.add(walker);
