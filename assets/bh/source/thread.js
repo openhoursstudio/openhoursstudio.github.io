@@ -93,6 +93,7 @@ export function follow() {
   if (!canvas || !bird) return;
   const ctx = canvas.getContext("2d"),
     paper = bird.getContext("2d");
+  const weather = q("#weather");
   const hero = q(".journey"),
     sky = q(".flight"),
     product = q(".feature"),
@@ -340,16 +341,19 @@ export function follow() {
       morning.style.setProperty("--face", face);
       morning.style.setProperty("--aperture", iris);
     }
-    const handoff = pinned && q(".hero").classList.contains("live-plaza");
-    const start = handoff ? s - h * 0.76 : s - h * 0.67;
+    const handoff =
+      pinned && q(".hero").classList.contains("live-plaza") && weather?.charm;
+    const start = handoff ? s - 1.56 * h : s - 0.67 * h;
     const rise = phase(y, start, s + h * 0.04),
       exit = releaseBird;
-    const t = pinned ? phase(y, start, s + h * 1.46) : 0.56;
-    const zoom = pinned
-      ? (handoff ? ease(phase(y, start, s - 0.045 * h)) : ease(rise)) *
-        (1 - exit)
-      : 1;
-    const pose = [t, zoom].map((n) => n.toFixed(4)).join(":");
+    const glide = phase(y, start, s + h * 1.46);
+    const t = pinned
+      ? handoff
+        ? glide + 0.051 * Math.sin(glide * 2 * Math.PI)
+        : glide
+      : 0.56;
+    const zoom = pinned ? (handoff ? 1 : ease(rise)) * (1 - exit) : 1;
+    const pose = [t, zoom, +!!handoff].map((n) => n.toFixed(4)).join(":");
     if (lastPose !== pose) {
       const yaw = pinned
         ? (0.62 - ease(rise)) * 0.48 + Math.sin(t * 5) * 0.24 - exit * 1.25
@@ -361,7 +365,9 @@ export function follow() {
         ") rotate(" +
         (motion ? t * 140 : 0) +
         "deg)";
-      ring.style.opacity = String(zoom * (1 - alley));
+      ring.style.opacity = String(
+        zoom * (1 - alley) * (handoff ? ease(phase(y, s - 0.42 * h, s)) : 1),
+      );
       lastPose = pose;
     }
     const outro = pinned
@@ -387,25 +393,10 @@ export function follow() {
       endPose = outro;
     }
     ctx.clearRect(0, 0, w, h);
-    const takingOff = handoff && y < s && y > start;
+    const takingOff = handoff && y < s;
     bird.style.opacity = takingOff ? "0" : "";
-    if (takingOff) {
-      const blend = ease(phase(y, s - 0.54 * h, s));
-      const rect = bird.getBoundingClientRect();
-      const cx = lerp(w * 0.5, rect.left + 0.5 * rect.width, blend),
-        cy = lerp(h * 0.5, rect.top + 0.5 * rect.height, blend);
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.rotate(-0.64 * (1 - blend));
-      ctx.drawImage(
-        bird,
-        -rect.width / 2,
-        -rect.height / 2,
-        rect.width,
-        rect.height,
-      );
-      ctx.restore();
-    }
+    canvas.style.mixBlendMode = takingOff ? "normal" : "";
+    if (takingOff) carry(handoff, y, s);
     if (!motion || (y + h > end && q(".brief").open)) return;
     if ((handoff && y < s) || (y >= g - h * 1.1 && y < g)) return;
     const anchor = (el) => {
@@ -483,6 +474,91 @@ export function follow() {
             (1 - ease(phase(y, g, g + h * 0.16)))),
     );
   }
+  // Both sides of the hand-off use the very same folded paper mesh.
+  // Before release we draw the cord directly to the moving rib tip. The
+  // free flight uses scroll distance, so a reversal retraces the arc.
+  function carry(link, y, s) {
+    if (!link.size) return;
+    const progress = (s - y) / h;
+    const release = ease(phase(1.55 - progress, 0, 0.46));
+    const sail = ease(phase(1.48 - progress, 0, 1.48));
+    const settle = ease(phase(0.69 - progress, 0, 0.69));
+    const pull = ease(phase(1.54 - progress, 0, 0.28));
+    const launchW = Math.min(w * 1.72, h * 1.53) * 1.12 * 0.233;
+    const width = bird.clientWidth;
+    const size = lerp(lerp(link.size, launchW, release), width, sail);
+    const arc = Math.sin(sail * Math.PI);
+    const x =
+      lerp(lerp(link.x + link.dx, w * 0.5, release), craneX, settle) -
+      Math.min(w * 0.118, h * 0.125) * arc;
+    const cy =
+      lerp(
+        lerp(link.y + link.drop, 0.545 * h, release),
+        craneY - 0.04 * width,
+        settle,
+      ) -
+      arc * 0.115 * h;
+    // Tension, a brass crimp, then a freely trailing thread.
+    if (pull < 1) {
+      ctx.save();
+      const hx = link.x,
+        hy = link.y;
+      const endY = lerp(cy - 0.102 * size, hy + 0.06 * size, pull);
+      const endX = lerp(x - 0.042 * size, hx - 0.063 * size, pull);
+      ctx.lineWidth = Math.max(0.72, size * 0.0075);
+      ctx.strokeStyle = "#f8ca78";
+      ctx.globalAlpha = 1 - pull;
+      ctx.beginPath();
+      ctx.moveTo(hx, hy);
+      ctx.quadraticCurveTo(
+        (hx + endX) * 0.5 - 0.025 * size,
+        (hy + endY) * 0.5,
+        endX,
+        endY,
+      );
+      ctx.stroke();
+      for (const [cx, by, r] of [
+        [hx, hy, 0.023],
+        [endX, endY, 0.033],
+      ]) {
+        ctx.beginPath();
+        ctx.arc(cx, by, Math.max(1, size * r), 0, Math.PI * 2);
+        ctx.fillStyle = "#b45326";
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+    ctx.save();
+    ctx.translate(x, cy);
+    ctx.rotate((1 - release) * link.angle * 0.69 - arc * 0.26);
+    ctx.drawImage(bird, -size * 0.5, -size * 0.5, size, size);
+    ctx.restore();
+  }
+  // Idle pendulum changes do not invalidate the page's layout or redraw
+  // the paper facets. Blit just the small patch around the moving knot.
+  let patch;
+  weather?.addEventListener("tether", () => {
+    const link = weather.charm;
+    if (
+      !positions ||
+      !sky.classList.contains("night-run") ||
+      scrollY >= positions[1] - 1.07 * h ||
+      !link?.size ||
+      dirty
+    )
+      return;
+    if (patch) ctx.clearRect(...patch);
+    const size = link.size;
+    patch = [
+      link.x - size * 1.4 - 1,
+      link.y - size - 1,
+      size * 2.8 + 2,
+      size * 2.9 + 2,
+    ];
+    if (positions[1] - scrollY < 1.62 * h) ctx.clearRect(0, 0, w, h);
+    carry(link, scrollY, positions[1]);
+  });
   function update() {
     if (!frame) frame = requestAnimationFrame(render);
   }
@@ -494,6 +570,7 @@ export function follow() {
   [document.body, sky, walk, work, footer, bird].forEach((el) =>
     ro.observe(el),
   );
+  weather?.addEventListener("tether", refresh, { once: true });
   document.addEventListener("walkready", refresh);
   window.addEventListener("pageshow", refresh);
   window.addEventListener("scroll", update, { passive: true });

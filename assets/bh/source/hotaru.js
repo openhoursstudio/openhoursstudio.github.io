@@ -975,7 +975,6 @@ export async function hotaru(idle = () => Promise.resolve()) {
     }
     camera.position.fromArray(cameraPose);
     camera.lookAt(cameraPose[3], cameraPose[4], cameraPose[5]);
-    camera.rotateZ(0.014 * Math.sin(t * 13));
     camera.fov = cameraPose[6];
     camera.updateProjectionMatrix();
     time.value = elapsed;

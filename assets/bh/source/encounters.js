@@ -11,10 +11,14 @@ const actions = {
   cheers: ["一緒に乾杯", "Join the toast", "乾杯！", "Kanpai!"],
   beerTap: ["グラスを鳴らす", "Tap the glass"],
 };
+const greetings = [
+  ["いらっしゃいませ。", "Welcome in."],
+  ["お好きな席へどうぞ。", "Have a seat anywhere you like."],
+];
 const lines = [
-  [0.36, 1.99, "今日も、お疲れさま。", "Long day, huh?"],
+  [0.36, 2.28, "今日も、お疲れさま。", "Long day, huh?"],
   [2.47, 4.88, "やっぱり、ここは落ち着くね。", "I always feel at home here."],
-  [7.07, 8.76, "うん、本当にね。", "Yeah, me too."],
+  [7.07, 8.93, "うん、本当にね。", "Yeah, me too."],
   [
     9.23,
     11.85,
@@ -49,7 +53,12 @@ export function encounters(canvas, stage, camera, life, shade, request) {
   line.className = "bh-line";
   document.body.append(action, status, line);
   function caption(k) {
-    const text = k >= 0 ? lines[k][2 + lang()] : "";
+    const text =
+      k >= lines.length
+        ? greetings[k - lines.length][lang()]
+        : k >= 0
+          ? lines[k][2 + lang()]
+          : "";
     if (line.textContent !== text) line.textContent = text;
   }
   const lens = new T.Raycaster(),
@@ -73,6 +82,8 @@ export function encounters(canvas, stage, camera, life, shade, request) {
     shot = -1,
     run = 0,
     entry = false;
+  let greetedAt,
+    hostLine = -1;
   let count = 0,
     oldCue = -1,
     hover = null,
@@ -258,6 +269,7 @@ export function encounters(canvas, stage, camera, life, shade, request) {
     ready = spot = false;
   }
   function tick(t, x, i, seconds) {
+    if (t < 1.19) greetedAt = undefined;
     if (!t) {
       delete when.greet;
       cast[0] = { step: 0 };
@@ -290,7 +302,7 @@ export function encounters(canvas, stage, camera, life, shade, request) {
     commuter(life.foot, walker, route);
     // Drive mouths and speech from one clock. Do not replay a missed line
     // when quickly reversing out of the room or on a backgrounded tab.
-    const atBar = x < 0 && t >= 1.001 && t < 1.357 && data.kanpai === "ready";
+    const atBar = x < 0 && t >= 1.001 && t < 1.308 && data.kanpai === "ready";
     if (atBar && !entry) {
       life.chat = 0;
       count = 0;
@@ -304,6 +316,14 @@ export function encounters(canvas, stage, camera, life, shade, request) {
         count++;
       }
     }
+    const hosting =
+      x < 0 && t >= 1.308 && t < 1.48 && data.bartender === "ready";
+    if (hosting && greetedAt === undefined) {
+      greetedAt = life.time;
+      audio("host");
+    }
+    const since = life.time - greetedAt;
+    hostLine = hosting && since < 2.55 ? (since < 1.13 ? 0 : 1) : -1;
     const cue =
       i === 2 && x > 3.53 && x < 3.97
         ? 2
@@ -331,14 +351,16 @@ export function encounters(canvas, stage, camera, life, shade, request) {
     // Let the glance and the toast take precedence over subtitles.
     const active = count - 1;
     caption(
-      entry &&
-        active >= 0 &&
-        life.chat < lines[active][1] &&
-        life.cheers < 0 &&
-        run < 1.301 &&
-        life.idle > 0.29
-        ? active
-        : -1,
+      hostLine >= 0
+        ? lines.length + hostLine
+        : entry &&
+            active >= 0 &&
+            life.chat < lines[active][1] &&
+            life.cheers < 0 &&
+            run < 1.301 &&
+            life.idle > 0.29
+          ? active
+          : -1,
     );
     const next =
       spot && ((run > 0.072 && run < 0.221) || shot === 3)

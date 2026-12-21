@@ -4,7 +4,38 @@ import { traffic } from "./night-air.js";
 // Two patrons, one opaque pass. Guest motion follows the room clock even
 // at rest. Only the toast is event-relative. Never write into the room,
 // reflection or camera uniforms from here.
+// The facial rig is in head-local metres. Corners of the mouth, cheek
+// pads and lower jaw deform together rather than moving lips on a rigid mask.
+export const expression = `
+vec3 facePose(vec3 q, float blink, float smile, float vowel, float joint, float mat, float glance){
+  float front=smoothstep(.035,.073,q.z);
+  float horizontal=abs(q.x);
+  if(joint==7.){
+    if(mat==6.) q.x+=.0016*glance;
+    q.y=mix(q.y,-.011,.977*blink);
+    q.z-=blink*.001;
+  }else{
+    float jaw=front*(1.-smoothstep(-.079,-.055,q.y))*(1.-smoothstep(.019,.053,horizontal));
+    q.y-=.006*vowel*(joint==3.?1.:jaw);
+    q.z-=jaw*.0018*vowel;
+    float cheeks=front*exp(-1160.*dot(vec2(horizontal-.031,q.y+.053),vec2(horizontal-.031,q.y+.053)));
+    q.y+=cheeks*.0036*smile;
+    q.x*=1.+.058*smile*cheeks;
+    if(q.y>.004 && mat==2.)q.y+=front*.0025*smile;
+  }
+  return q;
+}`;
+export const complexion = `
+vec3 portraitLight(vec3 q,vec3 col,float noiseValue){
+  vec2 c=vec2(abs(q.x)-.043,q.y+.041);
+  float rose=exp(-1590.*dot(c,c));
+  float under=exp(-4200.*dot(c+vec2(.003,-.021),c+vec2(.003,-.021)));
+  float crown=smoothstep(.014,.067,q.y);
+  float face=smoothstep(.032,.069,q.z);
+  return col*(1.+.039*(noiseValue-.5)-.158*under-.16*crown)+face*rose*vec3(.079,-.008,-.011);
+}`;
 const vertex = `
+${expression}
 uniform float guestTime,cheers;
 attribute vec2 rig;
 attribute vec4 tint;
@@ -46,20 +77,22 @@ void main(){
   float lean=(.015+.009*breath+.024*listening-.017*speak+.02*ack);
   if(joint==2.||joint==3.||joint==7.){
     vec3 neck=vec3(.089,1.451,-.025);
-    if(joint==3.){
-      float syllable=.5+.25*sin(20.2*local)+.25*sin(32.3*local);
-      v.y-=.005*syllable*(speak+phrase(greet,.44,.59,.99,1.16));
-    }
-    if(joint==7.){
-      float blink=phrase(mod(local,4.97),.38,.443,.464,.565);
-      v.y=mix(v.y,1.498,.95*blink);
-    }
+    float syllable=.5+.25*sin(20.2*local)+.25*sin(32.3*local);
+    float blink=max(phrase(mod(local,4.97),.38,.443,.464,.565),
+      phrase(greet,.68,.804,.874,1.03));
+    float vowel=syllable*(speak+phrase(greet,.44,.59,.99,1.16));
+    vec3 centre=vec3(.099,1.508,-.025);
+    vec3 q=facePose((v-centre).zyx,blink,.47*speak+.92*ack+.55*nod,vowel,joint,kind,.53*sin(local*1.81));
+    v=q.zyx+centre;
     float pitch=.04*breath+.04*speak*sin(5.44*local)+mix(-.111+.184*b,.051,ack)
       -.182*nod*(1.-ack)-.102*phrase(greet,.66,.81,.92,1.18)
       -.157*phrase(beat,12.72,13.,13.03,13.42)*(1.-ack);
     float yaw=.012+.066*b+.055*sin(local*1.37)+.052*speak*sin(local*2.56)
       +.51*phrase(beat,5.92,6.41,6.59,7.11);
-    yaw=mix(yaw,1.4-.09*b,ack);
+    // Eyes find the viewer first. The chin follows, then dips.
+    float viewer=atan(max(.65,cameraPosition.z-origin.z),f*(cameraPosition.x-origin.x)-.1);
+    yaw=mix(yaw,clamp(viewer,.72,1.64),ack);
+    pitch-=.071*phrase(greet,.56,.84,.95,1.23);
     mat2 glance=turn(yaw), tilt=turn(pitch);
     v-=neck;
     v.xy=tilt*v.xy;N.xy=tilt*N.xy;
@@ -106,6 +139,7 @@ void main(){
 }`;
 
 const fragment = `
+${complexion}
 varying vec3 p,n,rest;
 varying vec4 cloth;
 flat varying float kind;
@@ -130,19 +164,22 @@ void main(){
   vec3 fill=.35*vec3(.79,.79,.94)+.21*vec3(1.,.7,.53)*max(0.,dot(N,F));
   vec3 direct=vec3(1.,.62,.29)*warm;
   vec3 bounced=gold*.22*max(0.,-N.y)+T*.21*cool;
-  if(kind==1.||kind==6.){
+  if(kind==1.||kind==6.||kind==8.){
     // Soft, wraparound key from paper lanterns, warm bounce under the chin.
     direct=vec3(1.,.62,.36)*max(0.,.31+.76*dot(N,L));
     c=base*(fill+direct+bounced)*vec3(1.12,1.07,1.);
     float blush=1.-smoothstep(.002,.039,length(rest-vec3(.168,1.47,.011)));
     c+=vec3(.072,.012,.005)*blush;
     c+=gold*(lamp*.139+edge*.25*warm)+room*vec3(.12,.08,.07);
+    if(kind==8.) c=portraitLight((rest-vec3(.099,1.508,-.025)).zyx,c,detail);
     if(kind==6.) c+=vec3(1.,.85,.67)*smoothstep(.78,.94,dot(R,F));
   }else if(kind==2.){
     float ribbon=exp(-51.*(R.y-.37)*(R.y-.37));
     c=base*(fill+direct+bounced);
     c+=gold*(ribbon*.115+lamp*.24+edge*.43*warm)+T*(.26*edge+.054*ribbon)*cool;
-    c*=.84+.33*detail;
+    float fibres=rest.y-.85*rest.x*rest.z;
+    float strand=(1.-smoothstep(.001,.004,fwidth(fibres)))*sin(fibres*1240.);
+    c*=.84+.33*detail+.09*strand;
   }else if(kind==3.||kind==4.){
     float stripe=line(R.x-.68,.053)+line(R.x+.44,.023)+.5*line(R.y-.37,.066);
     float broad=line(R.x+.11,.121);
@@ -206,6 +243,9 @@ export function characterMesh(raw) {
   geo.setIndex(new T.BufferAttribute(index, 1));
   geo.computeBoundingSphere();
   geo.boundingSphere.radius += 0.16;
+  // Tiny accessories are the final index range, never another draw.
+  const detail = index.findIndex((i) => d.getUint8(8 + 16 * i + 15) === 1);
+  geo.userData.short = detail > 0 ? detail : index.length;
   return geo;
 }
 
@@ -222,6 +262,10 @@ export function patrons(room, raw, props) {
     }),
   );
   pair.name = "Late regulars";
+  pair.onBeforeRender = (_, __, cam) => {
+    const low = props.compact?.value || cam.position.z > 3.24;
+    geo.setDrawRange(0, low ? geo.userData.short : geo.index.count);
+  };
   room.add(pair);
   return true;
 }

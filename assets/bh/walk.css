@@ -904,3 +904,151 @@ html:has(.shop-edit[open]) {
     font-size: 13px;
   }
 }
+
+/* The interactive proofs share the handset iconography and let each
+shop's physical counterpart control colour and texture. */
+.walk .stub,
+.walk .member,
+.walk .shop-ticket {
+  --hair: #ffe3af40;
+  box-shadow:
+    0 12px 28px #06030227,
+    inset 0 1px var(--hair);
+  border-radius: 14px;
+}
+.walk .stub button,
+.walk .member button,
+.walk .shop-ticket > button :is(b, span) {
+  display: flex;
+  align-items: center;
+  gap: 0.42em;
+}
+.walk .stub {
+  background:
+    repeating-linear-gradient(0deg, transparent 0 2px, #95553208 2px 3px),
+    #fff3df;
+  position: relative;
+}
+.walk .stub:after {
+  content: "";
+  position: absolute;
+  top: 11%;
+  bottom: 11%;
+  width: 13px;
+  right: 8px;
+  background: repeating-linear-gradient(
+    0deg,
+    #602014 0 1px,
+    transparent 1px 4px,
+    #602014 4px 6px,
+    transparent 6px 8px,
+    #602014 8px 12px,
+    transparent 12px 13px
+  );
+  opacity: 0.38;
+}
+.walk .stub > div:first-child {
+  width: 33%;
+  flex-shrink: 0;
+}
+.walk .stub[data-joined="true"] strong {
+  color: #a32a18;
+}
+.walk .stub button,
+.walk .member button {
+  font-weight: 600;
+}
+.walk .stub small {
+  font-size: clamp(9px, 2.45vw, 10px);
+}
+.walk .member {
+  isolation: isolate;
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(130deg, #255745, #0c342f);
+  border-color: #e8dfb754;
+}
+.walk .member:before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: repeating-radial-gradient(
+    circle at 14% 170%,
+    transparent 0 6px,
+    #ffdaad23 6px 7px
+  );
+  mask-image: linear-gradient(50deg, black, transparent 78%);
+}
+.walk .stamps i:has(svg) {
+  outline: 0.9px solid #21534075;
+  outline-offset: -3px;
+}
+.walk .stamps svg {
+  width: 70%;
+  height: 70%;
+}
+.walk .member[data-reward="true"] .stamps i {
+  color: #873215;
+  background: #ffdc98;
+}
+.walk .shop-ticket {
+  border: 1px solid var(--hair);
+  padding: 0 10px;
+  --hair: #ffdfc325;
+  background: linear-gradient(134deg, #2a2220ed, #191514f0);
+  box-shadow:
+    inset 0 0.5px var(--hair),
+    0 10px 24px #0002;
+}
+.walk [data-example="bloom"] .shop-ticket {
+  background: linear-gradient(145deg, #352429f2, #20191df5);
+}
+.walk .shop-ticket > button {
+  padding: 6px;
+  min-height: 51px;
+}
+.walk .shop-ticket > button :is(b, span) {
+  font-weight: 600;
+}
+.walk .shop-ticket > button span svg {
+  width: 1.62em;
+  height: 1.62em;
+  color: var(--glow);
+}
+.walk .shop-ticket > div button {
+  font-weight: 600;
+  border-radius: 8px;
+}
+.walk .shop-ticket > div button[aria-pressed="true"] {
+  box-shadow:
+    inset 0 1px #fff3,
+    0 2px 4px #15050128;
+}
+.walk .shop-ticket:has(.hold) :disabled:not([aria-pressed="true"]) {
+  opacity: 0.68;
+}
+@media (max-width: 380px) {
+  .walk .stub:after {
+    display: none;
+  }
+  .walk .shop-ticket {
+    padding-inline: 6px;
+  }
+  .walk .shop-ticket > button {
+    padding-inline: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .play .walk .stub strong {
+    animation: stamp 0.21s var(--ease);
+  }
+  .play .walk .spin[aria-pressed="true"] span svg {
+    animation: shop-turn 2.6s linear infinite;
+  }
+  @keyframes shop-turn {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+}

@@ -27,6 +27,15 @@ async function journey(b, width, height) {
   await p.addInitScript(() => {
     window.cues = { hits: 0, car: 0, slide: [], audio: 0 };
     const cue = window.cues;
+    // Observe what the canvas actually paints on both sides of release.
+    const draw = CanvasRenderingContext2D.prototype.drawImage;
+    CanvasRenderingContext2D.prototype.drawImage = function (image, ...args) {
+      if (this.canvas.id === "thread" && image?.id === "crane") {
+        const pose = this.getTransform();
+        cue.bird = { x: pose.e, y: pose.f, width: args[2], at: scrollY };
+      }
+      return draw.call(this, image, ...args);
+    };
     document.addEventListener("canopy-hit", () => cue.hits++);
     document.addEventListener("slider", (e) => cue.slide.push(e.detail.slide));
     document.addEventListener("car-pass", () => cue.car++);
@@ -76,6 +85,45 @@ async function journey(b, width, height) {
   };
   await seek(".journey", 1.14);
   await moving("Wagasa");
+  const sample = async (position) => {
+    await seek(".flight", position);
+    // A cold WebGL setup can span several frames on emulated devices.
+    // Wait for the renderer to consume the exact native scroll sample.
+    await p.waitForFunction(
+      (v) => {
+        const expected =
+          document.querySelector(".flight").offsetTop +
+          v * document.querySelector(".vista").offsetHeight;
+        return (
+          Math.abs(scrollY - expected) < 1 &&
+          (v < 0
+            ? cues.bird?.at === scrollY &&
+              document.querySelector("#crane").style.opacity === "0"
+            : document.querySelector("#crane").style.opacity === "")
+        );
+      },
+      position,
+      { timeout: 5500 },
+    );
+    return p.evaluate(() => ({
+      ...cues.bird,
+      visible: getComputedStyle(document.querySelector("#crane")).opacity,
+    }));
+  };
+  const pin = await sample(-1.58),
+    lift = await sample(-1.04),
+    wide = await sample(-0.3);
+  assert.ok(
+    pin.width > 12 && lift.width > pin.width && wide.width > lift.width,
+    JSON.stringify({ pin, lift, wide }),
+  );
+  assert.equal(pin.visible, "0");
+  assert.equal((await sample(0.01)).visible, "1");
+  const backwards = await sample(-1.04);
+  assert.ok(
+    Math.hypot(lift.x - backwards.x, lift.y - backwards.y) < 0.5,
+    "release route changed on reversal",
+  );
   await seek(".flight", 3.17);
   await p.waitForSelector(".paper-lights[data-bar=ready][data-rail=ready]", {
     state: "attached",

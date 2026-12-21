@@ -856,7 +856,6 @@ export async function kaede(idle = () => Promise.resolve()) {
     camera.position.copy(target).addScaledVector(eye, dist);
     camera.position.x -= 0.59 * Math.sin(t * 6.72 - 0.085) * (1 - focus);
     camera.lookAt(target);
-    camera.rotateZ(0.014 * Math.sin(6.283 * t));
     camera.fov = 43.55 + 9 * (1 - focus);
     camera.updateProjectionMatrix();
     steam.rotation.y = pan;

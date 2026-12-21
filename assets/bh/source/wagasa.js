@@ -31,7 +31,8 @@ async function meshes() {
 }
 const uniforms = {
   time: { value: 0 },
-  folder: { value: 0 },
+  drift: { value: new T.Vector2() },
+  aspect: { value: 1 },
   ink: { value: 0 },
 };
 function silk(reflected = false) {
@@ -42,7 +43,8 @@ function silk(reflected = false) {
     forceSinglePass: true,
     defines: reflected ? { REFLECTION: 1 } : {},
     vertexShader: `
- uniform float time,folder,ink;
+ uniform float time,ink;
+ uniform vec2 drift;
  attribute float kind;
  varying vec3 P,N;
  varying float k;
@@ -50,22 +52,27 @@ function silk(reflected = false) {
    vec3 pos=position;
    P=pos;k=kind;
    float t=time;
-   if(k<2.5&&pos.y>1.65){
-     float crease=cos(28.*atan(pos.z,pos.x+.00001));
-     float fold=folder*length(pos.xz);
-     pos.y+=fold*(.12*crease-.66);
-     pos.z*=1.-.91*folder;
-   }
-   if(k>5.5&&k<6.5){
-     float f=clamp((-pos.x-.1)*1.6,0.,1.);
-     pos.y+=f*(.109*sin(3.2*t+6.*f)+.05*cos(1.7*t-8.*f));
-     pos.z+=.116*f*sin(2.6*t+f*8.);
-   }
-   if(k>2.5&&k<4.5)pos.z+=.024*sin(pos.x*35.+2.7*t)*max(0.,.9-pos.y);
+   // A shift travels from the hip through the wrist into the paper.
+   // The hem, loose sleeves and tied ribbon respond at different frequencies.
    if(k<6.5){
-     pos.x+=.018*pos.y*sin(t*1.41);
-     pos.y+=.007*cos(t*2.7)*pos.y;
-     if(k>=2.5&&k<6.5)pos.xz*=1.-smoothstep(.48,.62,ink)*.64;
+     float lift=smoothstep(.08,1.72,pos.y);
+     float breath=.62*sin(1.32*t)+.38*sin(1.81*t+.45);
+     pos.x+=lift*drift.x;
+     pos.y+=lift*(drift.y+.0032*breath*(1.-smoothstep(1.34,1.7,pos.y)));
+     if(k>1.5 && k<5.5){
+       float hem=(1.-smoothstep(.32,.88,pos.y))*smoothstep(.12,.29,pos.y);
+       float sleeve=smoothstep(.18,.27,abs(P.x))*(1.-smoothstep(.79,1.31,P.y));
+       float wave=.71*sin(t*2.31+24.*P.x-5.*P.y)+.29*sin(3.1*t+P.z*21.);
+       pos.z+=.013*wave*hem + sleeve*(.017*sin(t*1.28+P.x*9.)+.012*breath);
+       pos.x+=.012*hem*sin(t*1.63-P.y*7.)+sleeve*.008*breath;
+     }
+     if(k>5.5){
+       float f=clamp((-P.x-.07)*1.48,0.,1.);
+       float flutter=t*3.45-6.*f+.48*sin(t*1.4);
+       pos.y+=f*(.074*sin(flutter)+.029*cos(t*2.7-12.*f));
+       pos.z+=f*(.095*sin(2.19*t-f*7.)+.042*cos(4.1*t-f*9.));
+       pos.x+=f*.04*sin(t*1.11-f*2.);
+     }
    }
    #ifdef REFLECTION
      pos.x+=.021*sin(pos.y*145.+t*7.)+.013*cos(pos.y*69.-t*3.);
@@ -75,8 +82,7 @@ function silk(reflected = false) {
      pos=(instanceMatrix*vec4(pos,1.)).xyz;
      // Water contacts the moving ribs, even as the figure shifts weight.
      if(k>8.5){
-       pos.x+=.018*1.94*sin(t*1.41);
-       pos.y+=.007*cos(t*2.7)*1.94;
+       pos.xy+=drift;
      }
      n=mat3(instanceMatrix)*n;
    #endif
@@ -85,7 +91,7 @@ function silk(reflected = false) {
  }`,
     fragmentShader: `
  varying vec3 P,N; varying float k;
- uniform float time,folder,ink;
+ uniform float time,ink;
  float h(vec2 p){vec3 a=fract(vec3(p.xyx)*.1031);a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);}
  void main(){
    vec3 n=normalize(N);
@@ -101,9 +107,9 @@ function silk(reflected = false) {
       float silk=.79+.08*cos(a*28.)+.13*cos(a*3.);
       float rings=smoothstep(.002,.003,abs(r-.589)) * smoothstep(.0012,.003,abs(r-.572));
       float warp=sin(a*1118.)*sin(r*1321.);
-      col=(red*(.84+.24*key)+.025)*silk*(.89+.14*fibre+.044*warp);
+      col=(red*(.84+.24*key)+.025)*silk*(.89+.09*fibre+.035*warp);
       col+=vec3(.36,.043,.012)*r+.2*edge;
-      col+=vec3(.66,.88,1.)*pow(max(0.,dot(n,normalize(vec3(-.23,.76,.62)))),48.);
+      col+=vec3(.41,.62,.76)*pow(max(0.,dot(n,normalize(vec3(-.23,.76,.62)))),48.);
       vec2 uv=P.xz*112.;
       vec2 cell=floor(uv);
       vec2 q=fract(uv)-.5;
@@ -117,27 +123,47 @@ function silk(reflected = false) {
       float d=length(vec2(gutter*r*29.,flow*11.));
       float track=1.-smoothstep(.04,.27,d);
       float run=(1.-smoothstep(.012,.036,abs(gutter)))*smoothstep(.35,1.,flow);
-      float water=smoothstep(.15,.55,ink)*smoothstep(.08,.27,r);
+      float water=(.22+.78*smoothstep(.09,.44,ink))*smoothstep(.08,.27,r);
+      wet*=1.-smoothstep(.21,.96,fwidth(uv.x)+fwidth(uv.y));
       col+=water*((.063+vec3(.22,.32,.52)*step(.03,q.y))*wet+
           vec3(.38,.57,.67)*track+vec3(.11,.087,.07)*run);
       col-=water*vec3(.07,.01,.004)*wet*(1.-step(.03,q.y));
       col=mix(vec3(.91,.59,.22),col,.24+.76*rings);
-      col+=.13*folder;
+      // Wet lacquered washi: crescent sky reflections on water, softer
+      // transmitted vermilion light towards the seam, anti-aliased thread.
+      vec2 local=q/max(rad,.005);
+      float gloss=pow(clamp(1.-length(local-vec2(-.28,.31)),0.,1.),4.);
+      float nearField=1.-smoothstep(.15,.82,fwidth(uv.x)+fwidth(uv.y));
+      col+=vec3(.75,.93,1.)*gloss*wet*nearField;
+      col+=vec3(.62,.35,.12)*(1.-smoothstep(.0008,.0026,abs(r-.475)))*.48;
+      float scallop=length(vec2((panel-.5)*.135,r-.553));
+      float lace=abs(fract(scallop*123.)-.5);
+      float gold=(1.-smoothstep(.045,.13+fwidth(scallop)*85.,lace))*smoothstep(.48,.49,r)*(1.-smoothstep(.55,.561,r));
+      col+=vec3(.33,.22,.073)*gold;
+      col*=.90+.08*key+.065*sin(28.*a+.24);
+      col+=vec3(.35,.18,.12)*pow(max(0.,dot(n,normalize(vec3(.49,.19,.85)))),74.)*(.4+fibre);
    } else if(k<1.5)col*=.53;
    else if(k<2.5)col=vec3(.64,.34,.12)*(.63+key)+.23*edge;
    else if(k<5.5){
       col=(k>3.5&&k<4.5?vec3(.46,.036,.03):vec3(.033,.043,.062))*(.36+1.23*key+.13*fibre);
+      // Indigo woven fabric with a quiet seigaiha border.
+      vec2 uv=vec2(atan(P.z,P.x+.00001)*4.45634,P.y*19.);
+      vec2 tile=fract(uv)-.5;
+      float wave=min(length(tile),length(fract(uv+.5)-.5));
+      float stitch=1.-smoothstep(.028,.083+fwidth(wave)*3.,abs(fract(wave*5.)-.5));
+      float edging=1.-smoothstep(.045,.054,min(abs(P.y-.39),abs(P.y-.788)));
+      col+=vec3(.75,.47,.19)*edging*stitch*(.34+.3*key);
       col+=vec3(.07,.31,.4)*kick+vec3(.55,.14,.08)*edge;
    }else if(k<8.5){
       col=mix(vec3(.5,.015,.021),vec3(1.,.165,.032),.27+.54*key+.15*fibre+.1*P.y);
       if(k>7.5)col=vec3(.95,.33,.13);
    }else{
      float glint=pow(max(0.,dot(n,normalize(vec3(-.5,.4,.7)))),22.);
-     col=mix(vec3(.32,.058,.031),vec3(.69,.86,.93),.23+edge*.63+.32*key);
+     col=mix(vec3(.37,.042,.021),mix(vec3(.58,.106,.034),vec3(.72,.91,.96),smoothstep(.03,.74,n.y)),.4+edge*.52+.23*key);
      col+=glint+.16*max(0.,-n.y);
    }
    #ifdef REFLECTION
-     gl_FragColor=vec4(col*.71,.73*max(.15,1.-P.y*.32)*(.76+.24*sin(gl_FragCoord.y*2.)));
+     gl_FragColor=vec4(col*.71,.68*(1.-smoothstep(.375,.482,ink))*max(.15,1.-P.y*.32)*(.76+.24*sin(gl_FragCoord.y*2.)));
    #else
      gl_FragColor=vec4(col,1.);
    #endif
@@ -149,9 +175,19 @@ const rand = (i) => (((Math.sin(i * 717.03) * 7121.92) % 1) + 1) % 1;
 function shower(n) {
   const g = new T.BufferGeometry(),
     pts = [];
-  for (let i = 0; i < n; i++)
-    for (let j = 0; j < 2; j++)
-      pts.push(rand(i + 42), rand(i + 4112), rand(i + 199) + j);
+  // The first bank lands on the paving, with an elliptical ripple and
+  // two micro jets sharing the same endpoint, random seed and clock.
+  const land = Math.floor(n * 0.18);
+  for (let i = 0; i < n; i++) {
+    const floor = i < land;
+    for (let j = 0; j < (floor ? 24 : 2); j++) {
+      pts.push(
+        rand(i + 42),
+        rand(i + 4112),
+        Math.floor(rand(i + 199) * 4096) / 4096 + j,
+      );
+    }
+  }
   g.setAttribute("position", new T.Float32BufferAttribute(pts, 3));
   const rain = new T.LineSegments(
     g,
@@ -159,16 +195,48 @@ function shower(n) {
       uniforms,
       transparent: true,
       depthWrite: false,
-      vertexShader: `uniform float time,ink;varying float alpha;
+      vertexShader: `uniform float time,ink,aspect;
+ varying float alpha;
+ varying vec3 hue;
  void main(){
-   float d=fract(position.z),tip=floor(position.z);
-   float y=fract(position.y-time*(.6+.71*d));
-   float x=fract(position.x-time*(.037+.036*d)+.0017*sin(time*2.+4.*y));
-   vec2 p=2.*vec2(x,y)-1.+vec2(.003,.036)*tip*(.5+d);
-   alpha=(.044+.24*d)*(1.-tip*.95)*(1.-smoothstep(.36,.83,ink));
-   gl_Position=vec4(p,d*.87-.42,1.);
+   float seed=floor(fract(position.z)*4096.+.5)/4096.,index=floor(position.z);
+   float tip=mod(index,2.);
+   bool hits=gl_VertexID<${land * 24};
+   float d=seed*seed;
+   float speed=.61+.92*d;
+   float age=fract(speed*time+position.y)/speed;
+   float ground=hits?.013+seed*.149:0.;
+   float distance=(1.-age*speed)*(1.-ground);
+   float ray=distance/(speed*(1.-ground));
+   float landing=time+ray;
+   float wind=.061+.036*sin(landing*1.31)+.019*sin(landing*3.33+position.x*4.);
+   float edge=fract(position.x-.032*landing+sin(position.y*12.+landing*1.64)*.008);
+   float shortTail=tip*(.006+.023*d);
+   vec2 p=vec2(edge+(distance+shortTail)*wind*aspect,ground+distance+shortTail);
+   float weight=(.063+.18*d)*(1.-.96*tip);
+   if(index>1.5){
+     float n=floor(index*.5)-1.;
+     float t=age+.013*tip;
+     float a=6.283185*(seed+(n+tip)/9.);
+     float size=(.005+.023*seed);
+     p=vec2(fract(position.x-.032*(time-age)+sin(position.y*12.+(time-age)*1.64)*.008),ground);
+     if(n<9.){
+       p+=vec2(aspect*cos(a),sin(a)*.18)*size*(age*2.48+.086);
+       weight=.224*(.64+.36*cos(a*2.))*(1.-smoothstep(.02,.35,age));
+     }else{
+       p+=vec2((n>9.?1.:-1.)*t*aspect*(.027+.032*seed),max(0.,t*(.137+.12*d-1.86*t)));
+       weight=.45*(1.-smoothstep(.04,.114,age));
+     }
+     weight*=1.-smoothstep(.25,.44,ink);
+   }
+   if(index>1.5&&age>.35){gl_Position=vec4(2.,2.,2.,1.);alpha=0.;hue=vec3(0.);return;}
+   float lane=pow(max(0.,cos((p.x-.5)*16.+.15)),8.);
+   hue=mix(vec3(.56,.837,1.),vec3(1.,.389,.217),lane*.71);
+   alpha=weight*(.8+.37*cos(13.*p.x+9.*p.y))*(1.-smoothstep(.39,.831,ink));
+   gl_Position=vec4(2.*p-1.,hits?-.047:.13-.55*d,1.);
  }`,
-      fragmentShader: `varying float alpha;void main(){gl_FragColor=vec4(.74,.87,1.,alpha);}`,
+      fragmentShader: `varying float alpha;varying vec3 hue;
+      void main(){gl_FragColor=vec4(hue,alpha);}`,
     }),
   );
   rain.frustumCulled = false;
@@ -200,6 +268,8 @@ export async function crossing() {
   const rig = new T.Group(),
     pivot = new T.Group(),
     mat = silk();
+  const knot = new T.Vector3();
+  el.charm = {};
   const coat = new T.Mesh(body, mat),
     echo = new T.Mesh(body, silk(true));
   coat.position.y = -1.945;
@@ -231,6 +301,7 @@ export async function crossing() {
   function resize() {
     w = el.clientWidth;
     h = el.clientHeight;
+    uniforms.aspect.value = h / w;
     const mobile = w <= 720,
       aw = mobile ? 1122 : 1672,
       ah = mobile ? 1402 : 941;
@@ -260,15 +331,16 @@ export async function crossing() {
     camera.updateProjectionMatrix();
     wake();
   }
+  const chime = new Event("tether");
   function paint(now) {
     frame = 0;
     if (!seen || document.hidden || !document.body.classList.contains("play"))
       return;
     const t = span > 40 ? clamp(scrollY / span) : 0;
-    const aim = fade(t, 0.012, 0.744),
-      spin = fade(t, 0.24, 0.81),
-      fold = fade(t, 0.76, 0.995);
-    const shift = fade(t, 0.11, 0.63);
+    const aim = fade(t, 0.022, 0.69),
+      shift = fade(t, 0.11, 0.55);
+    const dock = fade(t, 0.21, 0.62),
+      lift = fade(t, 0.61, 0.895);
     if (now - last < 30 && start === t) {
       wake();
       return;
@@ -278,27 +350,58 @@ export async function crossing() {
     last = now;
     start = t;
     uniforms.time.value = clock;
-    uniforms.folder.value = fold;
     uniforms.ink.value = t;
+    const wind =
+      0.63 * Math.sin(clock * 1.14) + 0.37 * Math.sin(clock * 2.08 + 0.46);
+    const drift = uniforms.drift.value.set(
+      0.018 * Math.sin(clock * 0.86) + 0.007 * wind,
+      0.005 * Math.cos(clock * 1.44) + 0.003 * Math.sin(clock * 2.13),
+    );
     const x = (X - w * 0.5) * (1 - shift),
-      y = (h * 0.5 - Y) * (1 - shift);
-    rig.position.set(x, y, 0);
-    const maxSize = Math.min(w * 0.925, h * 1.25);
+      y = (h * 0.5 - Y + px * 0.69 * (1 - fade(t, 0, 0.31))) * (1 - shift);
+    const maxSize = Math.min(w * 1.72, h * 1.53);
     const scale =
       px *
       1.12 *
-      Math.pow(maxSize / px, fade(t, 0.012, 0.744)) *
-      (1 - fold * 0.971);
+      Math.pow(maxSize / px, aim) *
+      (1 + 0.33 * (1 - fade(t, 0, 0.31)));
     rig.scale.setScalar(scale);
+    const tilt = fade(t, 0.125, 0.562);
     pivot.rotation.set(
-      0.28 + 1.285 * fade(t, 0.17, 0.736) + 0.027 * Math.sin(clock * 1.7),
-      0.12 * Math.sin(clock * 0.91) + spin * 3.46,
-      0.044 * Math.cos(clock * 1.25) + fold * 0.55,
+      0.247 + 0.77 * tilt + 0.012 * Math.sin(clock * 1.26 - 0.46),
+      0.026 * wind - 0.215 * tilt,
+      0.005 * Math.cos(clock * 0.89) + 0.005 * wind - 0.046 * tilt,
       "ZXY",
     );
-    echo.visible = t < 0.47;
+    // Follow the second brass rib. Its little paper crane, already present
+    // in the wide shot, will become the services bird as its cord unwinds.
+    const a = (2 * Math.PI) / 14;
+    knot
+      .set(0.658 * Math.cos(a) + drift.x, -0.128 + drift.y, 0.658 * Math.sin(a))
+      .applyQuaternion(pivot.quaternion)
+      .multiplyScalar(scale);
+    const tether = scale * 0.154;
+    const lean = -0.14 + 0.089 * Math.sin(clock * 2.57 - 0.31) + 0.056 * wind;
+    const swing = tether * lean,
+      fall = tether * Math.sqrt(1 - lean * lean);
+    rig.position.set(
+      x - (knot.x + swing) * dock - 0.05 * w * lift,
+      y - (knot.y - fall) * dock - 0.045 * h * dock + lift * h * 0.84,
+      0,
+    );
+    knot.add(rig.position);
+    const snap = el.charm;
+    snap.x = w * 0.5 + knot.x;
+    snap.y = h * 0.5 - knot.y;
+    snap.drop = fall;
+    snap.dx = swing;
+    snap.size = scale * 0.233;
+    snap.angle = lean;
+    snap.time = t;
+    snap.clock = clock;
+    echo.visible = t < 0.482;
     echo.rotation.y = pivot.rotation.y;
-    echo.position.y = -1.945 * Math.cos(pivot.rotation.x) + 0.025;
+    echo.position.y = -1.945 * Math.cos(pivot.rotation.x) - 0.029;
     city.style.transform =
       "translate3d(" +
       (w * 0.5 - X) * shift +
@@ -307,9 +410,9 @@ export async function crossing() {
       "px,0) scale(" +
       Math.min(4.5, Math.pow(maxSize / px, aim)) +
       ")";
-    city.style.opacity = String(1 - 0.98 * fade(t, 0.38, 0.76));
-    el.style.opacity = String(1 - fade(t, 0.945, 1));
-    el.dataset.fold = fold.toFixed(3);
+    city.style.opacity = String(1 - 0.96 * fade(t, 0.34, 0.76));
+    el.style.opacity = String(1 - fade(t, 0.712, 0.9));
+    el.dataset.fold = lift.toFixed(3);
     for (let i = 0; i < 20; i++) {
       const d = rand(i + 67),
         p = (rand(i + 5) + clock * (0.049 + d * 0.059)) % 1;
@@ -338,35 +441,44 @@ export async function crossing() {
         r = Math.sqrt(rand(i + 169)) * 0.985;
       const y =
         0.075 - 0.198 * Math.pow(r, 1.56) - 0.008 * (1 - Math.cos(28 * a)) * r;
-      const u = (clock * (1.15 + rand(17 + i) * 0.65) + rand(i + 202)) % 1,
-        v = u - 0.46;
-      if (
-        t < 0.73 &&
-        i % 5 === 0 &&
-        v >= 0 &&
-        v < dt * (1.15 + rand(17 + i) * 0.65)
-      )
+      const frequency = 1.18 + rand(17 + i) * 0.64;
+      const u = (clock * frequency + rand(i + 202)) % 1;
+      const v = (u - 0.51) / frequency;
+      if (t < 0.72 && i % 5 === 0 && v >= 0 && v < dt)
         document.dispatchEvent(
           new CustomEvent("canopy-hit", { detail: { pan: r * Math.cos(a) } }),
         );
+      const x0 = 0.65 * r * Math.cos(a),
+        z0 = 0.65 * r * Math.sin(a);
       for (let j = 0; j < 3; j++) {
         const f = i * 3 + j;
-        const q = v > 0 ? v : 0;
-        const dx = q * (0.23 + 0.46 * rand(f + 8)),
-          b = a + 1.82 * j;
-        const rise = q * (0.8 + 0.43 * rand(f + 86) - q * 3.9);
-        tmp.position.set(
-          0.65 * r * Math.cos(a) + Math.cos(b) * dx,
-          y + (v < 0 ? -v * 3.05 : rise),
-          0.65 * r * Math.sin(a) + Math.sin(b) * dx,
-        );
+        const q = Math.max(v, 0);
+        const b = a + 2.094 * j + 0.34 * Math.sin(i * 117);
+        const vy = 0.49 + 0.43 * rand(f + 86);
+        const vt = 0.17 + 0.36 * rand(f + 8);
+        const speed = 4.2 + rand(i + 61) * 1.87;
+        const xt = vt * Math.cos(b) + 0.14 * r * Math.cos(a) - 0.11;
+        const zt = vt * Math.sin(b) + 0.14 * r * Math.sin(a);
+        const rise = q * (vy - 4.905 * q);
         const size =
-          0.0065 *
-          (0.74 + 0.68 * rand(f + 138)) *
-          (1 - fade(v, 0.09, 0.282)) *
-          (v < 0 && j !== 0 ? 0 : 1);
-        tmp.scale.set(size, v < 0 ? 4 * size : 1.55 * size, size);
-        tmp.rotation.set(0, 0, q * Math.cos(b) * 3);
+          (0.0041 + 0.003 * rand(f + 138)) *
+          (1 - fade(q, 0.085, 0.197)) *
+          (v < 0 ? (j === 0 ? 1.32 : 0) : 0.86);
+        tmp.position.set(
+          x0 + (v < 0 ? -v * (0.26 + 0.07 * wind) : xt * q),
+          y + (v < 0 ? -v * speed : rise),
+          z0 + zt * q,
+        );
+        tmp.scale.set(
+          size,
+          (v < 0 ? 3.36 : 1.22 + 0.52 * Math.abs(vy - 9.81 * q)) * size,
+          size,
+        );
+        tmp.rotation.set(
+          v < 0 ? 0 : q * zt * 4,
+          0,
+          v < 0 ? -0.059 : -q * xt * 3,
+        );
         assign(splash, f);
       }
     }
@@ -374,12 +486,12 @@ export async function crossing() {
     for (let i = 0; i < 28; i++) {
       const a = (i * Math.PI) / 14,
         u = (clock * (0.48 + 0.65 * rand(i + 27)) + rand(i + 35)) % 1;
-      const fall = Math.max(0, u - 0.62),
+      const fall = Math.max(0, u - 0.62) / (0.48 + 0.65 * rand(i + 27)),
         r = 0.65 + 0.082 * fall;
-      const s = 0.008 * fade(u, 0, 0.62) * (1 - fade(u, 0.86, 1));
+      const s = 0.0079 * fade(u, 0, 0.62) * (1 - fade(fall, 0.14, 0.36));
       tmp.position.set(
         Math.cos(a) * r,
-        -0.128 - 3.8 * fall * fall - 1.6 * s,
+        -0.128 - 4.905 * fall * fall - 1.6 * s,
         Math.sin(a) * r,
       );
       tmp.rotation.set(0, 0, 0);
@@ -390,6 +502,7 @@ export async function crossing() {
     splash.visible = t < 0.73;
     if (t < 1) {
       renderer.render(scene, camera);
+      if (t < 0.805) el.dispatchEvent(chime);
       wake();
     }
   }

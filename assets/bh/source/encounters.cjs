@@ -10,11 +10,7 @@ function instrument() {
   const src = AudioBufferSourceNode.prototype,
     start = src.start;
   src.start = function (...args) {
-    if (
-      this.buffer?.duration > 18 &&
-      this.buffer?.duration < 19 &&
-      args.length === 3
-    )
+    if (Math.abs(this.buffer?.duration - 20.78) < 0.075 && args.length === 3)
       data.play.push(Math.round(args[1] * 100) / 100);
     return start.apply(this, args);
   };
@@ -113,7 +109,7 @@ async function inspect(b, touch) {
       timeout: 65000,
     });
     await p.waitForSelector(
-      ".paper-lights[data-bar=ready][data-kanpai=ready][data-amagasa=ready][data-neko=ready][data-hotaru=ready][data-kaede=ready]",
+      ".paper-lights[data-bar=ready][data-bartender=ready][data-kanpai=ready][data-amagasa=ready][data-neko=ready][data-hotaru=ready][data-kaede=ready]",
       { state: "attached" },
     );
     assert.equal(voices.length, 0);
@@ -188,6 +184,17 @@ async function inspect(b, touch) {
       await p.locator(".bh-whisper").textContent(),
       touch ? "乾杯！" : "Kanpai!",
     );
+    await seek(-8.3);
+    await p.waitForFunction(() => clips.events.includes("host"));
+    await p.waitForFunction(() =>
+      document
+        .querySelector(".bh-line")
+        .textContent.includes(
+          document.documentElement.lang === "en" ? "Have a seat" : "お好きな",
+        ),
+    );
+    await seek(-8.36);
+    assert.equal((await get()).events.filter((v) => v === "host").length, 1);
     await seek(-10.06);
     await action("beerTap");
     await hit(0.475, 0.51);
@@ -221,7 +228,9 @@ async function inspect(b, touch) {
     ])
       assert.ok(evidence.events.includes(name), name);
     assert.equal(voices.length, 1);
-    for (const offset of [0, 1.15, 2.16, 16.86])
+    for (const offset of [0, 1, 2, 7, 8, 11].map(
+      (i) => require("./speech-cues.json")[i][0] - 0.05,
+    ))
       assert.ok(
         evidence.play.some((v) => Math.abs(v - offset) < 0.02),
         JSON.stringify(evidence.play),

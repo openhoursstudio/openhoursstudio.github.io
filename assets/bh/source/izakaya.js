@@ -1,8 +1,54 @@
 import { patrons } from "./kanpai";
+import { bartender } from "./chef";
 import { plate as lightPlate } from "./roji";
 import { nightAir, traffic } from "./night-air.js";
 import { optics } from "./optics.js";
 import * as T from "three/src/Three.js";
+
+// A conservative box around both camera paths, including sway. Only the
+// unreflected, rigid part of the room is eligible for one-time rejection.
+const dollyBounds = new T.Box3(
+  new T.Vector3(-2, 1, 0.5),
+  new T.Vector3(2.5, 1.83, 3.9),
+);
+function compactBackBar(mesh, end) {
+  const { position, ink } = mesh.attributes;
+  const indices = mesh.index.array;
+  const a = new T.Vector3(),
+    b = new T.Vector3(),
+    c = new T.Vector3();
+  const { min, max } = dollyBounds;
+  let first = end;
+  for (let i = end - 3; i >= 0; i -= 3) {
+    const id = indices[i];
+    const kind = ink.getX(id);
+    if (kind !== 5 && kind !== 6 && kind !== 15 && kind !== 16) {
+      a.fromBufferAttribute(position, id);
+      b.fromBufferAttribute(position, indices[i + 1]).sub(a);
+      c.fromBufferAttribute(position, indices[i + 2]).sub(a);
+      const n = b.cross(c);
+      // Linear facing test attains its maximum at the supporting corner.
+      // Reject only if that corner is >1 cm behind the triangle's plane.
+      c.set(
+        n.x > 0 ? max.x : min.x,
+        n.y > 0 ? max.y : min.y,
+        n.z > 0 ? max.z : min.z,
+      );
+      if (n.dot(c.sub(a)) < -0.01 * n.length()) continue;
+    }
+    // Stable order for visible faces. Keep all other indices in a prefix
+    // for a future camera outside the envelope, without a second buffer.
+    first -= 3;
+    if (first !== i) {
+      for (let j = 0; j < 3; j++) {
+        const value = indices[first + j];
+        indices[first + j] = indices[i + j];
+        indices[i + j] = value;
+      }
+    }
+  }
+  return first;
+}
 
 // Blender corner normals and UV seams survive quantization. One 16-byte vertex
 // plus a uint index per triangle corner, grouped by the passes in izakaya.py.
@@ -31,7 +77,8 @@ async function geometry() {
       count += n;
       indices += m;
     }
-    const index = new Uint32Array(indices);
+    const index =
+      count < 65536 ? new Uint16Array(indices) : new Uint32Array(indices);
     const mesh = new T.BufferGeometry(),
       point = new Float32Array(count * 3),
       normal = new Int8Array(count * 3),
@@ -113,6 +160,19 @@ varying vec2 st;
 flat varying float kind;
 void main(){
  ambient=visibilityField;p=position; n=normal; base=ink.yzw/255.; st=uv; kind=ink.x;
+ // Hand-cut dashimaki. Each slice leans slightly differently, with a
+ // scalloped upper edge. Carry its garnish through the same deformation.
+ if(kind==15. || kind==16.){
+   float up=smoothstep(1.049,1.084,p.y);
+   float plateX=p.x<0.?-1.37:(p.x<1.?.255:1.454);
+   float slice=floor((p.x-plateX-.13*(p.y-1.067))/.049+.5);
+   float salt=5.6*plateX+1.9*slice;
+   float local=p.x-plateX-slice*.049;
+   p.y+=up*(.0016*sin(salt)+.0011*sin(local*157.+salt)+.0007*cos(p.z*241.+salt));
+   p.z+=.0035*cos(salt)+local*.144*sin(salt);
+   p.x+=up*.0016*sin(p.z*166.+salt);
+   if(kind==16.)p.y+=.0021*sin(201.*p.x+161.*p.z)+.0007;
+ }
  // The rising head tips against the lip, restoring under gravity. Keep the
  // walls fixed, with the foam and lager bonded at their shared interface.
  if(beerTap>=0. && beerTap<2.5 && (kind==5. || kind==6.)){
@@ -235,24 +295,41 @@ void main(){
    float crinkle=texture2D(noise,p.xy*28.+p.z*8.).r;
    float fleck=texture2D(noise,p.xz*32.).r;
    float pores=texture2D(noise,(p.xz+p.yz)*61.).r;
-   float roll=.5+.5*cos(r*32.+crinkle*4.8+.65*sin(17.*cut.x)+atan(cut.y,cut.x+.0001));
+   vec2 centre=cut+vec2(.11*sin(113.*p.x),.136*sin(37.*p.z));
+   float spiral=length(centre*vec2(.88,1.19));
+   float curve=mix(spiral,r,smoothstep(.27,.97,r));
+   float layer=curve*34.8+3.51*crinkle+1.24*sin(10.*cut.x+61.*p.z)+atan(centre.y,centre.x+.0001);
+   float foldLine=pow(.5+.5*cos(layer),2.16)*(.37+.56*pores);
+   float sear=texture2D(noise,p.xz*11.5).r*.69+.21*fleck+.17*pores;
    float skin=1.-smoothstep(.64,.99,abs(N.z));
-   vec3 fold=mix(vec3(.91,.42,.071),vec3(1.,.83,.34),.51+.49*roll);
-   vec3 toast=mix(vec3(.72,.22,.036),vec3(1.09,.71,.143),smoothstep(.19,.62,fleck));
-   c=mix(fold,toast,skin)*(.52+.28*key+.31*max(0.,N.y)+.169*crinkle);
+   vec3 fold=mix(vec3(1.14,.881,.355),vec3(.941,.515,.12),foldLine);
+   fold+=vec3(.03,.19,.119)*smoothstep(.6,.8,pores);
+   vec3 toast=mix(vec3(.509,.113,.026),vec3(1.026,.732,.155),smoothstep(.29,.53,sear));
+   float turn=smoothstep(.51,.99,abs(cut.x));
+   c=mix(fold,toast,skin)*(.64+.28*key+.27*max(0.,N.y)+.141*crinkle);
+   c*=1.-.22*turn*(1.-smoothstep(1.065,1.089,p.y));
    c*=.43+.57*smoothstep(1.047,1.064,p.y);
-   c*=.81+.21*smoothstep(.86,.99,1.-abs(cut.x)*.17);
    c*=.84+.27*pores;
-   c+=vec3(.84,.432,.09)*(.156+.119*crinkle)*(1.-skin);
-   c+=vec3(1.,.72,.28)*skin*smoothstep(.57,.83,pores)*(.28+.42*sheen);
-   c+=vec3(.92,.6,.15)*skin*.22*smoothstep(.49,.85,abs(cut.x));
+   // Through-light on the thin edge, dark occlusion under the scallions.
+   c+=vec3(.93,.54,.16)*turn*(.21+.17*edge);
+   c+=vec3(1.,.86,.58)*skin*smoothstep(.51,.77,pores)*(.19+.5*sheen+.19*edge);
+   c*=1.-.21*disk(cut*vec2(.75,1.)-vec2(0.,.96),6.4);
  }else if(kind==16.){
-   c=base*(.36+.44*max(N.y,0.)+.28*key+.22*edge)+.48*reflection;
+   c=mix(vec3(.146,.31,.035),vec3(.752,.923,.361),smoothstep(.06,.97,abs(N.y)));
+   c*=.69+.36*max(N.y,0.)+.21*key+.15*edge;
+   c+=.44*reflection+vec3(.21,.305,.079)*strip(p.y-1.089,.0008);
  }else if(kind==17.){
    vec2 d=vec2(p.x-(p.x<0.?-1.37:(p.x<1.?.255:1.454)),p.z-.21);
    float r=length(d);
    float glaze=texture2D(noise,p.xz*27.).r;
-   c=base*(.41+glaze*.53)+.37*reflection;
+   float wheel=sin(876.*r+2.8*glaze);
+   vec2 polar=vec2(atan(d.x,d.y+.0001),r);
+   float bloom=smoothstep(.43,.8,texture2D(noise,d*4.).r);
+   float indent=1.-smoothstep(.002,.005,abs(r-.088-.004*sin(polar.x*3.)));
+   float petals=indent*pow(.5+.5*sin(polar.x*30.),2.);
+   c=mix(base*.36,vec3(.081,.432,.365),.15+.54*bloom+.23*glaze);
+   c+=vec3(.312,.302,.16)*petals+vec3(.043,.067,.046)*wheel;
+   c+=.29*reflection;
    c+=vec3(.69,.41,.13)*strip(r-.113,.0016);
    c+=vec3(.74,.67,.42)*smoothstep(.77,.85,glaze);
    c+=vec3(.108,.379,.34)*strip(r-.105,.00064);
@@ -435,6 +512,8 @@ const lacquer = `
 varying vec3 p,n,base;
 uniform mat4 reflectionVP;
 uniform sampler2D noise,reflected,lightMap,sumi;
+uniform sampler2D urushi;
+uniform float grainMix;
 ${traffic}
 float pool(vec2 v,float k){return exp(-dot(v,v)*k);}
 void main(){
@@ -446,6 +525,13 @@ void main(){
  float board=fract(p.z*3.47+.62);
  float cedar=texture2D(sumi,p.xz*vec2(.48,2.2)+vec2(.11*floor(p.z*3.47+.62),line*.006)).a;
  float gloss=texture2D(sumi,p.xz*vec2(.81,3.8)).b;
+ // One sample of Poly Haven's Wood Table. Only the across-grain
+ // normal is needed for the broad anisotropic reflection.
+ vec3 scan=texture2D(urushi,p.xz*vec2(.852,-.81)+vec2(.23,.71)).rgb;
+ float slope=(scan.r-.502)*grainMix;
+ float rough=(scan.b-.502)*grainMix;
+ float stain=1.+clamp((scan.g-.387)*2.21,-.54,.57)*grainMix;
+ line=mix(line,scan.g,grainMix*.43);
  // Catch fine polishing arcs around the beer coaster and a faded trace
  // of a previous glass. Modulate specular spread more than the albedo.
  vec2 ring=p.xz-vec2(.457,.309);
@@ -458,9 +544,9 @@ void main(){
  float ripple=.0035*line+.0017*fibre+.002*(cedar-.52)+.004*use;
  vec3 baked=texture2D(lightMap,vec2(p.x/6.+.5,(.5-p.z)/1.1)).rgb;
  vec4 q=reflectionVP*vec4(p,1.);
- vec2 uv=q.xy/q.w*.5+.5+vec2(.4,1.)*(ripple-.0026);
+ vec2 uv=q.xy/q.w*.5+.5+vec2(.4,1.)*(ripple-.0026)+vec2(.002,.028)*slope;
  vec3 image=texture2D(reflected,uv).rgb*.58;
- vec2 spread=vec2(.001,.003+ripple*1.4+.0047*gloss+.01*use);
+ vec2 spread=vec2(.001,.003+ripple*1.4+.0047*gloss+.01*use)*clamp(1.+2.08*rough,.44,1.69);
  image+=.21*(texture2D(reflected,uv+spread).rgb+texture2D(reflected,uv-spread).rgb);
  vec3 wood=vec3(.47,.149,.045)*(.27+line*.41+.24*age+.2*fibre);
  vec2 d=vec2(mod(p.x+.66,1.32)-.66,p.z+.22);
@@ -474,9 +560,9 @@ void main(){
  float fold=abs(tear)-6.2*arc*arc-.003;
  float cusp=exp(-88.*abs(fold))*spot;
  wood+=vec3(1.,.34,.055)*spot*(.25+.64*fibre);
- wood*=.64+.77*cedar;
+ wood*=(.64+.77*cedar)*stain;
  wood=mix(wood,vec3(.49,.233,.132),use*.36);
- image*=1.-.43*use;
+ image*=(1.-.43*use)*clamp(1.-1.4*rough,.44,1.42);
  wood*=.69+.31*smoothstep(.0,.011,min(board,1.-board));
  vec3 c=wood*(baked*baked*1.18)+image*(.165+.46*fresnel)*(.28+.72*baked.r);
  c+=vec3(1.,.56,.16)*(cusp*.86+spot*.18)*(.32+.76*line)*smoothstep(.08,.098,caustic.y);
@@ -586,6 +672,7 @@ export async function makeRoom(renderer, noise, sumi, plate) {
   const vp = new T.Matrix4(),
     look = new T.Vector3();
   const material = surface(false);
+  const visibleStart = compactBackBar(opaque, reflectStart);
   const upper = new T.Mesh(opaque, material);
   upper.layers.enable(1);
   const bar = new T.Mesh(
@@ -595,6 +682,8 @@ export async function makeRoom(renderer, noise, sumi, plate) {
         noise: { value: noise },
         reflected: { value: reflected.texture },
         lightMap: { value: shadow },
+        urushi: { value: noise },
+        grainMix: { value: 0 },
         sumi,
         car: props.car,
         reflectionVP: { value: vp },
@@ -604,7 +693,18 @@ export async function makeRoom(renderer, noise, sumi, plate) {
     }),
   );
   const air = nightAir(props);
+  // The optional surface pack is independent of the door and light bake.
+  new T.TextureLoader()
+    .loadAsync("assets/bh/urushi.webp")
+    .then((map) => {
+      map.wrapS = map.wrapT = T.RepeatWrapping;
+      map.anisotropy = 2;
+      bar.material.uniforms.urushi.value = map;
+      bar.material.uniforms.grainMix.value = 1;
+    })
+    .catch(() => {});
   room.add(upper, bar, air);
+  const service = bartender(room, props, renderer.domElement);
   // Never block the door or the base bar if the optional cast is late.
   let guests;
   group
@@ -657,6 +757,7 @@ export async function makeRoom(renderer, noise, sumi, plate) {
     },
     paint(camera, t, focus, life) {
       props.guestTime.value = life?.chat ?? 0;
+      service(t, life);
       props.cheers.value = life?.cheers ?? -1;
       props.beerTap.value = life?.beerTap ?? -1;
       props.time.value = t + (life?.time ?? 0) * 0.053;
@@ -680,6 +781,16 @@ export async function makeRoom(renderer, noise, sumi, plate) {
         T.MathUtils.smoothstep(t, 1.408, 1.54) *
         (1 - T.MathUtils.smoothstep(t, 1.75, 1.834));
       camera.getWorldDirection(look);
+      const greeting =
+        T.MathUtils.smoothstep(t, 1.285, 1.338) *
+        (1 - T.MathUtils.smoothstep(t, 1.415, 1.468));
+      if (greeting > 0 && renderer.domElement.dataset.bartender === "ready") {
+        const host =
+          (0.38 - camera.position.x) * look.x +
+          (1.56 - camera.position.y) * look.y +
+          (-0.92 - camera.position.z) * look.z;
+        focus = T.MathUtils.lerp(focus, Math.max(0.25, host), greeting);
+      }
       const glass =
         (0.62 - camera.position.x) * look.x +
         (1.166 - camera.position.y) * look.y +
@@ -723,7 +834,10 @@ export async function makeRoom(renderer, noise, sumi, plate) {
       renderer.setRenderTarget(reflected);
       opaque.setDrawRange(reflectStart, opaque.index.count - reflectStart);
       renderer.render(room, second);
-      opaque.setDrawRange(0, opaque.index.count);
+      const first = dollyBounds.containsPoint(camera.position)
+        ? visibleStart
+        : 0;
+      opaque.setDrawRange(first, opaque.index.count - first);
       if (guests) guests.visible = t < 1.51 || t > 1.894;
       props.mirror.value = false;
       renderer.setRenderTarget(plate);

@@ -2,18 +2,28 @@
 
 A visitor moves from a stained-red moon above a wet street to a folded crane over Tokyo, descends through a lantern-lit alley, follows the closing order to a supplier and browses the portfolio. A clock reveals the shop opening at sunrise before the studio contact link. Japanese is primary. A business owner must be able to skip directly to work or contact.
 
+## The suspended crane
+
+Wagasa keeps its shape as the lens closes. The red paper crane hangs on a short cord measured from the second canopy rib. Project the brass tip using the canopy transform and the same CPU drift used by the water and fabric shaders. The body, leaf, scarf and droplets have different time scales. The woman stays on her mark. A shift of weight travels from the hips to the grip. Wind travels from the knot to the ends of the ribbons.
+
+The crane is the same faceted object throughout. Copy the paper canvas onto the thread layer while travelling, then restore the normal services canvas at the landing. Never let both draw over each other. The tiny sway is time dependent until release. The flight after release must be identical on reverse scroll. The premiere test compares the two actual canvas projections within half a pixel.
+
 ## The people we meet
 
 Measure the first section from the top of `.flight` in heights of `.vista`. Measure later stops from `.walk`. These are landmarks for manual review, not autoplay timings. Scroll controls camera position. People have independent clocks and continue moving when the visitor stops. The illustrated cast and dialogue are fictional.
 
 | Section | Height | What to try |
 | --- | ---: | --- |
+| Flight | −1.58 | Look under the second brass rib. The paper crane is still hanging from a cord. |
+| Flight | −1.04 | The cord has released and the canopy leaves the frame. Scrub from here past the services title and back. The bird must stay visible. |
 | Flight | 1.42 | Wait for the red umbrella to approach or wave first by tapping it. Check the planted feet, the pause in the wet reflection and the bow before the walker resumes. |
 | Flight | 2.8 | Touch the cat. The head tilts, eyelids close, an ear moves and the tail follows. |
 | Flight | 3.39 | Tap two different places on the wet ground. Move forward while the second wave spreads. The centre stays on the pavement. |
 | Flight | 4.18 | Touch the large lantern. The capped shade, brass and halo swing together about the hanger. |
 | Flight | 6.8–7.1 | Wait for the regulars to talk, then touch either person or press the toast control. The looks change before the glasses lift. Let the arms settle before repeating. |
 | Flight | 7.63 | A car crosses the lattice behind the last stool. Reverse through the beam. |
+| Flight | 8.32 | Pause as the bartender meets your gaze and bows. With sound on, listen for the welcome and invitation to sit. Moving a few pixels backwards must not restart either line. |
+| Flight | 9.44 | Look for the rolled egg layers, the wisps above the plate and the grain of the counter. |
 | Flight | 10.06 | Tap the pint. Watch the surface tilt and the small bubbles rise underneath the foam. |
 | Walk | 3.7 | The Hotaru cook pauses at the counter and bows before returning to work. |
 | Walk | 6.97 | The second pedestrian uses the other hand and says good morning. The caption must clear the route selector and sound button. |
@@ -31,7 +41,7 @@ The existing visible-scene clock also drives the new details. The alley test che
 
 ## Focus and camera motion
 
-The opening, five walks and counter move use stabilized tracks in dolly.js. A seven-sample filter applies a small lead to the gaze and narrows at the doors. Step timing follows integrated distance in the ground plane. The handheld movement damps near the ground and at close range. The path is sampled from scroll position so a reversal has no catch-up animation. The ticket reader keeps its pause and the screen takeover retains its original timing.
+The opening, five walks and counter move use stabilized tracks in dolly.js. A symmetric three-pass filter smooths position and unwrapped gaze separately. The horizon stays level. Walking displacement, bob and artificial roll have been removed from the lens, including the other five rooms. The path is sampled from scroll position so a reversal has no catch-up animation. The ticket reader keeps its pause and the screen takeover retains its original timing.
 
 Direct scrubbing still follows native scroll. A tap on a stop starts a bounded, interruptible trip to that shop. Recalculate the target against the current frame dimensions during the trip, so a late load or font refresh cannot strand it halfway. A new gesture, key, page transition or motion preference change aborts the trip. The walk test holds back the logo until navigation starts with WebGL disabled. It also checks keyboard interruption on desktop.
 
@@ -57,7 +67,7 @@ Numeric positions from descent to interior are viewport heights from #next at a 
 | Element | Role | Starts | Duration | Motion | Relationship |
 | --- | --- | --- | --- | --- | --- |
 | Heading | Lead | First paint | 760 ms | Masked two-line reveal | The second line starts 85 ms later |
-| Gate and moon | Establish | First scroll | Sticky hero run | Track the figure, circle the wet umbrella, fold its ribs and match the red paper crane | Hero text clears before the lens moves through it |
+| Gate and moon | Establish | First scroll | Sticky hero run | Track the woman and follow a brass rib down to its suspended crane. Let the knot slip before the first wingbeat | Hero text clears before the lens moves through it |
 | Crane | Lead | Skyline enters | Until the alley appears | Folded wings open in perspective, the camera banks and the paper folds back to a point | The filament terminates at the bird’s breast |
 | Descent | Lead | 0.58 heights | To 1.33 | Bank past the wires as the crane folds | Ember and skyline clear the frame |
 | Vending machine | Detail | 1.33 | To 2.78 | Move left to the drinks and the cold light on the cans | The camera rotates back to the paving |
@@ -99,7 +109,7 @@ Numeric positions from descent to interior are viewport heights from #next at a 
 - The car is represented by two light fields behind the window and their projected spill. The screen-space timings come from the same travel coordinate as the camera. The gentle rig sway goes to zero at each track endpoint. The noren covers the change of camera coordinates. Motion freezes with scroll, including steam and wind, so reversing or jumping to an anchor requires no catch-up.
 - The glass shader in optics.js reads a static Cycles panorama from the counter. It models the pint with a circular cross-section and two refractions. The indices are 1.34 for the beer and 1.51 for clear glass. Absorption changes with the optical path. This approximation cannot show newly moving objects in the panorama. The separate mirror camera still updates the lacquer reflection. Keep the centre (0.62, 0.226 in XZ), heights and radius in sync with drink() in izakaya.py.
 - The stamp and condensation move with the glass. Bubbles follow travel. A second fine layer is disabled on compact devices. The vending pane projects the view ray into the cabinet's local frame. Both use a deterministic droplet pattern. Use the orthographic counter map for contact shadows and the analytic spots around the footrests.
-- In the 390×844 simulated touch run the room after curtain release drew 83,934 triangles in five calls per rendered frame. The desktop run drew 84,704 in five. The shoji test compares bright blue pixel counts before, during and after the crossing and repeats the peak on reverse scroll. alley.cjs checks the bytes, actual rendered frames, reversals and compact mode after a deliberately slower sequence of events. Irregular input can also trigger adaptation. This check does not measure phone GPU time.
+- The updated local pan across the bar averaged 81,384 triangles per rendered frame at 390×844 and 93,141 on desktop. The base room uses five passes including compositing. The two regulars share one more draw and the bartender adds at most one. Counts vary slightly with time spent on each pose. The shoji test compares bright blue pixel counts before, during and after the crossing and repeats the peak on reverse scroll. alley.cjs checks the bytes, actual rendered frames, reversals and compact mode after a deliberately slower sequence of events. Irregular input can also trigger adaptation. This check does not measure phone GPU time.
 - The 924-frame, 24 fps review captures start at #next plus 0.25 heights. Inspect the machine at 4–6 s, street at 7–14 s, crest at 15–17 s, headlights at 20–22 s, steam at 27–30 s, lager at 32–33 s and receipt at 37–38 s. Test reversal separately. Capture pacing is scripted. On cold entry a poster may appear until the renderer initializes.
 
 ## Static elements
@@ -142,7 +152,7 @@ Positions are measured in sticky frame heights after #walk. Durations are scroll
 
 - The hero uses a separate visibility-gated clock. The scarf, coat, maple leaves, atmospheric streaks and individual droplets keep moving without changing the scroll pose. Impact events drive stereo rain on paper. At close range the red surface shows fibre, moving water and drops leaving the ends of its 28 ribs.
 - At street level the view advances in scroll units. Weather, steam and passing light have their own time in seconds. A visible scene schedules a slower draw at rest. The stage releases its timer when it leaves the frame or the document is hidden. In the bar, one event controls the speed and direction of both the car lights and the stereo pass.
-- The model streams add 11,330 source triangles for Wagasa, 25,088 for the handset, 62,610 for the bowl and 48,440 for Asagiri. Counts describe the exports before instancing, reflection or steam. Invisible shops stay out of the active render except for a paired render at a doorway. Mobile pixel budgets and runtime quality reduction still apply.
+- The model streams add 15,640 source triangles for Wagasa, 25,088 for the handset, 62,610 for the bowl and 48,440 for Asagiri. Counts describe the exports before instancing, reflection or steam. Invisible shops stay out of the active render except for a paired render at a doorway. Mobile pixel budgets and runtime quality reduction still apply.
 - foley.js uses filtered noise, tuned transients and moving stereo sources for the rain, steps, sliding doors, latch, bell, traffic and local interactions. It starts only when sound is enabled. No audio download or microphone is involved.
 
 The route control stays still so repeat taps land. Lettering and prices move with their surfaces, without separate entrance animations. The modal editor opens without moving the reading position. Reduced motion removes the pin and leaves all five primary demos in document order. The bar editor works locally, uses only a small bitmap in React state and never transmits an image, reservation, queue request or loyalty record.

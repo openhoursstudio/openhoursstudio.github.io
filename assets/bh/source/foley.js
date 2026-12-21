@@ -1,3 +1,4 @@
+import lines from "./speech-cues.json";
 // The rain bed, droplets and contact sounds are generated locally. A single
 // Web Audio clock feeds this layer and the music. No camera-frame timers.
 const random = (a, b) => a + (b - a) * Math.random();
@@ -315,20 +316,6 @@ export function createFoley(ctx, destination, noise) {
     .catch(() => {
       /* The gesture, caption and foley stand alone. */
     });
-  const lines = [
-    [0, 0.905],
-    [1.205, 0.706],
-    [2.211, 0.891],
-    [3.402, 1.332],
-    [5.034, 2.025],
-    [7.359, 1.356],
-    [9.015, 2.405],
-    [11.719, 0.708],
-    [12.728, 1.116],
-    [14.143, 1.084],
-    [15.528, 1.085],
-    [16.913, 1.297],
-  ];
   let lastVoice = -10,
     activeSpeech = [];
   function say(id, level, pan, delay = 0) {
@@ -338,7 +325,7 @@ export function createFoley(ctx, destination, noise) {
     const src = ctx.createBufferSource(),
       amp = gain(),
       side = ctx.createStereoPanner();
-    const room = shape("lowpass", id >= 3 && id <= 8 ? 2380 : 4280, 0.56);
+    const room = shape("lowpass", id >= 3 && id <= 6 ? 3840 : 6800, 0.56);
     side.pan.value = pan;
     src.buffer = voices;
     src.connect(room).connect(amp).connect(side).connect(field);
@@ -369,7 +356,7 @@ export function createFoley(ctx, destination, noise) {
   }
   function cue(kind) {
     const t = now();
-    if (t - lastCue < 0.068) return;
+    if (t - lastCue < 0.068 && kind !== "host") return;
     lastCue = t;
     if (kind === "greet" || kind === "morning") {
       air(1040, 1.7, 0.049, 0.09, 0.26, 0.09, 0.085, 2750);
@@ -407,12 +394,21 @@ export function createFoley(ctx, destination, noise) {
       env.gain.linearRampToValueAtTime(0.088, start + 0.11);
       env.gain.exponentialRampToValueAtTime(0.001, start + 0.428);
       send(src, env, -0.25, start, 0.443, shape("bandpass", 1420, 1.4));
+    } else if (kind === "host") {
+      hush();
+      say(7, 0.35, 0.07, 0.06);
+      say(8, 0.32, 0.065, 1.12);
+      lastVoice = t + 1;
     } else if (kind === "welcome" || kind === "coffee") {
-      if (t - lastVoice > 1.85) say(kind === "welcome" ? 9 : 10, 0.29, 0.11);
+      hush();
+      say(kind === "welcome" ? 9 : 10, 0.29, 0.11);
       lastVoice = t;
     } else if (kind.startsWith("talk")) {
       const n = Number(kind.slice(-1));
-      if (t - lastVoice > 1.49) say(3 + n, 0.19, n < 2 ? -0.224 : 0.18);
+      if (t - lastVoice > 1.49) {
+        hush();
+        say(3 + n, 0.22, n < 2 ? -0.224 : 0.18);
+      }
       lastVoice = t;
     } else if (kind === "drink") {
       hit("click", 0.096, -0.32);
@@ -486,10 +482,11 @@ export function createFoley(ctx, destination, noise) {
       cinema &&
       gate &&
       !arrived &&
-      hero > 0.8 &&
-      lastPaper <= 0.8 &&
+      hero > 0.623 &&
+      lastPaper <= 0.623 &&
       step < 0.43
     ) {
+      hit("porcelain", 0.063, 0.13, 1.52);
       air(1960, 0.73, 0.081, 0.082, 0.378, -0.11, 0, 4870);
       air(2740, 1.08, 0.054, 0.026, 0.29, 0.26, 0.115, 1110);
     }

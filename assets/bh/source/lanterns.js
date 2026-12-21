@@ -354,6 +354,13 @@ export async function enterAlley(stage) {
       z = 9 - 41 * ((i * 0.618) % 1);
     lines.push(x, y, z, x, y, z);
   }
+  // Landing and streak use one phase, velocity and gust. Pack three short
+  // rebound arcs and the first expanding ground ring in the same line draw.
+  const tracks = lines.length;
+  const legs = 12;
+  for (let i = 0; i < 1150; i += 4)
+    for (let j = 0; j < legs * 2; j++)
+      lines.push(lines[i * 6], lines[i * 6 + 1], lines[i * 6 + 2]);
   rain.setAttribute("position", new T.Float32BufferAttribute(lines, 3));
   const streaks = new T.LineSegments(
     rain,
@@ -369,11 +376,31 @@ export async function enterAlley(stage) {
          float tail=mod(float(gl_VertexID),2.);
          vec3 p=position;
          float seed=fract(position.z*14.);
-         p.y=mod(p.y-travel*(7.+seed*4.),5.)-tail*(.052+seed*.095);
-         p.x+=.125*sin(5.*travel+seed*3.)+.014*tail;
+         float speed=6.4+seed*3.2;
+         float gust=.23*sin(travel*1.6+.3*position.z)+.06*sin(4.*travel+seed*6.);
+         float phase=mod(travel*speed-position.y,5.);
+         float age=phase/speed;
+         float breeze=.16+gust;
+         vec2 point=position.xz + vec2(.17*sin(1.6*(travel-age)+.31*position.z),0.);
+         float weight=1.;
+         if(gl_VertexID<${tracks / 3}){
+           p.y=max(.018,5.-phase-tail*(.057+.088*seed));
+           p.x+=.17*sin(1.6*(travel+ p.y/speed)+.31*position.z)-.23*p.y*breeze;
+         }else{
+           float segment=mod(floor(float(gl_VertexID-${tracks / 3})*.5),${legs}.);
+           bool ring=segment<9.;
+           float t=age+tail*.017;
+           float angle=6.283185*(seed+(ring?(segment+tail)/9.:segment*.382));
+           float range=ring?.003+.315*age:t*(.18+.23*seed);
+           p.xz=point+vec2(cos(angle),sin(angle))*range;
+           p.y=ring?.012:.012+max(0.,t*(.52+seed*.42-4.905*t));
+           weight=ring?.59*(1.-smoothstep(.016,.242,age)):1.56*smoothstep(.012,.026,p.y);
+           if(age>.245){gl_Position=vec4(2.,2.,2.,1.);alpha=0.;return;}
+           tail=ring?.39:tail*.7;
+         }
          vec4 mv=viewMatrix*vec4(p,1.);
          float bright=.28+.64*pow(max(0.,cos(p.z*.86+.15)),5.);
-         alpha=bright*smoothstep(.48,2.4,-mv.z)*(1.-smoothstep(3.,16.,-mv.z))*(.41-.34*tail);
+         alpha=weight*bright*smoothstep(.48,2.4,-mv.z)*(1.-smoothstep(3.,16.,-mv.z))*(.41-.34*tail);
          gl_Position=projectionMatrix*mv;
        }`,
       fragmentShader: `

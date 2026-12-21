@@ -4,7 +4,7 @@ const { chromium } = require("playwright-core");
 const assert = require("node:assert/strict");
 const origin =
   process.argv[2] || process.env.BH_TEST_ORIGIN || "http://127.0.0.1:8117/";
-const district = ["uwakai", "nokiba", "neko", "amagasa", "kanpai"];
+const district = ["uwakai", "nokiba", "neko", "amagasa", "kanpai", "bartender"];
 const additions = [
   "roji",
   "spill",
@@ -154,18 +154,34 @@ async function pass(b, missing) {
       assert.ok(bytes[name] > 1000, name);
     }
     assert.ok(
-      bytes.chef < 88000 &&
+      bytes.chef < 92000 &&
         additions.reduce((sum, key) => sum + bytes[key], 0) - bytes.chef <
           1300000,
       JSON.stringify(bytes),
     );
     assert.ok(
       district.slice(0, 3).reduce((sum, key) => sum + bytes[key], 0) < 104000 &&
-        bytes.amagasa < 32000 &&
-        bytes.kanpai < 105000,
+        bytes.amagasa < 35000 &&
+        bytes.kanpai < 109000 &&
+        bytes.bartender < 51000 &&
+        bytes.bartender + bytes.chef + bytes.amagasa + bytes.kanpai < 285000,
       JSON.stringify(bytes),
     );
     console.log("Packed assets", JSON.stringify(bytes));
+  }
+  if (!missing) {
+    const surfaces = await p.evaluate(() =>
+      ["urushi", "asphalt"].map(
+        (n) =>
+          performance
+            .getEntriesByType("resource")
+            .find((o) => o.name.endsWith("/" + n + ".webp"))?.decodedBodySize,
+      ),
+    );
+    assert.ok(
+      surfaces.every((n) => n > 0) && surfaces[0] + surfaces[1] < 500000,
+      JSON.stringify(surfaces),
+    );
   }
   assert.deepEqual(errors, []);
   await p.close();

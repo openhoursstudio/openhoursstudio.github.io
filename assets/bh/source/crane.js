@@ -58,7 +58,12 @@ function facets(t) {
     poly(beak, joint, chin, 0xac0921);
     // Rotate each wing around its shoulder, preserving the paper edge lengths.
     const flap =
-      -side * (0.21 + 0.53 * Math.cos(t * 7.9 + 0.3) + 0.54 * (1 - t));
+      -side *
+      (0.21 +
+        0.53 * Math.cos(t * 7.9 + 0.3) +
+        0.54 * (1 - t) +
+        0.23 * Math.exp(-9 * t) +
+        0.14 * Math.sin(t * 17) * Math.sin(t * 3.14159));
     const wing = (x, y, z) =>
       V(x, y, z * side)
         .applyAxisAngle(V(1, 0, 0), flap)
@@ -142,7 +147,7 @@ export function renderCrane(ctx, t, scale, bank) {
       ctx.restore();
     }
     ctx.strokeStyle = "rgba(255,189,129," + (0.34 + lux * 0.54) + ")";
-    ctx.lineWidth = Math.max(0.85, width / 950);
+    ctx.lineWidth = Math.max(0.92, width / 890);
     ctx.stroke();
   }
   ctx.restore();

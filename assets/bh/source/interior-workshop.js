@@ -361,9 +361,7 @@ function dolly(time, florist, playback) {
     subject.addScaledVector(right, (mobile ? 0 : -0.178) * height * aspect * f);
     subject.addScaledVector(up, (mobile ? -0.223 : 0) * height * f);
     camera.position.copy(subject).addScaledVector(dir, d);
-    camera.position.y += 0.014 * Math.sin(21 * t) * (1 - f);
     camera.lookAt(subject);
-    camera.rotateZ(0.009 * Math.sin(10 * t));
     camera.fov = fov;
     camera.updateProjectionMatrix();
   };

@@ -1,4 +1,4 @@
-import * as T from "three/src/Three.js";
+﻿import * as T from "three/src/Three.js";
 
 // Chest centre in world space for pointer projection. Keep this and the
 // wet street shadow on the same pausable foot clock as the stride.
@@ -88,7 +88,7 @@ export function pedestrian(scene, raw, shared, haze) {
         float regard=gesture(0.,.31,1.85,2.26);
         float face=-side*clamp(atan(cameraPosition.x-chest.x,max(.1,cameraPosition.z-path)),-.79,.79);
         float listen=gesture(.07,.51,1.73,2.18);
-        float bow=gesture(.61,.94,.98,1.37);
+        float bow=gesture(.48,.909,1.01,1.49);
         if(afterRain>.5)bow=1.18*gesture(.17,.53,.68,1.19);
         float swing=cos(stepAngle)*(1.-pause);
         float lift=-.019*cos(2.*stepAngle-.41)*(1.-pause)+.003*pause*sin(4.*greet);
@@ -142,7 +142,7 @@ export function pedestrian(scene, raw, shared, haze) {
           }else if(zone==3. || zone==8. || zone==9.){
             float raise=gesture(.14,.62,1.61,2.19);
             float bend=gesture(.19,.65,1.68,2.11);
-            float beat=11.4-4.45*afterRain;
+            float beat=8.6-2.32*afterRain;
             float wave=gesture(.49,.68,1.44,1.78)*sin((greet-.59)*beat);
             if(afterRain>.5){
               raise=.75*gesture(.49,.97,1.47,2.01);
@@ -178,13 +178,19 @@ export function pedestrian(scene, raw, shared, haze) {
           }else if(zone==4.){
             v.z+=.027*sin(stepAngle-.53);
             v.y+=.008*sin(2.*stepAngle-.68);
-          }else if(zone==7.){
+          }else if(zone==7.||zone==12.||zone==13.){
             // The glance leads the shoulders. Mirror and eye agree in xz.
+            if(zone==12.){
+              float blink=max(bow*.83,1.-smoothstep(.024,.097,abs(mod(t,3.86)-1.47)));
+              v.y=mix(v.y,1.543,blink);
+              v.x+=.0018*face*regard;
+            }
+            if(zone==13.) v.y-=.004*gesture(.2,.4,.96,1.42)*(.55+.45*sin(greet*23.));
             if(v.z<-.177&&v.y<1.505&&v.y>1.472){
               v.y+=.004*regard*smoothstep(.006,.022,abs(v.x));
             }
             pivot(v.xz,n.xz,vec2(0.,-.085),face*(regard-.46*listen));
-            pivot(v.yz,n.yz,vec2(1.447,-.085),-.188*bow+.046*regard);
+            pivot(v.yz,n.yz,vec2(1.447,-.085),-.115*bow+.017*regard+.013*sin(stepAngle+.25)*(1.-pause));
             pivot(v.xy,n.xy,vec2(0.,1.456),-.08*listen);
           }else if(zone==11.){
             v.z-=.014*sin(13.*v.y+stepAngle)*smoothstep(0.,.3,1.36-v.y);
@@ -199,7 +205,7 @@ export function pedestrian(scene, raw, shared, haze) {
           }
           float turnRibs=-.094*swing+.46*face*listen;
           float spine=zone==1.||zone==4. ? smoothstep(.88,1.33,v.y) : 1.;
-          pivot(v.yz,n.yz,vec2(1.01,-.015),-.155*bow*spine);
+          pivot(v.yz,n.yz,vec2(1.01,-.015),-.204*bow*spine);
           pivot(v.xz,n.xz,vec2(0.),turnRibs*spine);
           v.y+=lift;
           v.x+=lean;
@@ -262,7 +268,7 @@ export function pedestrian(scene, raw, shared, haze) {
             c*=red*(.59+.43*edge+.37*fold+.44*lit);
           }
           c+=.12*fill+.29*rim*cyan+.46*polish*amber;
-        }else if((part>6.5&&part<7.5)||(part>8.5&&part<9.5)||((part<1.5||part>7.5)&&coat.r>.82&&coat.g>.49&&coat.b>.39)){
+        }else if(part>11.5||(part>6.5&&part<7.5)||(part>8.5&&part<9.5)||((part<1.5||part>7.5)&&coat.r>.82&&coat.g>.49&&coat.b>.39)){
           // Warm transmitted light under the umbrella and a bounce from
           // shop windows soften the facial shadow without lifting the hair.
           c+=coat*coat*vec3(.255,.112,.059);
@@ -275,8 +281,14 @@ export function pedestrian(scene, raw, shared, haze) {
             float fringe=front*smoothstep(1.559,1.619,local.y);
             c*=vec3(1.,1.-.23*blush,1.-.27*blush)*(1.-.56*fringe-.38*brow);
             c*=.55+.45*smoothstep(1.438,1.489,local.y);
+            float fibre=local.y+local.x*.41;
+            float strand=sin(1283.*fibre)*(1.-smoothstep(.001,.004,fwidth(fibre)));
+            if(coat.r<.46)c+=cyan*(.082+.038*strand)*rim;
+            else c+=vec3(.052,.016,.009)*blush;
           }
         }else{
+          float weave=local.y+.4*abs(fract(local.x*51.)-.5)*.013;
+          c*=1.+.053*sin(1164.*weave)*(1.-smoothstep(.001,.004,fwidth(weave)));
           float pleats=sin(91.*local.x+2.*sin(12.*local.y));
           c*=1.+.13*pleats*smoothstep(.98,1.2,1.9-local.y);
           // Occlusion under high collar and under the coat hem.

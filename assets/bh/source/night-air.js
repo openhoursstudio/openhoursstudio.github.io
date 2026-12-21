@@ -1,4 +1,5 @@
 import * as T from "three/src/Three.js";
+import { vapourField, vapourNoise } from "./ramen-steam";
 
 // One passing car, specified in metres along the right wall. The lamp falls
 // through paper and timber before it reaches the counter. Avoid evaluating
@@ -35,6 +36,8 @@ export function nightAir(props) {
     new T.ShaderMaterial({
       uniforms: {
         time: props.time,
+        roomTime: props.guestTime,
+        fogMap: { value: vapourNoise() },
         noise: props.noise,
         printMap: props.printMap,
         car: props.car,
@@ -46,6 +49,7 @@ export function nightAir(props) {
       blendDst: T.OneMinusSrcAlphaFactor,
       vertexShader: `
       uniform float time;
+      uniform float roomTime;
       varying vec2 st;
       varying vec3 world;
       varying float seed,shade;
@@ -73,12 +77,12 @@ export function nightAir(props) {
           shade=.71+.22*cos(arch)+.151*sin(arch)+.22*wind*drop;
         }else if(kind==1){
           float h=uv.y;
-          float drift=clock*1.4+seed;
-          float bend=.052*h*sin(5.3*h-drift)+.027*h*cos(9.*h-drift*1.25);
-          world.y+=h*.356;
+          float drift=roomTime*1.73+seed;
+          float bend=.028*h*sin(5.3*h-drift)+.015*h*cos(9.*h-drift*1.25);
+          world.y+=h*.283;
           world.x+=bend+.046*h*h;
           world.z+=.022*sin(h*5.+drift)*h;
-          world+=vec3(viewMatrix[0][0],0.,viewMatrix[2][0])*position.x*(.235+.22*h);
+          world+=vec3(viewMatrix[0][0],0.,viewMatrix[2][0])*position.x*(.363+.078*h);
         }else{
           world+=vec3(viewMatrix[0][0],0.,viewMatrix[2][0])*position.x*1.11;
           world.y+=position.y;
@@ -87,12 +91,14 @@ export function nightAir(props) {
       }`,
       fragmentShader: `
       uniform float time;
+      uniform float roomTime;
       uniform sampler2D noise,printMap;
       varying vec2 st;
       varying vec3 world;
       varying float seed,shade;
       flat varying int kind;
       ${traffic}
+      ${vapourField}
       void main(){
         if(kind==0){
           vec2 uv=st-.5;
@@ -119,15 +125,9 @@ export function nightAir(props) {
           c*=shade*(.31+.69*smoothstep(.0,.56,1.-st.y));
           gl_FragColor=vec4(c+windowLight(world)*.32,1.);
         }else if(kind==1){
-          float h=st.y;
-          vec2 field=st*vec2(.51,.89)+vec2(seed,-time*7.1);
-          float swirl=texture2D(noise,field).r;
-          float wisps=texture2D(noise,field*1.67+vec2(.15*swirl,time*2.7)).r;
-          float u=st.x-.5+(swirl-.5)*(.18+.28*h);
-          float veil=exp(-u*u*22.)*smoothstep(.0,.085,h)*(1.-smoothstep(.18,.94,h));
-          float fold=cos(38.*u+swirl*5.6+wisps*2.4);
-          float opacity=veil*(.15+.85*swirl)*(.14+.86*wisps)*(.29+.71*fold*fold);
-          gl_FragColor=vec4(vec3(.98,.84,.72)*opacity*.68,0.);
+          float opacity=.52*cloud(st,roomTime*.87,seed);
+          vec3 tint=mix(vec3(1.,.775,.509),vec3(.789,.886,1.),st.y);
+          gl_FragColor=vec4(tint*opacity,opacity*.67);
         }else{
           float fall=1.-st.y;
           float offset=(st.x-.5)/(.12+.37*fall);

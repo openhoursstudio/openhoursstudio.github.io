@@ -38,6 +38,7 @@ def mesh(label, mat, joint, points, faces):
         face.use_smooth=True
     ob=bpy.data.objects.new(label,g)
     ob['joint']=joint+16*person
+    ob['fine']=label in {'Nostril','Helix','Pearl','Drop','Catchlight','Twist','Hands','Buckle','Stitch','Hair strand','Stud','Bow folds','Buttons','Chain','Dial','Pin','Glass detail','Smile line','Label trim'}
     collection.objects.link(ob)
 
 def strip(name,c,j,rows,cap=True):
@@ -73,19 +74,28 @@ def tube(name,c,j,rs,n=7,aspect=1):
         rows.append([V(p)+r*(axis*cos(t)*aspect+side*sin(t)) for i in range(n) for t in [tau*i/n]])
     strip(name,c,j,rows)
 
-def portrait(staff=False):
+def portrait(staff=False,bar=False):
     # Brow break, cheek ridge, tapered jaw and a protruding muzzle.
     def contour(k,t,x,y,z):
         cheek=math.exp(-((abs(z)-40)/19)**2)*max(0,cos(t))**.3
-        return (x+cheek*(6 if k in (6,7) else -3 if k==8 else 1),y,z)
-    loft('Portrait',skin,2,[
+        front=max(0,cos(t))**4
+        # Offset the vermilion border and the under-lip shadow. Keep
+        # distinct jaw lines while preserving the eyes and speech hinges.
+        lip=math.exp(-(z/21)**2)
+        x+=cheek*(6 if k in (6,7) else -4 if k==8 else 1)
+        if k==4: x-=3*front*lip
+        if k<5:
+            z*=.955 if person else 1.065 if bar else 1.03
+            if k<3: y+=4 if person else -3 if bar else 0
+        return (x,y,z)
+    loft('Portrait','8'+skin[1:],2,[
         (48,-110,0,14,17),(39,-103,0,33,29),(24,-95,0,53,43),
         (13,-84,0,67,53),(8,-69,0,76,59),(6,-55,0,76,63),
         (2,-36,0,79,69),(1,-20,0,79,72),(-3,-5,0,77,72),
         (-3,9,0,84,74),(-6,27,0,88,75),(-9,51,0,86,73),
-        (-11,80,0,72,61),(-12,97,0,45,43),(-12,105,0,20,20)],20,warp=contour)
-    loft('Nasal bridge',skin,2,[(78,-47,0,7,6),(84,-41,0,10,14),(88,-35,0,11,10),
-        (81,-25,0,10,8),(76,-8,0,6,7),(76,8,0,5,8)],8)
+        (-11,80,0,72,61),(-12,97,0,45,43),(-12,105,0,20,20)],26,warp=contour)
+    loft('Nasal bridge',skin,2,[(78,-47,0,7,6),(83,-43,0,10,13),(85,-39,0,11,14),(88,-35,0,12,10),
+        (81,-25,0,10,8),(76,-8,0,6,7),(76,8,0,5,8)],10)
     for s in (-1,1):
         ball('Nostril','1824636',2,87,-43,s*9,4,2,3,6,3)
         ball('Pinna',skin,2,-7,-27,s*72,14,27,9)
@@ -95,9 +105,12 @@ def portrait(staff=False):
             tube('Drop',brass,2,[(-6,-54,s*79,1),(-8,-73,s*81,2)],4)
         # Almond lids, iris, lash line, brows.
         tube('Sclera','6e0c3a2',7,[(73,-10,s*15,1),(72,-9,s*26,4.8),(68,-9,s*35,4.4),(60,-10,s*46,.5)],6)
-        ball('Iris','6201516',7,75,-9,s*28,3,4,4.7,6,4)
+        ball('Iris','6301916',7,74.5,-9,s*30,3,4.6,5.1,7,4)
+        ball('Catchlight','6fff1d1',7,77.5,-7.8,s*30-1.1,1,.9,1,5,3)
         tube('Lashes',ink,7,[(74,-10,s*15,.7),(74,-4,s*25,1.3),(69,-4,s*36,1.6),(61,-9,s*47,.6)],5)
-        tube('Arch',hair,2,[(80,13,s*14,1.3),(79,15,s*23,3.1),(74,15,s*36,2.9),(61,9,s*51,.7)],6)
+        tube('Arch',hair,2,[(80,11,s*14,1.3),(79,14,s*23,3.7 if bar else 3.1),
+             (74,15,s*36,3.6 if bar else 2.9),(61,8,s*51,.7)],6)
+        tube('Smile line','1bf7961',2,[(74,-15,20*s,.4),(71,-16,30*s,.82),(65,-14,41*s,.3)],4)
         if not person and not staff:
             # Keyhole bridge and thin tortoiseshell temples.
             tube('Lens rim',iron,2,[(80-7*cos(t),-9+18*sin(t),s*(32+23*cos(t)),1.9)
@@ -105,14 +118,28 @@ def portrait(staff=False):
             tube('Temple',iron,2,[(74,-3,s*54,2.5),(53,-2,s*61,2.5),(-10,0,s*76,2)],5)
     if not person and not staff:
         tube('Bridge',iron,2,[(86,-4,-10,1.9),(88,-1,0,2),(86,-4,10,1.9)],6)
-    for k,(y,c,r) in enumerate([(-63,lip,2.7),(-66,'1452021',2.2),(-69,lip,3.2)]):
-        tube('Smile',c,3 if k==2 else 2,[(82.5-i*i*1.06,y+(-56-y)*i*i/9,i*8.7,r*(1.05-.079*i*i)) for i in range(-3,4)],6)
+    for k,(y,c,r) in enumerate([(-62,lip,2.2),(-65,'1452021',2.1),(-68,lip,2.8)]):
+        tube('Smile',c,3 if k==2 else 2,[(83.1-i*i*1.1,y+(-59-y)*i*i/9,i*8.7,r*(1.04-.083*i*i)) for i in range(-3,4)],6)
     # Fitted hairline with a low nape, a single part, and offset locks.
     def line(k,t,x,y,z):
         return x,y-min(1,max(0,(4-k)/4))*max(0,1-cos(t))**.65*(70 if person else 77),z
     loft('Silhouette',hair,2,[
         (-6,48,0,88,75),(-6,60,0,98,84),(-8,79,0,93,82),(-9,101,0,77,72),
         (-14,115,0,53,47),(-13,121,0,20,19)],20,warp=line)
+    if bar:
+        for side in (-1,1):
+            tube('Sideburn',hair,2,[(27,44,side*69,16),(28,12,side*74,10),
+                 (22,-20,side*72,6),(20,-35,side*68,2)],7)
+            for i in range(5):
+                x=i*7
+                c='2443f3c' if i%3 else '2696361'
+                tube('Hair strand',c,2,[(57-x,77,side*44,7),
+                     (48-x,58,side*72,10),(14-x,41,side*77,7),(-27-x,11,side*63,2)],5)
+        for i in range(6):
+            tube('Pomade',hair if i%2 else strand,2,[(78,44+i*2,40-i*14,7),
+                 (76,73+i*3,38-i*14,13),(49,102+i*2,25-i*13,14),
+                 (14,119,12-i*12,12),(-36,114-i*2,12-i*10,4)],7)
+        return
     if staff and not person:
         return
     if person:
@@ -241,7 +268,7 @@ def light(name,p,energy,color,size):
 def pack_mesh():
     bpy.context.view_layer.update()
     vertices,normals,attrs,faces=[],[],[],[]
-    for ob in scene.objects:
+    for ob in sorted(scene.objects,key=lambda ob:ob.get('fine',False)):
         if ob.type!='MESH':
             continue
         g=ob.data
@@ -254,10 +281,10 @@ def pack_mesh():
             a,b,c=vert.normal
             vertices.append(V((x,z,-y)))
             normals.append(V((a,c,-b)).normalized())
-            attrs.append((ob['joint'],int(m[0]),bytes.fromhex(m[1:])))
+            attrs.append((ob['joint'],int(m[0]),bytes.fromhex(m[1:]),ob.get('fine',False)))
     tree=BVHTree.FromPolygons(vertices,faces,all_triangles=True)
     payload=bytearray(struct.pack('<4sHH',b'KNP1',len(vertices),len(faces)))
-    for p,n,(joint,kind,col) in zip(vertices,normals,attrs):
+    for p,n,(joint,kind,col,fine) in zip(vertices,normals,attrs):
         ax=n.orthogonal().normalized()
         az=ax.cross(n)
         ao=1.
@@ -268,7 +295,7 @@ def pack_mesh():
             if hit is not None:
                 ao-=.032/(1+28*hit)
         payload+=struct.pack('<3h3b7B',*(round(v*12000) for v in p),*(round(v*127) for v in n),
-                             joint,kind,*col,round(255*max(.38,ao)),0)
+                             joint,kind,*col,round(255*max(.38,ao)),int(fine))
     for f in faces:
         payload+=struct.pack('<3H',*f)
     return payload

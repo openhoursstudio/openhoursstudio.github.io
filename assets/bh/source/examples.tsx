@@ -1,5 +1,6 @@
 import { createRoot } from "react-dom/client";
 import { useState, useRef, useEffect } from "react";
+import { ActionIcon, PhoneStatus } from "./phone-chrome";
 import { last, stops } from "./route";
 
 function useText() {
@@ -231,6 +232,7 @@ function Mini() {
       </div>
       <div className="demo-handset">
         <div className="mini-screen">
+          <PhoneStatus at="00:15" />
           <div className="mini-top">
             <i /> LINE MINI APP <b>•••</b>
           </div>
@@ -241,15 +243,51 @@ function Mini() {
             onClick={() => pick((color + 1) % 3)}
           >
             <span className="mini-crest" aria-hidden="true">
-              {logo ? <img alt="" src={logo} /> : Array.from(name)[0]}
+              {logo ? (
+                <img alt="" src={logo} />
+              ) : name === "PROPAGANDA" ? (
+                <svg
+                  viewBox="0 0 64 64"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinejoin="round"
+                  strokeLinecap="round"
+                >
+                  <circle cx="32" cy="32" r="29" strokeWidth="1" />
+                  <path d="M15 24h34L32 40zM32 40v10m-8 0h16M20 28h24" />
+                  <path
+                    d="M22 20a10 10 0 0 1 20 0z"
+                    fill="currentColor"
+                    stroke="none"
+                  />
+                  <path d="M27 32h10l-5 6z" fill="currentColor" />
+                </svg>
+              ) : (
+                Array.from(name)[0]
+              )}
             </span>
-            <strong>{name}</strong>
+            <strong dir="auto">{name}</strong>
+            <span className="mini-address" aria-hidden="true">
+              TOKYO
+            </span>
           </button>
-          <div className="mini-choices">
-            <small>
-              {l("明日　/　カウンター 2名", "Tomorrow　/　2 counter seats")}
+          <div className="mini-choices" data-reserved={reserved}>
+            <small className="mini-info">
+              <span>
+                <ActionIcon name="calendar" />
+                {l("明日", "Tomorrow")}
+              </span>
+              <span>
+                <ActionIcon name="seats" />
+                {l("カウンター 2名", "Counter · 2")}
+              </span>
             </small>
-            <div className="times">
+            <div
+              className="times"
+              role="group"
+              aria-label={l("予約時間", "Booking time")}
+            >
               {["18:00", "19:30", "21:00"].map((s) => (
                 <button
                   type="button"
@@ -270,9 +308,17 @@ function Mini() {
               aria-live="polite"
               onClick={() => book(!reserved)}
             >
-              {reserved
-                ? "✓ " + slot + l(" 予約済み ・ 戻す", " booked · Undo")
-                : l("この時間で予約する", "Book for two")}
+              {reserved ? (
+                <>
+                  <ActionIcon name="check" />
+                  {slot + l(" 予約済み ・ 戻す", " booked · Undo")}
+                </>
+              ) : (
+                <>
+                  {l("この時間で予約する", "Book for two")}
+                  <ActionIcon name="go" />
+                </>
+              )}
             </button>
             <small>
               {l(
@@ -412,14 +458,14 @@ function Noodles() {
               "Browse the menu online and join the LINE queue before you reach the counter.",
             )}
           </p>
-          <div className="stub">
+          <div className="stub" data-joined={joined}>
             <div aria-live="polite">
               <small>
                 {joined
                   ? l("受付番号", "TICKET")
                   : l("ただいま", "NOW SERVING")}
               </small>
-              <strong>{joined ? "042" : "039"}</strong>
+              <strong key={String(joined)}>{joined ? "042" : "039"}</strong>
             </div>
             <div>
               <b>{ticket || l("あと2組", "2 parties ahead")}</b>
@@ -427,7 +473,7 @@ function Noodles() {
                 {joined
                   ? l("受付を取り消す", "Leave queue")
                   : l("受付を試す", "Join demo queue")}{" "}
-                <span>{joined ? "×" : "→"}</span>
+                <ActionIcon name={joined ? "close" : "go"} />
               </button>
             </div>
           </div>
@@ -458,7 +504,7 @@ function Cafe() {
             "A loyalty card in LINE, stamped with your logo. Five visits earn a free drink.",
           )}
         </p>
-        <div className="member">
+        <div className="member" data-reward={cups === 5}>
           <div className="stamps" aria-hidden="true">
             {[1, 2, 3, 4, 5].map((i) => (
               <i key={i}>
@@ -486,7 +532,7 @@ function Cafe() {
               {cups === 5
                 ? l("特典を使う", "Redeem")
                 : l("スタンプを押す", "Add stamp")}{" "}
-              <span>→</span>
+              <ActionIcon name={cups === 5 ? "check" : "go"} />
             </button>
           </div>
         </div>
@@ -536,6 +582,7 @@ function Bloom() {
           </div>
           <button type="button" className="hold" onClick={() => hold(!held)}>
             <span aria-live="polite">
+              <ActionIcon name={held ? "check" : "flower"} />
               {held
                 ? "№ 08　/　" + times[slot]
                 : l("季節の花束", "Seasonal bouquet")}
@@ -544,7 +591,7 @@ function Bloom() {
               {held
                 ? l("予約を取り消す", "Cancel pickup")
                 : l("予約を試す", "Try pickup")}{" "}
-              {held ? "×" : "→"}
+              <ActionIcon name={held ? "close" : "go"} />
             </b>
           </button>
         </div>
@@ -603,10 +650,12 @@ function Vinyl() {
             onClick={toggle}
             aria-pressed={playing}
           >
-            <span>ONK – 00{1 + track}</span>
+            <span>
+              <ActionIcon name="record" /> ONK – 00{1 + track}
+            </span>
             <b>
               {playing ? l("一時停止", "Pause") : l("試聴する", "Play track")}{" "}
-              {playing ? "Ⅱ" : "▷"}
+              <ActionIcon name={playing ? "pause" : "play"} />
             </b>
           </button>
         </div>

@@ -4,15 +4,26 @@ The web implementation is the current design reference. The earlier Figma artboa
 
 ## A conversation at the counter
 
-The four Blender masters are Amagasa, Kanpai, Hotaru and Kaede. Use the kit commands below to regenerate them. The browser adds the poses, procedural cloth, lighting and glass. `amagasa.js` has two wardrobe and gesture variants sharing one mesh. `kanpai.js` draws both adults together in one opaque batch. `chef.js` uploads the matching half of a shared file to each counter. The packed cast totals 220,831 bytes. A failed optional plate leaves the base scene available.
+The six character masters are Wagasa, Amagasa, Kanpai, Bartender, Hotaru and Kaede. Use the kit commands below to regenerate them. The browser adds the poses, procedural cloth, lighting and glass. `amagasa.js` has two wardrobe and gesture variants sharing one mesh. `kanpai.js` draws both adults together in one opaque batch. `chef.js` uploads the matching half of a shared file to each counter. The four optional street and shop character files total 284,037 bytes. A separate 127,578-byte Wagasa kit supplies the woman, canopy, leaf and droplet. A failed optional plate leaves the base scene available.
 
-`encounters.js` projects the object targets through the current Three.js camera. A ray through the ground plane locates water impacts. Press distance and scroll distance guard against drags. No input listener takes control of scrolling. `lanterns.js` advances the live clock, filters the hanging fixtures against both lenses and lowers the render budget under pressure. The regulars are excluded from the bar mirror and the tight glass shot. The original room remains under 85,000 triangles per render, with at most 11,862 extra for the pair. See [review positions](MOTION.md).
+`encounters.js` projects the object targets through the current Three.js camera. A ray through the ground plane locates water impacts. Press distance and scroll distance guard against drags. No input listener takes control of scrolling. `lanterns.js` advances the live clock, filters the hanging fixtures against both lenses and lowers the render budget under pressure. The regulars are excluded from the bar mirror and the tight glass shot. The original room stays under 85,000 triangles per render. The pair adds 11,544 or 12,526 and the bartender adds 5,136 or 6,132. The bar's index buffer keeps a prefix of faces pointing away across the full range of camera positions. Staying within these bounds skips 9,937 triangles on the main pass. Stepping outside restores the full range. Reflections retain their own range. See [review positions](MOTION.md).
 
 Run `npm.cmd --prefix assets/bh/source run test:encounters` against the local site. For the isolated preview, pass its root URL including the trailing slash to `node assets/bh/source/encounters.cjs`. The test monitors submitted pose uniforms and audio buffer starts in Chrome, verifies the first greeting is not repeated, tests touch, pointer drag rejection and keyboard activation, and checks that muting stops new lines. No audio upload, speech service or phone microphone is involved. Use a real iPhone and Android phone to assess sustained frame pacing and heat.
 
 ### Reproducing the Japanese voices
 
-The site fetches a single 111,693-byte local MP3 on sound opt-in. Speech is synthetic. The [Kokoro model](https://huggingface.co/hexgrad/Kokoro-82M) and [ONNX export](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX) run offline during preparation only. Keep the weights out of the site. Use an isolated scratch directory with the original model's `config.json`, the ONNX export's `onnx/model_quantized.onnx` and the three voice files `voices/jf_alpha.bin`, `voices/jm_kumo.bin`, `voices/jf_gongitsune.bin`, all placed together at its root. The tested environment used Python 3.11, NumPy 2.3.5, onnxruntime 1.20.1, Misaki 0.9.4, pyopenjtalk-plus 0.4.1.post11, fugashi, unidic-lite, mojimoji and jaconv. Run `voices.py` from this directory, compare the printed cut points with `foley.js`, then encode with `ffmpeg -i dialogue.wav -c:a libmp3lame -b:a 48k yokocho.mp3`. Listen through before replacing the shipped reel. The gesture clock and subtitle timing live in `encounters.js`.
+The first sound opt-in loads one 166,893-byte synthetic Japanese reel. The page needs no account, remote synthesizer or microphone. Four independent 24 kHz mono PCM WAV takes were made in [Google AI Studio](https://aistudio.google.com/) using the speech tool. Fola voices the two street greetings and the café welcome. Knox voices the bartender and ramen cook. Ludo and Hali voice the two regulars. Scripts, names, cut points, level adjustment and fades live in `voices.py`. Regenerate in a scratch directory outside the published tree. For a retake, request conversational Tokyo Japanese with long silent gaps between lines and listen for clipping or extra words. Recut to the actual pauses.
+
+```powershell
+python assets/bh/source/voices.py $studioDirectory $ffmpegExecutable
+node assets/bh/source/build.cjs
+```
+
+The script expects Fola.wav, Knox.wav, Ludo.wav and Hali.wav. It writes Tokyo.wav in the source directory of the takes and replaces the packed MP3 and `speech-cues.json` in this repo. The current file is 20.78 seconds. Update the duration assertion in `encounters.cjs` and subtitle/mouth timing if the edit changes. The bartender's two lines share one cue with the bow. The guard resets only on leaving the interaction zone. The score, weather and object sounds remain Web Audio cues.
+
+### PBR sources for the counter and lane
+
+Both maps use the [Poly Haven CC0 license](https://polyhaven.com/license). The source credits are in [CREDITS.json](../photos/CREDITS.json). Place the 1K JPGs from [Wood Table](https://polyhaven.com/a/wood_table) (diff, nor_gl, rough) and [Asphalt 01](https://polyhaven.com/a/asphalt_01) (nor_gl, rough) in a scratch directory. Preserve the upstream filenames such as `wood_table_nor_gl_1k.jpg`. Run `node assets/bh/source/lacquer.cjs <directory>` with sharp available to Node. The resulting 496,902 bytes are optional, with shader fallbacks and no additional render passes. Keep the originals outside the published site.
 
 ## Upper floors and shopfronts
 
@@ -26,7 +37,7 @@ foreach ($name in 'hanamise', 'nokiba', 'uwakai', 'neko', 'amagasa', 'kanpai', '
     blender -t 4 -b --factory-startup --python-exit-code 1 --python "assets/bh/source/$name.py" -- $dest
     if ($LASTEXITCODE) { throw "Blender failed for $name" }
 }
-foreach ($name in 'nokiba','uwakai','neko','amagasa','kanpai','chef') {
+foreach ($name in 'nokiba','uwakai','neko','amagasa','kanpai','chef','bartender') {
     Copy-Item -LiteralPath "$dest/$name.bin" -Destination "assets/bh/$name.bin"
 }
 ```
@@ -70,7 +81,7 @@ With Chrome available and the local site running on port 8117, run `npm.cmd --pr
 - The logo in torii.svg and favicon.svg combines a torii silhouette and the red point from the wordmark. The reference was the studio's Tokyo business card.
 - Near-black #030C11, ivory #FFF8EC, signal red #FF344E, cyan #62F5F2. The display, body and technical fonts are self-hosted Unbounded, Space Grotesk and IBM Plex Mono. Japanese uses the platform's Gothic family.
 - gate.webp and gate-mobile.webp are independent landscape and portrait compositions. bar.webp supplies the product fallback. The moving shot uses the custom Yoi model. sky3.webp, ramen.webp and coffee.webp extend the same palette to the skyline and concept cards. The alley and dawn shopfront complete the night shift. The eight original illustrations and two new material maps (shop-atlas.webp and stone.webp) are local WebPs. The portfolio screenshots are existing concept work.
-- The animated hero loads the clean, AI-edited plaza.webp or plaza-mobile.webp and places a Blender model, instanced droplets and maple leaves over it. The original gate plates remain available when motion, decoding or WebGL2 is unavailable. A scarlet trail links the gate to a folded paper crane, the midnight alley, the order and receipt, the work gallery, the morning reveal and the eclipse. Native scrolling drives the camera, GSAP handles supporting animation and Three.js projects the crane geometry into a canvas. See the [shot ledger and direction references](MOTION.md). The footer mounts a shader only near the viewport. The motion control persists locally and reduced motion overrides it.
+- The animated hero loads the clean, AI-edited plaza.webp or plaza-mobile.webp and places a Blender model, instanced droplets and maple leaves over it. The original gate plates remain available when motion, decoding or WebGL2 is unavailable. A paper crane hangs from the second rib. The camera closes on the brass fitting. Its projection drives a swinging charm on the red thread canvas. On release the same bird opens its wings and glides into the services section. Its final pose aligns to the normal services canvas in either scroll direction. Native scrolling drives the camera, GSAP handles supporting animation and Three.js projects the crane geometry into a canvas. See the [shot ledger and direction references](MOTION.md). The footer mounts a shader only near the viewport. The motion control persists locally and reduced motion overrides it.
 
 ## Open Hours continuity
 

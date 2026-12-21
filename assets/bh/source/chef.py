@@ -118,28 +118,89 @@ def uniform(cafe):
                     (357,y+4,goal+12,8),(370,y+7,goal+22,6)],5)
             tube('Thumb',K.skin,5,[(283,1126,goal+6,15),(287,1142,goal+15,12),(310,1148,goal+1,10)],6)
 
-def make(cafe):
-    if cafe:
+def bar_uniform():
+    # The counter occludes below the waist. Pleated white cotton,
+    # stitched midnight vest, wing collar and oxblood bow tie.
+    cotton,vest,lapel='0fff5e7','0202b3a','0344550'
+    loft('Neck',K.skin,1,[(39,1293,-25,61,68),(60,1348,-25,56,53),
+         (80,1412,-24,49,51),(95,1449,-25,59,52)])
+    loft('Shirt',cotton,1,[(39,1128,-25,94,112),(54,1174,-25,116,100),
+        (60,1260,-25,109,119),(60,1313,-25,84,102),(61,1371,-25,57,62)],16)
+    def opening(k,t,x,y,z):
+        return x+3*sin(t*7+k),y-(193*max(0,cos(t))**5 if k==8 else 116*max(0,cos(t))**5 if k==7 else 86*max(0,cos(t))**5 if k==6 else 0),z
+    loft('Tailored waistcoat',vest,1,[(26,772,-25,128,148),(18,904,-25,123,150),
+        (18,942,-25,122,161),(18,957,-25,132,153),(19,1052,-25,136,164),
+        (29,1118,-25,132,172),(43,1196,-25,136,180),(46,1250,-25,129,183),
+        (60,1345,-25,88,125)],24,warp=opening)
+    mesh('Wing shirtfront',cotton,1,[(180,1166,-25),(185,1288,-110),(150,1340,-79),(150,1340,29),(185,1288,60)],[(0,4,1),(1,4,3,2)])
+    loft('Banded collar',cotton,1,[(53,1327,-25,87,82),(65,1370,-25,70,68),(69,1389,-25,65,63)])
+    for s in [-1,1]:
+        tube('Turned lapel',lapel,1,[(50,1346,s*89-25,24),(115,1322,109*s-25,23),
+             (146,1274,102*s-25,21),(173,1199,53*s-25,17),(171,1153,-25,6)],8,.5)
+        tube('Bow','0591720',1,[(146,1348,-25,11),(152,1346,-25+33*s,22),
+             (152,1346,-25+52*s,27)],8,.56)
+        tube('Bow folds','0852a32',1,[(163,1348,-25,1),(167,1353,-25+45*s,3)],5)
+        tube('Sleeve',cotton,1,[(52,1297,s*153-25,49),(45,1263,174*s-25,71),
+             (42,1220,s*197-25,68),(48,1196,206*s-25,73),(49,1173,204*s-25,67),
+             (57,1132,213*s-25,70),(58,1102,214*s-25,68),(63,1082,212*s-25,64),
+             (87,1073,211*s-25,56)],11)
+        z=213*s-25
+        part=4 if s>0 else 5
+        y=1282 if s>0 else 1165
+        target=39 if s>0 else -104
+        tube('Cuff',cotton,part,[(72,1086,z,62),(102,1083,z-9*s,66),(131,1103,z-28*s,61)],11)
+        tube('Forearm',K.skin,part,[(95,1083,z-9*s,49),(142,1105,z-29*s,52),
+             (180,1119+.32*(y-1120),z-50*s,47),(222,1122+.61*(y-1122),target+45*s,36),
+             (264,y-9,target+16*s,28),(289,y,target,29)],10)
+        tube('Palm',K.skin,part,[(274,y-3,target+11*s,25),(296,y,target,33),(326,y,target,26)],9)
+        for i in range(4):
+            h=y-21+i*15
+            tube('Knuckles',K.skin,part,[(303,h,target,9),(330,h+1,target,9),
+                 (344,h+4,target-s*17,8),(350,h+4,target-s*31,6)],6)
+        tube('Thumb',K.skin,part,[(275,y+8,target,14),(287,y+27,target-19*s,13),(306,y+29,target-42*s,9)])
+    ball('Knot','0772225',1,154,1346,-25,17,15,15)
+    for i in range(4):
+        ball('Buttons',brass,1,165-6*i,1132-i*54,-25,6,7,7,7,4)
+    tube('Pocket',lapel,1,[(119,1198,-165,7),(163,1198,-114,7)],6)
+    mesh('Handkerchief',cotton,1,[(124,1198,-164),(142,1227,-150),(168,1198,-114)],[(0,1,2)])
+    ball('Pin',brass,1,168,1252,62,6,8,8)
+    # Stirring spoon, cut glass and matching foot ring.
+    for name,mat,rows in [
+        ('Mixing glass','4914720',[(1099,41),(1107,44),(1113,40),(1218,47),(1221,49),
+                                  (1221,43),(1198,43),(1194,12)]),
+        ('Glass detail','4ffd792',[(1101,44),(1107,45)]),
+        ('Rim','4e5be89',[(1215,48),(1220,49)])]:
+        loft(name,mat,5,[(318,h,-56,r,r) for h,r in rows],16)
+    tube('Spoon','3d4dce2',4,[(319,1198,-51,3),(321,1278,8,3),(323,1369,69,3)],6)
+    ball('Tip',brass,4,323,1369,69,6,7,6,6,4)
+
+def make(cafe,bar=False):
+    if cafe or bar:
         # Clear only this generated scene between the two independent masters.
         for ob in list(scene.objects):
             bpy.data.objects.remove(ob,do_unlink=True)
     K.person=int(cafe)
     K.base=K.depth=0
     K.height=K.sign=1
-    K.collection=bpy.data.collections.new('Barista' if cafe else 'Master')
+    K.collection=bpy.data.collections.new('Bartender' if bar else 'Barista' if cafe else 'Master')
     scene.collection.children.link(K.collection)
     K.skin='1f0ae84' if cafe else '1d69268'
     K.lip='1c55744' if cafe else '1ba614f'
     K.hair='22a1b17' if cafe else '2242222'
     K.strand='23f2721'
-    K.portrait(staff=True)
-    uniform(cafe)
+    if bar:
+        K.hair,K.strand,K.skin='221191a','2312725','1edaf87'
+    K.portrait(staff=True,bar=bar)
+    if bar:
+        bar_uniform()
+    else:
+        uniform(cafe)
     for ob in list(K.collection.objects):
         # Face the doorway. Adjusted height at each counter in chef.js.
         ob['joint']=ob['joint']%16
         ob.data.transform(Matrix.Rotation(-pi/2,4,'Z') @ Matrix.Translation((0,.025,0)))
         ob.data.update()
-    name='Kaede' if cafe else 'Hotaru'
+    name='Bartender' if bar else 'Kaede' if cafe else 'Hotaru'
     cam=bpy.data.objects.new(name,bpy.data.cameras.new('50mm'))
     scene.collection.objects.link(cam)
     cam.location=(.12,-2.08,1.51)
@@ -165,3 +226,7 @@ a,b=make(False),make(True)
 packed=gzip.compress(struct.pack('<4sI',b'KIT1',len(a))+a+b,9,mtime=0)
 (out/'chef.bin').write_bytes(packed)
 print('Kitchen',len(packed))
+
+service=gzip.compress(make(False,True),9,mtime=0)
+(out/'bartender.bin').write_bytes(service)
+print('Bar',len(service))

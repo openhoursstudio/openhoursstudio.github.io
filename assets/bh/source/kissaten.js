@@ -967,7 +967,6 @@ export async function kissaten(idle = () => Promise.resolve()) {
     );
     camera.position.copy(subject).addScaledVector(forward, depth);
     camera.lookAt(subject);
-    camera.rotateZ(0.009 * Math.sin(2 * Math.PI * t) * (1 - reframe));
     camera.fov = fov;
     camera.updateProjectionMatrix();
     steam.visible = t < 0.83;

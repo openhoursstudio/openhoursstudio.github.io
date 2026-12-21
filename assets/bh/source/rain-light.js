@@ -297,6 +297,8 @@ export function wetStreet(
   const project = new T.Matrix4();
   const uniforms = {
     pavement: { value: stone },
+    roadScan: { value: stone },
+    roadWeight: { value: 0 },
     iron: { value: print },
     image: { value: target.texture },
     mirrorVP: { value: project },
@@ -304,6 +306,17 @@ export function wetStreet(
     noise: { value: noise },
     compact: { value: false },
   };
+  // Optional non-colour data. The old pavement and ripple shader remains
+  // usable while the scan loads or when that request cannot complete.
+  new T.TextureLoader()
+    .loadAsync("assets/bh/asphalt.webp")
+    .then((map) => {
+      map.wrapS = map.wrapT = T.RepeatWrapping;
+      map.anisotropy = 2;
+      uniforms.roadScan.value = map;
+      uniforms.roadWeight.value = 1;
+    })
+    .catch(() => {});
   const mat = new T.ShaderMaterial({
     uniforms,
     vertexShader: `
@@ -320,8 +333,8 @@ export function wetStreet(
       `
    varying vec3 ground;
    varying vec4 projected;
-   uniform sampler2D pavement,image,noise,iron,sumi;
-   uniform float footTime,afterRain;
+   uniform sampler2D pavement,image,noise,iron,sumi,roadScan;
+   uniform float footTime,afterRain,roadWeight;
    uniform vec3 splashHit;
    uniform bool compact;
    void main(){
@@ -344,6 +357,16 @@ export function wetStreet(
      float relief=texture2D(iron,reliefUV).r*ironwork;
      vec2 bevel=clamp(vec2(dFdx(relief),dFdy(relief)),vec2(-.5),vec2(.5));
      float close=1.-smoothstep(3.,10.,distance(cameraPosition,ground));
+     // Poly Haven Asphalt 01, photographed over 2.1 m. Read its tangent
+     // XY normal and the variation around 196/255 dry roughness. The
+     // aggregate disappears underwater and never crosses onto iron.
+     vec3 grain=texture2D(roadScan,ground.xz/2.1).rgb-vec3(.502,.498,.502);
+     float film=roadWeight*close*(1.-ironwork);
+     float exposed=film*(1.-.91*pool);
+     float slopeVariance=dot(grain.xy,grain.xy);
+     float tooth=clamp(2.25*grain.b+2.1*slopeVariance,-.32,.46);
+     roughWet=clamp(roughWet+tooth*exposed,.03,.89);
+     vec2 tilt=grain.xy*1.84*exposed;
      pool=mix(pool,.24+.61*relief,ironwork);
      float water=texture2D(pavement,st*vec2(.53,2.4)+travel*.048).r;
      vec2 grid=ground.xz*1.7;
@@ -355,6 +378,7 @@ export function wetStreet(
      float wave=attenuation*sin(89.*(r-phase*.39))*(1.-phase)*(1.-smoothstep(.02,.09,abs(r-phase*.42)));
      vec2 bend=(slope+wave*ripple*.98)*vec2(.071,.207)*(1.-.63*pool);
      bend+=micro*vec2(.079,.23)*roughWet*close;
+     bend+=tilt*vec2(.088,.177);
      bend+=bevel*.056*close;
      bend.y+=(water-.31)*.049;
      float glint=0.;
@@ -377,7 +401,9 @@ export function wetStreet(
      if(!compact){
        reflectance=mix(reflectance,(texture2D(image,uv+offset*2.6).rgb+texture2D(image,uv-offset*2.6).rgb)*.5,.23);
      }
-     float grazing=1.-normalize(cameraPosition-ground).y;
+     vec3 V=normalize(cameraPosition-ground);
+     vec3 N=normalize(vec3(tilt.x,1.,tilt.y));
+     float grazing=1.-clamp(dot(N,V),0.,1.);
      float grit=mix(height,aggregate,.34);
      float wet=(.135+grazing*.35+pool*.46)*smoothstep(.045,.315,grit);
      wet*=1.-.67*roughWet;
@@ -414,6 +440,20 @@ export function wetStreet(
      c*=1.-.62*(1.-smoothstep(.002,.016,joint))*close;
      c*=mix(1.,.53+1.6*aggregate,close*(1.-pool*.62));
      c+=vec3(.187,.207,.19)*paint*(.32+grit+spot*1.26+.27*splash);
+     // Broken glitter under the high cool key. Mip-filtered normals and
+     // a bounded microfacet peak keep the puddle edge stable on phones.
+     vec3 skyDir=normalize(vec3(.38,.92,-2.1));
+     float alignment=clamp(dot(N,normalize(V+skyDir)),0.,1.);
+     float spread=.069+.26*roughWet;
+     float spec=spread*spread/max(.001,1.-alignment*alignment+spread*spread);
+     float scatter=spec*spec*exposed*(.17+.83*shade);
+     c*=1.-exposed*clamp(tooth*.72+.071,-.22,.39);
+     c+=vec3(.042,.139,.179)*scatter*(.47+.53*spot);
+     // A narrow damp seam catches light around the manhole casting.
+     float radius=dist-.362+.0028*grain.x;
+     float seam=(1.-smoothstep(.002,.012,abs(radius)))*film;
+     c*=1.-.69*seam;
+     c+=reflectance*film*.56*(1.-smoothstep(.001,.005,abs(radius-.011)));
      c=mix(c,c*(.112+.89*relief)+vec3(.064,.094,.1)*relief*(.37+grit),ironwork);
      // Oxidation accumulates in the recessed grooves. Raised sections are
      // burnished by tyres and remain cooler and smoother than the iron rim.

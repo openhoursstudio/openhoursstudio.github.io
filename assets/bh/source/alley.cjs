@@ -5,7 +5,12 @@ const { chromium } = require("playwright-core");
 const origin = process.env.BH_TEST_ORIGIN || "http://127.0.0.1:8117/";
 
 function probe() {
-  const state = (window.alleyPerf = { draws: 0, triangles: 0, mirrors: 0 });
+  const state = (window.alleyPerf = {
+    cast: 0,
+    draws: 0,
+    triangles: 0,
+    mirrors: 0,
+  });
   const protoGL = WebGL2RenderingContext.prototype;
   const lookup = protoGL.getUniformLocation,
     send = protoGL.uniform1f;
@@ -48,6 +53,13 @@ function probe() {
           if (key === "drawElementsInstanced" && args[1] === 11 * 7 * 6)
             state.atmosphere = args.at(-1);
           state.draws++;
+          // These are the exact counts of the two index ranges in each cast asset.
+          if (
+            key === "drawElements" &&
+            args[0] === this.TRIANGLES &&
+            [12526, 11544, 6132, 5136].includes(args[1] / 3)
+          )
+            state.cast += args[1] / 3;
           if (args[0] === this.TRIANGLES)
             state.triangles +=
               (args[key.includes("Elements") ? 1 : 2] *
@@ -115,7 +127,7 @@ async function run(browser, width, height) {
       await wait();
       let prev = await wait();
       const d = [];
-      stats.draws = stats.triangles = stats.mirrors = 0;
+      stats.cast = stats.draws = stats.triangles = stats.mirrors = 0;
       for (let i = 0; i < 48; i++) {
         window.seekAlley(
           first + (i < 36 ? i : 70 - i) * (first > 1 ? 0.009 : 0.015),
@@ -135,6 +147,7 @@ async function run(browser, width, height) {
         quality: el.dataset.quality,
         medianMs: Math.round(d[24] * 10) / 10,
         p90Ms: Math.round(d[43] * 10) / 10,
+        cast: counts.cast,
         draws: counts.draws / 48,
         triangles: Math.round(counts.triangles / 48),
         mirrors: counts.mirrors,
@@ -229,12 +242,12 @@ async function run(browser, width, height) {
   // Only fully rendered frames count towards the per-frame budget.
   const insideFrames = bar.mirrors / 2;
   const perRender = Math.round((bar.triangles * 48) / insideFrames);
-  // Only the first portion of this pan sees the two regulars. One
-  // additional opaque batch (11,862 triangles), never in the reflection.
+  // Separate batches for the two regulars and for the bartender. Neither is in a reflection.
   const guests = bar.draws * 48 - insideFrames * 5;
-  assert.ok(guests > 0 && guests <= insideFrames);
-  assert.ok(perRender < 97000);
-  assert.ok(perRender - (11862 * guests) / insideFrames < 85000);
+  assert.ok(guests > 0 && guests <= insideFrames * 2);
+  assert.ok(bar.cast > 0 && bar.cast <= insideFrames * (12526 + 6132));
+  assert.ok(perRender < 100000);
+  assert.ok(perRender - bar.cast / insideFrames < 85000);
   console.log("Indoor triangles per render", perRender);
   const bytes = await p.evaluate(() =>
     performance

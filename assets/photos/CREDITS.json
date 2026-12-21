@@ -1840,5 +1840,21 @@
   "source": "Wikimedia Commons",
   "license": "CC BY 4.0",
   "landing": "https://commons.wikimedia.org/wiki/File:Sushi_Masa_by_Ki-setsu_Singapore_Omakase_Restaurant.jpg"
+ },
+ {
+  "file": "../bh/urushi.webp",
+  "title": "Wood Table, lacquered counter PBR channels",
+  "creator": "Dimitrios Savva",
+  "source": "Poly Haven",
+  "license": "CC0 1.0",
+  "landing": "https://polyhaven.com/a/wood_table"
+ },
+ {
+  "file": "../bh/asphalt.webp",
+  "title": "Asphalt 01, wet alley normal and roughness data",
+  "creator": "Charlotte Baglioni and Dario Barresi",
+  "source": "Poly Haven",
+  "license": "CC0 1.0",
+  "landing": "https://polyhaven.com/a/asphalt_01"
  }
 ]
