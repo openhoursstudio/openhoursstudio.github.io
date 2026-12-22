@@ -1,3 +1,7 @@
+import { createReactions } from "./aizuchi";
+import { createBalance, seatBalance } from "./seat-balance";
+import { createRespiration, respiration } from "./respiration";
+import { eyelines } from "./eyelines";
 import { anchors, castContact } from "./cast-contact";
 import { cervical, neckLight } from "./cervical";
 import { counterPose, counterLight } from "./counter-face";
@@ -46,6 +50,10 @@ float phrase(float t,float a,float b,float c,float d){
 }
 ${cervical}
 ${anchors}
+${respiration}
+${seatBalance}
+uniform vec4 listenA,listenB,sightA,sightB,dish;
+${eyelines}
 void main(){
   throat=vec2(0.);
   blocker=vec3(0.);
@@ -67,26 +75,25 @@ void main(){
   // A shared conversation beat, then the listener answers. Leave a
   // breath between phrases; neither face runs a continuous talking loop.
   float t=guestTime;
-  float beat=mod(t+6.73*b,13.46);
+  vec4 air=breathing(b);
+  vec4 listen=mix(listenA,listenB,b), sight=mix(sightA,sightB,b);
+  float food=mix(dish.z,dish.w,b);
   float local=t*(1.+.071*b)+1.73*b;
   float greet=cheers-.102*b;
   float ack=phrase(greet,0.,.48,1.48,2.34);
   vec4 motion=mix(guestA,guestB,b)*(1.-ack);
   vec4 shoulder=mix(turnA,turnB,b)*(1.-ack);
   float reply=mix(exchange.x,exchange.y,b);
-  float partner=mix(exchange.y,exchange.x,b)*(1.-ack);
+  // Turn from the shoulders for the plate, while the resting elbow
+  // stays on its mark. The glass moves as a rigid unit with the arm.
+  shoulder.y-=f*mix(.234,.104,b)*food;
   vec4 mouth=mix(speechA,speechB,b);
   float lift=phrase(greet,.093,.764,1.12,1.98);
   if(kind>=32.){
     digitFlex(v,N,kind,cloth.rgb,joint,t,joint==6.?reply*(1.-ack):max(lift,ack*.55),3.+b);
     kind=1.;
   }
-  float address=(b<.5 ? phrase(t,.13,.41,4.73,5.11):phrase(t,6.77,7.05,11.86,12.29))*(1.-ack);
-  float listening=phrase(beat,7.04,7.37,11.96,12.58);
-  float nod=phrase(beat,8.34,8.57,8.63,8.95)+.64*phrase(beat,8.99,9.15,9.17,9.43)
-    +.83*phrase(beat,11.84,12.15,12.19,12.48);
-  float breath=sin(local*1.86+.47*sin(local*.93));
-  float lean=.015+.009*breath+.009*listening+.017*partner-.014*reply+.02*ack+motion.x;
+  float lean=.016+listen.w+.02*ack+motion.x;
   bool neckSkin=joint==1.&&kind==1.;
   if(neckSkin||joint==2.||joint==3.||joint>=7.){
     // Work in the same Y-up head space for the two mirrored seats.
@@ -95,22 +102,23 @@ void main(){
     float attend=phrase(greet,.076,.584,1.53,2.357);
     float lead=phrase(greet,.012,.117,1.395,1.667)-attend;
     float view=atan(max(.65,cameraPosition.z-origin.z),f*(cameraPosition.x-origin.x)-.1);
-    float target=clamp(view-.172,.56,1.29);
-    float pitch=-.019*breath+mix(.094-.162*b+seat.x,-.034,attend)
-      +.071*nod*(1.-attend)+.147*phrase(greet,.563,.821,1.009,1.345)
-      +.063*phrase(beat,12.72,13.,13.03,13.42)*(1.-attend)+motion.y;
-    float yaw=mix(.081+.084*b+.016*sin(local*1.37)+seat.y,target,attend)-motion.z*f;
-    float roll=-motion.w*f-.025*listening+.033*partner-.022*attend;
+    float target=clamp(view-.172,.56,1.40);
+    float pitch=mix(.060-.138*b+.225*sight.z,-.034,attend)
+      +listen.x+.147*phrase(greet,.563,.821,1.009,1.345)+motion.y;
+    float yaw=mix(.044+.018*b+.013*sin(local*1.37)+.20*sight.z,target,attend)-motion.z*f;
+    float roll=-motion.w*f-.64*listen.w-.022*attend;
+    pitch=mix(pitch,mix(.464,.341,b),food);
+    yaw=mix(yaw,mix(-1.11,-.648,b),food);
     if(!neckSkin){
       float blink=max(blinkCycle(t,1.31+3.72*b),blinkAt(greet,mix(.564,1.056,b)));
-      float smile=clamp(.077+.149*address+.62*ack+.3*nod+.193*phrase(t,9.24,9.79,11.53,12.66),0.,1.);
-      float brow=clamp(.065+.34*phrase(greet,.04,.28,.54,.97)+.37*phrase(beat,.16,.4,.71,1.04)-.34*nod+.075*breath,-1.,1.);
-      vec4 mood=vec4(blink,.084+.24*smile+.08*nod,brow,smile);
+      float smile=clamp(.077+listen.y+.62*ack,0.,1.);
+      float brow=clamp(.065+listen.z+.34*phrase(greet,.04,.28,.54,.97)-1.07*listen.x,-1.,1.);
+      vec4 mood=vec4(blink,.084+.24*smile+.7*max(0.,listen.x),brow,smile);
       vec3 centre=vec3(0.,1.508,.099);
       vec3 q=head-centre;
-      vec2 look=vec2(.00081*glance(local)+.00365*lead+.014*seat.z,
-                     .0158*seat.z-.00093*nod-.00067*attend);
-      if(kind>=10.) articulate(q,nn,mouth,mood,kind,look*3.,local);
+      vec2 look=kind==10.?meetEyes(b,vec3(pitch,yaw,roll),lean,shoulder,
+        ack,attend+lead,sight.x,sight.y):vec2(0.);
+      if(kind>=10.) articulate(q,nn,mouth,mood,kind,look,local);
       else expression(q,nn,joint,mouth,mood);
       head=centre+q;
     }
@@ -126,12 +134,11 @@ void main(){
   }else if(joint==4.||joint==5.){
     vec3 elbow=vec3(.069,1.024,.242);
     vec3 shoulder=vec3(.085,1.252,.16);
-    float emphasis=.5*phrase(beat,.51,.91,1.08,1.55)+phrase(beat,2.64,3.04,3.52,4.08)
-       +.69*phrase(beat,9.33,10.4,10.45,11.17);
+    float emphasis=sight.w;
     float up=lift*(1.-.047*b)+(1.-lift)*emphasis*.302;
     float outward=.417*lift;
     float upper=.319*up;
-    float lower=.605*up+.024*breath;
+    float lower=.605*up+.009*air.y;
     mat2 elevate=turn(upper),bend=turn(lower-upper),reach=turn(outward);
     if(joint==5.){
       // Supinate the hand against elbow rotation to keep the drink level.
@@ -153,6 +160,9 @@ void main(){
     v.yz=mix(v.yz,vec2(1.087,-.377)+raise*(v.yz-vec2(1.087,-.377)),a);
     N.yz=mix(N.yz,raise*N.yz,a);
   }
+  vec3 beforeAir=v;
+  breathePose(v,N,rest,joint,b,air,true);
+  if(joint==1.&&!neckSkin)blocker+=(beforeAir-v).zyx;
   // Seated weight transfer. Keep the thighs on the seat and shoes on
   // the rail. Rotate the knees slightly with the measured pelvis turn.
   float hips=shoulder.w*f+.033*ack;
@@ -176,6 +186,11 @@ void main(){
     v.xz=turnIn*v.xz; N.xz=turnIn*N.xz;
     v+=anchor+w*vec3(0.,.0058*reply,.012*ack-f*shoulder.x);
   }
+  balancePose(v,N,rest,joint,b);
+  // Draw the glass back towards the near shoulder before reaching
+  // across the counter with the gaze. Fade only along the upper sleeve.
+  if(joint==4.||joint==5.)
+    v.x-=.032*food*(joint==5.?1.:1.-smoothstep(1.024,1.25,rest.y));
   p=(v-vec3(0.,.764,0.))*scale+origin;
   // The counter is 1.03 m above the floor for both guests. Compensate
   // for the 7% shorter seated rig below the elbow, keeping the gesture.
@@ -236,7 +251,13 @@ void main(){
     if(kind==1.&&(rest.y<=1.402||bone==1.)){
       vec3 skin=complexionAt(base,rest);
       c=palmLight(skin,N,V,L,vec3(.86,.703,.562),T,detail);
-      if(bone==1.) c=throatLight(skin,N,V,L,T,rest.zyx+vec3(.025,0.,0.),detail);
+      if(bone==1.){
+        c=throatLight(skin,N,V,L,T,rest.zyx+vec3(.025,0.,0.),detail);
+        // The rear neck passes under the occiput when he turns to the
+        // dish. Roll off the key into the scanned hairline at that seam.
+        float nape=(1.-smoothstep(.044,.098,rest.x))*smoothstep(1.393,1.45,rest.y);
+        c*=mix(vec3(1.),vec3(.68,.63,.67),nape);
+      }
       else {
         float gap=abs(length(rest.xz-vec2(.377,.177))-.037);
         c+=vec3(.076,.045,.032)*ao;
@@ -349,6 +370,9 @@ export function patrons(room, raw, props) {
   if (!geo) return false;
   const layers = createGuestFabric();
   const body = seatedMotion(speaking.regularA, speaking.regularB);
+  const reactions = createReactions(), balance = createBalance();
+  const lungs = createRespiration(speaking.regularA, speaking.regularB);
+  Object.assign(body.uniforms, lungs.uniforms, balance.uniforms, reactions.uniforms);
   const guestA = { value: new T.Vector4() },
     guestB = { value: new T.Vector4() };
   const pair = new T.Mesh(
@@ -372,7 +396,11 @@ export function patrons(room, raw, props) {
   pair.name = "Late regulars";
   pair.userData.preparePose = () => {
     sampleConversation(props.guestTime.value, guestA.value, guestB.value);
-    body.pose(props.guestTime.value);
+    const t = props.guestTime.value, cheers = props.cheers.value;
+    body.pose(t);
+    lungs.pose(t);
+    reactions.pose(t, cheers, body.uniforms);
+    balance.pose(t, cheers, body.uniforms, reactions.uniforms);
     layers.pose(
       props.guestTime.value,
       props.cheers.value,

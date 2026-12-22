@@ -23,6 +23,7 @@ export function tablePose(value, pair, cheers) {
 
 export const upholstery = `
 uniform bool occupied;
+uniform vec4 seatTiltA,seatTiltB;
 float cushionContact(vec3 p) {
   // Only the final two oxblood cushions are occupied. The contact is
   // wider under the pelvis than at the gap between the departing thighs.
@@ -30,10 +31,15 @@ float cushionContact(vec3 p) {
   bool other=p.x>1.804;
   vec2 q=p.xz-(other?vec2(2.255,.975):vec2(1.353,.94));
   if(other)q.x=-q.x;
+  // The centre of pressure moves even though the seated root is fixed.
+  // Bias occlusion toward the compressed thigh before the torso follows.
+  vec2 load=other?seatTiltB.xy:seatTiltA.xy;
+  q-=vec2(.31,.42)*load;
+  float weight=clamp(dot(q,load)*18.,-.13,.13);
   float edge=1.-smoothstep(.092,.204,
     length(vec2(q.x-.048,max(0.,abs(q.y+.31*q.x)-.028))));
   float fall=smoothstep(.711,.763,p.y);
-  return 1.-(.067+.462*edge)*fall;
+  return 1.-(.067+(.462+weight)*edge)*fall;
 }
 `;
 

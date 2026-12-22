@@ -13,6 +13,7 @@ import { micro, tissue } from "./portrait";
 import { speaking } from "./performance";
 import { sampleBow } from "./gesture";
 import { serviceMotion } from "./counter-motion";
+import { createRespiration, respiration } from "./respiration";
 import { characterMesh } from "./kanpai";
 
 // Staff are a single shared optional plate. Each room uploads just its own
@@ -26,6 +27,7 @@ ${micro}
 ${counterPose}
 ${serviceFabric}
 ${digitPose}
+${respiration}
 uniform vec4 motion, speech, attention, fixation;
 uniform vec4 pelvis,upperBody,leftStep,rightStep;
 uniform float phonation;
@@ -68,7 +70,6 @@ void main(){
     kind=1.;
   }
   float listen=hold(mod(t,11.31),5.01,5.61,7.26,8.06)*(1.-greet);
-  float breath=.012*sin(1.86*t+.26*sin(1.07*t));
   bool neckSkin=joint==1.&&kind==1.;
   float polish=(1.-greet)*(.67+.33*sin(t*1.73));
   float circle=bar?4.26*t:6.26*t;
@@ -121,6 +122,9 @@ void main(){
     if(bar&&side>0.) v.z+=radius*polish*.016*cos(circle);
     v+=elbow;
   }
+  vec3 prior=v;
+  breathePose(v,N,rest,joint,0.,breathing(0.),false);
+  if(joint==1.&&!neckSkin)blocker+=prior-v;
   if(joint==0.){
     // Both soles stay fixed during the bow. The knee path is measured
     // independently for each leg. Above the knee blend into the apron.
@@ -143,7 +147,7 @@ void main(){
     // The collar and shoulders follow the measured counterturn. The
     // grip frame rotates as one unit, independent of finger height.
     float w=joint==1.?smoothstep(.835,1.062,rest.y):1.;
-    float bend=.033+breath+motion.x-.031*greet;
+    float bend=.033+motion.x-.031*greet;
     if(joint==4.||joint==5.){
       // Compensate for the trunk tilt about a *common* vessel centre.
       // Only blend on the forearms, well before the rim or hand contacts.
@@ -307,6 +311,8 @@ void main(){
 export function attendant(scene, time, grain, cafe) {
   const layers = createServiceFabric();
   const body = serviceMotion(cafe ? speaking.kaede : speaking.hotaru);
+  const lungs = createRespiration(cafe ? speaking.kaede : speaking.hotaru);
+  Object.assign(body.uniforms, lungs.uniforms);
   const since = { value: -1 },
     motion = { value: new T.Vector4() };
   let start;
@@ -360,6 +366,7 @@ export function attendant(scene, time, grain, cafe) {
     since.value = start === undefined ? -1 : time.value - start;
     sampleBow(since.value, motion.value);
     body.pose(time.value, since.value, cafe);
+    lungs.pose(time.value);
     layers.pose(time.value, since.value, motion.value, false, cafe, body.uniforms);
   };
 }
@@ -369,6 +376,8 @@ export function attendant(scene, time, grain, cafe) {
 export function bartender(scene, props, canvas) {
   const layers = createServiceFabric();
   const body = serviceMotion(speaking.bar, true);
+  const lungs = createRespiration(speaking.bar);
+  Object.assign(body.uniforms, lungs.uniforms);
   const since = { value: -1 },
     clock = { value: 0 },
     motion = { value: new T.Vector4() };
@@ -426,6 +435,7 @@ export function bartender(scene, props, canvas) {
     // mark during the macro until the lens swings away from the glass.
     const leave = T.MathUtils.smoothstep(t, 1.421, 1.611);
     body.pose(clock.value, since.value, false, leave);
+    lungs.pose(clock.value);
     layers.pose(clock.value, since.value, motion.value, true, false, body.uniforms);
     body.place(cast, leave);
     frameActor(

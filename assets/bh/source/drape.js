@@ -343,10 +343,7 @@ export function createServiceFabric() {
       const ribs = body?.upperBody.value;
       const pelvis = body?.pelvis.value;
       const voice = body?.phonation.value ?? 0;
-      const air =
-        0.47 +
-        0.36 * Math.sin(1.86 * t + 0.26 * Math.sin(1.07 * t)) -
-        0.18 * voice;
+      const air = 0.47 + 0.41 * (body?.tidalA?.value[0] ?? 0);
       panel.solve(
         dt,
         0.32 * bow + (pelvis?.[2] ?? 0) + 0.0055 * voice,
@@ -390,12 +387,9 @@ void serviceDrape(inout vec3 v,inout vec3 n,float joint,float fabric){
 function guest(panel) {
   const arm = spring(18, 1.13),
     forearm = spring(13, 1.17);
-  return (folds, k, beat, greet, motion, dt, time, body) => {
+  return (folds, k, greet, motion, dt, body) => {
     const lift = hold(greet, 0.093, 0.764, 1.12, 1.98);
-    const emphasis =
-      0.5 * hold(beat, 0.51, 0.91, 1.08, 1.55) +
-      hold(beat, 2.64, 3.04, 3.52, 4.08) +
-      0.69 * hold(beat, 9.33, 10.4, 10.45, 11.17);
+    const emphasis = body?.[k ? "sightB" : "sightA"]?.value[3] ?? 0;
     const up = lift * (k ? 0.953 : 1) + (1 - lift) * emphasis * 0.302;
     const blend = 1 - hold(greet, 0, 0.48, 1.48, 2.34);
     const pull = up + 3 * motion.x * blend;
@@ -403,17 +397,14 @@ function guest(panel) {
     folds[k + 1] = clip(3.8 * (forearm(pull, dt) - pull));
     const turn = body?.[k ? "turnB" : "turnA"].value;
     const voice = body?.exchange.value[k ? 1 : 0] ?? 0;
-    const phase = k ? time * 1.071 + 1.73 : time;
-    const air =
-      0.46 +
-      0.36 * Math.sin(phase * 1.86 + 0.47 * Math.sin(phase * 0.93)) -
-      0.15 * voice;
+    const load = body?.[k ? "loadB" : "loadA"]?.value;
+    const air = 0.46 + 0.41 * (body?.[k ? "tidalB" : "tidalA"]?.value[0] ?? 0);
     panel.solve(
       dt,
-      0.37 * motion.x * blend - 0.0052 * voice + 0.004 * air,
+      0.37 * motion.x * blend - 0.0052 * voice + 0.004 * air + 0.10 * (load?.[2] ?? 0),
       (k ? -1 : 1) * 0.16 * (turn?.[1] ?? 0) * blend +
         0.017 * (1 - blend) +
-        0.009 * up,
+        0.009 * up + 0.10 * (load?.[3] ?? 0),
       air,
       0.66 * up + 2.9 * (turn?.[2] ?? 0) * blend + 0.21 * voice,
       k ? 14 : 21,
@@ -438,8 +429,8 @@ export function createGuestFabric() {
       const dt = t - last;
       if (dt === 0) return;
       last = t;
-      a(folds, 0, t % 13.46, cheers, one, dt, t, body);
-      b(folds, 2, (t + 6.73) % 13.46, cheers - 0.102, two, dt, t, body);
+      a(folds, 0, cheers, one, dt, body);
+      b(folds, 2, cheers - 0.102, two, dt, body);
     },
   };
 }

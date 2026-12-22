@@ -33,7 +33,12 @@ for (const name of role) {
 }
 const roster = Object.values(faces);
 
+// Shared clock for the listener and the lips. A missed, stopped or
+// pre-empted line must never produce a reaction of its own.
+export const tableLine = { id: -1, age: 0 };
+
 function clear(f) {
+  if (f.lead === tableLine.id) tableLine.id = -1;
   f.lead = f.next = -1;
   f.audio = null;
   f.uniform.value.set(0, 0, 0, 0);
@@ -105,6 +110,7 @@ function audibleTime(ctx) {
 // A pose every 20 ms, with a 60 ms animation handle and a 50 ms audio
 // handle. Interpolate subframes. A delayed frame seeks instead of catching up.
 export function articulate(sceneTime) {
+  tableLine.id = -1;
   let context, audible;
   for (const f of roster) {
     if (f.lead < 0) continue;
@@ -135,6 +141,10 @@ export function articulate(sceneTime) {
       else v.set(0, 0, 0, 0);
     } else if (a < 0) v.set(0, 0, 0, 0);
     else {
+      if (f.lead >= 3 && f.lead <= 6) {
+        tableLine.id = f.lead;
+        tableLine.age = now - f.cue;
+      }
       const k = u - a,
         j = 1 - k;
       v.set(

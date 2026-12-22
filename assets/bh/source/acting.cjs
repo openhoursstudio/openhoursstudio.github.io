@@ -30,6 +30,8 @@ function instrument(cuts) {
     moving: {},
     active: {},
     fabric: {},
+    motionPeaks: {},
+    dishOrder: [],
   });
   document.addEventListener("bh-encounter", (e) => log.events.push(e.detail));
   const playing = new Map(),
@@ -71,6 +73,16 @@ function instrument(cuts) {
   };
   gl.uniform4fv = function (id, values) {
     const key = names.get(id)?.replace(/\[0\]$/, "");
+    if (["listenA", "listenB", "sightA", "sightB", "loadA", "loadB", "tidalA", "tidalB", "dish"].includes(key)) {
+      if (!Array.from(values).every(Number.isFinite)) log.errors.push(key);
+      const peak = log.motionPeaks[key] ||= [0,0,0,0];
+      for (let j=0; j<4; j++) {
+        if (key === "dish" && values[j] > .5 && peak[j] <= 500) {
+          log.dishOrder.push(j);
+        }
+        peak[j] = Math.max(peak[j], Math.ceil(1000 * Math.abs(values[j])));
+      }
+    }
     if (["hemMotion", "knit", "guestFolds", "workFolds"].includes(key)) {
       if (!Array.from(values).every(Number.isFinite))
         log.errors.push(key + " contains a non-finite value");
@@ -173,6 +185,15 @@ function instrument(cuts) {
       assert.ok(result.moving[k] > 2, k);
     for (const i of [0, 2, 6, 8, 9, 10, 11])
       assert.ok(result.last[i] === 0, "release " + i);
+    // Relate the audio sequence above to real GPU uploads. Nao looks
+    // first, her head follows, then Kei looks and turns, in that order.
+    assert.deepEqual(result.dishOrder, [1,3,0,2]);
+    for (const side of ["A","B"]) {
+      assert(result.motionPeaks["listen"+side][0] > 45);
+      assert(result.motionPeaks["listen"+side][1] > 220);
+      assert(result.motionPeaks["tidal"+side][0] > 400);
+      assert(result.motionPeaks["load"+side][3] > 6);
+    }
     assert.deepEqual(errors.concat(result.errors), []);
     for (const key of ["acting", "scanned", "painted", "woven", "houseReady"])
       assert.ok(result.active[key], key);

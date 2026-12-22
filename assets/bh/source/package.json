@@ -10,7 +10,7 @@
     "test:materials": "node materials.cjs",
     "test:encounters": "node encounters.cjs",
     "test:tracking": "node tracking.cjs",
-    "test:performance": "node performance-test.cjs && node gesture-test.cjs && node gait-test.cjs && node counter-motion-test.cjs && node counter-eyes-test.cjs && node counter-mouth-test.cjs && node hand-detail-test.cjs && node counter-skin-test.cjs && node room-reflection-test.cjs && node counter-expression-test.cjs && node contact-set-test.cjs && node cast-contact-test.cjs",
+    "test:performance": "node performance-test.cjs && node gesture-test.cjs && node gait-test.cjs && node counter-motion-test.cjs && node counter-eyes-test.cjs && node counter-mouth-test.cjs && node hand-detail-test.cjs && node counter-skin-test.cjs && node room-reflection-test.cjs && node counter-expression-test.cjs && node contact-set-test.cjs && node cast-contact-test.cjs && node respiration-test.cjs && node seat-balance-test.cjs && node eyelines-test.cjs && node aizuchi-test.cjs",
     "test:visitors": "node visitors-test.mjs",
     "test:visibility": "node street-window-test.mjs",
     "test:drape": "node drape-test.cjs && node tailoring-test.cjs",

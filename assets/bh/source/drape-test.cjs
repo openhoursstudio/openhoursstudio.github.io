@@ -7,7 +7,7 @@ const { outputFiles } = require("esbuild").buildSync({
   stdin: {
     resolveDir: __dirname,
     contents: `export * from "./drape"; export * from "./gait";
-               export * from "./counter-motion";
+               export * from "./counter-motion";export * from "./respiration";export * from "./performance";
                export * from "./gesture";export {Vector4} from "three/src/Three.js";`,
   },
   write: false,
@@ -20,6 +20,8 @@ const {
   createStreetFabric,
   createServiceFabric,
   createGuestFabric,
+  createRespiration,
+  speaking,
   seatedMotion,
   serviceMotion,
   createGait,
@@ -49,6 +51,10 @@ for (const fps of [120, 60, 30, 24, 12]) {
   const voiceB = { value: new Vector4(0, 0, 0, 0) };
   const guests = seatedMotion(voiceA, voiceB);
   const staff = service.map((_, i) => serviceMotion(i === 1 ? voiceB : voiceA));
+  const lungs = createRespiration(speaking.regularA, speaking.regularB);
+  const hosts = [speaking.bar, speaking.kaede, speaking.hotaru].map(v => createRespiration(v));
+  Object.assign(guests.uniforms, lungs.uniforms);
+  staff.forEach((s, i) => Object.assign(s.uniforms, hosts[i].uniforms));
   const panels = [
     pair.uniforms.guestFitA.value,
     pair.uniforms.guestFitB.value,
@@ -101,6 +107,8 @@ for (const fps of [120, 60, 30, 24, 12]) {
       voiceA.value.x = Math.max(0, Math.sin(2.5 * t));
       voiceB.value.x = Math.max(0, Math.sin(3.2 * t));
       guests.pose(t);
+      lungs.pose(t);
+      for (const host of hosts) host.pose(t);
       pair.pose(t, greet, a, b, guests.uniforms);
       sampleBow(greet, bow);
       for (let i = 0; i < 3; i++) {

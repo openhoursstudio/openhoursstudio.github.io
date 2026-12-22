@@ -314,6 +314,7 @@ export function encounters(canvas, stage, camera, life, shade, request) {
     // Drive mouths and speech from one clock. Do not replay a missed line
     // when quickly reversing out of the room or on a backgrounded tab.
     const atBar = x < 0 && t >= 1.001 && t < 1.308 && data.kanpai === "ready";
+    if (entry && !atBar) resetCast();
     if (atBar && !entry) {
       life.chat = 0;
       count = 0;

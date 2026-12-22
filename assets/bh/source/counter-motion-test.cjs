@@ -22,6 +22,9 @@ function load(contents) {
   return m.exports;
 }
 const {
+  createRespiration,
+  createBalance,
+  createReactions,
   serviceMotion,
   seatedMotion,
   sampleBow,
@@ -31,7 +34,7 @@ const {
   speaking,
   resetCast,
 } = load(
-  'export * from "./counter-motion"; export * from "./gesture"; export * from "./performance";',
+  'export * from "./counter-motion"; export * from "./gesture"; export * from "./performance"; export * from "./seat-balance"; export * from "./respiration"; export * from "./aizuchi";',
 );
 const { characterMesh, frameActor } = load(
   'export { characterMesh } from "./kanpai"; export { frameActor } from "./atelier";',
@@ -388,7 +391,8 @@ async function staff(page, role) {
   const bar = role === "bar",
     cafe = role === "kaede";
   const motion = vec(),
-    body = serviceMotion(speaking[role], bar);
+    body = serviceMotion(speaking[role], bar),
+    lungs = createRespiration(speaking[role]);
   const points = [
     [-0.125, 0, -0.035, 0, 0],
     [0.125, 0, -0.035, 0, 0],
@@ -411,12 +415,14 @@ async function staff(page, role) {
     articulate(t);
     sampleBow(t, motion);
     body.pose(t, t, cafe, leave);
+    lungs.pose(t);
     body.place(model, leave);
     const matrix = new Matrix4()
       .makeRotationY(model.rotation.y)
       .setPosition(model.position.x, 0, 0);
     frames.push({
       ...record(body),
+      ...record(lungs),
       time: t,
       since: t,
       bar,
@@ -468,6 +474,8 @@ async function seated(page) {
   const a = vec(),
     b = vec(),
     pair = seatedMotion(speaking.regularA, speaking.regularB);
+  const lungs = createRespiration(speaking.regularA, speaking.regularB);
+  const reactions = createReactions(), balance = createBalance();
   const local = [
     [0.19, 0.27, -0.02, 0, 0],
     [0.31, 0.816, -0.022, 0, 0],
@@ -499,23 +507,54 @@ async function seated(page) {
     articulate(t);
     sampleConversation(t, a, b);
     pair.pose(t);
+    const cheers = i < 720 ? -1 : t - 12;
+    lungs.pose(t);
+    reactions.pose(t, cheers, pair.uniforms);
+    balance.pose(t, cheers, pair.uniforms, reactions.uniforms);
     frames.push({
       ...record(pair),
+      ...record(reactions),
+      ...record(lungs),
+      ...record(balance),
       guestTime: t,
-      cheers: i < 720 ? -1 : t - 12,
+      cheers,
       guestA: a.toArray(),
       guestB: b.toArray(),
       speechA: speaking.regularA.value.toArray(),
       speechB: speaking.regularB.value.toArray(),
     });
   }
-  const verts = await feedback(page, "kanpai", points, frames);
+  // Interrupt at different syllables and at maximum plate rotation.
+  // The motion from the table to a toast must not cross either glass.
+  const stress = [];
+  for (const at of [.4, 1.13, 1.53, 2.04]) {
+    resetCast();
+    for (let i = 0; i < 150; ++i) {
+      const t = i/30, cheers = i < Math.round(30*at) ? -1 : (i-Math.round(30*at))/30;
+      if (!i) act("talk3", t);
+      if (cheers === 0) act("cheers", t);
+      articulate(t);
+      const now = t + 9.23;
+      sampleConversation(now, a, b);
+      pair.pose(now);
+      lungs.pose(now);
+      reactions.pose(now, cheers, pair.uniforms);
+      balance.pose(now, cheers, pair.uniforms, reactions.uniforms);
+      stress.push({
+        ...record(pair), ...record(reactions), ...record(lungs), ...record(balance),
+        guestTime: now, cheers, guestA: a.toArray(), guestB: b.toArray(),
+        speechA: speaking.regularA.value.toArray(), speechB: speaking.regularB.value.toArray(),
+      });
+    }
+  }
+  const verts = await feedback(page, "kanpai", points, frames.concat(stress));
   for (const role of ["regularA", "regularB"])
     await checkFace(page, role, frames);
   const gap = Math.min(
-    ...verts.map((p) => distance(p[4], p[4 + local.length])),
+    ...verts.map((p) => Math.min(distance(p[4], p[4 + local.length]),
+      distance(p[5], p[5 + local.length]))),
   );
-  assert(gap > 0.083);
+  assert(gap > 0.083, "tumbler spacing (m): " + gap);
   for (const j of [0, 1]) {
     const k = j * local.length;
     const delta = (v) =>

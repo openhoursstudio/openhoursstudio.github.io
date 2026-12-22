@@ -659,6 +659,8 @@ export async function makeRoom(renderer, noise, sumi, plate) {
     mirror: { value: false },
     guestTime: { value: 0 },
     occupied: { value: false },
+    seatTiltA: { value: new Float32Array(4) },
+    seatTiltB: { value: new Float32Array(4) },
     cheers: { value: -1 },
     beerTap: { value: -1 },
   };
@@ -727,6 +729,9 @@ export async function makeRoom(renderer, noise, sumi, plate) {
       const n = room.children.length;
       if (patrons(room, raw, props)) {
         guests = room.children[n];
+        // Same sampled load for the cushion and the actors, even on a seek.
+        props.seatTiltA.value = guests.material.uniforms.loadA.value;
+        props.seatTiltB.value = guests.material.uniforms.loadB.value;
         renderer.domElement.dataset.kanpai = "ready";
       } else renderer.domElement.dataset.kanpai = "base";
     })
