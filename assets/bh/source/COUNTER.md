@@ -31,7 +31,14 @@ Five speaking roles use the [Digital Reality Lab HSRD-100](https://huggingface.c
 * counter-skin.js transports the surface normals with the posed face. Wide and narrow reflections approximate diffuse skin oil and the wet lip line. A cooler doorway fills shadows opposite the paper lanterns. A separate warm response approximates transmission at the ears. The projected footprint fades out subpixel detail. Tests compare opposite lamp angles and check that the surface at a distance converges to its low detail version.
 * counter_groom.py adds 48 tapered locks on each short cut and 56 on each bob. The compact draw range skips them. groom.js keeps a filtered directional highlight on the underlying hair on both settings. The hair uses the head transform. There is no per-strand solver.
 * counter-mouth.js shapes the existing 52-vertex cavity with articulation. Tooth spacing, enamel, occlusion and tongue are procedural surface details. They share the jaw timing. The cuticle and raised nail bed in grip.py follow the finger during flex. On compact geometry an underlying marker retains nail colour. The fingertip dome costs two more triangles per digit.
-* The packed actor files are 146,706 bytes for the bartender, 271,216 for the seated pair and 215,764 for the two hosts. The compact atlas is 113,170 bytes and the full atlas is 349,152 bytes. The two atlas sizes are alternatives. Deploy the rebuilt atlas, geometry and runtime together. Use test:performance for hand-detail-test.cjs, counter-mouth-test.cjs and counter-skin-test.cjs.
+* The packed actor files are 146,706 bytes for the bartender, 271,216 for the seated pair and 215,764 for the two hosts. The compact atlas is 114,096 bytes and the full atlas is 351,512 bytes. The two atlas sizes are alternatives. Deploy the rebuilt atlas, geometry and runtime together. Use test:performance for hand-detail-test.cjs, counter-mouth-test.cjs and counter-skin-test.cjs.
+
+## Contact, local light and expression
+
+* contact-bake.py reads the packed meshes in Blender, measures the grip at both pressure extremes and writes contact.npy. dermis.py packs the five angular masks in the final free 256 by 256 area of the existing atlas. Rebuild the masks when the grip, vessel or packing changes. Start with the checked-in binaries and repeat after exporting the new ones. The second atlas pass reuses the PNG and radius plates in the scratch folder.
+* cast-contact.js follows the grip, moving utensils, cloth and chin in local space. contact-set.js softens the shadows under the forearms and cups as they lift and grounds the seated pair and dish stacks. Keep these landmarks in sync with changes to the set. room-reflection.js approximates each room's bright sources in the reflected direction, including passing traffic. The skin, eye, fabric and glass responses differ. This costs shader operations and a grip lookup on the vessel, with no new maps, mesh passes or live reflection captures.
+* counter-expression.js layers asymmetric cheek, brow, lid, nose, chin and lip actions over the existing voice and gaze rig. Check shut lids and the lip seal before approving changes. The expression shapes and light sources are artist-directed approximations.
+* Run test:performance for cast-contact-test, contact-set-test, room-reflection-test and counter-expression-test. Test the speech cues in the integrated site with test:acting. Inspect the face at rest, on an open vowel and after the line ends. Scrub in both directions through the toast and check finger pressure, cup highlights, wrist lift and seat contact.
 
 ## Rebuild
 
@@ -41,6 +48,7 @@ Use Python with NumPy, SciPy, Numba and Pillow, Blender 5.3 and the existing npm
 $env:BH_COUNTER = 'D:/scratch/indoor'
 $out = 'D:/scratch/counter-export'
 python scan-sections.py $env:BH_COUNTER
+blender -b --factory-startup --python-exit-code 1 -P contact-bake.py -- $env:BH_COUNTER
 python counter-bake.py $env:BH_COUNTER
 python counter-motion-bake.py --check --source D:/scratch/verified-cmu
 foreach ($model in 'chef','kanpai','amagasa') {
@@ -55,6 +63,8 @@ blender -b --factory-startup --python-exit-code 1 -P groom-test.py -- $out
 foreach ($model in 'chef','bartender','kanpai') {
   Copy-Item "$out/$model.bin" ../
 }
+blender -b --factory-startup --python-exit-code 1 -P contact-bake.py -- $env:BH_COUNTER
+python counter-bake.py $env:BH_COUNTER --reuse-plates
 npm run build
 npm run test:performance
 npm run test:drape

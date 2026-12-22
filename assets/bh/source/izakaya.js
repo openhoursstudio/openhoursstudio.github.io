@@ -1,4 +1,5 @@
 import { patrons } from "./kanpai";
+import { upholstery, lacquerContact, passContact, tablePose, serviceContact } from "./contact-set";
 import { bartender } from "./chef";
 import { plate as lightPlate } from "./roji";
 import { nightAir, traffic } from "./night-air.js";
@@ -192,6 +193,7 @@ uniform sampler2D noise,printMap,sumi;
 varying vec3 ambient;
 uniform float time;
 uniform bool mirror,outside;
+${upholstery}
 float disk(vec2 v,float scale){return exp(-dot(v,v)*scale);}
 float strip(float x,float w){return 1.-smoothstep(w,w*1.6,abs(x));}
 ${optics}
@@ -433,6 +435,7 @@ void main(){
    c+=vec3(.015,.057,.069)*min(1.,distanceToEye*.2);
    if(p.y<.93 && p.z<.31) c+=glow*exp(-abs(p.y-.91)*9.)*.45*(.23+.77*poolLight);
    if(p.y>1.03 && p.y<1.46) c+=glow*.21*disk(p.xz-vec2(1.44,-.24),7.);
+   if(kind==8.)c*=cushionContact(p);
  } else {
    // Project the viewed point onto the vending cabinet's flat front glass.
    vec3 side=vec3(.286715,0.,-.958016),front=vec3(.958016,0.,.286715);
@@ -514,6 +517,8 @@ uniform mat4 reflectionVP;
 uniform sampler2D noise,reflected,lightMap,sumi;
 uniform sampler2D urushi;
 uniform float grainMix;
+${lacquerContact}
+${passContact}
 ${traffic}
 float pool(vec2 v,float k){return exp(-dot(v,v)*k);}
 void main(){
@@ -569,6 +574,10 @@ void main(){
  c+=vec3(.97,.63,.36)*pow(max(0.,dot(reflect(-V,n),normalize(vec3(-d.x,1.09,-p.z-.43)))),48.)*(.18+.32*cedar)*baked;
  if(car.y>0.)c+=shaft(p)*(.41+.41*fibre)*baked;
  if(n.y<.9)c=wood*.48+vec3(.48,.22,.07)*max(0.,n.y);
+ else if(p.y>1.02){
+   c*=woodContact(p);
+   if(p.z<-.235)c*=passShade(p,vec2(.17,.32),.146);
+ }
  gl_FragColor=vec4(c,1.);
 }`;
 
@@ -649,6 +658,7 @@ export async function makeRoom(renderer, noise, sumi, plate) {
     time: { value: 0 },
     mirror: { value: false },
     guestTime: { value: 0 },
+    occupied: { value: false },
     cheers: { value: -1 },
     beerTap: { value: -1 },
   };
@@ -675,6 +685,8 @@ export async function makeRoom(renderer, noise, sumi, plate) {
   const visibleStart = compactBackBar(opaque, reflectStart);
   const upper = new T.Mesh(opaque, material);
   upper.layers.enable(1);
+  const hands = { value: new Float32Array(4) };
+  const hostContact = serviceContact(room, "House bartender");
   const bar = new T.Mesh(
     board,
     new T.ShaderMaterial({
@@ -687,6 +699,9 @@ export async function makeRoom(renderer, noise, sumi, plate) {
         sumi,
         car: props.car,
         reflectionVP: { value: vp },
+        occupied: props.occupied,
+        hands,
+        vessel: hostContact.uniform,
       },
       vertexShader: vertex,
       fragmentShader: lacquer,
@@ -758,6 +773,7 @@ export async function makeRoom(renderer, noise, sumi, plate) {
     paint(camera, t, focus, life) {
       props.guestTime.value = life?.chat ?? 0;
       service(t, life);
+      hostContact.pose();
       props.cheers.value = life?.cheers ?? -1;
       props.beerTap.value = life?.beerTap ?? -1;
       props.time.value = t + (life?.time ?? 0) * 0.053;
@@ -841,6 +857,9 @@ export async function makeRoom(renderer, noise, sumi, plate) {
       if (guests) {
         guests.visible = t < 1.51 || t > 1.894;
         guests.userData.background = t > 1.23 && t < 1.932;
+        props.occupied.value = guests.visible;
+        if (guests.visible) guests.userData.preparePose();
+        tablePose(hands.value, guests, props.cheers.value);
       }
       props.mirror.value = false;
       renderer.setRenderTarget(plate);

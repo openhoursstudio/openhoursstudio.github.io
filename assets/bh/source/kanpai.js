@@ -1,6 +1,8 @@
+import { anchors, castContact } from "./cast-contact";
 import { cervical, neckLight } from "./cervical";
 import { counterPose, counterLight } from "./counter-face";
-﻿import { digitPose } from "./digits";
+import { roomReflection } from "./room-reflection";
+import { digitPose } from "./digits";
 import * as T from "three/src/Three.js";
 import { traffic } from "./night-air.js";
 
@@ -43,8 +45,10 @@ float phrase(float t,float a,float b,float c,float d){
   return smoothstep(a,b,t)*(1.-smoothstep(c,d,t));
 }
 ${cervical}
+${anchors}
 void main(){
   throat=vec2(0.);
+  blocker=vec3(0.);
   eyes=vec4(0.);
   kind=rig.y;
   cloth=tint;
@@ -106,13 +110,19 @@ void main(){
       vec3 q=head-centre;
       vec2 look=vec2(.00081*glance(local)+.00365*lead+.014*seat.z,
                      .0158*seat.z-.00093*nod-.00067*attend);
-      if(kind>=10.) articulate(q,nn,mouth,mood,kind,look*3.);
+      if(kind>=10.) articulate(q,nn,mouth,mood,kind,look*3.,local);
       else expression(q,nn,joint,mouth,mood);
       head=centre+q;
     }
-    neckBend(head,nn,vec3(pitch,yaw,roll),neckSkin,seat.w*(1.-ack)*100.,reply);
+    vec3 angles=vec3(pitch,yaw,roll);
+    neckBend(head,nn,angles,neckSkin,seat.w*(1.-ack)*100.,reply);
+    if(neckSkin)chinAnchor(head,angles,mouth.x*(1.-mouth.w));
     v=head.zyx-vec3(0.,0.,.025);
     N=nn.zyx;
+  }else if(joint==1. && (kind==0.||kind==5.)){
+    // Soft elbow shadow fades off the shirt as the wrist leaves the rail.
+    vec3 arm=vec3(.184+.047*lift,1.064+.139*lift,.225-.031*lift);
+    blocker=(arm-v).zyx;
   }else if(joint==4.||joint==5.){
     vec3 elbow=vec3(.069,1.024,.242);
     vec3 shoulder=vec3(.085,1.252,.16);
@@ -167,6 +177,9 @@ void main(){
     v+=anchor+w*vec3(0.,.0058*reply,.012*ack-f*shoulder.x);
   }
   p=(v-vec3(0.,.764,0.))*scale+origin;
+  // The counter is 1.03 m above the floor for both guests. Compensate
+  // for the 7% shorter seated rig below the elbow, keeping the gesture.
+  if(joint==6.)p.y+=mix(-.004,.015,b)*smoothstep(.325,.446,-rest.z);
   n=N*vec3(f,1.,1.);
   gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
 }`;
@@ -177,10 +190,13 @@ ${fittings}
 ${tailoredFabric}
 ${counterLight}
 ${neckLight}
+${roomReflection}
+${castContact}
 varying vec3 p,n,rest;
 varying vec4 cloth;
 flat varying float kind,bone;
 uniform sampler2D noise;
+uniform float guestTime;
 ${traffic}
 float line(float d,float r){
   return 1.-smoothstep(r,r+.007,abs(d));
@@ -237,9 +253,36 @@ void main(){
     float broad=line(R.x+.11,.121);
     vec3 flash=vec3(1.,.85,.59)*(lamp+stripe*.71+room*.47+broad*.19);
     c=base*(.45+.38*warm+.34*edge)+flash*.75+T*.28*edge;
-    if(kind==4.&&base.r>.88&&base.g<.8){
-      c+=vec3(.46,.172,.004)*smoothstep(1.16,1.216,rest.y);
-      c+=vec3(.2,.07,.018)*pow(max(0.,dot(R,V)),3.);
+    if(kind==4. && bone==5. && rest.x>.329){
+      // Warm transmission follows the chord through the beer. Break the
+      // lamp into a clear lip, a tight meniscus and a soft line of foam.
+      float h=rest.y-1.094;
+      float chord=clamp(abs(dot(V,N)),0.,1.);
+      float grazing=1.-chord;
+      float rim=1.-smoothstep(.001,.0038,abs(h-.144));
+      float foot=1.-smoothstep(.011,.016,h);
+      float crown=smoothstep(.119,.124,h+.0014*(detail-.5));
+      float goldLine=1.-smoothstep(.001,.004,abs(h-.122));
+      vec3 beer=mix(vec3(.99,.56,.113),vec3(.49,.16,.029),chord);
+      beer+=vec3(.226,.117,.018)*smoothstep(.028,.129,h);
+      float uv=(rest.x-.377)*30.+(rest.z-.177)*16.;
+      // Slow streams of rising carbonation. Keep highlights below a pixel
+      // quiet on the compact view. No additional transparent geometry.
+      vec2 stream=vec2(uv*6.7,h*159.-guestTime*2.86);
+      float fade=1.-smoothstep(.24,.84,max(fwidth(stream.x),fwidth(stream.y)));
+      // Jitter each cell independently to avoid a regular bead pattern.
+      vec3 seed=fract(floor(stream).xyx*vec3(.1031,.1177,.0973));
+      seed+=dot(seed,seed.yzx+33.33);
+      vec3 sample3=fract((seed.xxy+seed.yzz)*seed.zyx);
+      vec2 bubble=fract(stream)-.5+.59*(sample3.xy-.5);
+      float fizz=(1.-smoothstep(.001,.022,dot(bubble,bubble)))*smoothstep(.44,.91,sample3.z);
+      beer+=vec3(.214,.168,.091)*fizz*fade;
+      vec3 foam=vec3(.94,.863,.704)*(.646+.135*warm+.225*detail);
+      vec3 glass=vec3(.99,.81,.543)*(stripe*(.31-.28*max(crown,foot))+rim*.145+.115*lamp)
+                 +vec3(.391,.641,.798)*(.154*edge+.12*room);
+      c=mix(beer,foam,crown);
+      c=mix(c,vec3(.234,.156,.091)+vec3(.427,.263,.064)*grazing,foot*.89);
+      c+=glass+vec3(.149,.087,.026)*(goldLine+.69*grazing);
     }
   }else{
     // Keep fabric detail below Nyquist once the lens leaves the stools.
@@ -257,7 +300,9 @@ void main(){
     if(kind==0.||kind==5.) c=clothLight(c,rest.zyx,N,V,L,detail);
     c+=gold*(edge*.28*warm+.05*lamp)+T*edge*.11*cool;
   }
+  c=roomGlint(c,p,N,V,palette.z,kind,palette.xy,eyes.z,car);
   if(car.y>0.) c+=shaft(p)*(.3+.7*cool)*(.54+.46*edge);
+  c=castShadows(c,rest,palette.z,bone,kind);
   gl_FragColor=vec4(c*(.22+.78*visibility)*ao,1.);
 }`;
 
@@ -325,7 +370,7 @@ export function patrons(room, raw, props) {
     }),
   );
   pair.name = "Late regulars";
-  pair.onBeforeRender = (_, __, cam) => {
+  pair.userData.preparePose = () => {
     sampleConversation(props.guestTime.value, guestA.value, guestB.value);
     body.pose(props.guestTime.value);
     layers.pose(
@@ -335,6 +380,8 @@ export function patrons(room, raw, props) {
       guestB.value,
       body.uniforms,
     );
+  };
+  pair.onBeforeRender = (_, __, cam) => {
     const low = props.compact?.value || cam.position.z > 3.24;
     frameActor(geo, pair.userData.background, low);
   };

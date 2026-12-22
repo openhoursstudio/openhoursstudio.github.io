@@ -1,6 +1,9 @@
+import { traffic } from "./night-air";
+import { anchors, wristContact, castContact } from "./cast-contact";
 import { cervical, neckLight } from "./cervical";
 import { counterPose, counterLight } from "./counter-face";
-﻿import { digitPose } from "./digits";
+import { roomReflection } from "./room-reflection";
+import { digitPose } from "./digits";
 import * as T from "three/src/Three.js";
 import { plate } from "./roji";
 import { frameActor, wardrobe, makeup, fittings } from "./atelier";
@@ -42,8 +45,11 @@ float hold(float t,float a,float b,float c,float d){
   return smoothstep(a,b,t)*(1.-smoothstep(c,d,t));
 }
 ${cervical}
+${anchors}
+${wristContact}
 void main(){
   throat=vec2(0.);
+  blocker=vec3(0.);
   textile=tint;
   eyes=vec4(0.);
   kind=rig.y;
@@ -64,6 +70,16 @@ void main(){
   float listen=hold(mod(t,11.31),5.01,5.61,7.26,8.06)*(1.-greet);
   float breath=.012*sin(1.86*t+.26*sin(1.07*t));
   bool neckSkin=joint==1.&&kind==1.;
+  float polish=(1.-greet)*(.67+.33*sin(t*1.73));
+  float circle=bar?4.26*t:6.26*t;
+  if(joint==1. && (kind==0.||kind==5.)){
+    vec3 vessel=bar?vec3(.031,1.16,.318):vec3(0.,1.122,.319);
+    // Shadow of the held vessel and forearm in the torso's frame.
+    vec2 arm=vec2(.196,.093);
+    vessel.xz=arm+turn(-.023*polish*sin(circle))*(vessel.xz-arm);
+    vessel.y+=.008*polish*cos(circle);
+    blocker=vessel-v;
+  }
   if(neckSkin||joint==2.||joint==3.||joint>=7.){
     // Resolve the viewer in the actor frame, including the move to prep.
     vec3 delta=cameraPosition-modelMatrix[3].xyz;
@@ -84,19 +100,20 @@ void main(){
       look.x+=.00049*glance(t)+.0058*viewer*fixation.z+.0016*viewer*meet;
       look.y-=.00116*bow+.0038*horizon*meet;
       vec4 mood=vec4(blink,narrow,brow,smile);
-      if(kind>=10.) articulate(q,N,speech,mood,kind,look*3.);
+      if(kind>=10.) articulate(q,N,speech,mood,kind,look*3.,t);
       else expression(q,N,joint,speech,mood);
       v=pivot+q;
     }
-    neckBend(v,N,vec3(pitch,yaw,motion.w+fixation.w),neckSkin,attention.w,phonation);
+    vec3 angles=vec3(pitch,yaw,motion.w+fixation.w);
+    neckBend(v,N,angles,neckSkin,attention.w,phonation);
+    if(neckSkin)chinAnchor(v,angles,speech.x*(1.-speech.w));
   }else if(joint==4.||joint==5.){
     // The cloth traces a small oval inside the cup. Ease the movement
     // to rest as the master makes eye contact, then resume.
-    float polish=(1.-greet)*(.67+.33*sin(t*1.73));
+    if(joint==5.)blocker=workingPoint(bar,polish,circle)-v;
     float side=joint==4.?1.:-1.;
     vec3 elbow=vec3(-side*.196,1.068+.03*side,.093);
     float radius=smoothstep(.085,.19,v.z);
-    float circle=bar?4.26*t:6.26*t;
     mat2 wrist=turn(side*polish*radius*sin(circle)*(side>0.?(bar?.066:.124):.023));
     v-=elbow;
     v.xz=wrist*v.xz;N.xz=wrist*N.xz;
@@ -154,12 +171,15 @@ ${fittings}
 ${tailoredFabric}
 ${counterLight}
 ${neckLight}
+${roomReflection}
+${castContact}
 uniform bool bar;
 varying vec4 textile;
 varying vec3 p,n,rest;
 flat varying float kind,bone;
 uniform bool cafe;
 uniform sampler2D clothMap;
+${traffic}
 void main(){
   vec3 N=normalize(n),V=normalize(cameraPosition-p),R=reflect(-V,N);
   vec3 lamp=cafe?vec3(2.25,1.39,.71):vec3(.31,1.88,.314);
@@ -261,6 +281,13 @@ void main(){
     }
     C+=edge*.18*rim+counter*fresnel*(kind==3.?.73:.061);
   }
+  C=roomGlint(C,p,N,V,palette.z,kind,palette.xy,eyes.z,car);
+  if(bar && car.y>0. && kind!=12.){
+    // The same car crosses the paper screen, the sleeves and the glass.
+    // Diffuse spill continues even when the narrow reflection misses us.
+    C+=shaft(p)*(.16+.58*max(0.,N.x))*(1.-.51*C);
+  }
+  C=castShadows(C,rest,palette.z,bone,kind);
   C*=((bone==3.||bone>=7.)?max(.77,textile.a):kind==1.?max(.86,textile.a):textile.a)*(.37+.63*smoothstep(.88,1.21,rest.y));
   float air=smoothstep(.84,5.,length(cameraPosition-p));
   if(bar){
@@ -307,6 +334,7 @@ export function attendant(scene, time, grain, cafe) {
           cafe: { value: cafe },
           bar: { value: false },
           clothMap: { value: grain },
+          car: { value: new T.Vector3() },
         },
         side: T.DoubleSide,
       }),
@@ -368,6 +396,7 @@ export function bartender(scene, props, canvas) {
             cafe: { value: false },
             bar: { value: true },
             clothMap: props.noise,
+            car: props.car,
           },
           side: T.DoubleSide,
         }),

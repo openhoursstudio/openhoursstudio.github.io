@@ -1,5 +1,6 @@
 import { dress, grain } from "./machiya";
 import { attendant } from "./chef";
+import { passContact, serviceContact } from "./contact-set";
 import * as T from "three/src/Three.js";
 
 import { makeRamen } from "./ramen";
@@ -73,9 +74,9 @@ function tickets() {
   a.anisotropy = 4;
   return a;
 }
-const material = (noise) =>
+const material = (noise, vessel) =>
   new T.ShaderMaterial({
-    uniforms: { noiseMap: { value: noise }, paper: { value: tickets() } },
+    uniforms: { noiseMap: { value: noise }, paper: { value: tickets() }, vessel },
     vertexColors: true,
     side: T.DoubleSide,
     vertexShader: `
@@ -96,6 +97,7 @@ const material = (noise) =>
     varying float finish;
     varying vec2 st;
     uniform sampler2D noiseMap,paper;
+    ${passContact}
     float noise(vec2 v){return texture2D(noiseMap,v/256.).r;}
     float sat(float x){return clamp(x,0.,1.);}
     float spot(vec3 x){return 1./(1.+dot(x,x));}
@@ -284,6 +286,16 @@ const material = (noise) =>
         c+=base*vec3(.5,.205,.048)*exp(-abs(p.z-.47)*7.-abs(p.y-.773)*6.);
         if(p.y<.03)c*=.31+.69*smoothstep(.121,.359,length(vec2(mod(p.x-.008,.624)-.312,p.z-.959)));
 
+        if(k==1 && p.z<.37 && p.z>-.142 && p.y>.895 && p.y<1.053){
+          c*=passShade(p,vec2(-.26,-.22),.126);
+          if(abs(p.y-1.0515)<.0001){
+            // The little bowls follow the same stagger as their station.
+            float i=clamp(round((p.x-.444)/.624),-3.,3.);
+            float x=.444+.624*i+.058*sin(i*1.52);
+            float foot=length(p.xz-vec2(x,-.046));
+            c*=.33+.67*smoothstep(.041,.083,foot);
+          }
+        }
         if(k==1&&abs(p.y-.9)<.001){
           float towel=length(vec2(max(0.,abs(mod(p.x-.008,.624)-.312)-.057),p.z-.418));
           if(abs(p.x-.32)>.35)c*=.238+.762*smoothstep(.007,.039,towel);
@@ -332,7 +344,7 @@ const material = (noise) =>
           c+=vec3(.18,.086,.041)*pow(sat(1.-dot(v,N)),4.);
         }
         if(k==5&&p.z<.035&&p.z>-.13&&p.y>1.05){
-          float rim=fract((p.y-1.056)*40.);
+          float rim=fract((p.y-1.0515)*40.);
           c*=.53+.47*smoothstep(.06,.68,rim);
         }
         if(k==6&&abs(p.y-.966)<.0001){
@@ -755,7 +767,7 @@ function kitchen({ box, cyl, wheel, sign }, dish, dressed) {
         u + 0.124 + 0.058 * Math.sin(i * 1.52) + 0.004 * Math.sin(3.2 * j);
       wheel(
         v,
-        1.056 + 0.025 * j,
+        1.0515 + 0.025 * j,
         -0.046,
         [
           [0.042, 0],
@@ -769,7 +781,7 @@ function kitchen({ box, cyl, wheel, sign }, dish, dressed) {
         5,
         13,
       );
-      cyl(v, 1.099 + 0.025 * j, -0.046, [0.141, 0.003, 0.141], red, 5);
+      cyl(v, 1.0945 + 0.025 * j, -0.046, [0.141, 0.003, 0.141], red, 5);
     }
     const a = u - 0.115;
     cyl(a, 0.977, 0.108, [0.092, 0.153, 0.092], 0x53221a, 13);
@@ -938,6 +950,7 @@ export async function hotaru(idle = () => Promise.resolve()) {
     time = { value: 0 };
   scene.background = new T.Color(0x171217);
   const greet = attendant(scene, time, noise, false);
+  const caster = serviceContact(scene, "Hotaru master");
   const setPromise = dress(true, time, noise).catch(() => null);
   const dish = makeRamen(noise).catch(() => null);
   await idle();
@@ -948,7 +961,7 @@ export async function hotaru(idle = () => Promise.resolve()) {
   if (bowl) scene.add(bowl);
   else shoyu(batch);
   await idle();
-  scene.add(new T.Mesh(batch.finish(), material(noise)), vapour(time));
+  scene.add(new T.Mesh(batch.finish(), material(noise, caster.uniform)), vapour(time));
   const cameraPose = new Float32Array(7),
     tracks = [route(false), route(true)];
   function pose(camera, t, mobile, elapsed = 0) {
@@ -980,6 +993,7 @@ export async function hotaru(idle = () => Promise.resolve()) {
     camera.updateProjectionMatrix();
     time.value = elapsed;
     greet(t);
+    caster.pose();
   }
   return { scene, pose };
 }

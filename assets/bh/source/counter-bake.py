@@ -131,10 +131,12 @@ def bake(id):
     np.savez(source/(id+'.npz'),xyz=xyz,uv=np.stack([u,v],axis=2))
     return tile
 
-from dermis import relief_field
+from dermis import relief_field, contact_field
 atlas=Image.new('RGB',(3*W,2*H), (128,128,128))
 for i,id in enumerate(roster):
-    atlas.paste(bake(id),(i%3*W,i//3*H))
+    tile=Image.open(source/(id+'.png')) if '--reuse-plates' in sys.argv else bake(id)
+    atlas.paste(tile,(i%3*W,i//3*H))
     atlas.paste(relief_field(source,id),(2*W+i%3*256,H+i//3*256))
+atlas.paste(contact_field(source),(2048,768))
 atlas.save(dest.parent/'counter.webp',quality=90,method=6)
 atlas.resize((1440,640),Image.Resampling.LANCZOS).save(dest.parent/'counter-small.webp',quality=86,method=6)

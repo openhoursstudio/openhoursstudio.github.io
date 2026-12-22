@@ -1,5 +1,6 @@
 import { dress, grain } from "./machiya";
 import { attendant } from "./chef";
+import { passContact, serviceContact } from "./contact-set";
 import * as T from "three/src/Three.js";
 
 import { steamPlumes } from "./ramen-steam";
@@ -573,6 +574,7 @@ const vertexShader = `
 const fragmentShader = `
  varying vec3 p,n,base; varying float k; varying vec2 st;
  uniform sampler2D latte,grainMap;
+ ${passContact}
  uniform vec4 beanAxis[${beans.length}];
  // The footprint follows the split axis and falls away a few millimetres
  // towards the left, away from the tall window.
@@ -660,6 +662,8 @@ const fragmentShader = `
           spec+=.147*lip+.137*coat;
         }
         if(abs(p.y)<.0001){
+          // Skylight falls obliquely across the moving porcelain and wrist.
+          if(p.z<.096)col*=passShade(p,vec2(-1.15,.61),.106);
           col*=.44+.56*smoothstep(.025,.073,length((p.xz-vec2(.176,.008))*vec2(1.,.416)));
           col*=.36+.64*smoothstep(.107,.197,length((p.xz-vec2(.772,-.11))*vec2(1.,.85)));
           col*=.52+.48*smoothstep(.255,.391,length(vec2(abs(p.x)-1.38,p.z+.125)));
@@ -712,6 +716,10 @@ const fragmentShader = `
            if(p.y>.005&&p.y<.016){
              float dish=length(p.xz*vec2(.78,1.)+vec2(.024,-.016));
              shadow=.22+.78*smoothstep(.023,.055,dish);
+             // The raised celadon handle occludes the dish just below it.
+             vec2 q=p.xz-vec2(.067,.006);
+             float grip=length(vec2(q.x*.56,q.y));
+             ao*=.67+.33*smoothstep(.001,.019,grip);
            }
         }else if(p.x<-.105&&p.y<.20){
            // The oxide bloom and grooves in the spun copper catch a broken
@@ -777,7 +785,9 @@ export async function kaede(idle = () => Promise.resolve()) {
     (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
   const scene = new T.Scene();
   scene.background = new T.Color(0xfde0ab);
+  const caster = serviceContact(scene, "Kaede barista");
   const uniforms = {
+    vessel: caster.uniform,
     grainMap: { value: grain() },
     latte: { value: crema(random) },
     time: { value: 0 },
@@ -827,6 +837,7 @@ export async function kaede(idle = () => Promise.resolve()) {
   function pose(camera, t, mobile, elapsed = 0) {
     uniforms.time.value = elapsed;
     greet(t);
+    caster.pose();
     const enter = ease(t / 0.45),
       exit = ease((t - 0.69) / 0.31),
       focus = enter - exit;

@@ -2,12 +2,14 @@ import { skinResponse } from "./counter-skin";
 import { groomLight } from "./groom";
 import { lidMotion, wetEye } from "./counter-eyes";
 import { oralMotion, oralLight } from "./counter-mouth";
+import { facialActions } from "./counter-expression";
 // Screen left and right are defined on the unposed head. Registration is
 // offline. The eyelids, jaw and lips share the audio clock with the body.
 export const counterPose = `
 varying vec4 eyes;
 ${lidMotion}
-void articulate(inout vec3 q,inout vec3 normal0,vec4 say,vec4 mood,float part,vec2 look){
+${facialActions}
+void articulate(inout vec3 q,inout vec3 normal0,vec4 say,vec4 mood,float part,vec2 look,float clockSec){
   if(part==13.)return;
   float u=palette.x, v=part==12.?.70:palette.y;
   float d=abs(u-.5), s=v-.70;
@@ -20,20 +22,17 @@ void articulate(inout vec3 q,inout vec3 normal0,vec4 say,vec4 mood,float part,ve
   vec3 shift=retarget(q,say,mood);
   // Two vertices at the same commissure stay coincident even on a wide vowel.
   shift.x+=muzzle*(u-.5)*.012*(4.5*say.y-5.*say.z+3.*smile);
-  shift.y+=muzzle*(.008*smile*pull+opening*inside*(.003-.014*lower));
+  // Share the smile with the lifted cheek. A full isolated mouth pull
+  // doubles the upward curl when the captured smile is also active.
+  shift.y+=muzzle*(.00535*smile*pull+opening*inside*(.003-.014*lower));
   shift.y-=.007*opening*weight;
   shift.z-=.004*smile*pull*muzzle;
   shift.z+=.005*muzzle*say.z-.0018*opening*weight;
+  facialAction(shift,normal0,vec2(u,v),say,mood,palette.z,clockSec,opening,look);
   if(part==12.){
     ${oralMotion}
   }else{
-    float side=1.-smoothstep(.04,.095,abs(d-.125));
-    float crease=side*(1.-smoothstep(.014,.07,abs(v-.414)));
-    shift.y+=.006*crease*mood.z;
-    float apple=side*(1.-smoothstep(.018,.107,abs(v-.585)));
-    shift.y+=.004*apple*smile;
-    shift.z+=.0014*apple*smile;
-    normal0.y+=.061*crease*mood.z-.15*weight*opening;
+    normal0.y-=.15*weight*opening;
     eyes=moveLids(shift,normal0,palette.xy,palette.z,mood,look);
     normal0=normalize(normal0);
   }
