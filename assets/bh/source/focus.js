@@ -65,7 +65,8 @@ export function takingLens(renderer) {
             float mask=smoothstep(.04,.31,abs(other));
             float keep=delta>0.?smoothstep(.0,.22,other):mix(.15,1.,mask);
             vec3 c=textureLod(image,st,level).rgb;
-            float w=keep*(1.+dot(c*c,vec3(2.65,2.38,1.26)));
+            vec3 meter=min(c,vec3(1.65));
+            float w=keep*(1.+dot(meter*meter,vec3(2.65,2.38,1.26)));
             sum+=c*w; norm+=w;
           }
           col=mix(col,sum/norm,smoothstep(.48,1.65,radius));
@@ -79,7 +80,7 @@ export function takingLens(renderer) {
           if(!compact)veil=mix(veil,textureLod(image,uv0,level+1.38).rgb,.34);
           float hot=max(veil.r,max(veil.g,veil.b));
           float scatter=smoothstep(.16,.88,hot)*.096;
-          vec3 key=veil*vec3(1.12,.89,.76);
+          vec3 key=min(veil,vec3(2.4))*vec3(1.12,.89,.76);
           float luma=dot(col,vec3(.213,.715,.072));
           vec2 axis=uv0-.5;
           float aperture=1.-.19*dot(axis,axis);
@@ -92,6 +93,8 @@ export function takingLens(renderer) {
         }
         // Kaede has an authored display response. The other sets provide
         // linear radiance, including the wet street's secondary reflections.
+        vec3 shoulder=max(vec3(0.),col-.79);
+        col-=shoulder*shoulder/(.229+shoulder);
         if(!display)col=sRGBTransferOETF(vec4(max(col,vec3(0.)),1.)).rgb;
         gl_FragColor=vec4(col,1.);
       }`,
@@ -139,6 +142,16 @@ export function takingLens(renderer) {
     film,
     warm: (camera) => renderer.compileAsync(scene, camera),
     resize(w, h, compact) {
+      // Half-float protects practicals above 1.0 during the blur. The
+      // compact path and devices missing renderable floats keep RGBA8.
+      const hdr = !compact && w*h <= 2600000 &&
+        renderer.extensions.has("EXT_color_buffer_float");
+      const type = hdr ? T.HalfFloatType : T.UnsignedByteType;
+      if (type !== film.texture.type) {
+        film.dispose();
+        film.texture.type = type;
+        film.texture.colorSpace = hdr ? T.NoColorSpace : T.SRGBColorSpace;
+      }
       film.setSize(w, h);
       uniforms.compact.value = compact;
       uniforms.pixel.value.set(1 / w, 1 / h);

@@ -259,7 +259,7 @@ function facePoints(role) {
     const split = mesh.readUInt32LE(4) + 8;
     mesh = role === "kaede" ? mesh.subarray(split) : mesh.subarray(8, split);
   }
-  assert.match(mesh.toString("ascii", 0, 4), /^KNP[12]$/);
+  assert.match(require("./plate-test.cjs")(mesh).toString("ascii", 0, 4), /^KNP[12]$/);
   const geo = characterMesh(
     mesh.buffer.slice(mesh.byteOffset, mesh.byteOffset + mesh.byteLength),
   );
@@ -271,8 +271,10 @@ function facePoints(role) {
     [false, false],
     [false, true],
     [true, true],
-  ].map(([far, compact]) => {
-    frameActor(geo, far, compact);
+    [false, true, true],
+    [false, false, true],
+  ].map(([far, compact, close]) => {
+    frameActor(geo, far, compact, close);
     const { start, count } = geo.drawRange;
     return new Set(geo.index.array.subarray(start, start + count));
   });

@@ -1,3 +1,4 @@
+import { streetCurves } from "./street-curves.mjs";
 import { actorIndices, wardrobe, makeup, fittings } from "./atelier";
 import { facial } from "./facial";
 import { micro, tissue } from "./portrait";
@@ -37,10 +38,17 @@ export function pedestrian(scene, raw, shared, haze) {
     }
     for (let j = 0; j < 4; j++) skin[4 * i + j] = d.getUint8(k + 9 + j);
   }
-  g.setIndex(new T.BufferAttribute(index, 1));
-  g.setAttribute("position", new T.BufferAttribute(xyz, 3));
-  g.setAttribute("normal", new T.BufferAttribute(norm, 3, true));
-  g.setAttribute("skin", new T.BufferAttribute(skin, 4));
+  const body = streetCurves({
+    xyz,
+    normals: norm,
+    skin,
+    near: tris * 3,
+    indices: index,
+  });
+  g.setIndex(new T.BufferAttribute(body.indices, 1));
+  g.setAttribute("position", new T.BufferAttribute(body.xyz, 3));
+  g.setAttribute("normal", new T.BufferAttribute(body.normals, 3, true));
+  g.setAttribute("skin", new T.BufferAttribute(body.skin, 4));
   g.boundingSphere = new T.Sphere(new T.Vector3(0, 1, -1.6), 13.76);
   const afterRain = shared.afterRain ?? { value: 0 };
   const gait = createGait(),
@@ -240,6 +248,7 @@ export function pedestrian(scene, raw, shared, haze) {
       ${tissue}
       ${fittings}
       uniform float afterRain;
+      uniform vec4 knit[4];
       varying vec3 p,N,coat,local;
       flat varying float part;
       varying float fade;
@@ -291,6 +300,14 @@ export function pedestrian(scene, raw, shared, haze) {
           // shop windows soften the facial shadow without lifting the hair.
           c+=coat*coat*vec3(.255,.112,.059);
           c+=.071*amber*polish+.053*rim*cyan;
+          if(part==5.||part==9.){
+            // Fingers wrap the umbrella shaft in local space, so the
+            // contact shadow follows both the grip and the canopy sway.
+            float pressure=1.-smoothstep(.012,.049,length(local.xz-vec2(.16,-.24)));
+            vec3 hand=palmLight(coat,n,v,key,amber,cyan,.5);
+            c=mix(c,hand*hand,.68);
+            if(part==5.)c*=1.-pressure*.44;
+          }
           if((part>6.5&&part<7.5)||part>=12.){
             vec3 q=vec3(local.x,local.y-1.554,-local.z-.124);
             if(part==22.||(coat.r>.47&&coat.g<.85&&part!=12.&&part!=20.)){
@@ -304,9 +321,34 @@ export function pedestrian(scene, raw, shared, haze) {
               float jaw=smoothstep(.11,.94,-n.y);
               c=wrap*wrap*(1.-.094*sky+paper*sky)+.058*rim*cyan;
               c+=jaw*(.061*fill+.012*cyan);
+              if(part==22.){
+                // The canopy casts a soft fringe below the hairline.
+                // Keep these masks in rest space so nodding and speaking
+                // move the shadow with the cheek and upper eyelid.
+                float side=abs(q.x);
+                float front=smoothstep(.026,.057,q.z);
+                float brow=smoothstep(.018,.067,q.y+.31*side);
+                float socket=softSpot((vec2(side,q.y)-vec2(.031,-.008))*vec2(50.,84.));
+                float cheek=softSpot((vec2(side,q.y)-vec2(.042,-.037))*vec2(46.,69.));
+                float chin=1.-smoothstep(-.117,-.079,q.y);
+                float lip=softSpot((vec2(side,q.y)-vec2(.004,-.066))*vec2(48.,108.));
+                c*=1.-.26*brow-.154*chin-front*(.19*socket+.17*lip);
+                c+=vec3(.011,-.006,-.003)*cheek*front;
+                c+=vec3(.031,.079,.096)*rim*cool*(.36+.64*front);
+              }else if(part==13.||part==17.){
+                // Roll the outer vermilion into the skin, soften the
+                // corners and put a moist highlight on the lower lip.
+                float corners=smoothstep(.013,.024,abs(q.x));
+                float line=1.-smoothstep(.0004,.0034,abs(q.y+.065));
+                float glint=pow(max(0.,dot(n,normalize(v+key))),24.);
+                c*=1.-.23*line;
+                c+=vec3(.047,.017,.011)*(1.-line)+.061*corners*amber;
+                if(part==13.)c+=vec3(.049,.023,.021)*glint;
+              }
             }else if(part==12.||part==20.){
               vec3 wet=eyeLight(coat,part==20.?14.:7.,q,n,v,key);
-              c=wet*wet*.78;
+              float upper=smoothstep(-.012,-.006,q.y);
+              c=wet*wet*(.9-.25*upper);
             }else{
               vec3 hair=locks(coat,q,n,v,key,amber,cyan,.5);
               if(part==7.||part==14.) c=hair*hair+.067*cyan*rim;
@@ -327,7 +369,13 @@ export function pedestrian(scene, raw, shared, haze) {
             c*=1.+.075*fold*smoothstep(.164,.24,abs(local.x));
           }
           if(part>1.5&&part<2.5)c*=1.-.78*smoothstep(.34,.586,local.y-.171*afterRain);
-          if(part>10.5)c*=.84+.15*sin(92.*local.x+6.*sin(11.*local.y));
+          if(part>10.5){
+            float fold=92.*local.x+6.*sin(11.*local.y);
+            float yarn=1108.*local.x+.86*sin(263.*local.y);
+            float visible=1.-smoothstep(.8,2.7,fwidth(yarn));
+            c*=.84+.15*sin(fold)+.089*visible*cos(yarn);
+            c+=rim*vec3(.066,.022,.011);
+          }
           c+=rim*(.036+.32*cool)*cyan+.143*polish*amber;
           c+=vec3(.22,.049,.014)*rim*max(0.,-n.x);
         }
@@ -353,10 +401,20 @@ export function pedestrian(scene, raw, shared, haze) {
       );
     }
     const far = index.length > tris * 3 && eye.layers.mask === 2;
-    const first = far ? tris * 3 : 0;
+    const close =
+      body.close &&
+      eye.layers.mask !== 2 &&
+      eye.position.distanceToSquared(chest) < 3.4 * 3.4;
+    const first = close ? index.length : far ? tris * 3 : 0;
     g.setDrawRange(
       first,
-      visible ? (far ? index.length - first : tris * 3) : 0,
+      visible
+        ? close
+          ? body.close
+          : far
+            ? index.length - first
+            : tris * 3
+        : 0,
     );
   };
   scene.add(walker);

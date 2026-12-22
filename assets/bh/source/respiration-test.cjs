@@ -103,6 +103,7 @@ function points(role) {
     const split = 8 + mesh.readUInt32LE(4);
     mesh = role === 2 ? mesh.subarray(8, split) : mesh.subarray(split);
   }
+  mesh = require("./plate-test.cjs")(mesh);
   const result = [];
   for (let i = 0; i < mesh.readUInt16LE(4); i++) {
     const k = 8 + i * 16,

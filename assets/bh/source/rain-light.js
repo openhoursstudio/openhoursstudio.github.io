@@ -1,7 +1,9 @@
+import { timberScan } from "./timber-scan";
 import { glazing } from "./glazing";
 import { gardenShade, streetShade } from "./street-shadow";
 import { irradiance, wetWindow } from "./street-irradiance";
 import { displayPrint } from "./showcases";
+import { streetCapture } from "./radiance";
 import { wetSurface } from "./wet-surface.js";
 import { takingLens } from "./focus";
 import { makeRoom } from "./izakaya";
@@ -51,7 +53,7 @@ export function streetMaterial(shops, signs, grain, noise, light, print) {
       gl_Position=projectionMatrix*viewMatrix*vec4(vPos,1.);
     }`,
     fragmentShader:
-      haze + wetWindow + glazing + gardenShade +
+      haze + wetWindow + glazing + gardenShade + timberScan +
       `
     varying vec3 vPos,vNormal,vTint;
     varying vec2 vUV;
@@ -224,6 +226,7 @@ export function streetMaterial(shops, signs, grain, noise, light, print) {
         c+=vec3(.55,.06,.02)*pow(max(0.,dot(n,normalize(v+vec3(-.2,.24,-.6)))),16.)*rough*lamp;
         c+=vec3(.03,.095,.124)*rim*(.36+.6*age)*(.3+.7*shade);
         c+=vec3(.93,.18,.045)*bounce*(.29*vTint+.038*rough);
+        if(wood>.5 && abs(p.x)>2.1)c=carvedPine(c,p,n,v,abs(n.y)<.4&&p.y<2.74,shade);
       }
       c*=1.-vec3(.27,.36,.38)*paneShadow;
       c+=vec3(.13,.201,.224)*drops.z+vec3(.029,.014,.008)*drops.w;
@@ -379,6 +382,7 @@ export function wetStreet(
    uniform vec3 splashHit;
    uniform bool compact;
    uniform mat4 mirrorVP;
+   ${streetCapture}
    ${wetSurface}
    ${streetShade}
    void main(){
@@ -445,7 +449,12 @@ export function wetStreet(
      float wet=waterReturn(dot(N,V),pool,roughWet,smoothstep(.032,.32,grit));
      wet*=.86+.19*smoothstep(.27,.65,aggregate)+.035*meniscus;
      float edge=1.-smoothstep(1.975,2.34,abs(ground.x));
-     vec3 c=vec3(.022,.035,.045)*height*height+reflectance*wet;
+     vec3 c=vec3(.018,.031,.043)*height*height+reflectance*wet;
+     // Diffuse horizon and two far practicals beyond the mirrored set.
+     vec3 panorama=streetBounce(N);
+     c+=panorama*(.003+.006*height)*(.93-.47*pool);
+     vec3 capturedLights=streetLights(reflect(-V,N),mix(47.,7.,roughWet));
+     c+=capturedLights*(.031+.53*wet)*(.37+.63*pool);
      vec3 bounce=indirect(ground,vec3(0.,1.,0.));
      c+=bounce*(.018+.25*grit+.18*roughWet)*(1.-.64*pool);
      float sheen=pow(max(0.,1.-abs(ground.x-.45*sin(ground.z))*.42),4.);
@@ -549,6 +558,7 @@ export function wetStreet(
   return {
     optics,
     cedar: shadow.uniforms.sumi.value,
+    pine: shadow.uniforms.pine,
     warm(camera) {
       return Promise.all([curtain.warm(camera), optics.warm(camera)]);
     },

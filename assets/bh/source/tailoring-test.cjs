@@ -97,7 +97,8 @@ function input(data, role) {
       );
   }
   const faces = [];
-  for (let i = 0; i < geo.userData.full; i += 3) {
+  for (let i = 0; i < geo.index.count; i += 3) {
+    if (i>=geo.userData.full && i<geo.userData.end) continue;
     const index = geo.index.array[i];
     if (
       [0, 3, 5].includes(rig.getY(index)) &&
@@ -218,7 +219,7 @@ function measure({ pair, vertices, faces, frames, vertex, fragment }) {
       const [x, y, z] = triangle(input, a, b, c);
       if (x * x + y * y + z * z < 1e-16) continue;
       const [u, v, w] = triangle(samples, a, b, c);
-      if (x * u + y * v + z * w <= 0) s.flipped++;
+      if (x * u + y * v + z * w <= 0) {s.flipped++;s.edge=[a/9,b/9,c/9];}
       s.triangles++;
     }
     for (let i = 0; i < input.length; i += 9) {

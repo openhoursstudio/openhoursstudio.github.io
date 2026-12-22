@@ -1,3 +1,4 @@
+import { timberScan } from "./timber-scan";
 import { streetWindow } from "./street-window.mjs";
 import * as T from "three/src/Three.js";
 
@@ -65,7 +66,7 @@ export function upperFloors(scene, raw, shared, haze) {
         gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);
       }`,
     fragmentShader:
-      haze +
+      haze + timberScan +
       `
       uniform sampler2D sumi;
       varying vec3 p,N;
@@ -134,6 +135,7 @@ export function upperFloors(scene, raw, shared, haze) {
           color*=.84+.32*worn.a+.28*amount;
           color+=.037*vec3(.78,.93,1.)*max(0.,amount)*rim;
         }
+        if(type==0.)color=carvedPine(color,p,n,v,abs(n.y)<.43,.78);
         if(type==3. || type==1. || type==5.)
           color+=vec3(.067,.153,.198)*rim*(.29+sparkle)+vec3(.31,.109,.071)*sparkle*hot;
         gl_FragColor=vec4(mist(color,p),1.);

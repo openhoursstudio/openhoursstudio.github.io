@@ -78,18 +78,25 @@ vec3 locks(vec3 base,vec3 q,vec3 N,vec3 V,vec3 L,vec3 key,vec3 rim,float grain){
   // the same guide over turns. Thin strands merge at high minification.
   float across=uv.x+.044*sin(7.*uv.y+seed)+.028*sin(15.*uv.y+seed+uv.x*1.27);
   float pitch=across*(42.+2.27*seed)+seed*5.49;
-  float band=1.-smoothstep(.85,4.2,fwidth(pitch));
-  float strand=band*(.5*sin(pitch)+.31*sin(2.04*pitch)+.19*sin(.71*pitch+1.));
+  vec3 frequency=vec3(1.,2.04,.71);
+  vec3 band=1.-smoothstep(vec3(.84),vec3(3.),frequency*fwidth(pitch));
+  float strand=dot(band*sin(frequency*pitch+vec3(0.,.73,1.)),vec3(.5,.31,.19));
   float drift=(.08+.29*grain)*sin(6.28*uv.y+seed);
-  float clump=.4*sin(17.*across+seed)+.6*sin(9.11*across+seed);
-  float shift=abs(dot(T,H))+.039*strand+.072*drift+.019*clump;
-  float middle=.67-.33*cos(across*6.283+seed*.76);
+  float bundle=1.-smoothstep(.46,1.67,fwidth(across)*17.);
+  float clump=bundle*(.4*sin(17.*across+seed)+.6*sin(9.11*across+seed));
+  if(T.y>0.)T=-T;
+  float shift=dot(T,H)+.046*strand+.072*drift+.026*clump;
+  float middle=.67-.33*bundle*cos(across*6.283+seed*.76);
   float root=smoothstep(.0,.29,uv.y);
-  float gleam=.136*exp(-52.*(shift-.105)*(shift-.105))+.065*exp(-14.*shift*shift);
+  // One narrow cuticle glint over a broader, warmer reflection through
+  // the pigment. Keep tip highlights low on the edges of opaque guides.
+  vec2 tilt=shift+dot(H,N)*vec2(.13,-.208);
+  vec2 gleam=exp(-vec2(48.,13.)*tilt*tilt)*(.64+.51*middle);
   vec3 tint=mix(vec3(.116,.09,.089),vec3(.169,.096,.082),step(2.8,palette.z));
   tint*=(.81+.152*tone)*(.9+.26*grain);
   vec3 dyeColor=tint*(.482+.619*key*keyDot);
-  dyeColor+=key*(gleam*(.29+.71*keyDot)+.045*edge)*(.37+.63*roots);
-  dyeColor+=rim*edge*edge*(.051+.098*roots)+vec3(.047,.055,.068)*roots*max(.04,N.y);
-  return dyeColor*(.791+.178*middle+.34*strand+.067*clump)*(.77+.23*root);
+  vec3 shine=.154*gleam.x+gleam.y*(.036+.213*tint);
+  dyeColor+=key*(shine*(.29+.71*keyDot)+.038*edge)*(.37+.63*roots);
+  dyeColor+=rim*edge*edge*(.046+.087*roots)+vec3(.047,.055,.068)*roots*max(.04,N.y);
+  return dyeColor*(.81+.16*middle+.31*strand+.089*clump)*(.77+.23*root);
 }`;

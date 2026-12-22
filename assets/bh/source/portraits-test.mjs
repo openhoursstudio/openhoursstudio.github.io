@@ -1,5 +1,6 @@
 // Validate shipping streams, including where compact and background ranges
 // meet. A close portrait must never turn into the pavement reflection LOD.
+import { openContour } from "./contours.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
@@ -12,6 +13,7 @@ function unpack(name) {
   return Uint8Array.from(data).buffer;
 }
 function check(raw, role, stride, full, compact, far, heads) {
+  if (stride === 16) raw = openContour(raw).raw;
   const header = new DataView(raw);
   const magic = stride === 16 ? 0x4b4e5031 : 0x4b534131;
   const n = header.getUint16(4, true),

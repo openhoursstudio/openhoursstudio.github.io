@@ -12,7 +12,8 @@ assert.equal(kit.toString("ascii", 0, 4), "KIT1");
 const end = 8 + kit.readUInt32LE(4);
 
 let count = 0;
-for (const mesh of [unpack("kanpai"), unpack("bartender"), kit.subarray(8, end), kit.subarray(end)]) {
+for (const bytes of [unpack("kanpai"), unpack("bartender"), kit.subarray(8, end), kit.subarray(end)]) {
+  const mesh = require("./plate-test.cjs")(bytes);
   const n = mesh.readUInt16LE(4);
   const address = (i) => 8 + 16 * i;
   const digits = new Map();

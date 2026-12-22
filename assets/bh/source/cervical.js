@@ -123,6 +123,9 @@ vec3 throatLight(vec3 base,vec3 N,vec3 V,vec3 L,vec3 rim,vec3 q,float grain){
   c+=base*side;
   c*=mix(vec3(1.),vec3(.74,.683,.66),contact*(1.-.52*rear));
   c+=base*vec3(.074,.061,.052)*rear*(1.-.714*under);
+  float tissue=.93+.23*smoothstep(.015,.06,abs(q.x));
+  c+=base*vec3(.218,.205,.193)*(.87+.38*rear)*tissue;
+  c+=vec3(.046,.031,.02)*wrap*(1.-.83*under);
   return c*(.817+.184*collar+.054*h-.073*groove-.074*under)*(.937+.125*grain);
 }
 `;

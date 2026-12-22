@@ -20,6 +20,8 @@ def stream(role):
     if name == 'chef':
         offset = 8 + struct.unpack_from('<I', data, 4)[0]
         data = data[8:offset] if role == 2 else data[offset:]
+    if data[:4] == b"SCN1":
+        data = data[8:8+struct.unpack_from("<I",data,4)[0]]
     return data
 
 def hand(role):

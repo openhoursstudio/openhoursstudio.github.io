@@ -1,7 +1,30 @@
 import * as T from "three/src/Three.js";
 import { glazing } from "./glazing";
 import { wetWindow } from "./street-irradiance";
+import { timberScan } from "./timber-scan";
 import { fade } from "./route";
+
+// The door and the room plane overlap only inside this unobstructed
+// rectangle, in metres. Test the four actual corner rays, including any
+// off-centre projection, before culling an entire street render.
+export function clearsDoor(camera, side, z, t, ray) {
+  if (t < 0.9) return false;
+  const eye = camera.position;
+  const depth = 2.469 * side - eye.x;
+  if (side * depth <= 0 || Math.abs(eye.z - z) > 0.69 ||
+      eye.y < 0.32 || eye.y > 2.1) return false;
+  camera.updateMatrixWorld();
+  for (let i = 0; i < 4; ++i) {
+    ray.set(i & 1 ? 1 : -1, i & 2 ? 1 : -1, 0)
+      .unproject(camera).sub(eye);
+    if (ray.x * side <= 0) return false;
+    const scale = depth / ray.x;
+    const y = eye.y + scale * ray.y;
+    if (Math.abs(eye.z - z + scale * ray.z) > 0.69 ||
+        y < 0.32 || y > 2.1) return false;
+  }
+  return true;
+}
 
 // Blender positions in metres, flat normals, finish and signed sliding leaf.
 async function woodwork() {
@@ -47,9 +70,11 @@ export async function makeDoor(renderer, grain, world) {
   const uniforms = {
     room: { value: null },
     cedar: { value: world.cedar },
+    pine: world.pine,
     noise: { value: grain },
     pixels: { value: size },
     slide: { value: 0 },
+    rack: { value: 0 },
     blend: { value: 0 },
     tone: { value: new T.Color() },
     stain: { value: new T.Color() },
@@ -85,14 +110,16 @@ export async function makeDoor(renderer, grain, world) {
     uniform sampler2D room,noise,cedar;
     uniform vec2 pixels;
     uniform vec3 tone,stain;
-    uniform float slide,blend,sun,seconds,lamp,rain;
+    uniform float slide,blend,sun,seconds,lamp,rain,rack;
     ${wetWindow}
     ${glazing}
+    ${timberScan}
     void main(){
       vec2 uv=gl_FragCoord.xy/pixels;
       float lead=pow(1.-slide,1.3);
-      // The room moves outwards as the eye approaches the jamb.
-      vec2 pane=(uv-.5)*(1.+.11*lead)+.5;
+      // The room camera already tracks the eye. No edge stretching or
+      // second zoom on the pane, including the last pixel at the cut.
+      vec2 pane=uv;
       vec2 pixelSpan=fwidth(p.xy);
       float edge=smoothstep(.72,.86,abs(p.x));
       vec3 n=normalize(N),v=normalize(eye);
@@ -100,8 +127,20 @@ export async function makeDoor(renderer, grain, world) {
       vec3 r=reflect(-v,n);
       vec3 c;
       if(finish>3.5){
-        c=texture2D(room,pane).rgb*(1.-lead*(edge*.36+.19));
-        c+=tone*lead*.057;
+        c=texture2D(room,pane).rgb;
+        // Rack from the moving cedar to the counter. The shallow blur
+        // only runs on the exposed opening, using the existing grab.
+        if(rack>0.){
+          vec2 d=vec2(rack)/pixels;
+          c=.32*c+.17*(texture2D(room,pane+d).rgb+texture2D(room,pane-d).rgb+
+                 texture2D(room,pane+vec2(d.x,-d.y)).rgb+texture2D(room,pane+vec2(-d.x,d.y)).rgb);
+        }
+        // Adapt to tungsten on the dark side of the sill. Fade the
+        // recessed jamb shadow independently from the leaf's travel.
+        float gap=max(.0,.793*slide-abs(p.x));
+        float shadow=1.-smoothstep(.0,.105,gap);
+        c*=1.-lead*(.13+.06*sun+.18*edge+.095*shadow);
+        c+=lead*(.028+.043*shadow)*tone;
       }else if(finish>2.5){
         float width=max(pixelSpan.x,pixelSpan.y);
         float rib=sin(447.*p.x)*(1.-smoothstep(.003,.011,pixelSpan.x));
@@ -178,14 +217,28 @@ export async function makeDoor(renderer, grain, world) {
         c*=1.-.48*toe;
         c+=vec3(.18,.091,.027)*rubbed*(.32+.76*lip+.3*spec);
         c+=tone*(.035+.08*smoothstep(1.3,2.1,p.y));
+        if(finish<.5)c=carvedPine(c,p.zyx,normalize(vec3(1.,0.,0.)),v.zyx,!along,.74);
       }
       gl_FragColor=vec4(c,blend);
     }`,
   });
   const door = new T.Mesh(mesh, material);
+  const ray = new T.Vector3();
   scene.add(door);
+  function cue(slide, z) {
+    renderer.domElement.dataset.slider = slide.toFixed(3);
+    document.dispatchEvent(
+      new CustomEvent("slider", { detail: { slide, z } }),
+    );
+  }
   return {
-    capture() {
+    capture(camera, [side, z], t) {
+      // Once the opening encloses the entire frustum, the room already
+      // fills the framebuffer. Skip its copy, the street, mirror and jamb.
+      if (clearsDoor(camera, side, z, t, ray)) {
+        cue(1, z);
+        return false;
+      }
       renderer.getDrawingBufferSize(size);
       if (
         !view ||
@@ -198,6 +251,7 @@ export async function makeDoor(renderer, grain, world) {
         uniforms.room.value = view;
       }
       renderer.copyFramebufferToTexture(view);
+      return true;
     },
     // Start opening at arm's length. At the seam the frustum fits
     // inside the doorway and the grab matches the full frame exactly.
@@ -210,18 +264,23 @@ export async function makeDoor(renderer, grain, world) {
       uniforms.blend.value = fade(t, 0, 0.2);
       const el = renderer.domElement,
         slide = uniforms.slide.value;
-      el.dataset.slider = slide.toFixed(3);
-      document.dispatchEvent(
-        new CustomEvent("slider", { detail: { slide, z } }),
-      );
+      uniforms.rack.value = el.dataset.quality === "eco"
+        ? 0
+        : Math.min(2.2, size.x * 0.0028, size.y * 0.0028) *
+          (1 - fade(t, 0.23, 0.74));
+      cue(slide, z);
       uniforms.sun.value = sun;
       uniforms.seconds.value = world?.living?.time ?? 0;
       uniforms.rain.value = 1 - (world?.living?.afterRain ?? 0);
       uniforms.lamp.value = world?.living?.lampX ?? 1.33;
-      renderer.autoClear = false;
-      renderer.clearDepth();
-      renderer.render(scene, camera);
-      renderer.autoClear = true;
+      const clear = renderer.autoClear;
+      try {
+        renderer.autoClear = false;
+        renderer.clearDepth();
+        renderer.render(scene, camera);
+      } finally {
+        renderer.autoClear = clear;
+      }
     },
   };
 }

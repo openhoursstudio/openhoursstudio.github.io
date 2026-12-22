@@ -108,6 +108,8 @@ void main(){
       else expression(q,N,joint,speech,mood);
       v=pivot+q;
     }
+    float carry=neckSkin?smoothstep(1.357,1.466,v.y):1.;
+    v+=carry*((v-vec3(0.,1.508,.099))*(portraitScale(palette.z)-1.)+vec3(0.,.007,0.));
     vec3 angles=vec3(pitch,yaw,motion.w+fixation.w);
     headAngles=angles;
     neckBend(v,N,angles,neckSkin,attention.w,phonation);
@@ -286,6 +288,7 @@ void main(){
     if(kind==0.||kind==5.){
       C=tailoring(C,rest,N,V,L,counter);
       C=clothLight(C,rest,N,V,L,grain);
+      C*=vec3(.873,.898,.927)+interiorLight(N,floor(palette.z+.5))*.11;
       vec2 under=vec2(rest.x*9.8,(rest.y-1.345)*13.);
       float drop=exp(-dot(under,under));
       // Contact under the jaw, crossed collar, and narrow shadow at the cuff.
@@ -366,7 +369,7 @@ export function attendant(scene, time, grain, cafe) {
     host.rotation.y = cafe ? 0.035 : -0.046;
     host.onBeforeRender = (_, __, cam) => {
       const low = cam.aspect < 0.84 || cam.position.z > 2.81;
-      geo.setDrawRange(0, low ? geo.userData.short : geo.index.count);
+      frameActor(geo, false, low, cam.position.z < 2.81);
     };
     scene.add(host);
   });
@@ -454,6 +457,7 @@ export function bartender(scene, props, canvas) {
       geo,
       t < 1.23 || t > 1.5,
       props.compact.value || t < 1.28 || t > 1.49,
+      t >= 1.28 && t <= 1.49,
     );
   };
 }

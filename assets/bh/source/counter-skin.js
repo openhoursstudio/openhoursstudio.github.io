@@ -1,9 +1,20 @@
+import { barCapture, cafeCapture } from "./radiance";
 import { profileLight } from "./portrait-key";
 // The rightmost lower panel of the wardrobe atlas is divided into six
 // squares. Five contain U/V residual slopes and signed curvature measured
 // before simplifying each scan. A neutral gutter protects the mip chain.
 export const skinResponse = `
 ${profileLight}
+${barCapture}
+${cafeCapture}
+// Partially occlude the dome with the key-side divider. Kitchen faces its
+// serving hatch; the guests and host face the two sides of the same bar.
+vec3 interiorNormal(vec3 n,float id){
+  return id==2.?vec3(-n.z,n.y,n.x):n;
+}
+vec3 interiorLight(vec3 n,float id){
+  return id==4.?cafeBounce(n):barBounce(interiorNormal(n,id));
+}
 float areaLobe(float nh, float width) {
   float a=width*width;
   float d=1.-nh*nh*(1.-a);
@@ -109,6 +120,12 @@ vec3 roomSkin(vec3 pigment,vec2 uv,float id,vec2 tile,vec3 q,vec3 world,
   // diffuse contour, so it stays still as the camera moves past.
   float back=max(.0,dot(n,vec3(-.54,.393,-.742)));
   diffuse+=vec3(.21,.163,.118)*back*back;
+  // Replace part of the constant ambient with indirect light from the
+  // measured room. Keep saturation in dark skin and let the jaw shelter
+  // the reflected highlight, especially underneath the eye.
+  vec3 room=interiorLight(n,id);
+  diffuse=max(vec3(.06),diffuse-vec3(.104,.098,.101)+.048*direct*wrap*warm
+    +room*vec3(.135,.137,.161)*(.92-.38*under-.28*socket));
   float angle=dot(L,V);
   float through=(1.-smoothstep(-.94,-.04,angle))*(.25+.75*edge);
   float red=smoothstep(-.56,.13,nl)*(1.-smoothstep(.05,.59,nl));
@@ -124,6 +141,10 @@ vec3 roomSkin(vec3 pigment,vec2 uv,float id,vec2 tile,vec3 q,vec3 world,
   float h=clamp(dot(localN,normalize(V+L+vec3(.0001))),0.,1.);
   float f=clamp(dot(localN,normalize(V+F)),0.,1.);
   float veil=soft*(1.-.81*socket)*(1.-.48*chin);
+  vec3 ray=reflect(-V,localN);
+  float exponent=9.+oil*14.;
+  vec3 reflected=id==4.?cafeLights(ray,exponent):barLights(interiorNormal(ray,id),exponent);
+  c+=reflected*veil*(.052+.102*oil)*(.78+.73*edge);
   float main=(.006*areaLobe(h,.486)+(.0018+.0026*oil)*areaLobe(h,.318-.149*oil*fine))*(1.-shadeKey);
   float side=areaLobe(f,.357)*(.0029+.0016*oil);
   c+=veil*(mix(vec3(1.),key,.56)*main*smoothstep(-.09,.59,nl)

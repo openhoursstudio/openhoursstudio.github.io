@@ -1,3 +1,4 @@
+import { streetCurves } from "./street-curves.mjs";
 import * as T from "three/src/Three.js";
 import { plate } from "./roji";
 import { decodeVisitor } from "./visitor-mesh.mjs";
@@ -86,6 +87,19 @@ void main(){
   vec3 tissue=fabric*(copper*(penumbra*(.824-.433*brim)-.89*l)
               +vec3(.046,.033,.024)+edge*vec3(.106,-.034,-.042));
   lit+=head*(tissue-.55*surface);
+  // Cool bounce at the jaw and a woolly rim on the coat. Limit the
+  // lantern on warm cheeks so the scan retains its colour variation.
+  float upper=smoothstep(eyeLine-.29,eyeLine-.08,local.y);
+  float grazing=f*f*(.28+.72*edge);
+  float softKey=max(0.,dot(N,normalize(V+key)));
+  float broad=softKey*softKey;
+  broad*=broad; broad*=broad; broad*=broad;
+  float wool=1.-skin*upper;
+  vec3 nap=mix(vec3(.17,.34,.46),vec3(.68,.43,.21),l);
+  lit+=wool*(grazing*.12+.023*broad)*nap;
+  lit*=1.-head*(.19+.06*brim);
+  lit+=head*(.046*grazing*sea+.019*broad*vec3(1.,.82,.67));
+  lit+=head*.047*fabric*vec3(.23,.32,.51);
   vec3 hot=max(vec3(.0),lit-.576);
   lit-=head*hot*hot/(.406+hot);
   if(!caller){
@@ -107,11 +121,12 @@ export function streetVisitors(scene, shared, haze, target) {
     state[name] = "loading";
     plate(name)
       .then((raw) => {
-        const payload = decodeVisitor(raw);
-        if (!payload) {
+        const scan = decodeVisitor(raw);
+        if (!scan) {
           state[name] = "base";
           return;
         }
+        const payload = streetCurves(scan);
         const g = new T.BufferGeometry();
         g.setAttribute("position", new T.BufferAttribute(payload.xyz, 3));
         g.setAttribute(
@@ -159,9 +174,16 @@ export function streetVisitors(scene, shared, haze, target) {
             (!mirror || dist < 6 * 6) &&
             frustum.intersectsBox(bounds);
           const far = mirror || dist > 7.6 * 7.6;
+          const close = payload.close && !mirror && dist < 3.7 * 3.7;
           g.setDrawRange(
-            far ? payload.near : 0,
-            !visible ? 0 : far ? payload.far : payload.near,
+            close ? payload.near + payload.far : far ? payload.near : 0,
+            !visible
+              ? 0
+              : close
+                ? payload.close
+                : far
+                  ? payload.far
+                  : payload.near,
           );
         };
         scene.add(figure);

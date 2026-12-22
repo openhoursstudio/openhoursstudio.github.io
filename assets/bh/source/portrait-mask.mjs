@@ -51,9 +51,11 @@ export function actorIndices(raw, tag, stride, n, count) {
   return index;
 }
 
-export function frameActor(geo, background, compact) {
+export function frameActor(geo, background, compact, close = false) {
   const { full, short } = geo.userData;
-  const distant = geo.index.count - full;
+  const { end, near, nearShort } = geo.userData;
+  const distant = (end ?? geo.index.count) - full;
   if (background && distant) geo.setDrawRange(full, distant);
+  else if (close && near) geo.setDrawRange(end, compact ? nearShort : near);
   else geo.setDrawRange(0, compact ? short : full);
 }

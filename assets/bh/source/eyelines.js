@@ -53,7 +53,7 @@ vec2 meetEyes(float b,vec3 angles,float lean,vec4 shoulder,
   // Undoing roll keeps vertical fixations stable during a listening tilt.
   vec3 anchor=vec3(.052,1.258,-.025);
   v-=anchor+vec3(0.,.0058*reply,.012*ack-f*shoulder.x);
-  v.xz=turn(-shoulder.y*f-.178*ack)*v.xz;
+  v.xz=turn(-shoulder.y*f-.382*ack)*v.xz;
   v.yz=turn(shoulder.z*f)*v.yz;
   v+=anchor;
   v.xy=vec2(0.,.843)+turn(lean)*(v.xy-vec2(0.,.843));

@@ -304,16 +304,29 @@ export const tailoredFabric = `
 varying vec3 fabricState;
 vec3 clothLight(vec3 color,vec3 q,vec3 N,vec3 V,vec3 L,float grain){
   float ridge=fabricState.x, tension=fabricState.y, sheen=fabricState.z;
-  float phase=175.*q.y+41.*q.x-22.*q.z+1.43*ridge;
+  // Rest-space seams and the existing scanned cotton grain stay put as
+  // the torso deforms. A grazing filament catches more light than its
+  // bed. Soft ridges cast a short shadow onto the compressed side.
+  vec2 weave=vec2(q.x+.73*q.z,q.y+.18*q.z);
+  float bow=dot(sin(weave*vec2(57.,93.)+ridge),vec2(1.3,.54));
+  float phase=dot(q,vec3(41.,175.,-22.))+1.43*ridge+bow;
   float visible=1.-smoothstep(.78,2.7,fwidth(phase));
-  float fold=tension*visible*sin(phase+.57*grain);
+  float fold=tension*visible*sin(phase+.39*grain);
   float light=max(0.,dot(N,L));
   float edge=1.-min(1.,abs(dot(N,V)));
   float nap=edge*edge*(.27+.73*light)*(.71+.42*grain);
   float valley=max(0.,-ridge-.37*fold);
-  color*=1.-.228*valley+.074*ridge+.103*fold*light;
+  // Twisted yarns interrupt the broader scanned weave in close-ups. The
+  // two diagonals merge independently before either undersamples.
+  vec2 pitch=vec2(2590.*weave.x+803.*weave.y,3090.*weave.y-930.*weave.x);
+  vec2 weight=1.-smoothstep(vec2(.92),vec2(3.),fwidth(pitch));
+  vec2 threads=sin(pitch+vec2(.8,-.55)*bow+grain*.95)*weight;
+  float yarn=dot(threads,vec2(.58,.42))*(.68+.58*grain);
+  float satin=sheen*(.4+.6*light)*max(0.,dot(N,normalize(V+L+vec3(.0001))));
+  color*=1.-.248*valley+.084*ridge+.126*fold*light+(.076+.077*satin)*yarn;
   vec3 silk=mix(vec3(.79,.83,.9),vec3(1.,.85,.71),sheen);
-  return color+silk*nap*(.018+.044*sheen+.029*tension);
+  float pile=nap*(.026+.051*sheen+.037*tension);
+  return color+silk*(pile+.039*satin*satin*satin)*(.87+.26*grain+.31*yarn);
 }
 `;
 

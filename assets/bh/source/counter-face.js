@@ -9,6 +9,11 @@ export const counterPose = `
 varying vec4 eyes;
 ${lidMotion}
 ${facialActions}
+// Head proportions relative to the registered scan. Preserve the measured
+// 14 mm speech aperture in world space across the five scaled portraits.
+float portraitScale(float id) {
+  return id==0.?.936:id==1.?.927:id==3.?.951:.954;
+}
 void articulate(inout vec3 q,inout vec3 normal0,vec4 say,vec4 mood,float part,vec2 look,float clockSec){
   if(part==13.)return;
   float u=palette.x, v=part==12.?.70:palette.y;
@@ -24,7 +29,7 @@ void articulate(inout vec3 q,inout vec3 normal0,vec4 say,vec4 mood,float part,ve
   shift.x+=muzzle*(u-.5)*.012*(4.5*say.y-5.*say.z+3.*smile);
   // Share the smile with the lifted cheek. A full isolated mouth pull
   // doubles the upward curl when the captured smile is also active.
-  shift.y+=muzzle*(.00535*smile*pull+opening*inside*(.003-.014*lower));
+  shift.y+=muzzle*(.00535*smile*pull+opening*inside*(.003-.014*lower/portraitScale(palette.z)));
   shift.y-=.007*opening*weight;
   shift.z-=.004*smile*pull*muzzle;
   shift.z+=.005*muzzle*say.z-.0018*opening*weight;

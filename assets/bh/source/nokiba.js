@@ -1,3 +1,4 @@
+import { timberScan } from "./timber-scan";
 import { streetWindow } from "./street-window.mjs";
 import * as T from "three/src/Three.js";
 
@@ -135,7 +136,7 @@ export function shopEaves(scene, raw, shared, haze) {
         gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
       }`,
     fragmentShader:
-      haze +
+      haze + timberScan +
       `
       varying vec3 p,base;
       varying vec2 sheet;
@@ -202,6 +203,7 @@ export function shopEaves(scene, raw, shared, haze) {
         float sheen=(1.-smoothstep(.0,.46,abs(kind-1.)))*(1.-.74*patina.b);
         c+=vec3(.21,.46,.57)*edge*(.054+.21*sheen);
         c+=vec3(1.,.47,.11)*strip*(.019+.26*sheen);
+        if(kind<.5)c=carvedPine(c,p,n,v,upright,sky);
         gl_FragColor=vec4(mist(c,p),1.);
         #include <colorspace_fragment>
       }`,

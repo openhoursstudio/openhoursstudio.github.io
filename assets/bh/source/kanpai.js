@@ -105,7 +105,7 @@ void main(){
     float attend=phrase(greet,.076,.584,1.53,2.357);
     float lead=phrase(greet,.012,.117,1.395,1.667)-attend;
     float view=atan(max(.65,cameraPosition.z-origin.z),f*(cameraPosition.x-origin.x)-.1);
-    float target=clamp(view-.172,.56,1.40);
+    float target=clamp(view-.382,.438,1.115);
     float pitch=mix(.060-.138*b+.225*sight.z,-.034,attend)
       +listen.x+.147*phrase(greet,.563,.821,1.009,1.345)+motion.y;
     float yaw=mix(.044+.018*b+.013*sin(local*1.37)+.20*sight.z,target,attend)-motion.z*f;
@@ -114,7 +114,7 @@ void main(){
     yaw=mix(yaw,mix(-1.11,-.648,b),food);
     if(!neckSkin){
       float blink=max(blinkCycle(t,1.31+3.72*b),blinkAt(greet,mix(.564,1.056,b)));
-      float smile=clamp(.077+listen.y+.62*ack,0.,1.);
+      float smile=clamp(.077+listen.y+.492*ack,0.,1.);
       float brow=clamp(.065+listen.z+.34*phrase(greet,.04,.28,.54,.97)-1.07*listen.x,-1.,1.);
       vec4 mood=vec4(blink,.084+.24*smile+.7*max(0.,listen.x),brow,smile);
       vec3 centre=vec3(0.,1.508,.099);
@@ -125,6 +125,10 @@ void main(){
       else expression(q,nn,joint,mouth,mood);
       head=centre+q;
     }
+    // The last neck ring travels with the jaw. Keep the collar rooted.
+    vec3 seatPivot=vec3(0.,1.508,.099);
+    float carry=neckSkin?smoothstep(1.357,1.466,head.y):1.;
+    head+=carry*((head-seatPivot)*(portraitScale(palette.z)-1.)+vec3(0.,mix(.006,.009,b),0.));
     vec3 angles=vec3(pitch,yaw,roll);
     headAngles=angles;
     neckBend(head,nn,angles,neckSkin,seat.w*(1.-ack)*100.,reply);
@@ -140,7 +144,7 @@ void main(){
     vec3 shoulder=vec3(.085,1.252,.16);
     float emphasis=sight.w;
     float up=lift*(1.-.047*b)+(1.-lift)*emphasis*.302;
-    float outward=.417*lift;
+    float outward=.258*lift;
     float upper=.319*up;
     float lower=.605*up+.009*air.y;
     mat2 elevate=turn(upper),bend=turn(lower-upper),reach=turn(outward);
@@ -180,7 +184,9 @@ void main(){
     float w=joint==6.?smoothstep(1.135,1.29,rest.y)
            :joint==1.?smoothstep(.845,1.078,rest.y):1.;
     mat2 sway=turn(-lean*w);
-    mat2 turnIn=turn((shoulder.y*f+.178*ack)*w);
+    // Share the turn with the ribcage. Keep the near wrist and
+    // drink on the same rigid chain, the opposing forearm planted.
+    mat2 turnIn=turn((shoulder.y*f+.382*ack)*w);
     mat2 settle=turn(-shoulder.z*f*w);
     v.xy=vec2(0.,.843)+sway*(v.xy-vec2(0.,.843));
     N.xy=sway*N.xy;
@@ -276,6 +282,7 @@ void main(){
       else {
         float gap=abs(length(rest.xz-vec2(.377,.177))-.037);
         c+=vec3(.076,.045,.032)*ao;
+        c+=skin*(.118+.115*max(0.,dot(N,F)))*vec3(1.,.95,.93);
         c*=mix(vec3(.81,.731,.739),vec3(1.),smoothstep(.001,.019,gap));
         c=handFinish(c,base,N,V,L,palette.xy);
       }
@@ -334,6 +341,7 @@ void main(){
     }
     c=tailoring(base*(fill+direct+bounced)*(.91+.174*detail),rest.zyx,N,V,L,gold);
     if(kind==0.||kind==5.) c=clothLight(c,rest.zyx,N,V,L,detail);
+    c*=vec3(.864,.897,.94)+barBounce(N)*.112;
     c+=gold*(edge*.28*warm+.05*lamp)+T*edge*.11*cool;
   }
   c=roomGlint(c,p,N,V,palette.z,kind,palette.xy,eyes.z,car);
@@ -346,17 +354,23 @@ void main(){
   gl_FragColor=vec4(c*(.22+.78*visibility)*ao,1.);
 }`;
 
-export function characterMesh(raw) {
-  if (!(raw instanceof ArrayBuffer) || raw.byteLength < 8) return false;
+import { openContour, refine } from "./contours.mjs";
+
+export function characterMesh(bytes) {
+  const plate = openContour(bytes);
+  if (!plate) return false;
+  const { raw } = plate;
   const d = new DataView(raw),
     count = d.getUint16(4, true),
     triangles = d.getUint16(6, true);
   const index = actorIndices(raw, 0x4b4e5031, 16, count, triangles);
   if (!index) return false;
-  const pos = new Float32Array(count * 3),
-    normal = new Int8Array(count * 3),
-    tint = new Uint8Array(count * 4),
-    rig = new Uint8Array(count * 2);
+  const size = count + plate.extra;
+  if (size > 65535) return false;
+  const pos = new Float32Array(size * 3),
+    normal = new Int8Array(size * 3),
+    tint = new Uint8Array(size * 4),
+    rig = new Uint8Array(size * 2);
   for (let i = 0, k = 8; i < count; i++, k += 16) {
     for (let j = 0; j < 3; j++) {
       pos[i * 3 + j] = d.getInt16(k + 2 * j, true) / 12000;
@@ -371,15 +385,18 @@ export function characterMesh(raw) {
   geo.setAttribute("normal", new T.BufferAttribute(normal, 3, true));
   geo.setAttribute("tint", new T.BufferAttribute(tint, 4, true));
   geo.setAttribute("rig", new T.BufferAttribute(rig, 2));
-  geo.setIndex(new T.BufferAttribute(index, 1));
-  geo.computeBoundingSphere();
-  geo.boundingSphere.radius += 0.16;
+
   // Tiny accessories are the final index range, never another draw.
   geo.userData.full = triangles * 3;
   const detail = index
     .subarray(0, triangles * 3)
     .findIndex((i) => d.getUint8(8 + 16 * i + 15) === 1);
   geo.userData.short = detail > 0 ? detail : triangles * 3;
+  const curved = refine(plate, index, pos, normal, rig, tint, geo.userData);
+  if (!curved) return false;
+  geo.setIndex(new T.BufferAttribute(curved, 1));
+  geo.computeBoundingSphere();
+  geo.boundingSphere.radius += 0.16;
   frameActor(geo, false, false);
   return geo;
 }
@@ -430,7 +447,7 @@ export function patrons(room, raw, props) {
   };
   pair.onBeforeRender = (_, __, cam) => {
     const low = props.compact?.value || cam.position.z > 3.24;
-    frameActor(geo, pair.userData.background, low);
+    frameActor(geo, pair.userData.background, low, cam.position.z < 3.24);
   };
   room.add(pair);
   return true;

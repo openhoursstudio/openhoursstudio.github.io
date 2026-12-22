@@ -162,9 +162,9 @@ async function probe({ shader, vertices, frames }) {
 }
 
 (async () => {
-  const mesh = gunzipSync(
+  const mesh = require("./plate-test.cjs")(gunzipSync(
     fs.readFileSync(path.join(__dirname, "../kanpai.bin")),
-  );
+  ));
   const vertices = [];
   for (let i = 0; i < mesh.readUInt16LE(4); ++i) {
     const k = 8 + 16 * i,

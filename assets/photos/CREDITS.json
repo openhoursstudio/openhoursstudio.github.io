@@ -1953,5 +1953,41 @@
   "license": "CC BY 4.0",
   "landing": "https://huggingface.co/datasets/digitalrealitylab/HSRD-100",
   "terms": "https://creativecommons.org/licenses/by/4.0/"
+ },
+ {
+  "file": "../bh/pine.webp",
+  "title": "Wood Table, coated pine facade grain, combined reflectance/roughness and OpenGL normal channels",
+  "creator": "Dimitrios Savva",
+  "source": "Poly Haven",
+  "license": "CC0 1.0",
+  "landing": "https://polyhaven.com/a/wood_table",
+  "terms": "https://polyhaven.com/license"
+ },
+ {
+  "file": "../bh/source/radiance.js",
+  "title": "Cobblestone Street Night / preintegrated light from 1K HDRI",
+  "creator": "Greg Zaal",
+  "source": "Poly Haven",
+  "license": "CC0 1.0",
+  "landing": "https://polyhaven.com/a/cobblestone_street_night",
+  "terms": "https://polyhaven.com/license"
+ },
+ {
+  "file": "../bh/source/radiance.js",
+  "title": "Warm Restaurant Night / preintegrated light from 1K HDRI",
+  "creator": "Greg Zaal, Jarod Guest",
+  "source": "Poly Haven",
+  "license": "CC0 1.0",
+  "landing": "https://polyhaven.com/a/warm_restaurant_night",
+  "terms": "https://polyhaven.com/license"
+ },
+ {
+  "file": "../bh/source/radiance.js",
+  "title": "Comfy Café / preintegrated light from 1K HDRI",
+  "creator": "Sergej Majboroda",
+  "source": "Poly Haven",
+  "license": "CC0 1.0",
+  "landing": "https://polyhaven.com/a/comfy_cafe",
+  "terms": "https://polyhaven.com/license"
  }
 ]

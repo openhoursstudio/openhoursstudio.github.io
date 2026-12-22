@@ -12,7 +12,7 @@ const bundle = buildSync({
 });
 new Function("module", bundle.outputFiles[0].text)(mod);
 const { tablePose, serviceContact } = mod.exports;
-const mesh = gunzipSync(readFileSync(join(__dirname, "../kanpai.bin")));
+const mesh = require("./plate-test.cjs")(gunzipSync(readFileSync(join(__dirname, "../kanpai.bin"))));
 const min = [Infinity, Infinity];
 for (let i = 0; i < mesh.readUInt16LE(4); ++i) {
   const k = 8 + 16 * i, joint = mesh[k + 9];

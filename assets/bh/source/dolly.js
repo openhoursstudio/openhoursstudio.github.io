@@ -105,12 +105,14 @@ function makePath(keys) {
   return path;
 }
 
-export function follow(keys, t, camera) {
+export function follow(keys, t, camera, preRoll = 0) {
   const path = paths.get(keys) || makePath(keys);
   const start = keys[0][0],
     span = keys.at(-1)[0] - start;
-  const progress = Math.min(1, Math.max(0, (t - start) / span)) * samples;
-  const index = Math.min(samples - 1, Math.floor(progress));
+  // A short negative lead extends the first sampled tangent through a
+  // doorway. All ordinary rails still clamp exactly at their endpoints.
+  const progress = Math.min(1, Math.max(-preRoll, t - start) / span) * samples;
+  const index = Math.max(0, Math.min(samples - 1, Math.floor(progress)));
   const f = progress - index,
     offset = index * stride;
   const value = (k) => mix(path[offset + k], path[offset + k + stride], f);
@@ -225,6 +227,9 @@ const tracks = [
   [alley(false), cafe(false)],
   [alley(true), cafe(true)],
 ];
-export function filmCamera(camera, t, mobile) {
-  return follow(tracks[+mobile][+(t >= 0.956)], t, camera);
+export function filmCamera(camera, t, mobile, throughBar = false) {
+  return follow(
+    tracks[+mobile][+(throughBar || t >= 0.956)], t, camera,
+    throughBar ? 0.077 : 0,
+  );
 }

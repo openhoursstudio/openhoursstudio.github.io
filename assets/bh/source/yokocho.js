@@ -1,3 +1,4 @@
+import { timberSurface } from "./timber-scan";
 import { bambooMask } from "./street-shadow";
 import { streetWindow } from "./street-window.mjs";
 import { streetShadows, turbulence, vents } from "./weather";
@@ -823,6 +824,7 @@ export async function district(scene, renderer) {
   await new Promise((resolve) => setTimeout(resolve, 0));
   const shadow = streetShadows(scene, renderer);
   const noise = turbulence();
+  shadow.uniforms.pine = timberSurface(loader);
   shadow.uniforms.dawn = { value: 0 };
   shadow.uniforms.spillLight = { value: lightVolume(spill) };
   renderer.domElement.dataset.bounce =

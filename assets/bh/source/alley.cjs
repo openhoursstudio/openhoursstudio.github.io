@@ -59,7 +59,7 @@ function probe() {
           if (
             key === "drawElements" &&
             args[0] === this.TRIANGLES &&
-            [21942, 20152, 12676, 12212, 10288, 6793].includes(args[1] / 3)
+            [21942, 20152, 12676, 12212, 10288, 6793, 27190, 25400, 13396, 11472].includes(args[1] / 3)
           )
             state.cast += args[1] / 3;
           if (args[0] === this.TRIANGLES)
