@@ -1,4 +1,7 @@
+import { skinResponse } from "./counter-skin";
+import { groomLight } from "./groom";
 import { lidMotion, wetEye } from "./counter-eyes";
+import { oralMotion, oralLight } from "./counter-mouth";
 // Screen left and right are defined on the unposed head. Registration is
 // offline. The eyelids, jaw and lips share the audio clock with the body.
 export const counterPose = `
@@ -22,8 +25,7 @@ void articulate(inout vec3 q,inout vec3 normal0,vec4 say,vec4 mood,float part,ve
   shift.z-=.004*smile*pull*muzzle;
   shift.z+=.005*muzzle*say.z-.0018*opening*weight;
   if(part==12.){
-    shift.z-=.0028*inside*opening*sin(3.14159*lower);
-    eyes=vec4(opening,say.y,say.z,0.);
+    ${oralMotion}
   }else{
     float side=1.-smoothstep(.04,.095,abs(d-.125));
     float crease=side*(1.-smoothstep(.014,.07,abs(v-.414)));
@@ -52,19 +54,12 @@ vec3 complexionAt(vec3 base,vec3 rest){
   vec2 tile=vec2(mod(id,3.),floor(id/3.));
   vec2 uv=vec2(.357,.588)+.027*sin((rest.xy+rest.z*.37)*43.);
   vec3 cheek=texture2D(houseMap,(tile+uv)/vec2(3.,2.)).rgb;
-  return mix(base,cheek,.48);
+  return mix(base,cheek,.57);
 }
-vec3 mouthLight(){
-  float x=abs(palette.x-.5), y=palette.y;
-  float pressure=smoothstep(.0,.077,x);
-  float open=eyes.x;
-  float gum=smoothstep(.035,.115,y)*(1.-smoothstep(.265,.436,y+.18*pressure));
-  float light=smoothstep(.19,.53,open)*(1.-pressure);
-  vec3 throat=vec3(.103,.023,.026)+vec3(.21,.045,.047)*smoothstep(.48,.94,y)*light;
-  float enamel=.96+.04*cos(279.*x);
-  return mix(throat,vec3(.69,.564,.461)*enamel,gum*light*(1.-.46*eyes.z));
-}
-vec3 headLight(vec3 q, vec3 world, vec3 N, vec3 V, vec3 L, vec3 gold, vec3 rim, float grain){
+${oralLight}
+${groomLight}
+${skinResponse}
+vec3 headLight(vec3 q, vec3 world, vec3 N, vec3 V, vec3 L, vec3 gold, vec3 rim, float grain,float part){
   vec2 uv=palette.xy;
   // Interpolating an integer tile ID can land one ulp under 3 on mobile.
   float id=floor(palette.z+.5);
@@ -80,14 +75,12 @@ vec3 headLight(vec3 q, vec3 world, vec3 N, vec3 V, vec3 L, vec3 gold, vec3 rim, 
   float temple=1.-face;
   float flank=max(0.,dot(N,vec3(-.72,.37,.51)));
   vec3 fill=vec3(.294,.303,.341)+.19*flank*rim;
-  vec3 bounce=vec3(1.,.846,.707)*(.15+.17*max(0.,dot(N,V)));
-  vec3 c=skinLight(world,q,N,V,L,gold,pigment,vec3(.84,.675,.534),
-                   fill+bounce,grain,2.,palette.z);
+  vec3 c=roomSkin(pigment,uv,id,tile,q,world,N,V,L,gold,rim);
   vec3 hair=pigment*(fill+gold*(.16+.98*key))+rim*edge*.11;
-  c=mix(c,hair,temple*.84);
+  c=mix(c,hair,temple*.31);
   c+=reflection;
   c+=vec3(.026,.008,.004)*eyes.w*face;
-  c+=rim*(.082+.084*temple)*flank*edge;
-  return c;
+  c+=rim*(.035+.061*temple)*flank*edge;
+  return styleHair(c,pigment,uv,id,world,N,V,L,gold,rim,part);
 }
 `;

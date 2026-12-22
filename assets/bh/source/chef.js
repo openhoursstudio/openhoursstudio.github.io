@@ -49,6 +49,7 @@ void main(){
   kind=rig.y;
   bone=rig.x;
   palette=patchUV(tint.rgb,bar?0.:cafe?4.:2.);
+  if(kind==1.)palette.xy=vec2(0.);
   float joint=rig.x;
   vec3 v=position,N=normal;
   rest=position;
@@ -174,8 +175,8 @@ void main(){
   float grain=texture2D(clothMap,rest.xy*3.2+rest.z*.57).r;
   vec3 light=vec3(.27,.231,.207)+.21*rim*side+counter*max(0.,-N.y)*.22;
   vec3 C=textile.rgb;
-  if(kind==12.) C=mouthLight();
-  else if(kind==10.||kind==13.) C=headLight(rest-vec3(0.,1.508,.099),p,N,V,L,counter,rim,grain);
+  if(kind==12.) C=mouthLight(p,N,V,L);
+  else if(kind==10.||kind==13.) C=headLight(rest-vec3(0.,1.508,.099),p,N,V,L,counter,rim,grain,kind);
   else if(kind==1.||kind==6.||kind==8.||kind==9.){
     C*=light+vec3(1.,.77,.58)*wrap*.86;
     C+=counter*(.113*fresnel+.081*edge);
@@ -207,6 +208,7 @@ void main(){
         C=mix(C,skin*vec3(.847,.799,.756),.265);
         C*=mix(vec3(1.,.966,.986),vec3(.745,.65,.648),pressure);
         C+=.025*rim*(.5+.5*grain)*edge;
+        C=handFinish(C,textile.rgb,N,V,L,palette.xy);
       }
     }
     if(kind==6.) {
@@ -262,7 +264,8 @@ void main(){
   C*=((bone==3.||bone>=7.)?max(.77,textile.a):kind==1.?max(.86,textile.a):textile.a)*(.37+.63*smoothstep(.88,1.21,rest.y));
   float air=smoothstep(.84,5.,length(cameraPosition-p));
   if(bar){
-    C+=vec3(.76,.34,.094)*edge*key*.47+vec3(.13,.33,.38)*side*edge;
+    float gloss=kind==10.||kind==1.||kind==12.||kind==13.?.36:1.;
+    C+=gloss*(vec3(.76,.34,.094)*edge*key*.47+vec3(.13,.33,.38)*side*edge);
     gl_FragColor=vec4(C,1.);
   }else if(cafe){
     C+=vec3(.08,.054,.028)*air;

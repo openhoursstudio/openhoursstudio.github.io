@@ -25,26 +25,78 @@ def ring(center, outward, across, scale, k):
 
 
 NAIL_PROFILE=((4,.71,.39,-.22),(5,.17,.74,.32),(5,.96,.82,.34),(6,.39,.75,-.13))
+# A shallow nail bed with the central arch rising clear of the side folds.
+# Stations are on the deformed distal phalanx. The two lateral columns
+# start slightly further forward and return below the skin at the corners.
+BED=((4,.79,.54,-.16),(5,.16,.84,.46),(5,.94,.88,.53),(6,.43,.68,.19))
 
 
-def fingernail(emit, skin, rows, reverse=False):
+def sculpt(rows, thumb=False):
+    # Work in each phalanx frame so a pronated wrist and mirrored grip
+    # share one anatomical profile. Leave the three palmar contact rails
+    # alone, particularly when the vessel tapers beneath the distal pad.
+    out=[]
+    for k,row in enumerate(rows):
+        back=(row[0]-row[4]).normalized()
+        side=(row[2]-row[6]).normalized()
+        scale=(row[2]-row[6]).length/(2*WIDTH[k])
+        ridge=(1.82,.39,-.21,1.07,-.24,.55,.36,-.54)[k]
+        narrowing=(0.,.36,.28,.09,.41,.12,-.12,-.17)[k]
+        raised=[]
+        for j,(d,x) in enumerate(SECTION):
+            p=row[j].copy()
+            if d>=0:
+                # Two condyles at the proximal joint, one finer ridge
+                # along the extensor tendon toward the metacarpal.
+                crown=ridge*d*d
+                if k==3 and j in (1,7):
+                    crown+=.52
+                if thumb:
+                    crown+=d*(2.15,1.42,.37,0.,0.,0.,0.,0.)[k]
+                p+=scale*(back*crown-side*(narrowing*x))
+            raised.append(p)
+        out.append(raised)
+    return out
+
+
+def fingertip(rows,points,faces,last):
+    # A single new vertex rounds the previous octagonal end cap. Carry
+    # the short edge of the nail over the tip and leave the pulp fuller.
+    centre=sum(rows[-1],V())*.125
+    forward=(centre-sum(rows[-2],V())*.125).normalized()
+    back=(rows[-1][0]-rows[-1][4]).normalized()
+    radius=(rows[-1][2]-rows[-1][6]).length*.5
+    index=len(points)
+    points.append(centre+radius*(.366*forward-.085*back))
+    faces.extend((last[(i+1)%8],last[i],index) for i in range(8))
+
+
+def fingernail(emit, skin, rows, reverse=False, indoor=True):
     # The cuticle sinks into the dorsal facet. Follow the actual four
     # support rows rather than floating a flat plate above a bent tip.
     points=[]
-    for k,f,w,bias in NAIL_PROFILE:
+    for k,f,w,bias in BED if indoor else NAIL_PROFILE:
         p=[a.lerp(b,f) for a,b in zip(rows[k],rows[k+1])]
-        rise=(p[0]-p[4]).normalized()*bias
-        points.extend([p[0].lerp(p[7],w)+rise,p[0]+rise,p[0].lerp(p[1],w)+rise])
+        back=(p[0]-p[4]).normalized()
+        rise=back*bias
+        curl=V()
+        if indoor:
+            axis=(rows[k+1][0]-rows[k][0]).normalized()
+            curl=axis*(.94,.28,-.09,-.83)[len(points)//3]-back*(.21 if k==5 else .36)
+        points.extend([p[0].lerp(p[7],w)+rise+curl,p[0]+rise,p[0].lerp(p[1],w)+rise+curl])
     faces=[(i,i+3,i+4,i+1) for i in (0,1,3,4,6,7)]
     emit('Nail',NAIL.get(skin,skin),points,[q[::-1] for q in faces] if reverse else faces,True)
 
 
-def hand(emit, skin, fingers, palm, reverse=False):
+def hand(emit, skin, fingers, palm, reverse=False, indoor=True):
     # Four octagons share three web points. The 26-point perimeter
     # continues onto the metacarpals, with no cap or cracks at the roots.
     points=[]
     faces=[]
     roots=[]
+    caps=[]
+    if indoor:
+        fingers=[sculpt(rows) for rows in fingers]
     for i,rows in enumerate(fingers):
         root=[]
         for k,p in enumerate(rows[0]):
@@ -62,14 +114,24 @@ def hand(emit, skin, fingers, palm, reverse=False):
             points.extend(row)
             faces.extend((prev[k-1],curr[k-1],curr[k],prev[k]) for k in range(8))
             prev=curr
-        faces.append(tuple(reversed(prev)))
-        fingernail(emit, skin, rows, reverse)
+        if indoor:
+            caps.append(prev)
+        else:
+            faces.append(tuple(reversed(prev)))
+        fingernail(emit, skin, rows, reverse, indoor)
     for a,b in zip(roots,roots[1:]):
         faces += [(a[1],a[2],b[7]),(b[5],a[2],a[3])]
     prev=[roots[0][6],*(r[k] for r in roots for k in (7,0,1)),roots[3][2],
           *(r[k] for r in reversed(roots) for k in (3,4,5))]
     boundary=[points[x] for x in prev]
-    for row in palm(boundary):
+    for layer,row in enumerate(palm(boundary)):
+        if indoor and layer<2:
+            # The four metacarpals fan toward the roots. The valleys
+            # between them shallow as they converge into the wrist.
+            for j in range(1,13):
+                axis=(row[j]-row[26-j]).normalized()
+                amount=(1.24 if j%3==2 else -.31)*(1. if layer==0 else .43)
+                row[j]+=axis*amount
         # Drop alternate samples as the form narrows into the wrist.
         n=len(row)
         seam=len(prev)==2*n
@@ -83,6 +145,8 @@ def hand(emit, skin, fingers, palm, reverse=False):
                 faces.append((curr[k-1],prev[k-1],prev[k],curr[k]))
         prev=curr
     faces.append(tuple(prev))
+    for rows,last in zip(fingers,caps):
+        fingertip(rows,points,faces,last)
     if reverse:
         faces=[f[::-1] for f in faces]
     emit('Knuckles and fingers',skin,points,faces,False)
@@ -99,13 +163,20 @@ def free_rows(path, outward, scale):
     return rows
 
 
-def digit(emit, skin, rows, label='Thumb', nail=True):
+def digit(emit, skin, rows, label='Thumb', nail=True, indoor=True):
+    if indoor:
+        rows=sculpt(rows,label=='Thumb')
     faces=[(k*8+j,(k+1)*8+j,(k+1)*8+(j+1)%8,k*8+(j+1)%8)
            for k in range(7) for j in range(8)]
-    faces.extend([tuple(range(8)),tuple(reversed(range(56,64)))])
-    emit(label,skin,sum(rows,[]),faces,False)
+    faces.append(tuple(range(8)))
+    points=sum(rows,[])
+    if indoor:
+        fingertip(rows,points,faces,range(56,64))
+    else:
+        faces.append(tuple(reversed(range(56,64))))
+    emit(label,skin,points,faces,False)
     if nail:
-        fingernail(emit,skin,rows)
+        fingernail(emit,skin,rows,indoor=indoor)
 
 
 def wrist(center,dorsal,up,length,width):
@@ -190,7 +261,7 @@ def hold(emit, skin, center, profile, sign, anchor, scale=1., pole=False):
         yield [protect(p) for p in mid]
         yield [protect(p) for p in heel]
         yield [protect(p) for p in wrist(a-10*elbow,dors,up,19*scale,16*scale)[::2]]
-    hand(emit,skin,fingers,palm,sign<0)
+    hand(emit,skin,fingers,palm,sign<0,indoor=not pole)
     # The thumb turns out of the grip plane and wraps the opposing wall.
     if pole:
         path=[(202,1221,-212),(195,1230,-211),(181,1240,-207),
@@ -202,7 +273,7 @@ def hold(emit, skin, center, profile, sign, anchor, scale=1., pole=False):
             FOLD,(11,17,24,28,31,32,30,28),(17,14,12.2,12.,10.5,9.1,8.53,6.5))]
         path[0]=path[0].lerp(a,.52)
     rows=free_rows(path,(0,.95,.3) if pole else (-.66,.81,0),1.16*scale)
-    digit(emit,skin,[[protect(q) for q in row] for row in rows])
+    digit(emit,skin,[[protect(q) for q in row] for row in rows],indoor=not pole)
 
 def pour(emit, skin, arm):
     # The middle and ring fingers guide the shank against the thumb.
@@ -234,7 +305,7 @@ def pour(emit, skin, arm):
     hand(emit,skin,fingers,palm)
     digit(emit,skin,free_rows([(279,1265,45),(279,1281,34),(285,1294,27),
           (292,1302,24),(299,1309,23),(305,1313,24),
-          (314,1314,30),(318.4,1314,31)],(-.39,.86,-.21),1.165))
+          (313.6,1314,30),(317.1,1314,31)],(-.39,.86,-.21),1.165))
 
 
 def grasp(K,joint,x,y,z,radius,sign,anchor,scale,bowl):
@@ -334,6 +405,10 @@ def articulations(objects):
                     delta+=outward*(dorsal*lift*(.65 if rest else 1.04))
                     motion[k,j]=delta
                     part=2 if k in (2,3,5) and dorsal else 3 if k>=5 else 0
+                    # Compact draw omits the raised nail. A pale central
+                    # support keeps a hint of nail colour on those hands.
+                    if k==6 and j==0:
+                        part=7
                     assign(finger,base+k*8+j,part,delta)
             if joined:
                 # The extensor tendons surface between the web and wrist.
@@ -343,9 +418,11 @@ def articulations(objects):
                     assign(finger,idx,1,-.00076*factor*local(tendon))
             # The nail follows its three dorsal support columns and cannot
             # slide sideways independently of the fingertip.
-            for i,(k,t,w,_) in enumerate(NAIL_PROFILE):
+            cap=len(verts)-4+digit_id if joined else 64
+            assign(finger,cap,3,sum((motion[7,j] for j in range(8)),V())*.125)
+            for i,(k,t,w,_) in enumerate(BED):
                 axis=motion[k,0].lerp(motion[k+1,0],t)
                 for col,j in enumerate((7,0,1)):
                     edge=motion[k,j].lerp(motion[k+1,j],t)
-                    assign(nail,3*i+col,4,axis.lerp(edge,w))
+                    assign(nail,3*i+col,(5,4,4,6)[i],axis.lerp(edge,w))
     return motions

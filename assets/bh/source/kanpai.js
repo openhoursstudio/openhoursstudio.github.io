@@ -51,6 +51,7 @@ void main(){
   float b=step(16.,rig.x),joint=rig.x-16.*b;
   bone=joint;
   palette=patchUV(tint.rgb,1.+2.*b);
+  if(kind==1.)palette.xy=vec2(0.);
   float f=1.-2.*b;
   vec3 origin=mix(vec3(1.353,.764,.94),vec3(2.255,.764,.975),b);
   vec3 scale=vec3(f,1.-.07*b,1.);
@@ -200,8 +201,8 @@ void main(){
   vec3 fill=.35*vec3(.79,.79,.94)+.21*vec3(1.,.7,.53)*max(0.,dot(N,F));
   vec3 direct=vec3(1.,.62,.29)*warm;
   vec3 bounced=gold*.22*max(0.,-N.y)+T*.21*cool;
-  if(kind==12.) c=mouthLight();
-  else if(kind==10.||kind==13.) c=headLight((rest-vec3(.099,1.508,-.025)).zyx,p,N,V,L,gold,T,detail);
+  if(kind==12.) c=mouthLight(p,N,V,L);
+  else if(kind==10.||kind==13.) c=headLight((rest-vec3(.099,1.508,-.025)).zyx,p,N,V,L,gold,T,detail,kind);
   else if(kind==1.||kind==6.||kind==8.||kind==9.){
     // Soft, wraparound key from paper lanterns, warm bounce under the chin.
     direct=vec3(1.,.62,.36)*max(0.,.31+.76*dot(N,L));
@@ -224,6 +225,7 @@ void main(){
         float gap=abs(length(rest.xz-vec2(.377,.177))-.037);
         c+=vec3(.076,.045,.032)*ao;
         c*=mix(vec3(.81,.731,.739),vec3(1.),smoothstep(.001,.019,gap));
+        c=handFinish(c,base,N,V,L,palette.xy);
       }
     }
     if(kind==6.) c=eyeLight(base,bone,(rest-vec3(.099,1.508,-.025)).zyx,N,V,L);

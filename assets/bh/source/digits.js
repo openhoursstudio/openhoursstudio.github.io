@@ -25,6 +25,9 @@ void digitFlex(inout vec3 v,inout vec3 n,float code,inout vec3 ink,
                float joint,float t,float cue,float role){
   float part=floor((code-32.)*.125);
   float digit=code-32.-part*8.;
+  // Palette coordinates are free on untextured skin. Interpolation across
+  // the nail bed preserves the edge and cuticle when it turns in a shot.
+  palette.xy=vec2(part==7.?.38:float(part>=4.),part==2.?1.:part==5.?-.82:part==6.?.32:0.);
   float relax=clamp(releaseDigit(digit,joint,t,cue,role),0.,1.);
   vec3 offset=(ink*255.-128.)*(1./16000.);
   v+=relax*offset;
@@ -35,9 +38,19 @@ void digitFlex(inout vec3 v,inout vec3 n,float code,inout vec3 ink,
             role<2.5?vec3(237.,201.,177.):role<3.5?vec3(217.,166.,143.):
             vec3(244.,195.,173.);
   ink=base*(1./255.);
-  if(part==1.) ink*=1.+.054*(1.-relax);
-  if(part==2.) ink*=vec3(1.022,.958,.942)+.025*relax;
-  if(part==3.) ink+=vec3(.018,.029,.024)*(1.-relax);
-  if(part==4.) ink=mix(ink,vec3(.996,.765,.706),.34);
+  // Fingertips blanch slightly as the grip tightens. Colour travels
+  // with the finger and pressure, including during backward seeks.
+  float pressed=1.-relax;
+  if(part==1.) ink*=1.+.062*pressed;
+  if(part==2.) ink*=vec3(1.034,.942,.924)+.032*relax;
+  if(part==3.) ink+=vec3(.049,.048,.043)*pressed-vec3(.0,.026,.023)*relax;
+  if(part>=4.){
+    // Warm bed, recessed fold, then a short translucent free edge.
+    // Part 7 is the support underneath the nail in the compact mesh.
+    vec3 bed=mix(ink,vec3(.994,.706,.652),.49+.09*pressed);
+    if(part==5.) bed*=vec3(.917,.854,.823);
+    if(part==6.) bed=mix(bed,vec3(.996,.926,.812),.60);
+    ink=part==7.?mix(ink,bed,.65):bed;
+  }
 }
 `;

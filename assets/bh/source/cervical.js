@@ -117,6 +117,12 @@ vec3 throatLight(vec3 base,vec3 N,vec3 V,vec3 L,vec3 rim,vec3 q,float grain){
   float wrap=smoothstep(-.63,1.,dot(N,L));
   vec3 c=base*(vec3(.576,.552,.604)+vec3(.44,.309,.217)*wrap+rim*edge*.184);
   c+=vec3(.051,.023,.017)*throat.x+vec3(.046,.027,.016)*throat.y;
-  return c*(.826+.18*collar+.066*h-.046*groove-.114*under)*(.952+.091*grain);
+  float contact=smoothstep(1.37,1.432,q.y)*smoothstep(-.067,.018,q.z);
+  float rear=smoothstep(.007,.099,-q.z+.051);
+  vec3 side=vec3(.215,.177,.13)*max(0.,dot(N,vec3(.31,.2,.875)))*(.54+.73*rear);
+  c+=base*side;
+  c*=mix(vec3(1.),vec3(.74,.683,.66),contact*(1.-.52*rear));
+  c+=base*vec3(.074,.061,.052)*rear*(1.-.714*under);
+  return c*(.817+.184*collar+.054*h-.073*groove-.074*under)*(.937+.125*grain);
 }
 `;

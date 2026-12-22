@@ -107,6 +107,13 @@ def bake(id):
     im=np.stack([sample(c,(x+.5)/(2*W),(y+.5)/(2*H)) for c in col.transpose(2,0,1)],axis=2)
     tile=Image.fromarray(im).resize((W,H),Image.Resampling.LANCZOS)
     tile.save(source/(id+'.png'))
+    # Resolve expression lines and the lateral planes of the nose that do
+    # not survive the reduced loft. The central 60% carries the landmarks.
+    yy,xx=np.mgrid[:256,:256]
+    u0=.2+.6*(xx+.5)/256
+    v0=.25+.6*(yy+.5)/256
+    height=sample(dist,u0,v0)
+    np.save(source/(id+'-radius.npy'),height.astype(np.float32))
     # Compact quad topology with denser rings at the alar crease, lid margins,
     # lip roll and tear line. Duplicated seam vertices are added in Blender.
     side=[.015,.03,.045,.060,.070,.08,.094,.11,.125,.14,.155,.17,.19,.213,.24,.267,.288,.31,.332,.353,.375,.397,.418,.44,.46,.48,.5]
@@ -124,8 +131,10 @@ def bake(id):
     np.savez(source/(id+'.npz'),xyz=xyz,uv=np.stack([u,v],axis=2))
     return tile
 
-atlas=Image.new('RGB',(3*W,2*H))
+from dermis import relief_field
+atlas=Image.new('RGB',(3*W,2*H), (128,128,128))
 for i,id in enumerate(roster):
     atlas.paste(bake(id),(i%3*W,i//3*H))
+    atlas.paste(relief_field(source,id),(2*W+i%3*256,H+i//3*256))
 atlas.save(dest.parent/'counter.webp',quality=90,method=6)
 atlas.resize((1440,640),Image.Resampling.LANCZOS).save(dest.parent/'counter-small.webp',quality=86,method=6)

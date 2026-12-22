@@ -16,13 +16,15 @@ chef.bin       HSR0023-Body-017 (Hotaru) and HSR0028-Body-058 (Kaede)
 bartender.bin  HSR0042-Body-018 (bartender)
 Beyond Hours remeshed the five heads and projected the original surface
 colours onto the new geometry. The shared colour maps are counter.webp
-and counter-small.webp. We fitted sections of the scanned chests and legs
+and counter-small.webp. Their last panel stores the surface slopes and
+curvature derived from the same five facial scans. We fitted sections of the scanned chests and legs
 to the characters' clothing and staff uniforms, then animated and lit the
 scenes. The characters and dialogue are fictional. No affiliation with or
 endorsement of the businesses by the people in the scans is implied.
 
 店内の登場人物には、上記の全身スキャン5点を使用しています。頭部のメッシュを
-作り直し、元のスキャンの色を新しい形状に投影しました。胸元や脚の形状を
+作り直し、元のスキャンの色を新しい形状に投影しました。顔の表面の傾きや
+曲率も同じスキャンから抽出し、光の表現に使いました。胸元や脚の形状を
 登場人物の服やスタッフの制服に合わせ、動きと照明を加えました。
 登場人物とセリフは架空のもので、モデルご本人と各店舗との関係や推薦を
 示すものではありません。

@@ -23,8 +23,22 @@ def install(emit,style):
     if style=='bar':
         # The inner helical fold is nearer the projection centre than the
         # helix itself. Fit the outer ear between its two captured endpoints.
-        ear=np.clip(1-abs(y+15)/39,0,1)*np.clip(1-abs(z+22)/22,0,1)
-        x[:]=np.sign(x)*np.maximum(abs(x),ear**.21*89)
+        # Join the entire helix rather than preserving the two sharp
+        # protrusions from the source occlusion at the concha.
+        arc=np.clip(1-((y+18)/39)**2,0,1)
+        helix=np.exp(-((z+20+(y+18)*.16)/16.)**2)
+        rim=arc**.43*helix
+        ear=78+13*rim
+        weight=np.clip((abs(x)-56.)/14.,0,1)*np.clip((61.-abs(y+16))/18,0,1)
+        weight*=np.clip((42.-abs(z+17))/21,0,1)
+        x[:]=np.sign(x)*(abs(x)*(1.-weight)+ear*weight)
+    # Round off the imported end of the occiput where the radial scan
+    # originally included part of the shirt. Taper into the cervical loft.
+    if style in ('bar','kei','hotaru'):
+        rear=np.clip((-z+8.)/41.,0.,1.)*np.clip((-y-40.)/45.,0.,1.)
+        z+=rear**2*15.
+        x*=1.-.135*rear**2
+        y+=rear*3.
     if style in ('bar','kei','hotaru'):
         points*=.951 if style=='bar' else .973
         y+=12 if style=='bar' else 8
@@ -85,40 +99,8 @@ def install(emit,style):
     patch('Oral cavity',lips,grid,[(j,j+width,j+width+1,j+1)
         for k in range(3) for i in range(width-1) for j in [k*width+i]],12)
 
-    # Backlit silhouette. Follow the actual crown and temples from this
-    # scan, then release each tapered lock on a slightly different arc.
-    rng=np.random.default_rng(int(IDS[style]))
-    strands=[]; st=[]; quads=[]
-    for side in (-1,1):
-        long=style in ('nao','kaede')
-        for g in range(23 if long else 18):
-            part=(g+rng.random())/(23 if long else 18)
-            u=.5+side*((.237 if long else .12)+part*(.176 if long else .243))
-            first=rng.uniform(.13,.32) if long else rng.uniform(.055,.157)
-            last=rng.uniform(.56,.716) if long else rng.uniform(.245,.354)
-            if style=='bar':last=min(last,.197+.061*part)
-            seed=rng.uniform(0,6)
-            amp=rng.uniform(.45,1.35)
-            for j in range(7):
-                f=j/6
-                a=u+.013*side*math.sin(3*f+seed)
-                b=first+f*(last-first)
-                i=min(w-2,max(0,np.searchsorted(uv[0,:,0],a)-1))
-                k=min(h-2,max(0,np.searchsorted(uv[:,0,1],b)-1))
-                t=(a-uv[0,i,0])/(uv[0,i+1,0]-uv[0,i,0])
-                l=(b-uv[k,0,1])/(uv[k+1,0,1]-uv[k,0,1])
-                def between(r):return points[r,i]*(1-t)+points[r,i+1]*t
-                p=(1-l)*between(k)+l*between(k+1)
-                p+=p/np.linalg.norm(p)*(-2+5.7*math.sin(f*2.7))
-                if long:
-                    p[1]-=f**4*(32+18*math.sin(seed))
-                    p[2]+=f**3*8*math.cos(seed)
-                across=np.array([p[2],0,-p[0]])
-                across*=amp*(.09+math.sin(f*math.pi)**.6)/max(1,np.linalg.norm(across))
-                start=len(strands)
-                strands.extend((p+across,p-across))
-                st.extend([(a,b)]*2)
-                if j:quads.append((start-2,start-1,start+1,start))
+    from counter_groom import groom
+    strands,st,quads=groom(points,uv,style,IDS[style])
     patch('Hairline '+style,strands,st,quads,13)
 
 def encode(ob):

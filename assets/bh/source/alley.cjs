@@ -59,7 +59,7 @@ function probe() {
           if (
             key === "drawElements" &&
             args[0] === this.TRIANGLES &&
-            [21638, 20112, 12676, 12048, 10268, 6794].includes(args[1] / 3)
+            [21942, 20152, 12676, 12212, 10288, 6793].includes(args[1] / 3)
           )
             state.cast += args[1] / 3;
           if (args[0] === this.TRIANGLES)
@@ -265,7 +265,7 @@ async function run(browser, width, height) {
   // Separate batches for the two regulars and for the bartender. Neither is in a reflection.
   const guests = bar.draws * 48 - insideFrames * 5;
   assert.ok(guests > 0 && guests <= insideFrames * 2);
-  assert.ok(bar.cast > 0 && bar.cast <= insideFrames * (21638 + 12048));
+  assert.ok(bar.cast > 0 && bar.cast <= insideFrames * (21942 + 12212));
   assert.ok(perRender < 100000);
   assert.ok(perRender - bar.cast / insideFrames < 85000);
   console.log("Indoor triangles per render", perRender);
