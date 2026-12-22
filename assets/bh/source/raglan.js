@@ -150,11 +150,12 @@ vec3 sleeveFinish(vec3 color, vec3 q, float joint, float kind,
   }
   if(kind!=0.&&kind!=5.)return color;
   if(sleeve>0.){
-    vec2 bias=vec2(118.*q.y+39.*q.x-24.*q.z,174.*q.y-89.*q.x+67.*q.z);
-    float ridge=sin(bias.x+2.16*sin(18.*q.x+14.*q.z)+.84*grain);
-    float crossFold=.5+.5*sin(bias.y+ridge);
-    float crease=smoothstep(.31,.94,ridge)*(.46+.54*crossFold);
-    color*=1.+sleeve*fine*(.103*light*crossFold-.208*crease);
+    // Contact between the doubled fabric at the elbow. The moving
+    // compression lines and their highlights are supplied by clothLight.
+    float fold=q.y-1.079+.24*(q.x-.069)+.28*(q.z-.234)+.002*(grain-.5);
+    float inner=1.-smoothstep(.004,.023,abs(fold));
+    float lip=1.-smoothstep(.001,.013,abs(fold-.017));
+    color*=1.+sleeve*fine*(.097*light*lip-.168*inner);
   }
   if(joint==5.&&u<.025){
     // Roll lip, two turns of cloth and a short tucked edge.

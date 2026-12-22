@@ -288,6 +288,13 @@ void main(){
         // front of the table. Fade back into occlusion beneath the jaw.
         float mantle=1.-smoothstep(1.402,1.452,rest.y);
         c+=skin*(.076+.238*mantle)*(.44+.56*max(0.,dot(N,V)));
+        // The mass of the bob shades the turned side of Nao's throat.
+        float hood=smoothstep(1.343,1.411,rest.y+.15*(rest.x-.099));
+        float sideTurn=1.-smoothstep(.02,.074,rest.x);
+        float turn=abs(dot(N,V));
+        float keyEdge=max(0.,dot(N,normalize(vec3(-.64,.31,.69))));
+        float mantleLight=.053*keyEdge+.106*turn;
+        c*=1.-smoothstep(2.5,3.,palette.z)*(.169+.176*hood+.158*sideTurn-mantleLight);
       }
       else {
         float gap=abs(length(rest.xz-vec2(.377,.177))-.037);

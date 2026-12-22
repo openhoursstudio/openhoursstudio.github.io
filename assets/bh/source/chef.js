@@ -241,7 +241,16 @@ void main(){
     if(kind==1.&&(rest.y<=1.402||bone==1.)){
       vec3 skin=complexionAt(textile.rgb,rest);
       C=palmLight(skin,N,V,L,vec3(.93,.76,.66),rim,grain);
-      if(bone==1.) C=throatLight(skin,N,V,L,rim,rest,grain);
+      if(bone==1.){
+        C=throatLight(skin,N,V,L,rim,rest,grain);
+        // Shallow cafe light can otherwise illuminate the throat from
+        // inside the jaw. Keep the grazing light on the sides of the neck.
+        if(cafe){
+          float contact=smoothstep(1.354,1.409,rest.y+.24*rest.z-.028);
+          float collar=1.-smoothstep(1.362,1.387,rest.y);
+          C*=1.-(.13+.18*contact+.092*collar)*smoothstep(.013,.112,rest.z);
+        }
+      }
       else {
         // Finger pads sit in the object's shadow. Centre and radius follow
         // the axial coordinates used by the grip fitter in Blender.

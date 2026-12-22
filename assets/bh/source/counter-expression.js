@@ -77,7 +77,14 @@ void facialAction(inout vec3 move,inout vec3 n,vec2 uv,vec4 speech,
   move.y+=.0052*turn+.00185*underEye*squeeze;
   move.z+=.00213*turn+.00117*underEye*squeeze;
   move.x+=side*.00112*turn;
-  n.y+=turn*clamp((.588-v)*2.45,-.098,.098);
+  // The moving highlight follows the head-space slopes on both
+  // sides of the cheek. Keep the lower lid edge on its calibrated arc.
+  float roundness=id==1.?1.14:id==3.?1.09:.94;
+  float slope=turn*roundness;
+  move.z+=.00045*slope;
+  n.x+=side*slope*clamp((d-.139)*2.7,-.114,.114);
+  n.y+=slope*clamp((.588-v)*2.45,-.098,.098);
+  n.y+=.054*squeeze*underEye*clamp((.543-v)*65.,-.5,.65);
 
   // Levator labii raises the alar base. The darker side of the fold
   // follows the corner of the mouth toward the cheek as it opens.

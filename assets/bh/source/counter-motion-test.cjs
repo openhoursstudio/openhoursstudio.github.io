@@ -306,6 +306,7 @@ function facePoints(role) {
   return [
     ...lips,
     ...[1536, 2559].flatMap((u) => [pick(u, 2015), pick(u, 2088)]),
+    ...[1536, 2559].map((u) => pick(u, 2048)),
     ...require("./cervical-check.cjs").probes(role, geo, ranges),
   ];
 }
@@ -371,6 +372,19 @@ async function checkFace(page, role, sequence) {
       if (gap(i) > 1) active++;
     }
   }
+  // Check the depth-corrected centre strip too. An apparent seal at
+  // the two outer rows can conceal an inverted triangle between them.
+  const clearances = [22, 24].flatMap((upper, i) => {
+    const middle = 26 + i;
+    return [[upper, middle], [middle, upper + 1]].map(([a, b]) =>
+      offset(5, a, b).reduce((sum, x, j) => sum + x * vertical[j], 0),
+    );
+  });
+  console.log(role, "signed eyelid clearances (mm)", clearances);
+  assert(
+    clearances.every((mm) => mm > 0.02 && mm < 0.25),
+    role + " eyelid inversion or loose seal",
+  );
   const blinkRatio = Math.max(
     ...[22, 24].map((k) => Math.abs(lid(5, k) / lid(0, k))),
   );

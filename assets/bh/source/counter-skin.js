@@ -76,13 +76,17 @@ vec3 roomSkin(vec3 pigment,vec2 uv,float id,vec2 tile,vec3 q,vec3 world,
     float k=sign(dot(dx,s))*inversesqrt(max(max(dot(U,U),dot(D,D)),1e-22));
     // Retain large contours from the animated mesh. Shut off depth in
     // the opening between the eyelids and across the split lip seam.
-    float weight=fine*face*(1.-.91*socket)*(1.-.66*lip);
+    // Keep the captured fine structure under the lash and across the
+    // cheek. Suppress those slopes over the exposed eye itself.
+    vec2 orbit=vec2(u-.125,v-.5)*vec2(17.5,47.);
+    float globe=1.-smoothstep(.54,1.34,dot(orbit,orbit));
+    float weight=fine*face*(1.-.90*globe-.081*socket)*(1.-.66*lip);
     localN=normalize(N+k*(U*field.x+D*field.y)*weight*1.72);
     cavity=weight*clamp(field.z,-.19,.15);
     if(scanned && fine>.22){
       vec2 dermal=clamp((uv-vec2(.2,.24))*vec2(1.68,1.57),.004,.996);
       vec3 pores=textureGrad(captured,dermal,ds,dt).rgb-.501961;
-      float keep=fine*face*(1.-.74*socket)*(.62+.21*pouch);
+      float keep=fine*face*(1.-.86*globe)*(.57+.22*pouch);
       localN=normalize(localN+k*(U*pores.x-D*pores.y)*keep);
       pigment*=1.+keep*clamp(pores.z,-.117,.106);
     }
@@ -137,9 +141,17 @@ vec3 roomSkin(vec3 pigment,vec2 uv,float id,vec2 tile,vec3 q,vec3 world,
   float through=(1.-smoothstep(-.94,-.04,angle))*(.25+.75*edge);
   float red=smoothstep(-.56,.13,nl)*(1.-smoothstep(.05,.59,nl));
   float soft=clamp(1.-.031*socket-.141*chin-.073*under+.54*cavity-.145*nape,.52,1.13);
-  soft*=1.-.083*philtrum-.042*crease;
+  // Delicate occlusion at the infraorbital groove and under the
+  // masseter. The light-facing edge on the cheek remains a broad lobe.
+  float trough=softSpot(vec2((u-.102)*21.,(v-.544+.18*(u-.102))*58.));
+  float malar=softSpot(vec2((u-.15)*11.,(v-.591+.18*(u-.15))*17.));
+  float jawLine=smoothstep(.717,.827,v+.26*(u-.1))*(1.-smoothstep(.146,.24,u));
+  soft*=1.-.069*philtrum-.032*crease-.040*trough-.097*jawLine*under;
+  soft+=.031*malar*max(0.,nl);
   vec3 dye=pigment*vec3(1.,1.-.036*pouch-.067*lip,1.-.045*pouch-.034*lip);
-  dye*=vec3(1.051,1.02,1.01);
+  dye*=vec3(1.047,1.02,1.012)+vec3(.019,-.012,-.011)*malar;
+  // Reduce flat fill at the lateral cheek without losing the warm edge.
+  diffuse*=1.-.13*smoothstep(.092,.23,u)*face*(1.-.69*wrap);
   vec3 c=dye*dye*diffuse*soft*soft;
   c+=vec3(1.,.245,.11)*dye*(.045*red+.235*through*thin);
   // Wide matte lobe + narrow oil lobe. Integrated source size limits

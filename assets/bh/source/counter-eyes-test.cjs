@@ -119,7 +119,28 @@ async function checkAtlas({ lidMotion, wetEye, data }) {
         if (i % 4 === 0 && Math.abs(x - 64) <= 20)
           detail += Math.sign(x - 64) * (left[i] - right[i]);
       }
-      results.push({ id, u, track, leak, drift, detail });
+      // In the instrumented shader alpha is the corneal return.
+      // A dissolving eye can pass a fully closed test but keep a glint
+      // on top of skin. Measure the moving limits on the central ray.
+      const aperture = [0, 0.31, 0.52, 0.72, 0.88, 1].map((blink) => {
+        const image = read(blink, 0, -0.45);
+        const rows = [];
+        for (let y = 0; y < 65; y++)
+          if (image[(y * 129 + 64) * 4 + 3] > 2) rows.push(y);
+        return [rows.length, rows[0], rows.at(-1)];
+      });
+      const a = read(0.72, -0.009, -0.9);
+      const b = read(0.72, 0.009, 0.9);
+      let skinLeak = 0;
+      // A lamp change and saccade below the upper lid must leave the
+      // skin above that margin still, even while the globe is visible.
+      for (let y = 16; y < 28; y++)
+        for (let x = 47; x <= 81; x++)
+          for (let k = 0; k < 4; k++) {
+            const at = (y * 129 + x) * 4 + k;
+            skinLeak = Math.max(skinLeak, Math.abs(a[at] - b[at]));
+          }
+      results.push({ id, u, track, leak, drift, detail, aperture, skinLeak });
     }
   return results;
 }
@@ -151,6 +172,13 @@ async function checkAtlas({ lidMotion, wetEye, data }) {
           "lamp reflection must travel across the globe",
         );
         assert.equal(e.leak, 0, "no gaze or reflection under closed lids");
+        assert.equal(e.skinLeak, 0, "lamp and iris must stay behind a moving lid");
+        const r = e.aperture;
+        assert(r[0][0] >= 20 && r[4][0] > 0 && r[5][0] === 0);
+        assert(r[4][1] - r[0][1] > 10, "upper lid must sweep down");
+        assert(r[0][2] - r[4][2] > 0, "lower lid must lift");
+        for (let k = 1; k < r.length; k++)
+          assert(r[k][0] < r[k - 1][0], "aperture must narrow throughout a blink");
         assert.equal(
           e.drift,
           0,

@@ -34,8 +34,10 @@ vec3 underCanopy(vec3 p,vec3 N,vec3 V,vec3 L,vec3 key,vec3 fill,vec3 rim,float p
             +vec3(.124,.189,.214)*door+silk;
   float spec=clamp(dot(N,normalize(L+V)),0.,1.);
   float edge=(1.-angle)*(1.-angle);
+  vec2 orbit=vec2(abs(uv.x-.5)-.125,uv.y-.5)*vec2(17.5,47.);
+  float skin=smoothstep(.54,1.47,dot(orbit,orbit));
   vec3 c=ink*ink*wash*(.77+.26*cheek);
-  c+=keyColour*(.046*pow(spec,23.)+.023*pow(spec,65.))*(.21+.79*cheek);
+  c+=keyColour*(.046*pow(spec,23.)+.023*pow(spec,65.))*(.21+.79*cheek)*skin;
   c+=.044*edge*rim+.057*vec3(1.,.43,.27)*ink*cheek;
   float hood=smoothstep(.18,.725,uv.y);
   float shadow=smoothstep(.7,.822,uv.y);

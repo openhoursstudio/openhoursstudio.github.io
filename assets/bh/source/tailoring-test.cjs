@@ -188,6 +188,9 @@ function measure({ pair, vertices, faces, frames, vertex, fragment }) {
     arm: 0,
     normal: 0,
     tension: 0,
+    shoulder: 0,
+    collar: 0,
+    flex: 0,
     accessory: 0,
     towel: 0,
     flipped: 0,
@@ -202,6 +205,7 @@ function measure({ pair, vertices, faces, frames, vertex, fragment }) {
       w = data[c + 2] - data[a + 2];
     return [y * w - z * v, z * u - x * w, x * v - y * u];
   }
+  const initial = new Float32Array(samples.length);
   for (const frame of frames) {
     for (const [k, value] of Object.entries(frame))
       gl.uniform4fv(gl.getUniformLocation(program, k), value);
@@ -209,6 +213,7 @@ function measure({ pair, vertices, faces, frames, vertex, fragment }) {
     gl.drawArrays(gl.POINTS, 0, input.length / 9);
     gl.endTransformFeedback();
     gl.getBufferSubData(gl.TRANSFORM_FEEDBACK_BUFFER, 0, samples);
+    if (frame === frames[0]) initial.set(samples);
     if (gl.getError() !== gl.NO_ERROR || !samples.every(Number.isFinite))
       throw Error("Invalid fabric pose");
     for (let i = 0; i < faces.length; i += 3) {
@@ -241,6 +246,21 @@ function measure({ pair, vertices, faces, frames, vertex, fragment }) {
         (!pair && joint === 5) ||
         (!pair && joint === 4 && z <= 0.34) ||
         (joint === 1 && (y <= 0.938 || y >= 1.332));
+      // The range between cap and armpit used to be almost rigid.
+      // Check real motion across frames, independent of the bind offset.
+      const side = Math.abs(pair ? z : x);
+      if ([0, 5].includes(kind) && joint === 1 && y >= 1.332)
+        s.collar = Math.max(s.collar, delta);
+      const sleeve = pair ? joint === 4 : joint === 1;
+      if (sleeve && [0, 5].includes(kind) && side >= .175 &&
+          y >= 1.268 && y <= 1.304) {
+        s.shoulder = Math.max(s.shoulder, delta);
+        s.flex = Math.max(s.flex, 1000 * Math.hypot(
+          samples[i] - initial[i],
+          samples[i + 1] - initial[i + 1],
+          samples[i + 2] - initial[i + 2],
+        ));
+      }
       if (pinned) {
         s.anchored++;
         s.drift = Math.max(s.drift, delta);
@@ -279,6 +299,8 @@ function measure({ pair, vertices, faces, frames, vertex, fragment }) {
       for (const [k, s] of records.entries()) {
         console.log(roles[i + k], s);
         assert(s.anchored > 1000 && s.drift === 0);
+        assert(s.collar === 0 && s.shoulder < 6 && s.flex > 1 && s.flex < 6,
+          "shoulder should yield under load without disturbing the collar");
         assert(s.triangles > 0 && s.flipped === 0);
         assert(s.front > 1 && s.front < 10);
         assert(s.arm > 1 && s.arm < 11 && s.normal > 0.08);

@@ -81,7 +81,11 @@ export function detailedIndex(fine, base, index, curved, pos, normal, rig, tint,
     const offset=deviation(maps[rig[2*i]>>4],u,v);
     // Only correct the measured longitudinal component. The predicted
     // tangent already contributes part of the surface curvature.
-    const step=Math.min(range,Math.max(-range,.84*offset-.35*sag));
+    // Radius residuals predate the mandible refit. Blend toward the
+    // curved tangent prediction under the chin to avoid putting the
+    // coarse scan's pressure ridge back on the new silhouette.
+    const residual=1-.86*Math.max(0,Math.min(1,(v-.726)*22));
+    const step=Math.min(range,Math.max(-range,residual*(.84*offset-.35*sag)));
     for(let k=0;k<3;k++)pos[3*i+k]+=step*normal[3*i+k]/127;
   }
   const out=new Uint16Array(curved.length+info.near);

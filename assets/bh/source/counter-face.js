@@ -55,7 +55,10 @@ void articulate(inout vec3 q,inout vec3 normal0,vec4 say,vec4 mood,float part,ve
   float muzzle=(1.-smoothstep(.08,.18,d))*(1.-smoothstep(.02,.126,abs(s)));
   float inside=1.-smoothstep(.018,.08,d);
   float smile=mood.w, pull=smoothstep(.02,.09,d);
-  float weight=smoothstep(.7,.78,v)*(1.-smoothstep(.08,.26,d));
+  // The ascending ramus rotates less than the tip of the chin. Stop
+  // the swing before the throat, leaving the two lip banks free to meet.
+  float weight=smoothstep(.7006,.777,v)*(1.-smoothstep(.082,.233,d))*
+               (1.-smoothstep(.818,.884,v));
   vec3 shift=retarget(q,say,mood);
   // Two vertices at the same commissure stay coincident even on a wide vowel.
   shift.x+=muzzle*(u-.5)*.012*(4.5*say.y-5.*say.z+3.*smile);
@@ -67,9 +70,14 @@ void articulate(inout vec3 q,inout vec3 normal0,vec4 say,vec4 mood,float part,ve
   // Roll the corner down into the cheek on a strong vowel instead of
   // stretching a captured crease into a second triangular lip line.
   shift.y-=muzzle*pull*opening*(palette.z==3.?.0045:.0021);
-  shift.y-=.007*opening*weight;
+  float hinge=opening*weight;
+  shift.y-=(.0057+.023*q.z)*hinge;
+  float depth=clamp((-q.y-.052)*.051,0.,.0036);
+  // The pad under the lip rolls back over the mandible as the jaw drops.
+  shift.x-=.016*q.x*hinge;
+  shift.z-=hinge*(.0018+depth);
   shift.z-=.004*smile*pull*muzzle;
-  shift.z+=.005*muzzle*say.z-.0018*opening*weight;
+  shift.z+=.005*muzzle*say.z;
   facialAction(shift,normal0,vec2(u,v),say,mood,palette.z,clockSec,opening,look);
   if(v<.488 && d<.207){
     // Relax the inner brow in the rest fit. Leave glances, expressive
@@ -82,7 +90,7 @@ void articulate(inout vec3 q,inout vec3 normal0,vec4 say,vec4 mood,float part,ve
   if(part==12.){
     ${oralMotion}
   }else{
-    normal0.y-=.15*weight*opening;
+    normal0.yz+=.092*hinge*vec2(-normal0.z,normal0.y);
     // A short fixation followed by a ballistic correction, shared by
     // both eyes. Offset speakers independently and settle during blinks.
     float cycle=mod(clockSec+palette.z*2.731,5.43);
@@ -142,6 +150,17 @@ vec3 headLight(vec3 q, vec3 world, vec3 N, vec3 V, vec3 L, vec3 gold, vec3 rim, 
   // definite assignment when the nested hair routine returns early.
   vec3 c=pigment;
   if(part!=13.){
+    // The source was photographed with closed lips. Soften the
+    // residual dark crease where the new inner rim meets the live jaw.
+    float seam=1.-smoothstep(.0004,.0052,abs(uv.y-.70));
+    float inner=seam*(1.-smoothstep(.044,.085,abs(uv.x-.5)));
+    vec2 du=dFdx(uv),dv=dFdy(uv);
+    if(houseReady && inner>.001){
+      vec2 lip=vec2(uv.x,uv.y<.7002?.690:.712);
+      vec3 colour=textureGrad(houseMap,(tile+lip)/vec2(3.,2.),
+                            du/vec2(3.,2.),dv/vec2(3.,2.)).rgb;
+      pigment=mix(pigment,colour*vec3(.81,.707,.687),.61*inner);
+    }
     vec3 reflection=eyeSurface(pigment,world,N,V,L,tile,id);
     float key=max(0.,dot(L,N)),edge=pow(max(0.,1.-abs(dot(N,V))),3.);
     float temple=1.-face;
@@ -154,15 +173,11 @@ vec3 headLight(vec3 q, vec3 world, vec3 N, vec3 V, vec3 L, vec3 gold, vec3 rim, 
     // here, so lift the midtones without whitening the pupil or lashes.
     vec2 orbit=vec2(abs(uv.x-.5)-.124,uv.y-.487)*vec2(10.7,13.5);
     float socket=1.-smoothstep(.2,1.24,dot(orbit,orbit));
-    c+=socket*(id==2.?.325:.19)*sqrt(max(vec3(0.),c))*vec3(1.,.933,.852)*(1.-c);
-    // The photograph already includes a dark liner on the outer
-    // lashes. A blink rolls it down and softens the corneal crease.
-    if(id==3.&&eyes.z>.16){
-      vec2 d=vec2(abs(uv.x-.5)-.125,uv.y-.5);
-      float edgeLash=1.-smoothstep(.048,.066,abs(d.x));
-      float lash=1.-smoothstep(.003,.016,abs(d.y-.005+.004*smoothstep(.016,.051,d.x)));
-      c*=1.-.28*edgeLash*lash*smoothstep(.16,.93,eyes.z);
-    }
+    vec2 axis=vec2(abs(uv.x-.5)-.125,uv.y-.5);
+    vec2 aperture=axis*vec2(17.3,46.);
+    float skin=smoothstep(.52,1.61,dot(aperture,aperture));
+    c+=socket*(.17+.83*skin)*(id==2.?.255:.144)*
+       sqrt(max(vec3(0.),c))*vec3(1.,.919,.826)*(1.-c);
     if(id==2.){
       // The pale eyebrows need to survive the warm light above the stove.
       float x=abs(uv.x-.5)-.126;

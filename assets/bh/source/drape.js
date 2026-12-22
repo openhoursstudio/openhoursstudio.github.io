@@ -189,13 +189,23 @@ void streetDrape(inout vec3 v,inout vec3 n,float zone){
     v+=hem*hem*delta;
     n.y+=6.135*hem*dot(n,delta);
     n=normalize(n);
-  }else if(zone==3.||zone==8.){
+  }else if(zone==3.){
+    // Wool compresses in the crook and opens along the outside. The
+    // wrist cuff and the coat cap stay pinned to the fitted sleeve.
     float h=v.y-1.075;
-    float bunch=(1.-smoothstep(.034,.157,abs(h)))*hemMotion.w;
-    float crease=93.*h+17.*v.x-13.*v.z;
-    v+=.0049*bunch*sin(crease)*n;
-    n.y-=.32*bunch*cos(crease);
-    n=normalize(n);
+    float flex=hemMotion.w;
+    float band=1.-smoothstep(.061,.168,abs(h));
+    float inside=1.-smoothstep(-.035,.043,v.z);
+    vec2 d=vec2(39.,54.)*(h+vec2(.053,-.064)
+        +vec2(.41,-.35)*(v.x+.25)+vec2(-.29,.26)*v.z
+        +vec2(.012,-.014)*flex);
+    vec2 arch=1./(1.+d*d);
+    vec2 roll=vec2(.0058,.0049)*band*arch*flex*(.36+.64*inside);
+    v+=n*dot(roll,vec2(1.));
+    vec2 slope=-2.*roll*d*arch*vec2(39.,54.);
+    vec3 grad=vec3(dot(slope,vec2(.41,-.35)),slope.x+slope.y,
+                   dot(slope,vec2(-.29,.26)));
+    n=normalize(n-grad+n*dot(n,grad));
   }
 }
 `;
@@ -208,7 +218,9 @@ void streetDrape(inout vec3 v,inout vec3 n,float zone){
 function yoke() {
   const fit = new Float32Array(4);
   const chest = spring(13, 1.68),
-    weight = spring(15, 1.35);
+    weight = spring(15, 1.35),
+    // Tension reaches the seam before the free panel catches up.
+    seam = spring(26, 1.36);
   let l = 0,
     r = 0,
     vl = 0,
@@ -253,7 +265,8 @@ function yoke() {
       fit[0] = clip((l - left) / 0.006);
       fit[1] = clip((r - right) / 0.006);
       fit[2] = Math.max(0, clip(chest(air, dt)));
-      fit[3] = clip(weight(pull, dt));
+      const load = weight(pull, dt);
+      fit[3] = clip(load + 0.61 * (seam(pull, dt) - load));
     },
   };
 }
@@ -263,6 +276,34 @@ function yoke() {
 // No per-normal expansion near a seam. The collar and belt stay pinned.
 const fitted = `
 varying vec3 fabricState;
+// Shared across the shoulder overlap. Keep the neck, collar stand and
+// peak of each sleeve pinned. Tension follows the working arm and
+// settles on the return. All overlapping pieces share the same field.
+void shoulderPull(inout vec3 q,inout vec3 norm,vec4 fit,float working){
+  float x=abs(q.x);
+  float band=smoothstep(1.114,1.235,q.y)*(1.-smoothstep(1.259,1.332,q.y));
+  if(band<=0. || x<.041)return;
+  float edge=smoothstep(.041,.153,x)*(1.-smoothstep(.288,.370,x));
+  float lag=mix(fit.x,fit.y,smoothstep(-.131,.131,q.x));
+  float pull=fit.w*(.34+.66*working);
+  float stretch=.83*pull+.31*lag;
+  // Reserve room for the shift shared with the stretched shirt panel.
+  float w=.49*edge*band;
+  float offset=q.y-1.221-.39*(x-.151)+.16*(q.z-.07)-.011*stretch;
+  float d=offset*39.;
+  float arch=1./(1.+d*d);
+  float pressure=.21+.52*abs(pull)+.22*abs(lag);
+  float depth=.0058*pressure*arch;
+  float front=smoothstep(-.036,.079,q.z);
+  float side=sign(q.x);
+  q+=w*vec3(side*(.0029*stretch+depth*.38),
+            .0055*pull+.002*lag,.0029*lag+front*depth);
+  float slope=-78.*d*arch*depth*w*(front*norm.z+.38*side*norm.x);
+  vec3 bias=vec3(-.39*side,1.,.16);
+  norm=normalize(norm-slope*(bias-norm*dot(norm,bias)));
+  fabricState.x+=w*(.47*stretch+.2*arch);
+  fabricState.y=min(1.,fabricState.y+w*pressure);
+}
 void shirt(inout vec3 q,inout vec3 norm,vec4 fit){
   float ribs=smoothstep(.938,1.095,q.y)*(1.-smoothstep(1.228,1.332,q.y));
   float side=smoothstep(-.145,.145,q.x);
@@ -284,16 +325,27 @@ void shirt(inout vec3 q,inout vec3 norm,vec4 fit){
 // Bias-cut folds fan out of the crook of the arm. Compression pulls the
 // crest upward and deepens the occluded trough. Leave the seam rings still.
 void gather(inout vec3 q,inout vec3 norm,vec3 rise,float allowance,float load,float lag){
-  float strength=allowance*clamp(.19+.63*abs(load)+.29*abs(lag),0.,1.);
-  float phase=97.*(q.y-1.118)+17.*q.x+24.*q.z+1.12*load-.84*lag;
-  float wave=sin(phase);
-  float ridge=wave*(.82+.18*wave);
-  q+=rise*(.0041*strength*ridge);
-  q.y+=allowance*(.0028*lag+.0024*load);
-  float slope=strength*cos(phase)*(.82+.36*wave);
-  vec3 bend=vec3(.07,.398,.098)*slope;
-  norm=normalize(norm-bend+norm*dot(norm,bend));
-  fabricState.xy=mix(fabricState.xy,vec2(ridge*strength,strength),allowance);
+  float strength=allowance*clamp(.25+.57*abs(load)+.31*abs(lag),0.,1.);
+  // The upper ridge follows the armhole. The bottom one follows the
+  // lagging cloth. Pull the valley between them into the crook of the
+  // elbow. Evaluate the slope of the same profile for shading.
+  float x=abs(q.x)-.203,z=q.z-.066;
+  float tug=.015*load-.009*lag;
+  vec3 crease=vec3(q.y-1.119)-vec3(.071,.034,-.012)
+    +x*vec3(-.39,.26,.48)+z*vec3(.16,-.22,.25)
+    -tug*vec3(1.,.56,.18);
+  vec3 width=vec3(51.,69.,48.);
+  vec3 d=crease*width;
+  vec3 profile=1./(1.+d*d);
+  vec3 height=strength*vec3(.0045,-.0036,.0051)*profile;
+  q+=rise*dot(height,vec3(1.));
+  q.y+=allowance*(.0029*lag+.0026*load);
+  vec3 slope=-2.*height*profile*d*width;
+  vec3 grad=vec3(sign(q.x)*dot(slope,vec3(-.39,.26,.48)),
+    dot(slope,vec3(1.)),dot(slope,vec3(.16,-.22,.25)));
+  norm=normalize(norm-(grad-norm*dot(norm,grad))*dot(norm,rise));
+  float lift=dot(height,vec3(126.))+.30*load-.16*lag;
+  fabricState.xy=mix(fabricState.xy,vec2(lift,strength),allowance);
 }
 `;
 
@@ -312,13 +364,31 @@ vec3 clothLight(vec3 color,vec3 q,vec3 N,vec3 V,vec3 L,float grain){
   // bed. Soft ridges cast a short shadow onto the compressed side.
   vec2 weave=vec2(q.x+.73*q.z,q.y+.18*q.z);
   float bow=dot(sin(weave*vec2(57.,93.)+ridge),vec2(1.3,.54));
-  float phase=dot(q,vec3(41.,175.,-22.))+1.43*ridge+bow;
-  float visible=1.-smoothstep(.78,2.7,fwidth(phase));
-  float fold=tension*visible*sin(phase+.39*grain);
+  // Short bias creases converge at the armpit, turning toward the
+  // elbow on the sleeve. The trough and lit flank move together with
+  // the broad simulated fold. Filter across the pixel footprint.
+  float x=abs(q.x);
+  float span=fwidth(q.y)+.48*fwidth(q.x)+.2*fwidth(q.z);
+  float visible=1.-smoothstep(.0027,.012,span);
+  float hem=0., tuck=0.;
+  if(tension>.002 && visible>0.){
+    float outer=smoothstep(.118,.182,x);
+    float run=x-.163;
+    float y=q.y-1.19-.014*ridge+.0023*bow+.0013*(grain-.5);
+    vec3 slope=mix(vec3(.74,.46,.13),vec3(-.62,.26,.46),outer);
+    vec3 gap=vec3(y)-slope*run-vec3(.054,.018,-.076)
+         +vec3(.28,-.18,.22)*(q.z-.095);
+    vec3 d=gap*vec3(116.,158.,89.);
+    vec3 profile=1./(1.+d*d);
+    float stress=visible*tension*smoothstep(.033,.127,x);
+    vec3 strength=stress*vec3(.91,1.,.65);
+    hem=dot(strength,2.*d*profile*profile);
+    tuck=dot(strength,profile);
+  }
   float light=max(0.,dot(N,L));
   float edge=1.-min(1.,abs(dot(N,V)));
   float nap=edge*edge*(.27+.73*light)*(.71+.42*grain);
-  float valley=max(0.,-ridge-.37*fold);
+  float valley=max(0.,-ridge);
   // Twisted yarns interrupt the broader scanned weave in close-ups. The
   // two diagonals merge independently before either undersamples.
   vec2 pitch=vec2(2590.*weave.x+803.*weave.y,3090.*weave.y-930.*weave.x);
@@ -326,7 +396,8 @@ vec3 clothLight(vec3 color,vec3 q,vec3 N,vec3 V,vec3 L,float grain){
   vec2 threads=sin(pitch+vec2(.8,-.55)*bow+grain*.95)*weight;
   float yarn=dot(threads,vec2(.58,.42))*(.68+.58*grain);
   float satin=sheen*(.4+.6*light)*max(0.,dot(N,normalize(V+L+vec3(.0001))));
-  color*=1.-.248*valley+.084*ridge+.126*fold*light+(.076+.077*satin)*yarn;
+  color*=1.-.184*valley+.073*ridge+(.076+.077*satin)*yarn;
+  color*=clamp(1.-.24*tuck+(.22+.29*light)*hem,.59,1.24);
   vec3 silk=mix(vec3(.79,.83,.9),vec3(1.,.85,.71),sheen);
   float pile=nap*(.026+.051*sheen+.037*tension);
   return color+silk*(pile+.039*satin*satin*satin)*(.87+.26*grain+.31*yarn);
@@ -388,6 +459,7 @@ void serviceDrape(inout vec3 v,inout vec3 n,float joint,float fabric){
     float lag=v.x<0.?workFit.x:workFit.y;
     float load=.54*workFolds.x+.43*workFit.w+(v.x<0.?1.12:.28)*workFolds.y;
     shirt(v,n,workFit);
+    shoulderPull(v,n,workFit,1.-smoothstep(-.09,.09,v.x));
     if(sleeve*band>0.)gather(v,n,vec3(n),sleeve*band,load,lag);
   }else if(fabric==0.&&joint==4.&&v.z>.34){
     // Folded polishing towel on the cafe and ramen rigs only.
@@ -461,6 +533,7 @@ void guestDrape(inout vec3 v,inout vec3 n,float joint,float fabric,float b){
   if(joint==1.){
     vec3 q=v.zyx,nn=n.zyx;
     shirt(q,nn,fit);
+    shoulderPull(q,nn,fit,smoothstep(-.11,.11,q.x));
     v=q.zyx; n=nn.zyx;
     return;
   }
@@ -472,10 +545,11 @@ void guestDrape(inout vec3 v,inout vec3 n,float joint,float fabric,float b){
   float upper=1.-smoothstep(1.162,1.283,v.y);
   float distal=(1.-smoothstep(.128,.201,v.x))*smoothstep(1.006,1.087,v.y);
   float band=upper*distal*(farSide?smoothstep(-.38,-.25,v.z):1.);
-  if(band<=0.)return;
+  vec3 q=v.zyx,nn=n.zyx;
+  if(joint!=5.)shoulderPull(q,nn,fit,farSide?0.:1.);
+  if(band<=0.){v=q.zyx; n=nn.zyx; return;}
   float load=farSide?.53*fit.w:.79*pull.x+.48*pull.y+.21*fit.w;
   float lag=farSide?fit.x:.6*fit.y+.39*pull.y;
-  vec3 q=v.zyx,nn=n.zyx;
   // At the rolled cuff, use the axis of the forearm instead of each
   // thread's own normal. A 1 mm stitch cannot expand like a 50 mm sleeve.
   vec3 rise=nn;

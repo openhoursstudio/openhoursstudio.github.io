@@ -32,6 +32,22 @@ node build.cjs
 * The umbrella rig shares kanpai.bin and chef.bin requests with the bar and cafe. crossing.mjs reverses the seated transform for Nao at night and projects Kaede's standing scan onto the return crossing. Their geometry, UVs, eye calibration and hair guides all follow the same casting. The pose uses the walking, gaze and speech clocks under the original canopies. Mirror, missing plate and missing atlas paths retain the original silhouette. The phone carriers still use their own body scans. None of the people represent the business owners.
 * Check a complete turn, a closing blink, a vowel, a bow and a hand on the glass. Inspect the kit on a physical iPhone and midrange Android before release. A desktop WebGL run with touch emulation only measures that desktop GPU.
 
+## Kasumi close-up pass
+
+Start with the three finished Aya plates `kanpai.bin`, `bartender.bin` and `chef.bin` in commit `dc48350`. Keep them in a separate input directory. The corrective pass is a single sculpt on the original bind pose. Applying it twice distorts the silhouette.
+
+```powershell
+blender -b --factory-startup -t 4 --python-exit-code 1 -P kasumi.py -- AYA_INPUT KASUMI_OUT
+blender -b --factory-startup KASUMI_OUT/Kasumi.blend -t 2 --python-exit-code 1 -P kasumi-check.py
+```
+
+For a textured Blender study append the registered PNG folder (`$env:BH_COUNTER`) to the first command. Keep that study outside the public build. Check each head in material preview. Its four controls are the neutral capture, fitted jaw and cheek, mandible swing, and malar lift. Keep the fit at one when trying the last two shapes. These controls demonstrate the silhouette on the unsplit 55 × 43 grid. The site's shader also handles gaze, the split lips, teeth, hair and speech. No additional blendshape buffers are fetched at runtime.
+
+- Install only the three packed outputs under `assets/bh`. The sculpt leaves the original indices, registered eye rows and lip edges intact. It also updates the shading normals. In `close-focus.mjs`, fade out the residual of the pre-fit scan at the lower jaw.
+- Verify `npm run test:performance` on both atlases and check the upper, middle and lower lid rows. A valid eye should remain ordered throughout closure. Check a frozen half blink from both seats as well as the frontal gaze in the cafe. A texture test alone cannot rule out a screen-space crease.
+- Run the additional `drape`, `visitors`, `portraits`, `tracking` and `visibility` tests. Rebuild with `node build.cjs`. Use the integration tests in the final section on both a local server and the preview as appropriate. Check the turned guest's underside of the chin, contact at the raised cuff and collar, and the standing hosts' shoulders.
+- Play back several entry and return passes on the target hardware. Shoulder and sleeve responses approximate soft cloth with separate time constants and pinned boundaries. Real phone heat, dropped frames and touch latency need device testing.
+
 ## Aya fitting and pose checks
 
 Start from the four compressed character plates in commit `79c68bf`. Keep an untouched copy in `ORIGINAL`. The second sleeve pass expects the exact original seam indices. Avoid applying the passes over their own output. `INNER` must be a separate folder containing copies of the original chef.bin and bartender.bin. `OUT` should be an empty scratch folder. Run the commands from this directory with Blender 5.3.
