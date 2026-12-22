@@ -3,7 +3,7 @@ import { gunzipSync } from "node:zlib";
 import { buildSync } from "esbuild";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
-import { crossing } from "./crossing.mjs";
+import { crossing, cafePlate } from "./crossing.mjs";
 import { actorIndices } from "./portrait-mask.mjs";
 import { streetCurves } from "./street-curves.mjs";
 
@@ -25,7 +25,14 @@ const module={};
 const compiled=buildSync({entryPoints:[fileURLToPath(new URL("./kanpai.js",import.meta.url))],bundle:true,platform:"node",format:"cjs",write:false});
 new Function("module",compiled.outputFiles[0].text)(module);
 const pair=module.exports.characterMesh(unpack("kanpai"));
-const build=pair=>crossing(body,pair,indices.length,tris*3);
+const chefs=unpack("chef");
+assert.equal(cafePlate(null),null);
+assert.equal(cafePlate(chefs.slice(0,14)),null);
+assert.equal(cafePlate(unpack("kanpai")),null);
+const cafe=module.exports.characterMesh(cafePlate(chefs));
+assert(cafe);
+const build=pair=>crossing(body,pair,indices.length,tris*3,cafe);
+assert.equal(crossing(body,pair,indices.length,tris*3,null).indices,body.indices);
 assert.deepEqual(build(null).indices,body.indices);
 const a=build(pair);
 assert.deepEqual(a.indices.slice(0,body.indices.length),body.indices);
@@ -34,7 +41,18 @@ assert.equal(a.xyz.length,a.guide.length);
 assert.equal(a.xyz.length,a.normals.length);
 assert.equal(a.xyz.length*4,a.skin.length*3);
 const signatures=[];
-for(const phases of a.ranges){
+for(const [day,phases] of a.ranges.entries()){
+  // Verify every projected cheek vertex against its original scan. Two
+  // distinct heads alone would still pass with the wrong casting.
+  const {position,rig,tint}=(day?cafe:pair).attributes;
+  const identity=new Set();
+  const code=(x,y,z,r,g,b)=>[x,y,z].map(t=>Math.round(t*10000)).concat(r,g,b).join(':');
+  for(let i=0;i<rig.count;i++){
+    if(rig.getY(i)!==10||(!day&&rig.getX(i)<16))continue;
+    const x=position.getX(i),y=position.getY(i),z=position.getZ(i);
+    identity.add(code(Math.fround(day?x:z-.95),Math.fround(day?y+.046:(y-.764)/.93+.81),
+      Math.fround(day?-z-.025:x-2.28),...tint.array.slice(i*4,i*4+3)));
+  }
   for(const [close,{offset,count}] of phases.entries()){
     assert.equal(count%3,0);
     const regions=new Map();
@@ -47,6 +65,7 @@ for(const phases of a.ranges){
       if(zone===30){
         assert(Math.abs(a.xyz[v*3])<.165 && a.xyz[v*3+1]>1.345 && a.xyz[v*3+1]<1.765);
         shape+=a.xyz[v*3+2];
+        assert(identity.has(code(...a.xyz.slice(v*3,v*3+3),...a.skin.slice(v*4+1,v*4+4))));
       }
       regions.set(zone,(regions.get(zone)||0)+1);
     }

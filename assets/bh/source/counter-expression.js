@@ -11,7 +11,11 @@ void seatSkull(inout vec3 p,bool neck,float id,float height){
   float rack=neck?smoothstep(1.348,1.458,height):1.;
   if(neck){
     float bell=smoothstep(1.342,1.399,height)*(1.-smoothstep(1.41,1.46,height));
-    p.x*=1.-bell*(id==3.?.05:.032);
+    // Ease the sides down into the collar. Keep both attachment
+    // rings fixed and avoid the straight tube silhouette on the turn.
+    p.x*=1.-bell*(id==3.?.057:.05);
+    p.z+=bell*(p.z-.079)*.036;
+    p.y+=bell*(.0034-.006*smoothstep(.035,.132,p.z));
     p.z-=bell*.003;
   }
   p.y-=rack*drop;

@@ -7,16 +7,16 @@ void settleHair(inout vec3 q,inout vec3 N,float role,float clockSec,vec4 mood){
   float t=guide.y, phase=guide.z*6.2831853;
   float bob=step(2.5,role);
   float longEnd=bob*smoothstep(.39,.65,palette.y);
-  float flex=t*t*(.0012+.0028*longEnd);
+  float flex=t*t*(.0012+.00255*longEnd);
   float gust=sin(1.74*clockSec+.67*role-.72*t);
   float fine=sin(2.48*clockSec+phase-.51*t);
-  vec3 fall=vec3(.42*gust+.18*fine,-.19+.17*fine,.39*mood.z-.22*gust);
+  vec3 fall=vec3(.46*gust+.12*fine,-.14+.12*fine,.39*mood.z-.22*gust);
   // Pull the airborne tufts down into the bed at the crown. A touch of
   // lift towards the tips keeps dark fibres visible against dark roots.
   float arch=4.*t*(1.-t);
   vec3 radial=normalize(q+vec3(0.,0.,.013));
-  q+=flex*fall+radial*(.00065*t*t-arch*(.00127+.00063*cos(phase)));
-  N=normalize(mix(N,radial,.19)+.04*t*fall);
+  q+=flex*fall+radial*(.00042*t*t-arch*(.0017+.00067*cos(phase)));
+  N=normalize(mix(N,radial,.27)+.04*t*fall);
 }
 `;
 
@@ -31,7 +31,7 @@ vec3 rootVariation(vec3 cell){
   return 2.*fract((p+p)*p)-1.;
 }
 vec3 combTexture(float s,float footprint,float wave,float phase){
-  vec3 count=vec3(78.,208.,537.);
+  vec3 count=vec3(71.,179.,488.);
   vec3 x=count*s+phase+vec3(.14,.39,.67)*wave;
   vec3 cell=floor(x), blend=fract(x);
   blend=blend*blend*(3.-2.*blend);
@@ -72,9 +72,13 @@ vec3 styleHair(vec3 c,vec3 pigment,vec2 uv,float id,vec3 world,vec3 N,
   float bend=front*sweep;
   vec2 turns=vec2(37.*u+v*13.+id,71.*u-v*19.);
   float wave=dot(sin(turns),vec2(1.,.43));
-  float curl=id<.5?.009:grey?.006:.003;
-  float s=u-bend*(v-.175)+curl*wave;
-  vec2 comb=vec2(1.,-bend)+curl*(cos(turns.x)*vec2(37.,13.)+cos(turns.y)*vec2(30.53,-8.17));
+  float curl=id<.5?.009:grey?.006:.002;
+  // The photographed bobs turn underneath at the collar. Curve the
+  // tangent along the same arc, including where the UV chart contracts.
+  float neck=bob?max(0.,v-.46):0.;
+  float tuck=sign(u)*smoothstep(.155,.263,x)*neck;
+  float s=u-bend*(v-.175)+curl*wave+.51*tuck*neck;
+  vec2 comb=vec2(1.,-bend+1.02*tuck)+curl*(cos(turns.x)*vec2(37.,13.)+cos(turns.y)*vec2(30.53,-8.17));
   float dx=dot(comb,sx),dy=dot(comb,sy);
   float footprint=length(vec2(dx,dy));
   vec3 textureTone=combTexture(s,footprint,wave,id*5.2);
@@ -108,21 +112,21 @@ vec3 styleHair(vec3 c,vec3 pigment,vec2 uv,float id,vec3 world,vec3 N,
     float seed=6.2831853*card.z;
     float drift=sin(5.1*card.y+seed);
     float arc=card.x+.065*drift+.034*sin(11.*card.y+seed);
-    vec2 pitch=vec2(7.9,18.3);
+    vec2 pitch=vec2(11.7,25.3);
     vec2 lines=sin(arc*pitch+seed+vec2(.37*drift,.83*drift));
     lines*=1.-smoothstep(vec2(.8),vec2(3.),pitch*width);
     float crest=1.-abs(2.*card.x-1.);
     float tip=smoothstep(.22,.93,card.y);
     float resolved=1.-smoothstep(.17,.62,width);
-    taper=mix(.91,.68+.32*crest,resolved)*(.86+.25*tip);
-    strand=.76*dot(lines,vec2(.67,.33))+.24*strand;
-    group=.37*group+.46*sin(seed)+.17*drift;
+    taper=mix(.86,.66+.34*crest,resolved)*(.86+.21*tip);
+    strand=.66*dot(lines,vec2(.67,.33))+.34*strand;
+    group=.4*group+.39*sin(seed)+.21*drift;
   }
   float lengthwise=smoothstep(.027,.13,v);
-  float tone=.973+(.094*group+.214*strand)*(.54+.46*lengthwise);
+  float tone=.973+(.128*group+.263*strand)*(.54+.46*lengthwise);
   // Individual translucent wisps break up the skin boundary. Use the
   // photographed pigment to gate the dark fringe on the two bobs.
-  float border=v-hairline-.014*group-.011*strand;
+  float border=v-hairline-.013*group-.019*strand;
   float density=lock?1.:1.-smoothstep(-.046,.018,border);
   float veil=lock?0.:smoothstep(-.045,-.004,border)*(1.-smoothstep(-.004,.032,border));
   if(density+veil<=0.)return c;
@@ -139,7 +143,7 @@ vec3 styleHair(vec3 c,vec3 pigment,vec2 uv,float id,vec3 world,vec3 N,
   float edge=clamp(1.-abs(dot(N,V)),0.,1.);
   float crown=smoothstep(-.1,.82,N.y);
   vec3 dye=pigment*mix(vec3(.87,.873,.896),vec3(1.),float(grey));
-  float protective=bob?smoothstep(.37,.72,pigment.r):0.;
+  float protective=bob?smoothstep(.25,.61,pigment.r):0.;
   if(bob)dye=mix(dye,id==4.?vec3(.23,.147,.105):vec3(.112,.088,.083),
                  protective*(lock?.91:.35*veil));
   vec3 base=dye*(vec3(.36,.375,.426)+(.156+.54*key)*gold+rim*.17*crown);
@@ -168,11 +172,15 @@ vec3 styleHair(vec3 c,vec3 pigment,vec2 uv,float id,vec3 world,vec3 N,
     sheen*=.88+.1*crown;
     sheen+=gold*(.008+.089*back)*spread*(.64+.36*edge);
     sheen*=taper;
-    tone=mix(tone,1.,.28);
+    tone=mix(tone,1.,.18);
   }
   float close=1.-smoothstep(.003,.011,footprint);
   float wisp=veil*close*(.58+.38*group+.29*strand);
-  vec3 result=mix(c,(base+sheen)*tone,density*(lock?.88:.86));
+  // At a grazing angle the footprint can exceed the width of the
+  // entire guide. Merge the glint into the photographed underlayer
+  // instead of leaving a sequence of bright dots along the silhouette.
+  float cover=guided?mix(.91,.51,smoothstep(.29,1.18,width)):.86;
+  vec3 result=mix(c,(base+sheen)*tone,density*cover);
   return result*(1.-wisp*(grey?.069:.18));
 }
 `;

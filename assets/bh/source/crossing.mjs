@@ -1,40 +1,51 @@
-// The people waving on the way to and from the bar are the same two
-// regulars. Reuse the KNP indices, landmarks and wardrobe atlas. No second
-// fetch, skinning rig, draw call or additional texture unit.
-export function crossing(body, pair, first, full) {
+// Share the compressed bar and cafe assets with both crossings. Keep the
+// fallback index range intact in case an optional plate doesn't arrive.
+export function cafePlate(bytes){
+  if(!bytes||bytes.byteLength<24)return null;
+  const d=new DataView(bytes), split=8+d.getUint32(4,true);
+  if(d.getUint32(0)!==0x4b495431||split<16||split>bytes.byteLength-8)return null;
+  return bytes.slice(split);
+}
+export function crossing(body, pair, first, full, cafe) {
   const guide=new Uint8Array(body.xyz.length);
-  if(!pair)return {...body,guide};
-  const {rig,position,normal,tint,guide:comb}=pair.attributes;
-  const start=body.xyz.length/3, lookup=new Uint16Array(rig.count);
+  if(!pair||!cafe)return {...body,guide};
+  const start=body.xyz.length/3, cast=[pair,cafe];
   let end=start;
-  for(let i=0;i<rig.count;i++)
-    if([10,12,13].includes(rig.getY(i)))lookup[i]=end++;
+  const maps=cast.map(({attributes:{rig}},day)=>{
+    const lookup=new Uint16Array(rig.count);
+    for(let i=0;i<rig.count;i++){
+      // Nao is seated across from Kei. Kaede is upright in the cafe.
+      if(!day&&rig.getX(i)<16)continue;
+      const part=rig.getY(i);
+      if(part===10||part===12||part===13)lookup[i]=end++;
+    }
+    return lookup;
+  });
   if(end>=65535||end===start)return {...body,guide};
   const xyz=new Float32Array(3*end), normals=new Int8Array(3*end);
   const skin=new Uint8Array(4*end), guides=new Uint8Array(3*end);
   xyz.set(body.xyz); normals.set(body.normals); skin.set(body.skin);
-  for(let i=0;i<lookup.length;i++){
-    const j=lookup[i];
-    if(!j)continue;
-    // Undo the seated actor's mirror, 7% vertical scale and seat offset.
-    const second=rig.getX(i)>=16;
-    const s=second?-1:1;
-    const qx=position.getZ(i)-(second?.95:.915);
-    const qy=(position.getY(i)-.764)/(second?.93:1)-.744;
-    const qz=s*(position.getX(i)-(second?2.255:1.353))-.099;
-    xyz[3*j]=qx;
-    xyz[3*j+1]=qy+1.554;
-    xyz[3*j+2]=-qz-.124;
-    normals[3*j]=normal.array[3*i+2];
-    normals[3*j+1]=normal.array[3*i+1];
-    normals[3*j+2]=-s*normal.array[3*i];
-    guides.set(comb.array.subarray(i*3,i*3+3),3*j);
-    skin[4*j]=rig.getY(i)+20;
-    skin.set(tint.array.subarray(i*4,i*4+3),4*j+1);
-  }
   const list=Array.from(body.indices),ranges=[];
-  const id=pair.index.array;
-  for(const day of [false,true]){
+  for(const [day,actor] of cast.entries()){
+    const {rig,position,normal,tint,guide:comb}=actor.attributes;
+    const lookup=maps[day],id=actor.index.array;
+    for(let i=0;i<lookup.length;i++){
+      const j=lookup[i];
+      if(!j)continue;
+      // Preserve each scan's own texture, lids, jaw and guide vectors.
+      // Undo the seated transform only for Nao, then face the camera.
+      const x=position.getX(i),y=position.getY(i),z=position.getZ(i);
+      xyz[3*j]=day?x:z-.95;
+      xyz[3*j+1]=day?y+.046:(y-.764)/.93+.81;
+      xyz[3*j+2]=day?-z-.025:x-2.28;
+      const n=normal.array;
+      normals[3*j]=n[3*i+(day?0:2)];
+      normals[3*j+1]=n[3*i+1];
+      normals[3*j+2]=day?-n[3*i+2]:n[3*i];
+      guides.set(comb.array.subarray(i*3,i*3+3),3*j);
+      skin[4*j]=rig.getY(i)+20;
+      skin.set(tint.array.subarray(i*4,i*4+3),4*j+1);
+    }
     const set=[];
     for(const [at,count,near] of [[0,full,false],[first,body.close||0,true]]){
       const offset=list.length;
@@ -43,13 +54,13 @@ export function crossing(body, pair, first, full) {
         if(zone>=12 || (zone===7&&skin[4*a+1]!==218))continue;
         list.push(a,body.indices[i+1],body.indices[i+2]);
       }
-      const meta=pair.userData;
+      const meta=actor.userData;
       const from=near&&meta.near?meta.end:0;
       const length=from?meta.near:meta.short;
       let added=0;
       for(let i=from;i<from+length;i+=3){
-        const a=id[i], common=lookup[a];
-        if(!common || (rig.getX(a)>=16)===day)continue;
+        const common=lookup[id[i]];
+        if(!common)continue;
         const b=lookup[id[i+1]],c=lookup[id[i+2]];
         if(!b||!c)return {...body,guide};
         list.push(common,b,c); added++;

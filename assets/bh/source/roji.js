@@ -3,13 +3,16 @@ import * as T from "three/src/Three.js";
 
 // Optional detail streams are independent from the door and ordering demos.
 // Keep the original route operational on browsers without a gzip decoder.
-let regulars;
+const sharedPlates=new Map();
 export function plate(name) {
-  if(name!=="kanpai")return loadPlate(name);
-  return regulars??=(loadPlate(name).then(bytes=>{
-    if(!bytes)regulars=undefined;
-    return bytes;
-  }));
+  if(name!=="kanpai"&&name!=="chef")return loadPlate(name);
+  if(!sharedPlates.has(name)){
+    sharedPlates.set(name,loadPlate(name).then(bytes=>{
+      if(!bytes)sharedPlates.delete(name);
+      return bytes;
+    }));
+  }
+  return sharedPlates.get(name);
 }
 async function loadPlate(name) {
   if (!window.DecompressionStream) return null;

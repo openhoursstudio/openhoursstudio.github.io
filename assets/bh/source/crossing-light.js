@@ -19,21 +19,18 @@ vec3 underCanopy(vec3 p,vec3 N,vec3 V,vec3 L,vec3 key,vec3 fill,vec3 rim,float p
   vec3 ink=texture2D(houseMap,(tile+clamp(uv,.007,.993))/vec2(3.,2.)).rgb;
   // The bob tucks back under the cheek. Carry a dark side strand over
   // the trimmed portion of the original neck scan as the walker bows.
-  if(id==3.&&abs(uv.x-.5)>.193&&uv.y>.59){
-    float shadow=smoothstep(.2,.286,abs(uv.x-.5))*smoothstep(.59,.769,uv.y);
+  if(abs(uv.x-.5)>.178&&uv.y>.58){
+    float root=id==3.?.226:uv.x>.5?.333:.251;
+    float shadow=smoothstep(root-.045,root+.053,abs(uv.x-.5))*smoothstep(.583,.764,uv.y);
     ink=mix(ink,min(ink,vec3(.147,.124,.109)),shadow);
   }
   vec3 glint=eyeSurface(ink,p,N,V,L,tile,id);
-  if(part==32.){
-    vec3 oral=mouthLight(p,N,V,L);
-    return oral*oral;
-  }
   float wrap=smoothstep(-.61,.88,dot(N,L));
-  vec3 paper=id>2.?vec3(.119,.036,.026):vec3(.029,.086,.083);
+  vec3 paper=id==3.?vec3(.119,.036,.026):vec3(.029,.086,.083);
   vec3 silk=paper*smoothstep(-.23,.84,N.y);
   float cheek=smoothstep(.26,.55,uv.y)*(1.-smoothstep(.68,.87,uv.y));
   vec3 keyColour=mix(vec3(1.,.91,.84),key,.27);
-  vec3 wash=vec3(.28,.261,.274)+.42*fill+keyColour*wrap*.54
+  vec3 wash=vec3(.241,.224,.228)+.42*fill+keyColour*wrap*.62
             +vec3(.124,.189,.214)*door+silk;
   float spec=clamp(dot(N,normalize(L+V)),0.,1.);
   float edge=(1.-angle)*(1.-angle);
@@ -44,6 +41,12 @@ vec3 underCanopy(vec3 p,vec3 N,vec3 V,vec3 L,vec3 key,vec3 fill,vec3 rim,float p
   float shadow=smoothstep(.7,.822,uv.y);
   vec3 pigment=sqrt(max(vec3(0.),c))*(.753+.16*hood-.21*shadow)+glint;
   pigment+=ink*vec3(.071,.016,.009)*hood*(1.-shadow);
+  float jaw=smoothstep(.706,.862,uv.y)*(1.-smoothstep(.12,.28,abs(uv.x-.5)));
+  float under=1.-smoothstep(-.62,.12,N.y);
+  pigment*=1.-jaw*(.089+.231*under);
+  // A gentle warm/cool split on the two planes, retaining the original
+  // shadow along the far ear and the nape under the hair.
+  pigment+=ink*cheek*(vec3(.051,.011,.002)*wrap+vec3(.0,.019,.047)*door);
   vec3 outHair=styleHair(pigment,ink,uv,id,p,N,V,L,keyColour,rim,part-20.,eyes.xyz);
   return outHair*outHair;
 }

@@ -1,18 +1,40 @@
 // Secondary deformations in the street rig's authoring coordinates. The
 // right cuff and the palm on the umbrella share their original anchor.
 export const commuterFit = `
+void flexDigit(inout vec3 p,inout vec3 n,vec2 axis,float angle){
+  float c=cos(angle),s=sin(angle);
+  mat2 joint=mat2(c,-s,s,c);
+  p.yz=joint*(p.yz-axis)+axis;
+  n.yz=joint*n.yz;
+}
 void swingDigits(inout vec3 p,inout vec3 n,float wave,float t){
-  // Preserve the web and thumb saddle. Index and little finger relax
-  // at slightly different moments as the wrist changes direction.
-  float along=clamp((.742-p.y)*13.7,0.,1.);
-  float finger=clamp((p.x+.249)*24.,-1.,1.);
-  float curl=(.14+.058*finger+.067*sin(7.4*t+2.42*finger))*wave;
-  float k=along*along;
-  p.x-=finger*k*(.005+.005*(1.-wave));
-  p.z+=k*(.013*wave+.058*curl);
-  p.y+=k*.004*wave;
-  n.y+=n.z*along*(.32*wave+1.49*curl);
-  n=normalize(n);
+  if(p.y>.788)return;
+  // Work distal to proximal so each child rotates about the parent
+  // phalanx. The little finger folds the farthest in the resting pose.
+  float y=p.y;
+  float thumb=smoothstep(-.216,-.198,p.x)*smoothstep(.71,.73,y);
+  float f=clamp((p.x+.249)*26.,-1.,1.);
+  float root=.744+.005*f*f-.002*f;
+  float span=.075-.012*f*f+.006*f;
+  float u=(root-y)/span;
+  float lag=sin(7.4*t+1.42*f);
+  float close=mix(.92-.21*f,.317+.084*lag-.026*f,wave)*(1.-thumb);
+  flexDigit(p,n,vec2(root-.735*span,-.071),.265*close*smoothstep(.68,.85,u));
+  flexDigit(p,n,vec2(root-.453*span,-.072),.512*close*smoothstep(.38,.56,u));
+  flexDigit(p,n,vec2(root,-.073),.413*close*smoothstep(-.05,.16,u));
+  p.x-=f*max(0.,u)*mix(.013,.0026+.002*lag,wave);
+  // Opposition: the thumb swings inwards across the thenar pad.
+  float oppose=thumb*(1.-smoothstep(.747,.786,y));
+  p.x-=oppose*(.014-.012*wave);
+  p.z+=oppose*(.019-.015*wave);
+}
+void umbrellaPressure(inout vec3 p,float load){
+  // The outer ridges tense as the walker bows. Contact vertices and
+  // the heel of the hand stay fixed to the shaft and cuff respectively.
+  float u=(p.y-1.111)/.144;
+  vec2 radial=p.xz-vec2(.188-.025*u,-.268+.032*u);
+  float pad=length(radial)-(.016+.002*u);
+  p.xz-=radial*(.024*load*smoothstep(.003,.013,pad)*(1.-smoothstep(.019,.031,pad)));
 }
 
 void commuterCut(inout vec3 p,vec3 rest,float zone,vec3 ink){
@@ -28,13 +50,13 @@ void commuterCut(inout vec3 p,vec3 rest,float zone,vec3 ink){
     // the cuff, free hand and elbow still on one continuous arm axis.
     float pin=zone==1.?smoothstep(1.135,1.314,rest.y):1.;
     p.x-=sign(rest.x)*.033*pin*outside;
-    if(zone==3.)p.x+=.019*smoothstep(1.208,1.344,rest.y);
+    if(zone==3.)p.x+=.011*smoothstep(1.208,1.344,rest.y);
     if(zone==1. && rest.y>1.195){
       float scarf=float((ink.r>.61&&ink.g<.29)||(ink.r<.14&&ink.b>.34));
       p.y-=scarf*.009*smoothstep(1.273,1.414,rest.y);
-      p.x+=rest.x*.097*(1.-scarf)*smoothstep(1.195,1.319,rest.y);
+      p.x+=rest.x*.054*(1.-scarf)*smoothstep(1.195,1.319,rest.y);
     }
-    p.y-=.022*seam*outside;
+    p.y-=.013*seam*outside;
     if(zone==1.&&((ink.r>.61&&ink.g<.29)||(ink.r<.14&&ink.b>.34))){
       p.x*=.9;
       p.y+=.013*smoothstep(1.344,1.43,rest.y);
@@ -50,13 +72,13 @@ float hemShade(float d,float width){
   return 1./(1.+x*x);
 }
 vec3 raincoat(vec3 colour,vec3 p,float zone,vec3 coat,float rim,float day){
-  bool red=coat.r>.60&&coat.g<.3;
+  bool red=(coat.r>.60&&coat.g<.3)||(day>.5&&coat.r<.14&&coat.b>.34);
   float x=abs(p.x);
   float y=p.y;
   float front=1.-smoothstep(-.144,-.018,p.z);
   // Tension folds converge at the armhole. Softer diagonal compression
   // folds gather at the elbow instead of stopping at a cylindrical seam.
-  if(zone==3.||zone==8.||x>.196){
+  if(zone==3.||zone==8.||(zone==1.&&!red&&p.x>.166&&y>.965)){
     float arm=x-.228;
     float hem=y-1.075;
     float crease=hem-.61*arm+.353*p.z+.009*sin(49.*p.z);
@@ -66,7 +88,8 @@ vec3 raincoat(vec3 colour,vec3 p,float zone,vec3 coat,float rim,float day){
     float edge=hemShade(y-cuff,.013);
     float hollow=1.-smoothstep(.077,.132,abs(arm));
     colour*=.85+.14*rim-band*(.09+.28*fold*fold)*hollow-.18*edge;
-    colour*=1.-.19*hemShade(hem,.021);
+    float crook=hemShade(crease+.02,.009)+.62*hemShade(crease-.026,.005);
+    colour*=1.-.111*crook*hollow;
     colour+=vec3(.012,.009,.007)*band*(1.-fold);
   }else if(zone==1.&&!red){
     // AO and contact where the two layers of scarf cross the yoke.
@@ -106,29 +129,42 @@ vec3 streetHand(vec3 c,vec3 p,float zone,vec3 ink,vec3 n,vec3 v,vec3 key){
   float fine=1.-smoothstep(.0011,.0038,span);
   float light=max(0.,dot(n,key));
   float grazing=1.-abs(dot(n,v));
-  c*=.764+.168*light;
-  c+=vec3(.021,.008,.006)*grazing;
+  c*=.678+.225*light;
+  c+=vec3(.027,.008,.006)*grazing;
   if(zone==9.){
     float x=p.x+.249;
     float s=p.y-.754;
     float palm=1.-smoothstep(.032,.045,abs(x));
     float web=hemShade(s+.014,.012)*palm;
-    float arc=hemShade(s-.005-9.*x*x,.0014);
-    float thumb=hemShade(x-.013+.38*s-14.*s*s,.0016);
+    float arc=hemShade(s-.005-7.*x*x-.16*x,.00086);
+    float thumb=hemShade(x-.013+.72*s-24.*s*s,.001);
     float saddle=hemShade(x-.022,.016)*hemShade(s-.017,.021);
-    float crease=(arc+.82*thumb)*palm*hemShade(s-.013,.021);
-    float y=-s;
-    float middle=hemShade(y-.042,.0029)+.83*hemShade(y-.061,.0021);
-    float tip=smoothstep(.039,.081,y);
-    c*=1.-.33*web-.146*crease*fine-.164*middle*fine;
-    c+=vec3(.041,.006,.002)*(saddle+.82*tip);
+    float heart=hemShade(s-.016+7.*x*x+.14*x,.0012)*hemShade(x+.009,.019);
+    float crease=(arc+.86*thumb+heart)*palm*hemShade(s-.016,.029);
+    float f=clamp(x*26.,-1.,1.);
+    float u=(.744+.005*f*f-.002*f-p.y)/(.075-.012*f*f+.006*f);
+    float middle=hemShade(u-.45,.02)+.49*hemShade(u-.41,.011)+.82*hemShade(u-.735,.014);
+    float tip=smoothstep(.71,1.,u);
+    c*=1.-.248*web-.273*crease*fine-.218*middle*fine;
+    c+=vec3(.046,.009,.004)*(saddle+.84*tip+.56*hemShade(u-.46,.18));
     c*=.74+.26*smoothstep(.0,.03,.817-p.y);
   }else{
-    float shaft=length(p.xz-vec2(.163,-.237)-vec2(-.18,.21)*(p.y-1.25));
-    c*=.58+.42*smoothstep(.016,.043,shaft);
+    vec2 offset=p.xz-vec2(.188,-.268)-vec2(-.025,.032)*((p.y-1.111)/.144);
+    float shaft=length(offset);
+    c*=.44+.56*smoothstep(.016,.039,shaft);
     if(ink.r>.91){
       float sheen=pow(max(.0,dot(n,normalize(v+key))),31.);
-      c+=vec3(.061,.018,.016)+vec3(.164,.116,.096)*sheen;
+      c+=vec3(.04,.025,.023)+vec3(.164,.116,.096)*sheen;
+    }else{
+      // The flexor creases and the dorsal joint follow the changing
+      // radius of the hand. Attenuate the minute folds in long shots.
+      float fingers=smoothstep(-.004,.015,-offset.y);
+      float joint=offset.x-.023-.29*(offset.y+.021);
+      float folds=hemShade(joint,.00063)+.58*hemShade(joint-.002,.00044);
+      float between=abs(fract((p.y-1.196)*57.5)-.5);
+      c*=1.-fingers*(.21*folds*fine+.32*hemShade(between-.5,.099));
+      c+=vec3(.048,.009,.006)*hemShade(joint,.008)*fingers;
+      c*=.62+.38*smoothstep(1.178,1.215,p.y);
     }
   }
   return c;

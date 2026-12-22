@@ -29,6 +29,9 @@ void digitFlex(inout vec3 v,inout vec3 n,float code,inout vec3 ink,
   // the nail bed preserves the edge and cuticle when it turns in a shot.
   palette.xy=vec2(part==7.?.38:float(part>=4.),part==2.?1.:part==5.?-.82:part==6.?.32:0.);
   float relax=clamp(releaseDigit(digit,joint,t,cue,role),0.,1.);
+  // The proximal extensor lifts under load, the pulp warms beyond it.
+  // Reserve the negative half of the nail coordinate for bare skin.
+  if(part<4.)palette.x=part==2.?-.96:part==3.?-.26:part==1.?-.46:0.;
   vec3 offset=(ink*255.-128.)*(1./16000.);
   v+=relax*offset;
   // Shift the highlight over the compressed knuckle and tendon. No

@@ -644,7 +644,7 @@ export async function enterAlley(stage) {
   // Warm the draw programs while the skyline is on screen.
   camera.position.set(0, 1.41, 9);
   camera.layers.enable(1);
-  await Promise.all([renderer.compileAsync(scene, camera), world.warm(camera)]);
+  await world.warm(camera);
   camera.layers.disable(1);
   world
     .prepareBar(camera)

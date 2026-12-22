@@ -138,38 +138,42 @@ vec3 headLight(vec3 q, vec3 world, vec3 N, vec3 V, vec3 L, vec3 gold, vec3 rim, 
       pigment=mix(pigment,min(ink,vec3(.237,.181,.152)),cut);
     }
   }
-  if(part==13.)return styleHair(pigment,pigment,uv,id,world,N,V,L,gold,rim,part,eyes.xyz);
-  vec3 reflection=eyeSurface(pigment,world,N,V,L,tile,id);
-  float key=max(0.,dot(L,N)),edge=pow(max(0.,1.-abs(dot(N,V))),3.);
-  float temple=1.-face;
-  float flank=max(0.,dot(N,vec3(-.72,.37,.51)));
-  vec3 fill=vec3(.294,.303,.341)+.19*flank*rim;
-  vec3 c=roomSkin(pigment,uv,id,tile,q,world,N,V,L,gold,rim,source);
-  vec3 hair=pigment*(fill+gold*(.16+.98*key))+rim*edge*.11;
-  c=mix(c,hair,temple*.31);
-  // Doorway bounce at the eyelids. The capture already has shadows
-  // here, so lift the midtones without whitening the pupil or lashes.
-  vec2 orbit=vec2(abs(uv.x-.5)-.124,uv.y-.487)*vec2(10.7,13.5);
-  float socket=1.-smoothstep(.2,1.24,dot(orbit,orbit));
-  c+=socket*(id==2.?.325:.19)*sqrt(max(vec3(0.),c))*vec3(1.,.933,.852)*(1.-c);
-  // The photograph already includes a dark liner on the outer
-  // lashes. A blink rolls it down and softens the corneal crease.
-  if(id==3.&&eyes.z>.16){
-    vec2 d=vec2(abs(uv.x-.5)-.125,uv.y-.5);
-    float edgeLash=1.-smoothstep(.048,.066,abs(d.x));
-    float lash=1.-smoothstep(.003,.016,abs(d.y-.005+.004*smoothstep(.016,.051,d.x)));
-    c*=1.-.28*edgeLash*lash*smoothstep(.16,.93,eyes.z);
+  // One initialized output for both paths. Some D3D compilers fail
+  // definite assignment when the nested hair routine returns early.
+  vec3 c=pigment;
+  if(part!=13.){
+    vec3 reflection=eyeSurface(pigment,world,N,V,L,tile,id);
+    float key=max(0.,dot(L,N)),edge=pow(max(0.,1.-abs(dot(N,V))),3.);
+    float temple=1.-face;
+    float flank=max(0.,dot(N,vec3(-.72,.37,.51)));
+    vec3 fill=vec3(.294,.303,.341)+.19*flank*rim;
+    c=roomSkin(pigment,uv,id,tile,q,world,N,V,L,gold,rim,source);
+    vec3 hair=pigment*(fill+gold*(.16+.98*key))+rim*edge*.11;
+    c=mix(c,hair,temple*.31);
+    // Doorway bounce at the eyelids. The capture already has shadows
+    // here, so lift the midtones without whitening the pupil or lashes.
+    vec2 orbit=vec2(abs(uv.x-.5)-.124,uv.y-.487)*vec2(10.7,13.5);
+    float socket=1.-smoothstep(.2,1.24,dot(orbit,orbit));
+    c+=socket*(id==2.?.325:.19)*sqrt(max(vec3(0.),c))*vec3(1.,.933,.852)*(1.-c);
+    // The photograph already includes a dark liner on the outer
+    // lashes. A blink rolls it down and softens the corneal crease.
+    if(id==3.&&eyes.z>.16){
+      vec2 d=vec2(abs(uv.x-.5)-.125,uv.y-.5);
+      float edgeLash=1.-smoothstep(.048,.066,abs(d.x));
+      float lash=1.-smoothstep(.003,.016,abs(d.y-.005+.004*smoothstep(.016,.051,d.x)));
+      c*=1.-.28*edgeLash*lash*smoothstep(.16,.93,eyes.z);
+    }
+    if(id==2.){
+      // The pale eyebrows need to survive the warm light above the stove.
+      float x=abs(uv.x-.5)-.126;
+      float arc=uv.y-.441+.016*cos(x*27.);
+      float brow=(1.-smoothstep(.041,.09,abs(x)))*(1.-smoothstep(.002,.021,abs(arc)));
+      c*=1.-brow*.142;
+    }
+    c+=reflection;
+    c+=vec3(.026,.008,.004)*eyes.w*face;
+    c+=rim*(.035+.061*temple)*flank*edge;
   }
-  if(id==2.){
-    // The pale eyebrows need to survive the warm light above the stove.
-    float x=abs(uv.x-.5)-.126;
-    float arc=uv.y-.441+.016*cos(x*27.);
-    float brow=(1.-smoothstep(.041,.09,abs(x)))*(1.-smoothstep(.002,.021,abs(arc)));
-    c*=1.-brow*.142;
-  }
-  c+=reflection;
-  c+=vec3(.026,.008,.004)*eyes.w*face;
-  c+=rim*(.035+.061*temple)*flank*edge;
-  return styleHair(c,pigment,uv,id,world,N,V,L,gold,rim,part,vec3(0.));
+  return styleHair(c,pigment,uv,id,world,N,V,L,gold,rim,part,part==13.?eyes.xyz:vec3(0.));
 }
 `;

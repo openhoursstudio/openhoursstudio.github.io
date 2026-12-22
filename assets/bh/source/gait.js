@@ -111,8 +111,11 @@ export function createGait() {
       const lift = lower(lower(right, left), (track(phase, 1) - 0.025) * walk);
       solve(kneeR, bootR, lift);
       solve(kneeL, bootL, lift);
+      // Settle over the forward foot at a stop. Fade through neutral
+      // when the feet meet, including the mirrored second crossing.
+      const bearing = Math.tanh((bootR.y - bootL.y) * 4.2);
       torso.set(
-        track(phase, 0) * walk + 0.017 * pause,
+        track(phase, 0) * walk + 0.019 * bearing * pause,
         lift,
         track(phase, 3) * walk - 0.58 * twist,
         twist,

@@ -39,7 +39,7 @@ async function pass(b, missing, noMaps = false) {
   const bytes = {};
   p.on("pageerror", (err) => errors.push(err.message));
   p.on("console", (m) => {
-    if (m.type() === "error") errors.push(m.text().slice(-300));
+    if (m.type() === "error" || /X4000|potentially uninitialized variable/i.test(m.text())) errors.push(m.text().slice(-300));
   });
   p.on("request", (req) => {
     if (req.method() !== "GET" || !req.url().startsWith(origin))

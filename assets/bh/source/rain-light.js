@@ -5,6 +5,7 @@ import { irradiance, wetWindow } from "./street-irradiance";
 import { displayPrint } from "./showcases";
 import { streetCapture } from "./radiance";
 import { wetSurface } from "./wet-surface.js";
+import { commuter } from "./passing.mjs";
 import { takingLens } from "./focus";
 import { makeRoom } from "./izakaya";
 import { shadeFunctions } from "./weather";
@@ -330,7 +331,7 @@ export function wetStreet(
   const mirror = new T.PerspectiveCamera();
   const curtain = threshold(renderer, stone);
   const optics = takingLens(renderer);
-  let room, dimensions;
+  let room, dimensions, seenStreet=false;
   mirror.layers.set(1);
   scene.traverse((o) => o.layers.enable(1));
   const target = new T.WebGLRenderTarget(1, 1, {
@@ -340,6 +341,7 @@ export function wetStreet(
   const project = new T.Matrix4();
   const uniforms = {
     pavement: { value: stone },
+    walkingMark: { value: new T.Vector3() },
     roadScan: { value: stone },
     roadWeight: { value: 0 },
     iron: { value: print },
@@ -378,6 +380,7 @@ export function wetStreet(
    varying vec4 projected;
    uniform sampler2D pavement,image,noise,iron,sumi,roadScan;
    uniform float footTime,afterRain,roadWeight;
+   uniform vec3 walkingMark;
    uniform vec2 bystanders;
    uniform vec3 splashHit;
    uniform bool compact;
@@ -470,9 +473,9 @@ export function wetStreet(
      float shade=visibility(ground);
      float canopy=0.;
      if(footTime>=0. && footTime<13.1){
-       float path=mix(-3.6,-14.05,afterRain)+1.1*footTime;
-       vec2 caster=vec2(mix(-.546,.296,afterRain),path-.118);
-       canopy=kasaShadow(ground.xz,caster,afterRain)*smoothstep(.6,1.95,cameraPosition.z-path);
+       float path=walkingMark.z;
+       vec2 caster=walkingMark.xz+vec2(mix(.034,-.034,afterRain),-.118);
+       canopy=kasaShadow(ground.xz,caster,afterRain)*smoothstep(.6,1.02,cameraPosition.z-path);
      }
      // Block the sky and direct lamp, keeping the mirror image alive.
      float grille=latticeLight(ground.xz,travel,footprint);
@@ -537,9 +540,9 @@ export function wetStreet(
        }
      }
      if(footTime>=0. && footTime<13.1){
-       float path=mix(-3.6,-14.05,afterRain)+1.1*footTime;
-       vec2 offset=ground.xz-vec2(mix(-.58,.33,afterRain),path);
-       float visibility=smoothstep(.6,1.95,cameraPosition.z-path);
+       float path=walkingMark.z;
+       vec2 offset=ground.xz-walkingMark.xz;
+       float visibility=smoothstep(.6,1.02,cameraPosition.z-path);
        // Soft occlusion in the pool of light below the moving umbrella.
        c*=1.-visibility*(.19*exp(-4.*dot(offset,offset))+.36*exp(-dot(offset*vec2(21.,6.),offset)));
      }
@@ -559,8 +562,20 @@ export function wetStreet(
     optics,
     cedar: shadow.uniforms.sumi.value,
     pine: shadow.uniforms.pine,
+    // The street and wet mirror both render into linear targets. Compiling
+    // against the default sRGB framebuffer creates a different program key
+    // and defers the real shader compilation to the first scroll gesture.
+    warmStreet(camera) {
+      const previous=renderer.getRenderTarget();
+      try {
+        renderer.setRenderTarget(target);
+        return renderer.compileAsync(scene,camera);
+      } finally {
+        renderer.setRenderTarget(previous);
+      }
+    },
     warm(camera) {
-      return Promise.all([curtain.warm(camera), optics.warm(camera)]);
+      return Promise.all([this.warmStreet(camera), curtain.warm(camera), optics.warm(camera)]);
     },
     async prepareBar(camera) {
       const built = await makeRoom(
@@ -572,7 +587,27 @@ export function wetStreet(
       await built.warm(camera.clone());
       if (dimensions) built.resize(...dimensions);
       scene.add(built.vending, priceTags);
+      // Include streamed character meshes that arrived during the first pass.
+      await this.warmStreet(camera);
       shadow.invalidate();
+      if(!seenStreet && !renderer.getContext().isContextLost()){
+        // Deep links can land directly inside a shop. Some ANGLE drivers
+        // finish their D3D specialization on the first actual draw. Pay
+        // that one-time cost offscreen before inviting a lane interaction.
+        const probe=camera.clone(), old=renderer.getRenderTarget();
+        probe.position.set(0,1.48,7.8);
+        probe.lookAt(0,1.46,-3.5);
+        probe.layers.set(0);
+        const pixel=new T.WebGLRenderTarget(1,1);
+        try{
+          shadow.bake(dimensions?uniforms.compact.value:renderer.domElement.clientWidth<=720);
+          renderer.setRenderTarget(pixel);
+          renderer.render(scene,probe);
+        }finally{
+          renderer.setRenderTarget(old);
+          pixel.dispose();
+        }
+      }
       room = built;
     },
     resize(w, h, compact) {
@@ -595,6 +630,7 @@ export function wetStreet(
         if ((!portal && t <= 1.17) || !room) curtain.paint(camera, t, !room);
         return !!room;
       }
+      seenStreet=true;
       shadow.bake(uniforms.compact.value);
       uniforms.travel.value = (this.living?.time ?? 0) * 0.24;
       uniforms.dawn.value = dawn;
@@ -610,6 +646,7 @@ export function wetStreet(
         renderer.domElement.dataset.amagasa === "ready"
           ? (this.living?.foot ?? 0)
           : -1;
+      commuter(uniforms.footTime.value,uniforms.walkingMark.value,uniforms.afterRain.value);
       // Reflected pose about y=0. All the above-ground geometry stays on the
       // visible side of this plane. Skip fine props and the water itself.
       mirror.position.copy(camera.position);
@@ -637,7 +674,7 @@ export function wetStreet(
       renderer.setRenderTarget(null);
       floor.visible = detail.visible = beams.visible = true;
 
-      optics.street(scene, camera, t, focus, stroll);
+      optics.street(scene, camera, t, focus, stroll, this.living, uniforms.footTime.value, uniforms.walkingMark.value);
       if (!portal) curtain.paint(camera, t);
     },
   };

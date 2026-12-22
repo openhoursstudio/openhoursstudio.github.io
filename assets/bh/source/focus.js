@@ -156,12 +156,22 @@ export function takingLens(renderer) {
       uniforms.compact.value = compact;
       uniforms.pixel.value.set(1 / w, 1 / h);
     },
-    street(set, camera, t, distance, stroll) {
+    street(set, camera, t, distance, stroll, life, feet, walker) {
+      // Pull focus off the sign/reader when the passing person responds.
+      // Both lanes run on wall time while the camera is driven by scroll.
+      const wave = life?.greet ?? -1;
+      let attention=0, face=distance;
+      if(wave>0 && wave<2.45 && feet>=0 && feet<13.1){
+        const {x,y,z}=walker;
+        face=mark(camera,x,y+.104,z+.164);
+        attention=fade(wave,0,.29)*(1-fade(wave,1.86,2.43))*
+          fade(camera.position.z-z,.64,1.25)*(1-fade(face,7.,9.5));
+      }
       uniforms.lane.value = true;
       if (stroll !== undefined) {
         // Keep both sides of the actual doorway sharp as it fills the view.
         const open = fade(stroll, 0.23, 0.39) * (1 - fade(stroll, 0.6, 0.736));
-        draw(set, camera, distance, open * 0.43);
+        draw(set, camera, rack(distance,face,attention), open * 0.43);
         return;
       }
       const vend = fade(t, 0.165, 0.265) * (1 - fade(t, 0.333, 0.425));
@@ -182,7 +192,7 @@ export function takingLens(renderer) {
         fade(t, 0.075, 0.182) *
         (1 - fade(t, 0.816, 0.877)) *
         (0.29 + vend * 0.48 + iron * 0.51 + lantern * 0.74);
-      draw(set, camera, focus, stop);
+      draw(set, camera, rack(focus,face,attention), stop);
     },
     detail(set, camera, index, t) {
       uniforms.lane.value = false;

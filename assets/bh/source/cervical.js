@@ -153,6 +153,13 @@ vec3 throatLight(vec3 base,vec3 N,vec3 V,vec3 L,vec3 rim,vec3 q,float grain){
   float shade=smoothstep(.002,.045,wrapJaw)*(.12+.186*front);
   float scatter=(1.-smoothstep(-.008,.027,wrapJaw))*(.5+.5*wrap);
   c=c*(1.-shade)+base*vec3(.121,.107,.098)*scatter;
+  // Light grazes the two oblique tendons. As the chin comes down
+  // the central throat falls into the soft shadow just below the jaw.
+  float hollow=smoothstep(.015,.060,abs(q.x))*(1.-smoothstep(.066,.083,abs(q.x)));
+  float chinCover=smoothstep(.002,.043,lean+.30*(q.z-.084)+.008*throat.y);
+  float spine=1.-smoothstep(.006,.026,abs(abs(q.x)-.022-.46*lean));
+  c+=base*vec3(.076,.048,.036)*hollow*rimWrap;
+  c*=1.+.069*spine*front*rimWrap-.166*chinCover*(.31+.69*front);
   return c*(.817+.184*collar+ridge+fold-.074*under)*(.907+.182*grain);
 }
 `;

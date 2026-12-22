@@ -8,6 +8,7 @@ import { cervical, neckLight } from "./cervical";
 import { counterPose, counterLight } from "./counter-face";
 import { roomReflection } from "./room-reflection";
 import { digitPose } from "./digits";
+import { shapeHighballs } from "./highball-grip.mjs";
 import * as T from "three/src/Three.js";
 import { traffic } from "./night-air.js";
 
@@ -149,7 +150,10 @@ void main(){
     float outward=.258*lift;
     float upper=.319*up;
     float lower=.605*up+.009*air.y;
-    mat2 elevate=turn(upper),bend=turn(lower-upper),reach=turn(outward);
+    // Clavicle contact is a gradient, not a second solid elbow pivot.
+    // The top rows remain seated under the yoke through the toast.
+    float cuff=joint==4.?1.-smoothstep(1.173,1.309,rest.y):1.;
+    mat2 elevate=turn(upper*cuff),bend=turn(lower-upper),reach=turn(outward);
     if(joint==5.){
       // Supinate the hand against elbow rotation to keep the drink level.
       vec3 wrist=vec3(.291,1.152,.195);
@@ -188,7 +192,20 @@ void main(){
     mat2 sway=turn(-lean*w);
     // Share the turn with the ribcage. Keep the near wrist and
     // drink on the same rigid chain, the opposing forearm planted.
-    mat2 turnIn=turn((shoulder.y*f+.382*ack)*w);
+    // Rotate the shirt, tie and shoulder girdle together towards the
+    // visitor. The lower arms and drink retain their existing trajectories.
+    float share=0.;
+    if(joint==1.&&!neckSkin){
+      // Phase out the extra twist on the 65 mm collar stand. Leave
+      // the neck anchor fixed while the yoke moves with the clavicles.
+      float chest=smoothstep(.846,1.224,rest.y);
+      float root=1.-smoothstep(.066,.131,length(rest.xz-vec2(.052,-.025)));
+      share=chest*(1.-root*smoothstep(1.204,1.316,rest.y));
+    }
+    else if(joint==4.)share=smoothstep(1.133,1.302,rest.y);
+    else if(joint==6.)share=smoothstep(1.178,1.32,rest.y);
+    float follow=(mix(.173,.138,b)*ack-.124*food)*share;
+    mat2 turnIn=turn((shoulder.y*f+.382*ack)*w+follow);
     mat2 settle=turn(-shoulder.z*f*w);
     v.xy=vec2(0.,.843)+sway*(v.xy-vec2(0.,.843));
     N.xy=sway*N.xy;
@@ -332,6 +349,15 @@ void main(){
       c=mix(beer,foam,crown);
       c=mix(c,vec3(.234,.156,.091)+vec3(.427,.263,.064)*grazing,foot*.89);
       c+=glass+vec3(.149,.087,.026)*(goldLine+.69*grazing);
+      // Pads screen the transmitted lamp as well as the front reflection.
+      // The pressure points share the glass transform throughout the toast.
+      vec2 wall=rest.xz-vec2(.377,.177);
+      float reach=smoothstep(-.011,.018,wall.y);
+      float slope=smoothstep(-.009,.037,wall.x);
+      vec4 gap=abs(vec4(h)-mix(vec4(.048,.065,.084,.102),vec4(.044,.059,.075,.094),slope));
+      vec4 pads=1.-smoothstep(vec4(.004),vec4(.016),gap);
+      pads.x*=1.-smoothstep(.025,.038,wall.x);
+      c*=1.-.42*reach*max(max(pads.x,pads.y),max(pads.z,pads.w));
     }
   }else{
     // Keep fabric detail below Nyquist once the lens leaves the stools.
@@ -389,6 +415,7 @@ export function characterMesh(bytes,role) {
     rig[i * 2 + 1] = d.getUint8(k + 10);
     for (let j = 0; j < 4; j++) tint[i * 4 + j] = d.getUint8(k + 11 + j);
   }
+  shapeHighballs(pos, normal, rig, count);
   const geo = new T.BufferGeometry();
   // Tiny accessories are the final index range, never another draw.
   geo.userData.full = triangles * 3;
@@ -414,7 +441,7 @@ export function characterMesh(bytes,role) {
   geo.setAttribute("normal", new T.BufferAttribute(normal, 3, true));
   geo.setAttribute("tint", new T.BufferAttribute(tint, 4, true));
   geo.setAttribute("rig", new T.BufferAttribute(rig, 2));
-  geo.setAttribute("guide", new T.BufferAttribute(combGuides(index, triangles, rig, tint), 3, true));
+  geo.setAttribute("guide", new T.BufferAttribute(combGuides(index, triangles, rig, tint, pos, normal), 3, true));
 
   geo.setIndex(new T.BufferAttribute(curved, 1));
   geo.computeBoundingSphere();

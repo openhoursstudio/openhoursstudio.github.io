@@ -1,3 +1,4 @@
+import { sampleTravel } from "./travel-filter.mjs";
 import { renderCrane } from "./crane";
 import { positionInWalk, last } from "./route";
 const clamp = (t) => Math.max(0, Math.min(1, t));
@@ -230,15 +231,11 @@ export function follow() {
 
     let at = y;
     if (
-      pinned &&
-      sampled >= 0 &&
-      now < wheelUntil &&
-      Math.abs(sampled - y) < 0.48 * h &&
-      ((y > s && y < f - extent) || (y > doors && y < g) || y > end)
+      motion && pinned && sampled >= 0 &&
+      ((y > s && y < f - extent) || (y > doors && y < g) || (y > end && now < wheelUntil))
     ) {
-      at = y + (sampled - y) * Math.exp(-Math.min(now - previousTick, 52) / 56);
-      if (Math.abs(at - y) > 0.45) update();
-      else at = y;
+      at = sampleTravel(y, sampled, now - previousTick, h, now < wheelUntil);
+      if (at !== y) update();
     }
     previousTick = now;
     sampled = at;
@@ -564,6 +561,7 @@ export function follow() {
   }
   function refresh() {
     dirty = true;
+    sampled = -1;
     update();
   }
   const ro = new ResizeObserver(refresh);

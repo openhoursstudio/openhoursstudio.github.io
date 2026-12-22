@@ -29,8 +29,26 @@ node build.cjs
 * The second pass casts fresh rays into each LOD1 source. It writes 1152 × 768 tiles to the hitomi/detail study directory. The full atlas is 3456 × 1536. The mobile atlas is 1728 × 768. Keep the last numeric panel independently filtered to avoid wrapping pressure masks across the hand.
 * The five 81 × 89 range corrections in portrait-depth.mjs are generated from the high-resolution range and 55 × 43 loft. Each value uses a signed, square-law nibble. The relief is reconstructed once per mesh and only applied to newly inserted face points. Keep the seam open at the lips. No frame performs remeshing. The dense head has 13,864 triangles for the host, 14,142 for the cook, 14,414 for the barista and 28,540 for both guests together. This is an approximation of the scan.
 * The dual index buffers use the same material and one draw. Display the focused range above 134 projected pixels on wide screens or 226 on narrow ones, leaving at 113 and 194 respectively. A head outside the frame no longer qualifies on the basis of a visible sleeve alone.
-* The umbrella rig shares one kanpai.bin request with the bar. crossing.mjs undoes the seated pose and scale before retargeting Nao at night and Kei on the return. The pose uses the walking, gaze and speech clocks under the original canopies. Mirror, missing plate and missing atlas paths retain the original silhouette. The phone carriers still use their own body scans. None of the people represent the business owners.
+* The umbrella rig shares kanpai.bin and chef.bin requests with the bar and cafe. crossing.mjs reverses the seated transform for Nao at night and projects Kaede's standing scan onto the return crossing. Their geometry, UVs, eye calibration and hair guides all follow the same casting. The pose uses the walking, gaze and speech clocks under the original canopies. Mirror, missing plate and missing atlas paths retain the original silhouette. The phone carriers still use their own body scans. None of the people represent the business owners.
 * Check a complete turn, a closing blink, a vowel, a bow and a hand on the glass. Inspect the kit on a physical iPhone and midrange Android before release. A desktop WebGL run with touch emulation only measures that desktop GPU.
+
+## Street and counter fitting
+
+Keep untouched copies of the previous KSA2 and SCN1 plates. The two garment refits below consume the outputs of the existing fitting pipeline once, before packaging. Do not feed the refitted plates back into their own scripts. From this directory, with a separate input and output folder, run the following commands.
+
+```
+blender -b --factory-startup -t 4 --python-exit-code 1 -P rain-tailor.py -- ORIGINAL OUT
+blender -b --factory-startup -t 4 --python-exit-code 1 -P seated-raglan.py -- ORIGINAL/kanpai.bin OUT/kanpai.bin
+blender -b --factory-startup -t 4 --python-exit-code 1 -P street-hands.py -- OUT/StreetHands.blend
+```
+
+* Replace the two packaged plates with the outputs. The hand authoring script also writes street-hands-data.mjs. Its loader reuses existing slots and leaves the inexpensive reflected silhouette in place. Test contact on both exposed hands and check the seam at the cuff.
+* The outer coat blends the shoulder and wrist frames along the sleeve. The counter shoulder geometry follows the upper back. Both wrists and the glasses retain the original timing. The adjustments operate on a limited rig. They do not simulate cloth collisions or resolve arbitrary new poses.
+* salon.mjs fits the existing ribbons and rounds the underlying cut where the compact index range drops the fine tips. Verify the lower bob in profile as well as head-on. A strip can still read as a hard edge in a macro shot.
+* Keep one initialized colour path for headLight and underCanopy. Draw oral surfaces in the outer material branch. Chrome on D3D previously issued X4000 on both paths. The materials suite treats that diagnostic as a failure.
+* passing.mjs steers the two walkers toward opposite pavement edges on their own foot clocks. The analytical tangent turns the rig. Eight-point integration preserves forward stride speed. Picking, the two cameras, pavement occlusion and the greeting focus pull share the resulting world position.
+* Warm the linear render-target programs before the walk and after the streamed plates have joined the scene. A deep link that skipped the skyline receives a single 1×1 offscreen street draw to settle ANGLE's deferred compilation. Never send that draw to the display or keep the target alive.
+* sampleTravel uses bounded elapsed-time damping for small native scroll increments. Fast direct swipes have zero trailing displacement. The viewer with motion disabled and jumps between sections bypass smoothing. Test either side of a threshold on a reversal, including with touch emulation.
 
 ## Original scan workflow
 

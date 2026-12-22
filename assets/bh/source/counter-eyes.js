@@ -99,18 +99,24 @@ vec3 eyeSurface(inout vec3 pigment,vec3 world,vec3 N,vec3 V,vec3 L,vec2 tile,flo
     float sweep=mix(top-.005,.033,smoothstep(.31,.951,blink));
     float roll=1.-smoothstep(sweep-.004,sweep+.002,eye.y);
     float cap=1.-smoothstep(.018,.039,abs(eye.y));
-    float lid=roll*cap*(1.-smoothstep(.735,1.,end))*smoothstep(.14,.666,blink);
+    // Carry the liner down with the upper lid. Leaving the scan's black
+    // outer corners in place drew a second jagged lash during the bow.
+    float reach=1.;
+    float lid=roll*cap*(1.-smoothstep(.89,reach,end))*smoothstep(.14,.666,blink);
     if(lid>0.){
       vec3 silk=textureGrad(houseMap,(tile+lashUV)*atlas,clamp(sx,-.007,.007)*atlas,clamp(sy,-.007,.007)*atlas).rgb;
       float bend=smoothstep(-.022,.008,eye.y);
-      pigment=mix(pigment,silk*(.843+.082*arc+.086*bend),lid);
+      float shade=.817+.084*arc+.075*bend;
+      float sweepShade=1.-smoothstep(.005,.019,abs(eye.y-.006-.005*arc));
+      pigment=mix(pigment,silk*(shade-.069*sweepShade),lid);
     }
   }else pigment*=1.-.74*wet;
   // Preserve a single tapered closure line as the two lid margins meet.
   float y=mix(top,.005+.004*arc,smoothstep(.31,.92,blink));
   float line=abs(eye.y-y);
-  float lash=1.-smoothstep(.001,.004+pixel.y*.53,line);
-  pigment*=1.-mix(.134,.67,smoothstep(.21,.72,blink))*lash*corner;
+  float close=smoothstep(.21,.72,blink);
+  float lash=1.-smoothstep(.0007,.004+pixel.y*.69+.007*close,line);
+  pigment*=1.-mix(.134,.448,close)*lash*(1.-smoothstep(.64,1.,end));
   float jac=sign(sx.x*sy.y-sy.x*sx.y);
   vec3 uAxis=jac*(dx*sy.y-dy*sx.y);
   vec3 vAxis=jac*(dy*sx.x-dx*sy.x);

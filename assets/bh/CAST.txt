@@ -15,11 +15,11 @@ kanpai.bin     HSR0015-Body-023 (Nao) and HSR0040-Body-037 (Kei)
 chef.bin       HSR0023-Body-017 (Hotaru) and HSR0028-Body-058 (Kaede)
 bartender.bin  HSR0042-Body-018 (bartender)
 
-The two umbrella crossings reuse the registered heads of Nao and Kei.
+The two umbrella crossings reuse the registered heads of Nao and Kaede.
 Beyond Hours fitted those heads to the walking rig, transferred the curves
 for speech and gaze and lit the faces under the paper canopies. The five
 indoor close views use additional relief extracted from the same scans.
-傘を差して通りを歩く二人にも、ナオとケイの頭部を使用しています。
+傘を差して通りを歩く二人にも、ナオとカエデの頭部を使用しています。
 歩行用の骨格に合わせ、会話や視線に応じた表情と傘の下の照明を加えました。
 店内のクローズアップには、同じスキャンから抽出した顔の凹凸を使っています。
 

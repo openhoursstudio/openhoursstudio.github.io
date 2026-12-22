@@ -814,7 +814,7 @@ export async function district(scene, renderer) {
     ["nokiba", shopEaves],
     ["neko", alleyCat],
     ["amagasa", pedestrian],
-  ].map(([name, add]) => [name, add, name === 'amagasa' ? Promise.all([plate(name),plate('kanpai')]) : plate(name)]);
+  ].map(([name, add]) => [name, add, name === 'amagasa' ? Promise.all([plate(name),plate('kanpai'),plate('chef')]) : plate(name)]);
   windows.colorSpace = T.SRGBColorSpace;
   windows.anisotropy = 4;
   stone.wrapS = stone.wrapT = T.RepeatWrapping;
@@ -879,7 +879,7 @@ export async function district(scene, renderer) {
     loading
       .then((raw) => {
         const ready = name==='amagasa'
-          ? add(scene, raw[0], shadow.uniforms, haze, raw[1])
+          ? add(scene, raw[0], shadow.uniforms, haze, raw[1], raw[2])
           : add(scene, raw, shadow.uniforms, haze);
         renderer.domElement.dataset[name] = ready ? "ready" : "base";
         if (ready && (name === "uwakai" || name === "nokiba"))
