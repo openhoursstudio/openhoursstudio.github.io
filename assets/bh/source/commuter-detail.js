@@ -44,7 +44,10 @@ void commuterCut(inout vec3 p,vec3 rest,float zone,vec3 ink){
     p.z=mix(p.z,-.091,.14);
   }
   if(zone==1.||zone==3.||zone==8.||zone==9.){
-    float outside=smoothstep(.072,.246,abs(rest.x));
+    // Keep the entire distal cuff and hand rigid across the palm width.
+    // The old lateral warp lengthened the thumb on the inside of a wave.
+    float outside=zone==8.||zone==9.?1.:smoothstep(.072,.246,abs(rest.x));
+    if(zone==3.)outside=mix(1.,outside,smoothstep(.872,1.027,rest.y));
     float seam=smoothstep(1.23,1.34,rest.y)*(1.-smoothstep(1.39,1.437,rest.y));
     // A raglan slope at the shoulder, slimmer through the sleeve, with
     // the cuff, free hand and elbow still on one continuous arm axis.

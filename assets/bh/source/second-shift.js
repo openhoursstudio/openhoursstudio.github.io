@@ -183,11 +183,7 @@ export function secondShift(renderer, world, camera, canvas, invalidate) {
         const previousTarget = renderer.getRenderTarget();
         let compiled;
         try {
-          renderer.setRenderTarget(
-            i === 10 || canvas.dataset.quality === "eco"
-              ? null
-              : world.optics.film,
-          );
+          renderer.setRenderTarget(i === 10 ? null : world.optics.film);
           compiled = renderer.compileAsync(room.scene, probe);
         } finally {
           renderer.setRenderTarget(previousTarget);

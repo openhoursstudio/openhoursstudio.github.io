@@ -3,6 +3,54 @@
 > The five shop roles now use [registered HSRD counter scans](COUNTER.md). The earlier portrait surface and rebuild steps below still apply to the outdoor speaker. Use the counter guide for current Blender exports and indoor triangle counts.
 
 
+## Aruki street rigs
+
+There are four separately editable Blender armatures. The night and morning
+walkers each have 58 bones, including three phalanges per digit. The reader
+and caller each have 29 bones fitted to their own scan. The phone grips
+group the fingers, with separate thumb controls. Their handset follows the
+hand. Keep the two original HSRD UV atlases and the existing cast notices.
+
+The web build consumes sampled parent rotations, support weights and
+tailoring geometry. The leg contact solver and touch greetings still run in
+the browser. The phone scans use compressed masks expanded at load. The
+Blender actions are editing and validation tools. A change to an arbitrary
+key in a saved .blend will not update the web automatically.
+
+To regenerate, install the source dependencies and use an empty work
+directory outside the site. From `assets/bh/source` in PowerShell with Blender
+5.3 on PATH, run the following in a clean checkout. The first step updates
+`street-hands-data.mjs` in place.
+
+```powershell
+$out = Join-Path $env:TEMP ("bh-aruki-" + [guid]::NewGuid())
+New-Item -ItemType Directory -Path $out
+blender -b --factory-startup --python-exit-code 1 -P street-hands.py -- "$out/Hands.blend"
+node aruki-export.mjs "$out/bind.json"
+blender -b --factory-startup --python-exit-code 1 -P aruki.py -- "$out"
+blender -b "$out/Aruki.blend" --python-exit-code 1 -P aruki-check.py
+blender -b --factory-startup --python-exit-code 1 -P phone-rig.py -- .. "$out"
+Copy-Item "$out/aruki-data.mjs","$out/phone-rig-data.mjs" -Destination .
+node build.cjs
+npm.cmd run test:visitors
+```
+
+Check the bind pose on frame 1, the walk between 9 and 41, the greeting
+between 49 and 110 and the return on 121. Check the phone actions from 1
+through 73. The Blender scripts reopen the files to check deformation.
+The browser tests measure contact at the shaft, wrist motion, stance,
+handset drift, garment movement and surface detail at two viewport sizes.
+The new seam geometry is restricted to the near crossing. Skin relief reuses
+the existing normal detail atlas and fades with pixel coverage.
+
+Serve the repository root at 127.0.0.1:8117 or set `BH_TEST_ORIGIN`.
+Run `npm.cmd run test:alley` and `npm.cmd run test:materials` in the same
+source directory. On cold drivers, `BH_LOAD_TIMEOUT_MS=60000` allows time
+for the initial local alley shader build. In eco mode, keep the same film
+target used during warm-up. Skipping it changes the program key and can
+force synchronous shader compilation during scroll. Skip the expensive
+lens samples in the final pass instead.
+
 ## Scope and provenance
 
 Two complete clothed scans now stand outside the shops. The woman reading her phone stands near the bar during the first approach. The caller is on the left between the ramen shop and the coffee counter. These are distinct from the six speaking roles. The original back view at the opening remains unchanged.

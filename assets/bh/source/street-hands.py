@@ -19,14 +19,37 @@ def waving():
     fingers=[]
     for i in range(4):
         rows=[]
-        for k in [0,1,2,3,4,6,7]:
+        for k in range(8):
             u=g.FOLD[k]
             x=-249+17.8*(i-1.5)+(-17,-6,4,17)[i]*u
             y=(751,746,743,745)[i]-(56,70,77,70)[i]*u
             z=-73+(4,.5,0,2)[i]+(6,3,1,0)[i]*u+2*sin(pi*u)
-            size=(.845,.956,.982,.937)[i]
-            rows.append(g.ring(V((x,y,z)),V((0,0,-1)),V((1,0,0)),size,k))
-        fingers.append(rows)
+            # A shallow distal arc draws the tips back toward the
+            # central ray. Orient the sections across each finger.
+            x+= (1.55, .91, -.55, -1.73)[i] * u*u*u
+            slope=(-.267,-.077,.046,.202)[i]*min(1.,u*2.7)
+            side=V((1,slope,0)).normalized()
+            size=(.837,.939,.957,.939)[i]
+            row=g.ring(V((x,y,z)),V((0,0,-1)),side,size,k)
+            rows.append(row)
+        raised=g.sculpt(rows)
+        for k,row in enumerate(raised):
+            for j,p in enumerate(row):
+                # Keep the knuckle pads, and soften the corners of
+                # the distal taper. The dorsal surface is flatter.
+                p[:]=rows[k][j].lerp(p,.53)
+                if k in (6,7) and j in (1,3,5,7):
+                    c=sum(rows[k],V())*.125
+                    p[:]=p.lerp(c,.08)
+                if k==6:
+                    p.y-=.91
+                    p.z+=.64
+                if k==7:
+                    p.z+=1.02
+        # Keep the support loop between the DIP joint and fingertip
+        # on the natural arc even with the cheaper seven-loop topology.
+        raised[6]=g.blend(raised[6],raised[5],.173)
+        fingers.append(raised[:5]+raised[6:])
 
     def palm(edge):
         for k,(y,z,w,r) in enumerate([(760,-72,38,14),(781,-70,36,18),(805,-66,28,19),(834,-62,25,18)]):
@@ -34,13 +57,15 @@ def waving():
             if k==0:
                 ring=g.blend(edge,ring,.66)
             if k<2:
+                # Thenar and hypothenar pads surround a shallow hollow.
+                # The thumb side lies slightly forward, cupping the palm.
                 for i,p in enumerate(ring):
                     if 14<=i<=24:
-                        # Thenar and hypothenar pads, shallow palmar hollow.
-                        p.z+=(-3 if 18<=i<=21 else 3.7)
+                        p.z+=(1.2,3.8,4.7,3.7,.3,-1.7,-1.4,.4,2.7,3.5,2.1)[i-14]
+                    p.x+=(-.92,1.08)[p.x>-249] if k==0 else .23
             yield ring[::2] if k==3 else ring
-    thumb=g.free_rows([(-225,785,-62),(-215,777,-62),(-207,768,-61),(-199,758,-59),
-                       (-193,748,-56),(-187,741,-55),(-181,731,-53),(-179,727,-51)],(0,0,-1),1.078)
+    thumb=g.free_rows([(-225,785,-62),(-215,777,-62),(-208,767,-61),(-201,759,-59),
+                       (-194,749,-56),(-188,741,-53),(-182,731,-51),(-180,727,-50)],(0,0,-1),1.062)
     return fingers,palm,thumb
 
 
@@ -117,6 +142,12 @@ def hand(pole,fingers,palm,thumb):
         faces.extend((prev[j-1],prev[j],center) for j in range(len(prev)))
     else: faces.append(tuple(prev))
     rows=g.sculpt(thumb,True)[1 if pole else 2:]
+    if not pole:
+        # Broaden the root of the thumb into the thenar pad.
+        for row in rows[:2]:
+            c=sum(row,V())*.125
+            for p in row:
+                p[:]=c+1.062*(p-c)
     options=[s[i:]+s[:i] for s in (saddle,saddle[::-1]) for i in range(8)]
     best=min(options,key=lambda ids:sum((verts[i]-p).length_squared for i,p in zip(ids,rows[0])))
     root=ring(rows[0])
@@ -132,7 +163,8 @@ def hand(pole,fingers,palm,thumb):
             foot=V((188-25*(p.y-1111)/144,p.y,-268+32*(p.y-1111)/144))
             axis=(p-foot).normalized()
             if offset==skin+48: axis=V((0,1,0))
-            verts.extend([q.lerp(p,.204)+axis*.59 for q in points[i:i+3]])
+            lift=(.18,.53,.48,.06)[i//3]
+            verts.extend([q.lerp(p,.19)+axis*lift for q in points[i:i+3]])
         faces.extend(tuple(i+offset for i in quad) for quad in quads)
     if pole:
         for p in verts:
@@ -143,6 +175,8 @@ def hand(pole,fingers,palm,thumb):
 
     mesh=bpy.data.meshes.new('Wrap' if pole else 'Greeting')
     mesh.from_pydata(verts,[],faces)
+    for poly in mesh.polygons:
+        poly.use_smooth=True
     bm=bmesh.new()
     bm.from_mesh(mesh)
     assert all(e.is_manifold for e in bm.edges if e.verts[0].index<skin)

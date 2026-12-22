@@ -1,10 +1,10 @@
 // Close pass only. Split the most visibly curved edges of the decoded
 // scans once, preserving every existing vertex, UV seam and mirror index.
 // The input ranges stay at the start of the index buffer. No extra draw.
-export function streetCurves(mesh) {
+export function streetCurves(mesh, reserve = 0) {
   const { xyz, normals, indices, near, skin, dye, uv } = mesh;
   const n = xyz.length / 3;
-  const budget = Math.min(65535 - n, skin ? 720 : 950);
+  const budget = Math.min(65535 - n, skin ? 720 : 950 - reserve);
   const unchanged = { ...mesh, close: 0 };
   if (budget <= 0) return unchanged;
 
@@ -20,7 +20,7 @@ export function streetCurves(mesh) {
     const u = a * 3,
       v = b * 3;
     const y = (xyz[u + 1] + xyz[v + 1]) * 0.5;
-    if (y < 0.66) continue;
+    if (y < .66 && !mesh.flex?.[4 * a + 3]) continue;
     const part = skin ? skin[4 * a] : 0;
     if (skin) {
       // Preserve tiny eye/lip islands, hair cards, umbrella, feet, rigid
@@ -67,7 +67,15 @@ export function streetCurves(mesh) {
     const length2 = x * x + h * h + z * z;
     if (length2 < 0.000009 || length2 > 0.016) continue;
     const head = skin ? part === 22 || part === 7 : y > 1.37;
-    const weight = part === 22 ? 1.9 : head ? 1 : part === 9 ? 0.36 : 0.16;
+    let weight = part === 22 ? 1.9 : head ? 1 : part === 9 ? 0.36 : 0.16;
+    if (mesh.flex && !head) {
+      // Keep the vertex budget fixed. Prefer a curved knuckle or rolled
+      // cuff over a long, mostly planar edge on the back of a coat.
+      const k = 4 * a;
+      if (mesh.flex[k + 1] > 170 || (mesh.flex[k + 2] > 185 && y < 1.03))
+        weight = .84;
+      else if (mesh.flex[k + 3] > 85) weight = .31;
+    }
     // Estimate sagitta in metres. The head is visible even when the
     // whole coat spans only a few hundred screen pixels.
     const rank = Math.min(
@@ -137,7 +145,8 @@ export function streetCurves(mesh) {
     normal = extend(normals, 3);
   const rgb = extend(dye, 3),
     patch = extend(uv, 2),
-    rig = extend(skin, 4);
+    rig = extend(skin, 4),
+    flex = extend(mesh.flex, 4);
   for (let k = 0; k < count; k++) {
     const a = pairs[2 * k],
       b = pairs[2 * k + 1],
@@ -171,6 +180,11 @@ export function streetCurves(mesh) {
         0.5 * (xyz[u + axis] + xyz[v + axis]) + scale * (db * B - da * A);
       normal[w + axis] = Math.round((A + B) * normalize);
       if (rgb) rgb[w + axis] = (dye[u + axis] + dye[v + axis] + 1) >> 1;
+    }
+    if (flex) {
+      // The visitor's FK masks remain continuous on the curved range.
+      for (let j = 0; j < 4; j++)
+        flex[4 * m + j] = (flex[4 * a + j] + flex[4 * b + j] + 1) >> 1;
     }
     if (rig) {
       rig[4 * m] = skin[4 * a];
@@ -222,6 +236,7 @@ export function streetCurves(mesh) {
     uv: patch,
     dye: rgb,
     skin: rig,
+    flex,
     indices: all,
     close,
   };

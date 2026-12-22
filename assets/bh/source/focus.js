@@ -17,6 +17,7 @@ export function takingLens(renderer) {
     pixel: { value: new T.Vector2() },
     optics: { value: new T.Vector4() },
     compact: { value: false },
+    economy: { value: false },
     display: { value: false },
     lane: { value: false },
   };
@@ -34,16 +35,21 @@ export function takingLens(renderer) {
       uniform sampler2D image,depth;
       uniform vec2 pixel;
       uniform vec4 optics;
-      uniform bool compact,display,lane;
+      uniform bool compact,display,lane,economy;
       // Linear in diopters, so a change of focus has a consistent speed
       // between the counter and the far wall. Negative on the near side.
       float defocus(vec2 st){
         return 1.-optics.z*mix(optics.x,optics.y,texture2D(depth,st).r);
       }
       void main(){
+        vec3 clean=textureLod(image,uv0,0.).rgb;
+        if(economy){
+          vec4 base=vec4(max(clean,vec3(0.)),1.);
+          gl_FragColor=display?base:sRGBTransferOETF(base);
+          return;
+        }
         float delta=defocus(uv0);
         float radius=min(1.,max(0.,abs(delta)-.087)*1.48)*optics.w;
-        vec3 clean=textureLod(image,uv0,0.).rgb;
         // Suppress sub-pixel glints on wet edges without blurring the
         // rest of a label. Reuse the film mip chain instead of MSAA targets.
         float edge=smoothstep(.03,.24,fwidth(delta));
@@ -113,10 +119,9 @@ export function takingLens(renderer) {
     );
   }
   function draw(set, camera, focus, stop, display = false) {
-    if (el.dataset.quality === "eco") {
-      renderer.render(set, camera);
-      return;
-    }
+    // Switching to the default framebuffer would relink the street's
+    // materials mid-gesture. Keep the warm shaders, skip the lens taps.
+    uniforms.economy.value = el.dataset.quality === "eco";
     const compact = uniforms.compact.value;
     const pixels = Math.min(
       compact ? 4.1 : 15.5,

@@ -4,7 +4,7 @@ const assert = require("node:assert/strict");
 const { chromium } = require("playwright-core");
 const origin = process.env.BH_TEST_ORIGIN || "http://127.0.0.1:8117/";
 
-const loadTimeout = /^https:/.test(origin) ? 60000 : 10000;
+const loadTimeout = Number(process.env.BH_LOAD_TIMEOUT_MS) || (/^https:/.test(origin) ? 60000 : 10000);
 
 function probe() {
   const state = (window.alleyPerf = {
@@ -274,8 +274,8 @@ async function run(browser, width, height) {
   assert.equal(crossing.x, width);
   const behind = await scrub(0.916);
   // Two mirrors, then two successive uses of the same optical plate.
-  // Eco skips the street focus pass while keeping the door capture.
-  assert.equal(behind.mirrors, behind.quality === "eco" ? 3 : 4);
+  // Eco keeps both targets so the street shaders remain warm.
+  assert.equal(behind.mirrors, 4);
   assert.equal(behind.still, "none");
   assert.equal(behind.inside, false);
   const returned = await scrub(1.11);
@@ -394,7 +394,9 @@ async function run(browser, width, height) {
     console.log("Slow input", slow);
     assert.equal(slow[0], "eco");
     assert.ok(slow[1] * slow[2] <= 310000);
-    assert.equal((await scrub(0.31)).inside, false);
+    const street = await scrub(0.31);
+    assert.equal(street.inside, false);
+    assert.ok(street.mirrors >= 2, "eco must still use the optical plate");
     const recovered = await scrub(1.72);
     assert.equal(recovered.inside, true);
     assert.equal(recovered.draws, 5);
