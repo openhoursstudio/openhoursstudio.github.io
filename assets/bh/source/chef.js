@@ -123,7 +123,9 @@ void main(){
     if(joint==5.)blocker=workingPoint(bar,polish,circle)-v;
     float side=joint==4.?1.:-1.;
     vec3 elbow=vec3(-side*.196,1.068+.03*side,.093);
-    float radius=smoothstep(.085,.19,v.z);
+    // Hold the contact between rolled cuff and upper arm. Let the radius
+    // turn along the bare forearm, before the rigid wrist and handled prop.
+    float radius=smoothstep(.101,.202,v.z);
     mat2 wrist=turn(side*polish*radius*sin(circle)*(side>0.?(bar?.066:.124):.023));
     v-=elbow;
     v.xz=wrist*v.xz;N.xz=wrist*N.xz;
@@ -160,7 +162,7 @@ void main(){
     if(joint==4.||joint==5.){
       // Compensate for the trunk tilt about a *common* vessel centre.
       // Only blend on the forearms, well before the rim or hand contacts.
-      mat2 steady=turn(-.83*bend*smoothstep(.09,.19,rest.z));
+      mat2 steady=turn(-.83*bend*smoothstep(.115,.207,rest.z));
       vec2 centre=vec2(bar?1.16:1.122,.319);
       v.yz=centre+steady*(v.yz-centre); N.yz=steady*N.yz;
     }

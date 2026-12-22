@@ -11,7 +11,8 @@ import * as T from "three/src/Three.js";
 // A conservative box around both camera paths, including sway. Only the
 // unreflected, rigid part of the room is eligible for one-time rejection.
 const dollyBounds = new T.Box3(
-  new T.Vector3(-2, 1, 0.5),
+  // The leftmost rail is at x = -0.686. Keep a 31 cm margin.
+  new T.Vector3(-1, 1, 0.5),
   new T.Vector3(2.5, 1.83, 3.9),
 );
 function compactBackBar(mesh, end) {

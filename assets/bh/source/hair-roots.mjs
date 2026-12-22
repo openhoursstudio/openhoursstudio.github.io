@@ -1,0 +1,349 @@
+// Sample the actual captured scalp, after tailoring the mobile silhouette.
+// The chart is only built at load time. Accelerator cells point to source
+// triangles, so ordered and mirrored seats can share the same lookup.
+import { Vector3 } from "three/src/math/Vector3.js";
+
+function scalp(geo, n, second) {
+  const {
+      position,
+      normal,
+      rig,
+      tint: { array: color },
+    } = geo.attributes,
+    ix = geo.index.array;
+  const u = new Float32Array(n),
+    v = new Float32Array(n);
+  const cells = new Array(32 * 32);
+  const bin = (x) => Math.min(31, Math.floor(x * 32));
+  for (let i = 0; i < n; i++) {
+    u[i] = (16 * color[4 * i] + (color[4 * i + 2] >> 4)) / 4095;
+    v[i] = (16 * color[4 * i + 1] + (color[4 * i + 2] & 15)) / 4095;
+  }
+  for (let j = 0; j < geo.userData.short; j += 3) {
+    const a = ix[j];
+    if (rig.getY(a) !== 10 || rig.getX(a) >= 16 !== second) continue;
+    const b = ix[j + 1],
+      c = ix[j + 2];
+    const x0 = bin(Math.min(u[a], u[b], u[c])),
+      x1 = bin(Math.max(u[a], u[b], u[c]));
+    const y0 = bin(Math.min(v[a], v[b], v[c])),
+      y1 = bin(Math.max(v[a], v[b], v[c]));
+    for (let y = y0; y <= y1; y++)
+      for (let x = x0; x <= x1; x++) (cells[y * 32 + x] ??= []).push(j);
+  }
+  const vector = new Vector3();
+  return (x, y) => {
+    for (const j of cells[32 * bin(y) + bin(x)] || []) {
+      const a = ix[j],
+        b = ix[j + 1],
+        c = ix[j + 2];
+      const su = u[b] - u[a],
+        sv = v[b] - v[a],
+        tu = u[c] - u[a],
+        tv = v[c] - v[a],
+        det = su * tv - sv * tu;
+      if (Math.abs(det) < 1e-11) continue;
+      const s = ((x - u[a]) * tv - (y - v[a]) * tu) / det;
+      const t = ((y - v[a]) * su - (x - u[a]) * sv) / det;
+      if (Math.min(1 - s - t, s, t) < -1e-5) continue;
+      const blend = (attr) =>
+        new Vector3()
+          .fromBufferAttribute(attr, a)
+          .multiplyScalar(1 - s - t)
+          .addScaledVector(vector.fromBufferAttribute(attr, b), s)
+          .addScaledVector(vector.fromBufferAttribute(attr, c), t);
+      return {
+        p: blend(position),
+        n: blend(normal).normalize(),
+        x,
+        y,
+        joint: rig.getX(a),
+      };
+    }
+  };
+}
+
+// Cubic centre lines in thousandths of the original scan, measured from
+// the middle of the face. The first six also survive the compact crop.
+// Long side locks turn underneath the jaw, the tucked ear stays exposed.
+const nao = [
+  [-134, 210, -193, 293, -228, 365, -239, 492],
+  [93, 202, 168, 256, 201, 339, 208, 434],
+  [-250, 395, -223, 504, -266, 591, -274, 684],
+  [217, 441, 201, 516, 222, 621, 261, 703],
+  [-300, 495, -288, 579, -307, 674, -332, 708],
+  [293, 500, 301, 594, 291, 673, 326, 713],
+  [-10, 157, -21, 182, -48, 222, -91, 257],
+  [14, 175, 49, 178, 66, 203, 92, 251],
+  [-82, 188, -118, 218, -140, 246, -166, 324],
+  [101, 211, 156, 252, 155, 278, 188, 344],
+  [-167, 253, -218, 333, -234, 349, -245, 434],
+  [174, 273, 192, 313, 215, 358, 201, 474],
+  [-276, 345, -240, 462, -267, 541, -260, 643],
+  [242, 345, 220, 469, 206, 564, 230, 650],
+  [-271, 515, -267, 614, -274, 687, -304, 731],
+  [265, 471, 247, 581, 269, 687, 282, 734],
+];
+const kaede = [
+  [-69, 167, -134, 232, -183, 269, -209, 370],
+  [134, 129, 179, 190, 226, 223, 257, 308],
+  [-261, 374, -239, 479, -275, 574, -267, 653],
+  [273, 264, 290, 338, 314, 390, 311, 474],
+  [-283, 473, -274, 535, -290, 656, -323, 714],
+  [-328, 470, -324, 557, -346, 639, -370, 697],
+  [48, 139, 38, 179, 36, 203, 11, 228],
+  [98, 111, 125, 156, 142, 187, 177, 243],
+  [-23, 166, -61, 220, -101, 217, -136, 276],
+  [172, 143, 229, 197, 224, 262, 274, 314],
+  [-175, 246, -225, 294, -215, 354, -242, 425],
+  [243, 266, 271, 309, 298, 351, 294, 419],
+  [-252, 324, -260, 453, -249, 511, -268, 623],
+  [-285, 341, -256, 462, -271, 548, -291, 633],
+  [-284, 512, -265, 618, -306, 658, -325, 737],
+  [-358, 431, -360, 522, -365, 625, -368, 701],
+];
+function crop(id) {
+  const paths = [];
+  for (let k = 0; k < 8; k++) {
+    const x = -226 + 65 * k + 8 * Math.sin(k * 3.9),
+      sweep = id === 1 ? 86 : id === 2 ? -83 : 6;
+    const y =
+      (id === 0 ? 236 : 263) +
+      11 * Math.sin(k * 4.3) -
+      (id === 2 ? 0.12 * x : 0);
+    paths.push([
+      x - sweep,
+      119,
+      x - sweep * 0.97 - 13,
+      174,
+      x - sweep * 0.19 + 9,
+      199,
+      x,
+      y,
+    ]);
+  }
+  return paths;
+}
+
+function trace(sample, path, width, height, offset, seed) {
+  const rings = [];
+  for (let i = 0; i < 7; i++) {
+    const t = i / 6,
+      r = 1 - t;
+    const bez = (k) =>
+      r * r * r * path[k] +
+      3 * r * t * (r * path[k + 2] + t * path[k + 4]) +
+      t * t * t * path[k + 6];
+    const x =
+      0.5 +
+      0.001 * (bez(0) + offset * (0.6 + t) + 2.5 * Math.sin(seed + 5 * t));
+    const y = 0.001 * (bez(1) + offset * 0.8 * t);
+    const point = sample(x, y);
+    if (!point) return;
+    // Anchor both sides below the measured scalp. The arch compensates
+    // for settleHair() and follows the common pausable head motion.
+    const arch = 4 * r * t;
+    const mm =
+      -2.1 * r * r + height * arch + (0.77 + 0.56 * Math.sin(seed)) * t * t;
+    point.p.addScaledVector(point.n, 0.001 * mm);
+    rings.push(point);
+  }
+  const across = new Vector3();
+  for (let i = 0; i < 7; i++) {
+    const { n } = rings[i];
+    const axis = new Vector3().subVectors(
+      rings[Math.min(6, i + 1)].p,
+      rings[Math.max(i - 1, 0)].p,
+    );
+    const span = axis.cross(n).normalize();
+    if (span.dot(across) < 0) span.negate();
+    across.copy(span);
+    rings[i].half = span.multiplyScalar(
+      0.0005 * width * [0.18, 0.68, 1, 0.93, 0.71, 0.42, 0.088][i],
+    );
+  }
+  return rings;
+}
+
+function collect(geo, base, count) {
+  const set = [],
+    comb = [];
+  // The two 48-card crops have different measured skull heights.
+  const high = geo.attributes.position.getY(
+    geo.index.array.find((i) => geo.attributes.rig.getY(i) === 13),
+  );
+  const roles =
+    count === 104 ? [3, 1] : count === 56 ? [4] : [high > 1.644 ? 0 : 2];
+  for (const role of roles) {
+    const sample = scalp(geo, base, role === 3);
+    if (role >= 3) {
+      // Lay the existing twelve locks down each cheek against that
+      // woman's own scan. Kaede has a swept temple over her right ear.
+      for (const sign of [-1, 1])
+        for (let j = 0; j < 12; j++) {
+          const f = j / 11,
+            seed = sign * 1.1 + 2.8 * j;
+          const width = j % 3 === 0 ? 1.54 : 3.6 + 1.4 * Math.sin(seed);
+          const cheek = role === 3 ? (sign < 0 ? 236 : 213) : 264;
+          const path =
+            role === 4 && sign === 1
+              ? [
+                  188 + 144 * f,
+                  191,
+                  266 + 74 * f,
+                  286,
+                  284 + 81 * f,
+                  302,
+                  323 + 58 * f,
+                  439 + 83 * f,
+                ]
+              : [
+                  sign * (185 + 114 * f),
+                  224 + 32 * f,
+                  sign * (cheek - 25 + 134 * f),
+                  359 + 37 * f,
+                  sign * (cheek + 109 * f),
+                  562 + 19 * f,
+                  sign * (cheek + 32 + 104 * f),
+                  676 + 48 * f + 32 * Math.sin(seed),
+                ];
+          const strip = trace(
+            sample,
+            path,
+            width,
+            3.24 + 0.45 * Math.cos(seed),
+            0,
+            seed,
+          );
+          if (!strip) return;
+          comb.push(strip);
+        }
+    }
+    const paths = role === 3 ? nao : role === 4 ? kaede : crop(role);
+    for (let pass = 0; pass < 2; pass++) {
+      for (let j = 0; j < paths.length; j++) {
+        const seed = (j + role * 0.71) * 2.97 + pass;
+        const width = pass
+          ? 1.07 + 0.34 * Math.cos(seed)
+          : 2.64 + 0.78 * Math.sin(seed);
+        const curve = trace(
+          sample,
+          paths[j],
+          width,
+          pass ? 4.78 : 3.63,
+          pass ? (j % 2 === 0 ? -5.4 : 5.4) : 0,
+          seed,
+        );
+        if (!curve) return;
+        set.push(curve);
+      }
+    }
+  }
+  return { set, comb };
+}
+
+// Append the flyaways to each existing accessory range. Make the first
+// six a prefix of the compact bob. Distant cutdowns and cloth islands
+// keep the original indices. No additional GPU draw or texture.
+export function fitRoots(geo, base) {
+  const attr = geo.attributes,
+    meta = geo.userData;
+  let cards = 0;
+  for (let i = 0; i < base; i++) if (attr.rig.getY(i) === 13) cards++;
+  cards /= 14;
+  if (![48, 56, 104].includes(cards)) return;
+  const study = collect(geo, base, cards);
+  if (!study) return;
+  const { set: shapes, comb } = study;
+  const add = 14 * shapes.length,
+    extra = 36 * shapes.length;
+  if (attr.position.count + add > 65535) return;
+
+  // Keep newly inserted contour vertices after the static mesh, in the
+  // original order, for both the ordinary and high-resolution topology.
+  for (const buffer of Object.values(attr)) {
+    const { array: a, itemSize: k } = buffer;
+    const out = new a.constructor(a.length + k * add);
+    out.set(a.subarray(0, base * k));
+    out.set(a.subarray(base * k), (base + add) * k);
+    buffer.array = out;
+    buffer.count += add;
+  }
+  const { position, normal, tint, guide, rig } = attr;
+  const faces = new Uint16Array(extra);
+  let write = 0;
+  function emit(shape, at, phase, append) {
+    for (let i = 0; i < 7; i++) {
+      const { p, n, x, y, half, joint } = shape[i];
+      const u = Math.round(x * 4095),
+        v = Math.round(y * 4095);
+      for (let k = 0; k < 2; k++) {
+        const sign = 2 * k - 1;
+        position.setXYZ(
+          at,
+          p.x + sign * half.x,
+          p.y + sign * half.y,
+          p.z + sign * half.z,
+        );
+        normal.setXYZ(at, n.x, n.y, n.z);
+        rig.setXY(at, joint, 13);
+        tint.array.set(
+          [u >> 4, v >> 4, ((u & 15) << 4) | (v & 15), 225],
+          4 * at,
+        );
+        guide.array.set([k * 255, Math.round((i * 255) / 6), phase], 3 * at);
+        at++;
+      }
+      if (i && append) {
+        const a = at - 4;
+        faces.set([a, a + 1, a + 2, a + 2, a + 1, a + 3], write);
+        write += 6;
+      }
+    }
+  }
+  if (comb.length) {
+    let chart = 0;
+    for (let i = 0; i < base; i++) {
+      if (rig.getY(i) !== 13 || guide.getY(i) > 0 || guide.getX(i) > 0)
+        continue;
+      const slot = chart++ - (cards === 104 ? 48 : 0);
+      const j = (slot % 28) - 10;
+      if (j >= 0 && j < 12) {
+        const k = j + (slot >= 28 ? 12 : 0);
+        emit(comb[k], i, 144 + ((19 * k) % 53), false);
+      }
+    }
+  }
+  shapes.forEach((shape, j) =>
+    emit(shape, base + 14 * j, 200 + ((19 * j) % 53), true),
+  );
+
+  const old = geo.index.array;
+  const breaks = [meta.short];
+  if (meta.near) breaks.push(meta.end + meta.nearShort);
+  if (meta.focus) breaks.push(meta.focus + meta.focusShort);
+  const indices = new Uint16Array(old.length + extra * breaks.length);
+  let offset = 0;
+  for (let j = 0; j < old.length; j++) {
+    if (j === breaks[offset / extra]) {
+      indices.set(faces, j + offset);
+      offset += extra;
+    }
+    indices[j + offset] = old[j] + (old[j] >= base ? add : 0);
+  }
+  geo.index.array = indices;
+  geo.index.count = indices.length;
+  const keep = cards === 48 ? 0 : 6 * 36;
+  meta.full += extra;
+  meta.short += keep;
+  if (meta.near) {
+    meta.end += extra;
+    meta.near += extra;
+    meta.nearShort += keep;
+  }
+  if (meta.focus) {
+    meta.focus += 2 * extra;
+    meta.focusFull += extra;
+    meta.focusShort += keep;
+  }
+}

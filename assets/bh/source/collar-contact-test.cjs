@@ -42,7 +42,8 @@ function sample() {
     void main(){
       int i=int(gl_FragCoord.y*.5);
       float id=float(i);
-      float tops[5]=float[](1.377,1.379,1.356,1.388,1.381);
+      // Front contact samples at z=122 mm on the five dipped necklines.
+      float tops[5]=float[](1.3671,1.3632,1.3431,1.3771,1.3602);
       vec3 q=vec3(.0,tops[i]+pitch*(gl_FragCoord.x-.5),.122);
       vec3 v=vec3(.0,.0,1.);
       vec3 l=normalize(vec3(.4,.6,.7));

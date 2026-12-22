@@ -9,6 +9,7 @@ import { counterPose, counterLight } from "./counter-face";
 import { roomReflection } from "./room-reflection";
 import { digitPose } from "./digits";
 import { shapeHighballs } from "./highball-grip.mjs";
+import { toastSleeve, sleeveLight } from "./raglan";
 import * as T from "three/src/Three.js";
 import { traffic } from "./night-air.js";
 
@@ -50,6 +51,7 @@ mat2 turn(float a){
 float phrase(float t,float a,float b,float c,float d){
   return smoothstep(a,b,t)*(1.-smoothstep(c,d,t));
 }
+${toastSleeve}
 ${cervical}
 ${headProjection}
 ${anchors}
@@ -143,28 +145,12 @@ void main(){
     vec3 arm=vec3(.184+.047*lift,1.064+.139*lift,.225-.031*lift);
     blocker=(arm-v).zyx;
   }else if(joint==4.||joint==5.){
-    vec3 elbow=vec3(.069,1.024,.242);
-    vec3 shoulder=vec3(.085,1.252,.16);
     float emphasis=sight.w;
     float up=lift*(1.-.047*b)+(1.-lift)*emphasis*.302;
     float outward=.258*lift;
     float upper=.319*up;
     float lower=.605*up+.009*air.y;
-    // Clavicle contact is a gradient, not a second solid elbow pivot.
-    // The top rows remain seated under the yoke through the toast.
-    float cuff=joint==4.?1.-smoothstep(1.173,1.309,rest.y):1.;
-    mat2 elevate=turn(upper*cuff),bend=turn(lower-upper),reach=turn(outward);
-    if(joint==5.){
-      // Supinate the hand against elbow rotation to keep the drink level.
-      vec3 wrist=vec3(.291,1.152,.195);
-      float radial=smoothstep(.175,.25,rest.x);
-      mat2 steady=turn(-radial*lower*.926);
-      v.xy=wrist.xy+steady*(v.xy-wrist.xy);
-      N.xy=steady*N.xy;
-      v.xy=elbow.xy+bend*(v.xy-elbow.xy);N.xy=bend*N.xy;
-      v.xz=elbow.xz+reach*(v.xz-elbow.xz);N.xz=reach*N.xz;
-    }
-    v.xy=shoulder.xy+elevate*(v.xy-shoulder.xy);N.xy=elevate*N.xy;
+    carryDrink(v,N,rest,joint,upper,lower,outward);
   }else if(joint==6.){
     // Keep the table hand at rest until its owner speaks. The wrist
     // follows the captured elbow-to-hand rise through the phrase.
@@ -243,6 +229,7 @@ const fragment = `
 ${tissue}
 ${fittings}
 ${tailoredFabric}
+${sleeveLight}
 ${counterLight}
 ${neckLight}
 ${roomReflection}
@@ -382,12 +369,14 @@ void main(){
     // Light scattered by the paper reaches skin as a soft cool source.
     c+=kind==10.?spill*vec3(.86,.716,.61)*max(vec3(0.),1.-.68*c):spill;
   }
+  c=sleeveFinish(c,rest,bone,kind,N,L,detail);
   c=castShadows(c,rest,palette.z,bone,kind);
   c=collarContact(c,rest.zyx,N,V,L,detail,bone,kind,palette.z);
   gl_FragColor=vec4(c*(.22+.78*visibility)*ao,1.);
 }`;
 
 import { combGuides } from "./guide-charts.mjs";
+import { fitRoots } from "./hair-roots.mjs";
 import { openContour, refine } from "./contours.mjs";
 
 import { mapPortrait, detailedIndex, inFocus } from "./close-focus.mjs";
@@ -444,6 +433,7 @@ export function characterMesh(bytes,role) {
   geo.setAttribute("guide", new T.BufferAttribute(combGuides(index, triangles, rig, tint, pos, normal), 3, true));
 
   geo.setIndex(new T.BufferAttribute(curved, 1));
+  fitRoots(geo, count);
   geo.computeBoundingSphere();
   geo.boundingSphere.radius += 0.16;
   frameActor(geo, false, false);

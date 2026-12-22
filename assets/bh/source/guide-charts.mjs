@@ -21,7 +21,8 @@ export function combGuides(index, triangles, rig, tint, pos, normal) {
       if (row(i) !== row(i + 1) || (k && row(i) <= row(i - 2))) valid = false;
     }
     if (!valid) continue;
-    const phase = 1 + ((starts.length * 73 + 19) % 254);
+    // The two higher phase bands identify cheek and perimeter strips.
+    const phase = 1 + ((starts.length * 73 + 19) % 139);
     for (let k = 0; k < 14; k++) {
       const i = 3 * (start + k);
       out[i] = (k & 1) * 255;
@@ -32,7 +33,7 @@ export function combGuides(index, triangles, rig, tint, pos, normal) {
     j += 33;
   }
   if (pos && normal) {
-    dressLocks(starts, pos, normal);
+    dressLocks(starts, pos);
     turnUnder(starts.length, rig, pos);
   }
   return out;

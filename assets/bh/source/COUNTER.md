@@ -32,6 +32,24 @@ node build.cjs
 * The umbrella rig shares kanpai.bin and chef.bin requests with the bar and cafe. crossing.mjs reverses the seated transform for Nao at night and projects Kaede's standing scan onto the return crossing. Their geometry, UVs, eye calibration and hair guides all follow the same casting. The pose uses the walking, gaze and speech clocks under the original canopies. Mirror, missing plate and missing atlas paths retain the original silhouette. The phone carriers still use their own body scans. None of the people represent the business owners.
 * Check a complete turn, a closing blink, a vowel, a bow and a hand on the glass. Inspect the kit on a physical iPhone and midrange Android before release. A desktop WebGL run with touch emulation only measures that desktop GPU.
 
+## Aya fitting and pose checks
+
+Start from the four compressed character plates in commit `79c68bf`. Keep an untouched copy in `ORIGINAL`. The second sleeve pass expects the exact original seam indices. Avoid applying the passes over their own output. `INNER` must be a separate folder containing copies of the original chef.bin and bartender.bin. `OUT` should be an empty scratch folder. Run the commands from this directory with Blender 5.3.
+
+```powershell
+blender -b --factory-startup -t 4 --python-exit-code 1 -P ame-coat.py -- ORIGINAL OUT
+blender -b --factory-startup -t 4 --python-exit-code 1 -P aya-raglan.py -- ORIGINAL/kanpai.bin INNER/kanpai.bin INNER/Seated.blend
+blender -b --factory-startup -t 4 --python-exit-code 1 -P atelier.py -- INNER OUT
+```
+
+Inspect the five local neck and collar studies in OUT/Cervical.blend. The fixtures are in metres. Rotate the neck and head bones in pose mode to inspect the two attachment bands. These fixtures reproduce the bind geometry and approximate the bone weights. The deployed pose uses the curved transport in cervical.js, including jaw, gaze, swallowing and torso motion. Seated.blend shows the guest garment fit before the final collar pass. Keep both .blend files outside the public site.
+
+- Compare each new SCN1 or KSA2 plate with its input. Posture and garment vertices change while source indices and seam IDs remain stable. Install only the four revised .bin files into the parent directory.
+- The street forearm uses a transported basis through the elbow. The proximal section is pinned to the rotating coat. The wrist retains the greeting and umbrella anchors. Run `npm run test:visitors` to sweep the actual sleeve shader and check winding, continuity and hand contacts.
+- For the seated pair, carryDrink in raglan.js joins the elbow and wrist with a tangent-continuous centreline. `npm run test:performance` also samples diameters across 62 real rings on both actors, including interruptions during a toast. Check cuff and forearm diameter against the unscaled model. Their tolerances are tighter than the folding sleeve's.
+- At load time hair-roots.mjs projects tapered strips onto the actual skin triangles. The 112 new guides and 48 adjusted guides reuse the existing attributes and materials. Verify the compact and distant ranges with `npm run test:portraits`. A slight grain can remain on edge-on strands. The low tier prioritises the two bob silhouettes.
+- Run `npm run test:drape`, `npm run test:tracking`, `npm run test:visibility` and `node build.cjs`. Check the production programs and dialogue poses using the browser integration suite below. Compare the same camera and beat for both builds, including full sleeve extension and the bartender's bow. The sleeves and wool are fitted to the existing prop paths and gestures. A new movement or uniform needs new contact checks.
+
 ## Street and counter fitting
 
 Keep untouched copies of the previous KSA2 and SCN1 plates. The two garment refits below consume the outputs of the existing fitting pipeline once, before packaging. Do not feed the refitted plates back into their own scripts. From this directory, with a separate input and output folder, run the following commands.

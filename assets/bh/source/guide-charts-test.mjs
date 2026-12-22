@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
+import { Triangle, Vector3 } from "three";
 
 const { outputFiles } = buildSync({
   stdin: {
@@ -28,11 +29,11 @@ const bytes = (name) =>
 const kit = bytes("chef"),
   split = 8 + new DataView(kit).getUint32(4, true);
 const samples = [];
-for (const [name, raw, expected] of [
-  ["bar", bytes("bartender"), 48],
-  ["pair", bytes("kanpai"), 104],
-  ["hotaru", kit.slice(8, split), 48],
-  ["kaede", kit.slice(split), 56],
+for (const [name, raw, expected, perimeter, compact] of [
+  ["bar", bytes("bartender"), 48, 16, 0],
+  ["pair", bytes("kanpai"), 104, 48, 6],
+  ["hotaru", kit.slice(8, split), 48, 16, 0],
+  ["kaede", kit.slice(split), 56, 32, 6],
 ]) {
   const geo = characterMesh(raw);
   const { guide, position, rig, normal, tint } = geo.attributes;
@@ -80,13 +81,79 @@ for (const [name, raw, expected] of [
       v,
     );
   }
-  assert.equal(locks.size, expected);
-  for (const group of locks.values()) {
+  const fitted = (seed) => seed * 255 > 199.5;
+  assert.equal([...locks.keys()].filter(fitted).length, perimeter);
+  assert.equal(
+    [...locks.keys()].filter((s) => s * 255 > 139.5 && !fitted(s)).length,
+    compact ? 24 : 0,
+  );
+  assert.equal(locks.size, expected + perimeter);
+  const { full, short, end, near, nearShort } = geo.userData;
+  const tri = new Triangle(),
+    closest = new Vector3(),
+    delta = new Vector3();
+  for (const [seed, group] of locks) {
     assert.equal(group.length, 14);
     for (let k = 0; k < 14; k++) {
       assert.equal(guide.getX(group[k]), k % 2);
       assert(Math.abs(guide.getY(group[k]) - Math.floor(k / 2) / 6) < 0.002);
     }
+    if (seed * 255 < 139.5) continue;
+    const width = (i) => {
+      const [a, b] = group.slice(i, i + 2);
+      return Math.hypot(
+        ...[0, 1, 2].map(
+          (k) => position.array[3 * a + k] - position.array[3 * b + k],
+        ),
+      );
+    };
+    assert(width(6) > 0.0006 && width(6) < 0.0051);
+    assert(width(12) > 0 && width(12) < 0.1 * width(6));
+    // Independent world-space check against the unpacked head. Both
+    // sides of a root have to be buried before movement begins.
+    for (const root of group.slice(0, 2)) {
+      const p = new Vector3().fromBufferAttribute(position, root);
+      const n = new Vector3().fromBufferAttribute(normal, root);
+      let min = Infinity,
+        depth;
+      for (let j = 0; j < short; j += 3) {
+        const ix = geo.index.array,
+          a = ix[j];
+        if (rig.getY(a) !== 10 || rig.getX(a) !== rig.getX(root)) continue;
+        tri.a.fromBufferAttribute(position, a);
+        tri.b.fromBufferAttribute(position, ix[j + 1]);
+        tri.c.fromBufferAttribute(position, ix[j + 2]);
+        tri.closestPointToPoint(p, closest);
+        const d = delta.subVectors(closest, p).lengthSq();
+        if (d < min) {
+          min = d;
+          depth = delta.dot(n);
+        }
+      }
+      assert(
+        depth > 0.00065 && Math.sqrt(min) < 0.003,
+        name + " root offset " + depth,
+      );
+    }
+    for (const i of group) {
+      assert.equal(rig.getX(i), rig.getX(group[0]));
+      assert(
+        Math.abs(
+          Math.hypot(normal.getX(i), normal.getY(i), normal.getZ(i)) - 1,
+        ) < 0.008,
+      );
+    }
+  }
+  for (const [offset, span, cards] of [
+    [0, full, perimeter],
+    [0, short, compact],
+    [end, near, perimeter],
+    [end, nearShort, compact],
+  ]) {
+    let used = 0;
+    for (let j = offset; j < offset + span; j += 3)
+      if (fitted(guide.getZ(geo.index.array[j]))) used++;
+    assert.equal(used, cards * 12);
   }
   geo.dispose();
 }

@@ -7,7 +7,7 @@ export const facialActions = `
 // garment. Move the whole cranium (including hair and dental islands)
 // together, independent of the audio clock and the direction of gaze.
 void seatSkull(inout vec3 p,bool neck,float id,float height){
-  float drop=id==0.?.026:id==1.?.008:id==2.?.018:id==3.?-.004:.002;
+  float drop=id==0.?.020:id==1.?.012:id==2.?.014:id==3.?.002:-.006;
   float rack=neck?smoothstep(1.348,1.458,height):1.;
   if(neck){
     float bell=smoothstep(1.342,1.399,height)*(1.-smoothstep(1.41,1.46,height));

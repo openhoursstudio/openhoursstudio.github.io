@@ -139,19 +139,23 @@ async function pass(b, missing, noMaps = false) {
       const el = document.querySelector(".paper-lights");
       seek(at - 0.024);
       for (let i = 0; i < 6; i++) await raf();
+      // Prime the scroll event before resetting. A trailing rAF after
+      // twelve measured intervals could count a thirteenth ambient draw.
+      seek(at);
+      await raf();
+      const intervals = 12;
       work.draws = work.triangles = 0;
-      for (let i = 0; i < 12; i++) {
+      for (let i = 1; i <= intervals; i++) {
         seek(at + i * 0.005);
         await raf();
       }
-      await raf();
       return {
         scene: walk.dataset.view,
         pixels: el.width * el.height,
         quality: el.dataset.quality,
         missing: el.classList.contains("shop-still"),
-        draws: Math.round((10 * work.draws) / 12) / 10,
-        triangles: Math.round(work.triangles / 12),
+        draws: Math.round((10 * work.draws) / intervals) / 10,
+        triangles: Math.round(work.triangles / intervals),
       };
     }, at);
     assert.equal(metrics.scene, name);

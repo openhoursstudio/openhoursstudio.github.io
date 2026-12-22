@@ -549,6 +549,10 @@ async function seated(page) {
       });
     }
   }
+  const buf = gunzipSync(asset("kanpai.bin"));
+  const sleeves = characterMesh(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength));
+  await require("./seat-sleeve-check.cjs")(page,feedback,sleeves,
+    frames.concat(stress).filter((_,i)=>i%17===0));
   const verts = await feedback(page, "kanpai", points, frames.concat(stress));
   for (const role of ["regularA", "regularB"])
     await checkFace(page, role, frames);

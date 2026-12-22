@@ -96,6 +96,7 @@ vec3 styleHair(vec3 c,vec3 pigment,vec2 uv,float id,vec3 world,vec3 N,
   // Root-to-tip card coordinates are independent of the scanned atlas.
   // Use them for the fibre direction, not the direction of a paint seam.
   bool guided=lock&&card.z>0.;
+  bool fringe=guided&&card.z>139.5/255.;
   float width=length(ribbon);
   if(guided){dx=ribbon.x;dy=ribbon.y;}
   // Project into the tangent plane of the smooth normal so a flat guide
@@ -109,10 +110,10 @@ vec3 styleHair(vec3 c,vec3 pigment,vec2 uv,float id,vec3 world,vec3 N,
   float strand=dot(textureTone.yz,vec2(.72,.58));
   float taper=1.;
   if(guided){
-    float seed=6.2831853*card.z;
+    float seed=6.2831853*card.z*(fringe?4.81:1.83);
     float drift=sin(5.1*card.y+seed);
     float arc=card.x+.065*drift+.034*sin(11.*card.y+seed);
-    vec2 pitch=vec2(11.7,25.3);
+    vec2 pitch=vec2(10.2,22.8);
     vec2 lines=sin(arc*pitch+seed+vec2(.37*drift,.83*drift));
     lines*=1.-smoothstep(vec2(.8),vec2(3.),pitch*width);
     float crest=1.-abs(2.*card.x-1.);
@@ -180,6 +181,18 @@ vec3 styleHair(vec3 c,vec3 pigment,vec2 uv,float id,vec3 world,vec3 N,
   // entire guide. Merge the glint into the photographed underlayer
   // instead of leaving a sequence of bright dots along the silhouette.
   float cover=guided?mix(.91,.51,smoothstep(.29,1.18,width)):.86;
+  if(fringe){
+    // Integrate the two edges against a pixel. Sample the same patch of
+    // the resting scan as the strand crosses the forehead. This softens
+    // the transition without sorting or a second transparent draw.
+    vec2 sides=clamp(.5+vec2(card.x,1.-card.x)/max(.003,width),0.,1.);
+    float mass=(sides.x+sides.y-1.)*(1.-.63*smoothstep(.54,1.,card.y));
+    vec3 root=bob?(id==3.?vec3(.139,.105,.095):vec3(.212,.137,.103)):
+                   grey?vec3(.416,.38,.355):vec3(.093,.066,.053);
+    vec3 shaft=root*(vec3(.39,.387,.42)+(.24+.61*key)*gold);
+    base=mix(base,shaft,bob?.66:.39);
+    cover=mass*(.56+.14*strand);
+  }
   vec3 result=mix(c,(base+sheen)*tone,density*cover);
   return result*(1.-wisp*(grey?.069:.18));
 }

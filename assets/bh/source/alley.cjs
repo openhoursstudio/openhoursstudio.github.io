@@ -15,9 +15,18 @@ function probe() {
   const lookup = protoGL.getUniformLocation,
     send = protoGL.uniform1f;
   const names = new WeakMap();
+  // Identify the two character programs by their pose uniforms. A recut
+  // garment or a different hair LOD changes the index count, not the role.
+  const cast = new WeakSet(), programs = new WeakMap();
+  const use = protoGL.useProgram;
+  protoGL.useProgram = function (program) {
+    programs.set(this, program);
+    return use.call(this, program);
+  };
   state.clocks = { footTime: 0, railTime: 0, travel: 0 };
   protoGL.getUniformLocation = function (program, name) {
     const id = lookup.call(this, program, name);
+    if (id && (name === "guestA" || name === "phonation")) cast.add(program);
     if (
       id &&
       Object.hasOwn(state.clocks, name) &&
@@ -55,11 +64,10 @@ function probe() {
           if (state.observe && !state.resumed)
             state.resumed = performance.now();
           state.draws++;
-          // These are the exact counts of the three index ranges in each cast asset.
           if (
             key === "drawElements" &&
             args[0] === this.TRIANGLES &&
-            [21942, 20152, 12676, 12212, 10288, 6793, 27190, 25400, 13396, 11472].includes(args[1] / 3)
+            cast.has(programs.get(this))
           )
             state.cast += args[1] / 3;
           if (args[0] === this.TRIANGLES)
@@ -266,6 +274,7 @@ async function run(browser, width, height) {
   const guests = bar.draws * 48 - insideFrames * 5;
   assert.ok(guests > 0 && guests <= insideFrames * 2);
   assert.ok(bar.cast > 0 && bar.cast <= insideFrames * (21942 + 12212));
+  console.log("Triangles per frame", { perRender, actors: Math.round(bar.cast / insideFrames) });
   assert.ok(perRender < 100000);
   assert.ok(perRender - bar.cast / insideFrames < 85000);
   console.log("Indoor triangles per render", perRender);

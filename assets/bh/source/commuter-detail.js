@@ -50,7 +50,7 @@ void commuterCut(inout vec3 p,vec3 rest,float zone,vec3 ink){
     // the cuff, free hand and elbow still on one continuous arm axis.
     float pin=zone==1.?smoothstep(1.135,1.314,rest.y):1.;
     p.x-=sign(rest.x)*.033*pin*outside;
-    if(zone==3.)p.x+=.011*smoothstep(1.208,1.344,rest.y);
+    if(zone==3.)p.x+=.004*smoothstep(1.208,1.344,rest.y);
     if(zone==1. && rest.y>1.195){
       float scarf=float((ink.r>.61&&ink.g<.29)||(ink.r<.14&&ink.b>.34));
       p.y-=scarf*.009*smoothstep(1.273,1.414,rest.y);
@@ -78,20 +78,27 @@ vec3 raincoat(vec3 colour,vec3 p,float zone,vec3 coat,float rim,float day){
   float front=1.-smoothstep(-.144,-.018,p.z);
   // Tension folds converge at the armhole. Softer diagonal compression
   // folds gather at the elbow instead of stopping at a cylindrical seam.
-  if(zone==3.||zone==8.||(zone==1.&&!red&&p.x>.166&&y>.965)){
+  float armWeight=zone==3.||zone==8.?1.:
+    smoothstep(.138,.208,p.x)*smoothstep(.956,1.023,y);
+  float fine=1.-smoothstep(.0013,.0048,max(fwidth(y),fwidth(p.x)));
+  if(!red&&armWeight>0.){
     float arm=x-.228;
     float hem=y-1.075;
     float crease=hem-.61*arm+.353*p.z+.009*sin(49.*p.z);
     float band=hemShade(hem,.078);
-    float fold=.5+.5*cos(126.*crease+1.16*sin(79.*hem+13.*p.z));
+    float fold=.5+.5*cos(111.*crease+1.16*sin(79.*hem+13.*p.z));
     float cuff=zone==1.?1.134:.856;
     float edge=hemShade(y-cuff,.013);
     float hollow=1.-smoothstep(.077,.132,abs(arm));
-    colour*=.85+.14*rim-band*(.09+.28*fold*fold)*hollow-.18*edge;
-    float crook=hemShade(crease+.02,.009)+.62*hemShade(crease-.026,.005);
-    colour*=1.-.111*crook*hollow;
-    colour+=vec3(.012,.009,.007)*band*(1.-fold);
-  }else if(zone==1.&&!red){
+    float crook=hemShade(crease+.02,.009)+.62*hemShade(crease-.026,.006);
+    float shade=.069-.056*rim+band*(.09+.15*fold*fold)*hollow+.13*edge;
+    float slope=y-.28*p.z-.26*x-1.115;
+    float pinch=hemShade(slope,.041)*hemShade(arm,.083);
+    shade+=.102*crook*hollow+pinch*(.058+.054*sin(139.*slope));
+    colour*=1.-armWeight*shade;
+    colour+=vec3(.008,.006,.005)*armWeight*band*(1.-fold);
+  }
+  if(zone==1.&&!red&&armWeight<1.){
     // AO and contact where the two layers of scarf cross the yoke.
     float knot=hemShade(y-1.361,.064)*hemShade(x,.148);
     float lapel=x-(y-1.113)*.466;
@@ -101,11 +108,19 @@ vec3 raincoat(vec3 colour,vec3 p,float zone,vec3 coat,float rim,float day){
     float shadow=hemShade(strap-.017,.022);
     float end=hemShade(p.x+.068,.052)*smoothstep(.997,1.048,y);
     float tension=hemShade(y-1.052,.078)*(.48+.52*cos(91.*y+23.*x));
-    float occ=.52*knot+.24*welt+.18*hem+.26*shadow+.42*end;
-    colour*=max(.31,1.-front*occ-.29*tension);
+    float occ=.49*knot+.19*welt+.13*hem+.36*shadow+.43*end;
+    float press=(.23+.12*front)*hemShade(y-1.215,.115)*smoothstep(.088,.162,x);
+    colour*=1.-(1.-armWeight)*min(.69,front*occ+.24*tension+press);
+    // Leave the lapel's rolled edge visible against the storm flap.
+    if(coat.g>mix(.553,.695,day)){
+      float roll=x-(y-1.15)*.594-.022;
+      float edge=hemShade(roll,.012);
+      colour*=.83+.105*edge;
+      colour+=vec3(.022,.018,.012)*hemShade(roll+.006,.0015)*fine;
+    }
     if(coat.g<.209&&coat.r<.34){
       float edge=hemShade(abs(strap)-.014,.0022);
-      float stitch=smoothstep(.29,.63,cos(835.*y))*(1.-smoothstep(.002,.005,fwidth(y)));
+      float stitch=smoothstep(.29,.63,cos(835.*y))*fine;
       colour+=edge*(.009+.031*stitch)*vec3(1.,.48,.21);
     }
   }

@@ -94,7 +94,25 @@ void neckBend(inout vec3 v,inout vec3 N,vec3 angle,bool skin,float lift,float vo
     v+=N*.0028*band;
     N.y+=.163*rise-.092*band;
     throat=vec2(band,rise);
-    angle*=vec3(h*h*(2.-h),h,h);
+    // The lower spine absorbs part of the twist before the skull turns.
+    // Weight clavicle, cervical spine and atlas separately. Rotate one
+    // radius, avoiding a blend of two off-axis positions that pinches
+    // the jaw. Both terminal rings still follow their parent exactly.
+    float spine=smoothstep(1.349,1.400,pivot.y);
+    float atlas=smoothstep(1.394,1.460,pivot.y);
+    float guided=spine-atlas;
+    float pitch=h*h*(2.-h);
+    float mid=4.*h*(1.-h);
+    vec3 rotation=vec3(.36,.48,.41)*guided+atlas;
+    angle*=mix(vec3(pitch,h,h),rotation,.72);
+    // Leading sternal head tightens on the contralateral side. The
+    // nape lengthens on a bow and gathers when the actor looks up.
+    float nape=(1.-smoothstep(-.044,-.011,v.z))*mid;
+    v.y+=nape*angle.x*.012;
+    v.z-=nape*(.0015+.004*max(0.,angle.x));
+    v.x+=.0016*mid*angle.y;
+    N.z-=.045*band;
+    N.y+=.18*nape*angle.x;
   }
   mat2 roll=turn(angle.z),flex=turn(angle.x),yaw=turn(-angle.y);
   v.xy=roll*v.xy;N.xy=roll*N.xy;
@@ -152,6 +170,11 @@ vec3 throatLight(vec3 base,vec3 N,vec3 V,vec3 L,vec3 rim,vec3 q,float grain){
   float wrapJaw=lean+.27*(q.z-.067)+1.41*q.x*q.x+.004*throat.x;
   float shade=smoothstep(.002,.045,wrapJaw)*(.12+.186*front);
   float scatter=(1.-smoothstep(-.008,.027,wrapJaw))*(.5+.5*wrap);
+  // Occlusion from the jaw widens towards the ear. Keep the lit
+  // sternomastoid against the softer underside of the chin.
+  float bevel=q.y-1.395-.63*(.11-q.z)-.15*abs(q.x);
+  float occluded=smoothstep(-.039,.018,bevel)*smoothstep(.069,.118,q.z);
+  c*=vec3(1.)-occluded*vec3(.245,.29,.306);
   c=c*(1.-shade)+base*vec3(.121,.107,.098)*scatter;
   // Light grazes the two oblique tendons. As the chin comes down
   // the central throat falls into the soft shadow just below the jaw.

@@ -15,12 +15,18 @@ vec3 collarContact(vec3 c,vec3 q,vec3 N,vec3 V,vec3 L,float grain,float bone,flo
   // Derivatives precede the per-material branches. Keep the rolled lip
   // visible in close-ups and dissolve its fine edge at mobile distances.
   float span=fwidth(q.y);
+  float yarnSpan=1510.*(fwidth(q.x)+.46*fwidth(q.z));
   if(bone!=1. || q.y<1.03 || (kind!=0. && kind!=1. && kind!=5.)) return c;
   float role=floor(id+.5);
   bool seated=role==1.||role==3.;
   if(seated)q.x+=.025;
   vec4 cut=collarCut(role);
-  float h=q.y-cut.x;
+  // Follow the dipped front and the raised nape of each tailored stand.
+  float depth=role==0.?.010:role==1.?.016:role==2.?.013:role==3.?.011:.021;
+  float raise=role==0.?.005:role==1.?.010:role==2.?.004:role==3.?.004:.006;
+  float fall=raise*(1.-smoothstep(0.,.073,q.z))-depth*smoothstep(.031,.128,q.z);
+  fall+=.002*sin(50.*q.x)*smoothstep(.024,.075,abs(q.x));
+  float h=q.y-(cut.x+fall);
   float side=abs(q.x);
   float radial=length(vec2(q.x,q.z-cut.w));
   float key=smoothstep(-.52,.79,dot(N,L));
@@ -55,7 +61,24 @@ vec3 collarContact(vec3 c,vec3 q,vec3 N,vec3 V,vec3 L,float grain,float bone,flo
   float close=1.-smoothstep(.0012,.0046,span);
   float roll=1.-smoothstep(.0003,.0021,abs(h+.0038));
   float edge=roll*neck*close*(.32+.68*key);
+  // Ripple of the bias-cut binding. Follow the folded edge around
+  // the neck instead of drawing a horizontal highlight across the chest.
+  float facing=smoothstep(.018,.087,q.z);
+  float closeEdge=close*neck*high;
+  float piping=closeEdge*(1.-smoothstep(.0002,.0013,abs(h+.0055)));
+  float stitch=1.-smoothstep(.0001,.0011,abs(h+.0074));
   float front=smoothstep(.066,.122,q.z);
+  if(role>2.5){
+    // Fine vertical ribs on the two mock necks. Filter the yarn on
+    // smaller screens, retaining the broad roll around the neckline.
+    float rib=1510.*(abs(q.x)+.46*(q.z-cut.w))+.71*sin(100.*q.y)+.58*grain;
+    float resolved=1.-smoothstep(.72,2.85,yarnSpan);
+    float field=neck*smoothstep(-.051,-.018,h)*(1.-smoothstep(-.003,.004,h));
+    float edgeFold=1.-smoothstep(.002,.011,abs(h+.009));
+    float pressure=1.-smoothstep(.001,.007,abs(h+.017+.004*side*10.));
+    c*=1.+field*(.092*edgeFold-.091*pressure+.082*resolved*sin(rib));
+  }
+  c*=1.-.164*piping+.106*stitch*closeEdge*facing;
   if(role==4.){
     // Leather suspender lifts away from the chest toward the shoulder.
     // Keep the penumbra behind it, off the exposed outer leather.
