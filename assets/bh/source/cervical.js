@@ -108,10 +108,21 @@ export const neckLight = `
 varying vec2 throat;
 vec3 throatLight(vec3 base,vec3 N,vec3 V,vec3 L,vec3 rim,vec3 q,float grain){
   float lean=q.y-1.39;
-  float tendon=abs(abs(q.x)-.033-.20*lean);
-  float h=1.-smoothstep(.004,.018,tendon);
   float under=smoothstep(1.378,1.436,q.y);
-  float groove=1.-smoothstep(0.,.005,abs(lean+.007+.75*q.x*q.x));
+  // The sternomastoid heads travel from behind each ear to the sternum.
+  // Parameterise the ridge in both depth and height so it reads in
+  // profile. Only the side under tension picks up the raised edge.
+  float front=smoothstep(.048,.121,q.z);
+  float sidePlane=smoothstep(.009,.048,abs(q.x));
+  float muscle=q.z-.106+.48*lean+.003*throat.x;
+  float band=sidePlane*smoothstep(.02,.056,q.z);
+  float h=(1.-smoothstep(.003,.024,abs(muscle)))*band;
+  float recess=(1.-smoothstep(.001,.027,abs(muscle+.02)))*band;
+  // A shallow, curved flexion fold softens towards the nape. The
+  // larynx rises within the fold independently during a swallow.
+  float crease=lean+.007+.98*q.x*q.x-.004*throat.y+.0006*(grain-.5);
+  float groove=1.-smoothstep(.0005,.0031,abs(crease));
+  float roll=1.-smoothstep(.0007,.0061,abs(crease-.0036));
   float edge=pow(max(0.,1.-abs(dot(N,V))),3.);
   float collar=smoothstep(-.061,-.012,lean);
   float wrap=smoothstep(-.63,1.,dot(N,L));
@@ -126,6 +137,22 @@ vec3 throatLight(vec3 base,vec3 N,vec3 V,vec3 L,vec3 rim,vec3 q,float grain){
   float tissue=.93+.23*smoothstep(.015,.06,abs(q.x));
   c+=base*vec3(.218,.205,.193)*(.87+.38*rear)*tissue;
   c+=vec3(.046,.031,.02)*wrap*(1.-.83*under);
-  return c*(.817+.184*collar+.054*h-.073*groove-.074*under)*(.937+.125*grain);
+  float rimWrap=smoothstep(-.54,.91,dot(N,L)+.32*edge);
+  float softness=(1.-.57*under)*(.53+.47*front);
+  float fold=softness*(.034*roll-.083*groove);
+  float ridge=(.091+.057*rimWrap)*h-.106*recess;
+  // Broad bounce from the shoulder and lamp around the angle of the
+  // jaw. Keep the throat recessed so the animated chin still occludes it.
+  float back=1.-smoothstep(.011,.111,q.z);
+  float fill=(.65+.35*rimWrap)*back*(.54+.46*under);
+  c+=base*vec3(.173,.157,.15)*fill;
+  c+=vec3(.029,.018,.011)*front*rimWrap*(1.-under);
+  // A curved shadow follows the underside of the mandible. Keep the
+  // lower reflected band visible on the side facing the doorway.
+  float wrapJaw=lean+.27*(q.z-.067)+1.41*q.x*q.x+.004*throat.x;
+  float shade=smoothstep(.002,.045,wrapJaw)*(.12+.186*front);
+  float scatter=(1.-smoothstep(-.008,.027,wrapJaw))*(.5+.5*wrap);
+  c=c*(1.-shade)+base*vec3(.121,.107,.098)*scatter;
+  return c*(.817+.184*collar+ridge+fold-.074*under)*(.907+.182*grain);
 }
 `;

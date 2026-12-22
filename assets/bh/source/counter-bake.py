@@ -2,17 +2,28 @@
 Offline only. Python with NumPy, Numba, SciPy and Pillow. See COUNTER.md.
 """
 from pathlib import Path
-import json, sys
+import argparse, io, json
 import numpy as np
 from numba import njit
 from scipy import ndimage
 from PIL import Image
 
-source = Path(sys.argv[1])
+cli = argparse.ArgumentParser(description=__doc__)
+cli.add_argument('source', type=Path)
+cli.add_argument('--portrait', action='store_true',
+    help='Sample the original diffuse scans directly at 2x each tile axis')
+cli.add_argument('--reuse-plates', action='store_true',
+    help='Only encode existing tiles at the selected resolution')
+args = cli.parse_args()
+source = args.source
+# The geometry fit and radius maps used for the live rig are immutable
+# inputs to --portrait. Keep the projection study and its mesh copies apart.
+work = source/'hitomi'/'detail' if args.portrait else source
+work.mkdir(parents=True, exist_ok=True)
 dest = Path(__file__).resolve().parent
 fit = json.loads((dest/'counter-fit.json').read_text())
 roster = ['0042','0040','0023','0015','0028']
-W,H = 768,512
+W,H = (1152,768) if args.portrait else (768,512)
 
 @njit
 def spherical(points, tex, faces, image):
@@ -47,6 +58,67 @@ def spherical(points, tex, faces, image):
                 rgb[y,X]=image[min(image.shape[0]-1,max(0,v)),min(image.shape[1]-1,max(0,u))]
     return radius,rgb
 
+@njit
+def photograph(points, tex, faces, image, sx, sy):
+    """Project each subpixel straight into the original diffuse map.
+
+    A bin stores the destination samples whose angular coordinates land
+    in it. Test those exact positions against the source triangles before
+    fetching colour, including the wrapped meridian. Avoid resampling an
+    intermediate low-resolution equirectangular RGB image at the iris.
+    """
+    h,w=1200,2400
+    first=np.full((h,w),-1,np.int32)
+    link=np.empty(len(sx),np.int32)
+    depth=np.full(len(sx),190.,np.float32)
+    rgb=np.zeros((len(sx),3),np.uint8)
+    for n in range(len(sx)):
+        x=int(sx[n])%w
+        y=min(h-1,max(0,int(sy[n])))
+        link[n]=first[y,x]
+        first[y,x]=n
+    for f in faces:
+        a,b,c=points[f[0,0]],points[f[1,0]],points[f[2,0]]
+        if min(a[2],b[2],c[2])>190:continue
+        ta,tb,tc=tex[f[0,1]],tex[f[1,1]],tex[f[2,1]]
+        xa,xb,xc=a[0],b[0],c[0]
+        if max(xa,xb,xc)-min(xa,xb,xc)>w/2:
+            if xa<w/2:xa+=w
+            if xb<w/2:xb+=w
+            if xc<w/2:xc+=w
+        den=(b[1]-c[1])*(xa-xc)+(xc-xb)*(a[1]-c[1])
+        if abs(den)<1e-6:continue
+        for y in range(max(0,int(min(a[1],b[1],c[1]))),min(h,1+int(max(a[1],b[1],c[1])))):
+            for x in range(int(min(xa,xb,xc)),1+int(max(xa,xb,xc))):
+                ptr=first[y,x%w]
+                while ptr>=0:
+                    n=ptr
+                    ptr=link[n]
+                    dx=sx[n]+(w if x>=w else 0)-xc
+                    dy=sy[n]-c[1]
+                    i=((b[1]-c[1])*dx+(xc-xb)*dy)/den
+                    if i<0 or i>1:continue
+                    j=((c[1]-a[1])*dx+(xa-xc)*dy)/den
+                    k=1-i-j
+                    if min(j,k)<0:continue
+                    z=i*a[2]+j*b[2]+k*c[2]
+                    if z>=depth[n]:continue
+                    depth[n]=z
+                    # Pixel centres, with clamped bilinear reconstruction
+                    # at the source border. The scan UV is bottom-up.
+                    u=(ta[0]*i+tb[0]*j+tc[0]*k)*image.shape[1]-.5
+                    v=(1-ta[1]*i-tb[1]*j-tc[1]*k)*image.shape[0]-.5
+                    u=min(image.shape[1]-1.,max(0.,u))
+                    v=min(image.shape[0]-1.,max(0.,v))
+                    x0,y0=int(u),int(v)
+                    x1,y1=min(x0+1,image.shape[1]-1),min(y0+1,image.shape[0]-1)
+                    du,dv=u-x0,v-y0
+                    for channel in range(3):
+                        top=(1-du)*image[y0,x0,channel]+du*image[y0,x1,channel]
+                        bottom=(1-du)*image[y1,x0,channel]+du*image[y1,x1,channel]
+                        rgb[n,channel]=int(.5+(1-dv)*top+dv*bottom)
+    return depth,rgb
+
 def polar(p):
     x,y,z=p.T
     return np.stack([np.arctan2(x,z),np.arctan2(-y,np.hypot(x,z))],axis=-1)
@@ -78,7 +150,7 @@ def bake(id):
     points=np.column_stack([(polar(p)/np.pi+[1,.5])*1200,np.linalg.norm(p,axis=1)])
     texImage=np.asarray(Image.open(f/(name+'_LOD1_u0_v0_diffuse.png')).convert('RGB'))
     dist,col=spherical(points,tex,faces,texImage)
-    del texImage
+    if not args.portrait:del texImage
     valid=ndimage.distance_transform_edt(dist==0,return_distances=False,return_indices=True)
     dist=dist[tuple(valid)]
     col=col[tuple(valid)]
@@ -103,17 +175,35 @@ def bake(id):
     def sample(grid,u,v):
         th,ph=project(u,v)
         return ndimage.map_coordinates(grid,[(.5+ph/np.pi)*1200,(1+th/np.pi)*1200],order=1,mode='grid-wrap')
-    y,x=np.mgrid[:H*2,:W*2]
-    im=np.stack([sample(c,(x+.5)/(2*W),(y+.5)/(2*H)) for c in col.transpose(2,0,1)],axis=2)
+    y,x=np.ogrid[:H*2,:W*2]
+    u0,v0=(x+.5)/(2*W),(y+.5)/(2*H)
+    if args.portrait:
+        theta,phi=project(u0,v0)
+        sx=(1+theta/np.pi)*1200
+        sy=(.5+phi/np.pi)*1200
+        del theta,phi
+        depth,im=photograph(points,tex,faces,texImage,sx.ravel(),sy.ravel())
+        del texImage
+        holes=depth>=190
+        if np.any(holes):
+            # Only uncovered bits of the nape or original scan holes
+            # fall back to the nearest valid point on the wrapped chart.
+            im[holes]=col[np.minimum(1199,sy.ravel()[holes].astype(int)),
+                          sx.ravel()[holes].astype(int)%2400]
+        im=im.reshape(2*H,2*W,3)
+        print(name, 'direct samples',round(100*(1-holes.mean()),3),'%',flush=True)
+        del depth,sx,sy
+    else:
+        im=np.stack([sample(c,u0,v0) for c in col.transpose(2,0,1)],axis=2)
     tile=Image.fromarray(im).resize((W,H),Image.Resampling.LANCZOS)
-    tile.save(source/(id+'.png'))
+    tile.save(work/(id+'.png'))
     # Resolve expression lines and the lateral planes of the nose that do
     # not survive the reduced loft. The central 60% carries the landmarks.
     yy,xx=np.mgrid[:256,:256]
     u0=.2+.6*(xx+.5)/256
     v0=.25+.6*(yy+.5)/256
     height=sample(dist,u0,v0)
-    np.save(source/(id+'-radius.npy'),height.astype(np.float32))
+    np.save(work/(id+'-radius.npy'),height.astype(np.float32))
     # Compact quad topology with denser rings at the alar crease, lid margins,
     # lip roll and tear line. Duplicated seam vertices are added in Blender.
     side=[.015,.03,.045,.060,.070,.08,.094,.11,.125,.14,.155,.17,.19,.213,.24,.267,.288,.31,.332,.353,.375,.397,.418,.44,.46,.48,.5]
@@ -128,15 +218,42 @@ def bake(id):
     r[:,0]=r[:,-1]=(r[:,0]+r[:,-1])/2
     xyz=np.stack([r*np.sin(th)*np.cos(ph),-r*np.sin(ph),r*np.cos(th)*np.cos(ph)],axis=2)
     print(name,xyz.min(axis=(0,1)).round(2),xyz.max(axis=(0,1)).round(2),flush=True)
-    np.savez(source/(id+'.npz'),xyz=xyz,uv=np.stack([u,v],axis=2))
+    np.savez(work/(id+'.npz'),xyz=xyz,uv=np.stack([u,v],axis=2))
     return tile
 
 from dermis import relief_field, contact_field
 atlas=Image.new('RGB',(3*W,2*H), (128,128,128))
 for i,id in enumerate(roster):
-    tile=Image.open(source/(id+'.png')) if '--reuse-plates' in sys.argv else bake(id)
+    tile=Image.open(work/(id+'.png')) if args.reuse_plates else bake(id)
+    if tile.size!=(W,H):
+        raise ValueError(f'{id} was baked at {tile.size}, expected {(W,H)}')
     atlas.paste(tile,(i%3*W,i//3*H))
-    atlas.paste(relief_field(source,id),(2*W+i%3*256,H+i//3*256))
-atlas.paste(contact_field(source),(2048,768))
-atlas.save(dest.parent/'counter.webp',quality=90,method=6)
-atlas.resize((1440,640),Image.Resampling.LANCZOS).save(dest.parent/'counter-small.webp',quality=86,method=6)
+
+# The last tile is numeric, not colour. Rebuild it from the original
+# calibrated fields and scale independently of the photographic tiles.
+fields=Image.new('RGB',(768,512),(128,128,128))
+for i,id in enumerate(roster):
+    fields.paste(relief_field(source,id),(i%3*256,i//3*256))
+fields.paste(contact_field(source),(512,256))
+atlas.paste(fields.resize((W,H),Image.Resampling.BICUBIC),(2*W,H))
+if args.portrait:
+    small=atlas.resize((1728,768),Image.Resampling.LANCZOS)
+    # Use a non-ringing reduction on the mobile pressure masks. The two
+    # sides of the cylinder must remain continuous at the wrapped edge.
+    small.paste(fields.resize((576,384),Image.Resampling.HAMMING),(1152,384))
+    # Preserve the quality settings verified for the grip, eye and skin
+    # maps. Keep the mobile alternative within the transfer budget.
+    def encode(image,quality):
+        out=io.BytesIO()
+        image.save(out,format='WEBP',quality=quality,method=6)
+        print(image.size,quality,out.tell(),'bytes',flush=True)
+        return out.getvalue()
+    compact=encode(small,79)
+    if not 50000<len(compact)<115000:
+        raise ValueError('Unexpected mobile atlas size, check materials.cjs')
+    full=encode(atlas,91)
+    (dest.parent/'counter.webp').write_bytes(full)
+    (dest.parent/'counter-small.webp').write_bytes(compact)
+else:
+    atlas.save(dest.parent/'counter.webp',quality=90,method=6)
+    atlas.resize((1440,640),Image.Resampling.LANCZOS).save(dest.parent/'counter-small.webp',quality=86,method=6)

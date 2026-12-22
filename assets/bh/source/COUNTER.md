@@ -10,6 +10,31 @@ Five speaking roles use the [Digital Reality Lab HSRD-100](https://huggingface.c
 | Hotaru | HSR0023-Body-017 | ff08db840cff8e57cb99a66b559f4f3b4fe7bef2636bc9926db0f0144ade5c38 |
 | Kaede | HSR0028-Body-058 | c8819682a3bc34b35250e0b336d0f6fd5aa1fd022ecb565b281b71868a77a7d3 |
 
+## Close portrait pass
+
+Run the standard capture steps below before this pass. Keep the original SCN1 set and original registered NPZ/radius data outside the public site. From this directory, with Blender 5.3 and the scan tools installed, use the following sequence. `BH_COUNTER` contains the five source directories and the standard projection and contact studies. `SCN_MASTERS` must be a separate, immutable input directory produced by contours.py. The three SCN1 masters at commit `9a1bbd8` can also be used.
+
+```sh
+python -B counter-bake.py "$BH_COUNTER" --portrait
+python -B portrait-depth.py "$BH_COUNTER"
+blender -b --factory-startup -t 4 --python-exit-code 1 --python sewn.py -- "$SCN_MASTERS" ..
+blender -b --factory-startup -t 4 --python-exit-code 1 --python bar-tailoring.py -- "$SCN_MASTERS" ..
+npm run test:portraits
+npm run test:visitors
+npm run test:drape
+npm run test:performance
+node build.cjs
+```
+
+* The second pass casts fresh rays into each LOD1 source. It writes 1152 × 768 tiles to the hitomi/detail study directory. The full atlas is 3456 × 1536. The mobile atlas is 1728 × 768. Keep the last numeric panel independently filtered to avoid wrapping pressure masks across the hand.
+* The five 81 × 89 range corrections in portrait-depth.mjs are generated from the high-resolution range and 55 × 43 loft. Each value uses a signed, square-law nibble. The relief is reconstructed once per mesh and only applied to newly inserted face points. Keep the seam open at the lips. No frame performs remeshing. The dense head has 13,864 triangles for the host, 14,142 for the cook, 14,414 for the barista and 28,540 for both guests together. This is an approximation of the scan.
+* The dual index buffers use the same material and one draw. Display the focused range above 134 projected pixels on wide screens or 226 on narrow ones, leaving at 113 and 194 respectively. A head outside the frame no longer qualifies on the basis of a visible sleeve alone.
+* The umbrella rig shares one kanpai.bin request with the bar. crossing.mjs undoes the seated pose and scale before retargeting Nao at night and Kei on the return. The pose uses the walking, gaze and speech clocks under the original canopies. Mirror, missing plate and missing atlas paths retain the original silhouette. The phone carriers still use their own body scans. None of the people represent the business owners.
+* Check a complete turn, a closing blink, a vowel, a bow and a hand on the glass. Inspect the kit on a physical iPhone and midrange Android before release. A desktop WebGL run with touch emulation only measures that desktop GPU.
+
+## Original scan workflow
+
+
 ## What moves
 
 * Each head is rebuilt from its own surface, including the side profile, crown and original projected colour. A front orthographic fit using MediaPipe Face Landmarker on the clothed scans produced the anchor points saved in counter-fit.json. Coordinates are in metres, (-x,z,y) from the OBJ. They are enough to repeat the fit offline. Changing the cast requires new anchors. No detector is included in the browser.

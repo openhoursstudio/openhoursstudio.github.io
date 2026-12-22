@@ -16,6 +16,7 @@ import { sampleBow } from "./gesture";
 import { serviceMotion } from "./counter-motion";
 import { createRespiration, respiration } from "./respiration";
 import { characterMesh } from "./kanpai";
+import { inFocus } from "./close-focus.mjs";
 
 // Staff are a single shared optional plate. Each room uploads just its own
 // half. Let frustum culling account for each aspect ratio. Keep the same clock
@@ -91,20 +92,21 @@ void main(){
     float viewer=clamp(atan(dot(delta,modelMatrix[0].xyz),max(.2,facing)),-.68,.68);
     float horizon=clamp((delta.y-1.509)/max(.84,facing),-.14,.115);
     float meet=attention.z;
-    float pitch=attention.x+motion.y-horizon*meet*.7+.014*phonation;
+    float pitch=attention.x-(bar?.016:cafe?.022:.087)*(1.-meet)+ motion.y-horizon*meet*.7+.014*phonation;
     float yaw=attention.y+(.87*viewer+upperBody.z)*meet+motion.z;
     if(!neckSkin){
       float blink=max(blinkCycle(t,cafe?.44:bar?3.98:6.72)*(1.-greet),blinkAt(since,cafe?.914:bar?.327:.569));
-      float smile=.094+(bar?.409:cafe?.495:.331)*greet+.14*listen+.227*hold(since,1.12,1.47,1.96,2.39);
-      float narrow=.085+.177*smile+.3*bow;
-      float brow=.048+.29*hold(since,.024,.221,.32,.57)+.26*hold(since,.928,1.24,1.61,1.889)-.2*bow;
+      float smile=(bar?.25:cafe?.14:.21)+(bar?.409:cafe?.495:.331)*greet+.14*listen+.227*hold(since,1.12,1.47,1.96,2.39);
+      float narrow=.023+.115*smile+.24*bow;
+      float brow=(bar?.196:cafe?.123:.31)+.29*hold(since,.024,.221,.32,.57)+.26*hold(since,.928,1.24,1.61,1.889)-.2*bow;
       vec3 pivot=vec3(0.,1.508,.099);
       vec3 q=v-pivot;
       vec2 look=fixation.xy;
       look.x+=.00049*glance(t)+.0058*viewer*fixation.z+.0016*viewer*meet;
-      look.y-=.00116*bow+.0038*horizon*meet;
+      look.y+=.00123*bow-.0038*horizon*meet;
+      if(!bar&&!cafe) look.y=mix(.00145,look.y,max(listen,meet));
       vec4 mood=vec4(blink,narrow,brow,smile);
-      if(kind>=10.) articulate(q,N,speech,mood,kind,look*3.,t);
+      if(kind>=10.) articulate(q,N,speech,mood,kind,look*2.34,t);
       else expression(q,N,joint,speech,mood);
       v=pivot+q;
     }
@@ -114,6 +116,7 @@ void main(){
     headAngles=angles;
     neckBend(v,N,angles,neckSkin,attention.w,phonation);
     if(neckSkin)chinAnchor(v,angles,speech.x*(1.-speech.w));
+    seatSkull(v,neckSkin,palette.z,rest.y);
   }else if(joint==4.||joint==5.){
     // The cloth traces a small oval inside the cup. Ease the movement
     // to rest as the master makes eye contact, then resume.
@@ -307,7 +310,8 @@ void main(){
     C+=shaft(p)*(.16+.58*max(0.,N.x))*(1.-.51*C);
   }
   C=castShadows(C,rest,palette.z,bone,kind);
-  C*=((bone==3.||bone>=7.)?max(.77,textile.a):kind==1.?max(.86,textile.a):textile.a)*(.37+.63*smoothstep(.88,1.21,rest.y));
+  C=collarContact(C,rest,N,V,L,grain,bone,kind,palette.z);
+  C*=((bone==3.||bone>=7.)?max(.77,textile.a):kind==10.?max(.936,textile.a):kind==13.?max(.79,textile.a):kind==1.?max(.86,textile.a):textile.a)*(.37+.63*smoothstep(.88,1.21,rest.y));
   float air=smoothstep(.84,5.,length(cameraPosition-p));
   if(bar){
     float gloss=kind==10.||kind==1.||kind==12.||kind==13.?.36:1.;
@@ -337,7 +341,7 @@ export function attendant(scene, time, grain, cafe) {
     const d = new DataView(raw),
       split = d.getUint32(4, true) + 8;
     if (d.getUint32(0) !== 0x4b495431 || split > raw.byteLength - 8) return;
-    const geo = characterMesh(cafe ? raw.slice(split) : raw.slice(8, split));
+    const geo = characterMesh(cafe ? raw.slice(split) : raw.slice(8, split),cafe?4:2);
     if (!geo) return;
     const host = new T.Mesh(
       geo,
@@ -367,9 +371,10 @@ export function attendant(scene, time, grain, cafe) {
       cafe ? -0.828 : -0.345,
     );
     host.rotation.y = cafe ? 0.035 : -0.046;
-    host.onBeforeRender = (_, __, cam) => {
+    host.onBeforeRender = (renderer, __, cam) => {
       const low = cam.aspect < 0.84 || cam.position.z > 2.81;
-      frameActor(geo, false, low, cam.position.z < 2.81);
+      frameActor(geo, false, low, cam.position.z < 2.81,
+        inFocus(geo,renderer,cam,host.position.x,host.position.y+1.49,host.position.z+.13));
     };
     scene.add(host);
   });
@@ -399,7 +404,7 @@ export function bartender(scene, props, canvas) {
   let cast, start;
   plate("bartender")
     .then((raw) => {
-      const geo = characterMesh(raw);
+      const geo = characterMesh(raw,0);
       if (!geo) {
         canvas.dataset.bartender = "base";
         return;
@@ -426,6 +431,11 @@ export function bartender(scene, props, canvas) {
         }),
       );
       cast.name = "House bartender";
+      cast.onBeforeRender = (renderer, __, cam) => {
+        if(geo.userData.hostClose)
+          frameActor(geo,false,props.compact.value,true,
+            inFocus(geo,renderer,cam,cast.position.x,cast.position.y+1.5,cast.position.z+.14));
+      };
       cast.position.set(0.38, 0.103, -1.02);
       cast.rotation.y = -0.19;
       scene.add(cast);
@@ -453,6 +463,7 @@ export function bartender(scene, props, canvas) {
     lungs.pose(clock.value);
     layers.pose(clock.value, since.value, motion.value, true, false, body.uniforms);
     body.place(cast, leave);
+    geo.userData.hostClose=t>=1.28 && t<=1.49;
     frameActor(
       geo,
       t < 1.23 || t > 1.5,

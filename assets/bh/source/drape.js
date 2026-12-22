@@ -300,7 +300,10 @@ void gather(inout vec3 q,inout vec3 norm,vec3 rise,float allowance,float load,fl
 // Macroscopic occlusion on moving folds and soft grazing highlights on
 // fibres. Phase follows rest coordinates; fade subpixel ridges instead of
 // shimmering on the distant pass. Reuse the existing woven grain sample.
+import { garmentJoin } from "./collar-contact";
+
 export const tailoredFabric = `
+${garmentJoin}
 varying vec3 fabricState;
 vec3 clothLight(vec3 color,vec3 q,vec3 N,vec3 V,vec3 L,float grain){
   float ridge=fabricState.x, tension=fabricState.y, sheen=fabricState.z;

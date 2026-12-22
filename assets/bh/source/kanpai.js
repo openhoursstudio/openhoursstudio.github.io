@@ -107,16 +107,16 @@ void main(){
     float view=atan(max(.65,cameraPosition.z-origin.z),f*(cameraPosition.x-origin.x)-.1);
     float target=clamp(view-.382,.438,1.115);
     float pitch=mix(.060-.138*b+.225*sight.z,-.034,attend)
-      +listen.x+.147*phrase(greet,.563,.821,1.009,1.345)+motion.y;
+      +listen.x+.098*phrase(greet,.563,.821,1.009,1.345)+motion.y;
     float yaw=mix(.044+.018*b+.013*sin(local*1.37)+.20*sight.z,target,attend)-motion.z*f;
     float roll=-motion.w*f-.64*listen.w-.022*attend;
     pitch=mix(pitch,mix(.464,.341,b),food);
     yaw=mix(yaw,mix(-1.11,-.648,b),food);
     if(!neckSkin){
       float blink=max(blinkCycle(t,1.31+3.72*b),blinkAt(greet,mix(.564,1.056,b)));
-      float smile=clamp(.077+listen.y+.492*ack,0.,1.);
+      float smile=clamp(.077+listen.y+mix(.465,.171,b)*ack,0.,1.);
       float brow=clamp(.065+listen.z+.34*phrase(greet,.04,.28,.54,.97)-1.07*listen.x,-1.,1.);
-      vec4 mood=vec4(blink,.084+.24*smile+.7*max(0.,listen.x),brow,smile);
+      vec4 mood=vec4(blink,.047+.178*smile+.7*max(0.,listen.x),brow,smile);
       vec3 centre=vec3(0.,1.508,.099);
       vec3 q=head-centre;
       vec2 look=kind==10.?meetEyes(b,vec3(pitch,yaw,roll),lean,shoulder,
@@ -133,6 +133,8 @@ void main(){
     headAngles=angles;
     neckBend(head,nn,angles,neckSkin,seat.w*(1.-ack)*100.,reply);
     if(neckSkin)chinAnchor(head,angles,mouth.x*(1.-mouth.w));
+    seatSkull(head,neckSkin,palette.z,rest.y);
+    head.y+=ack*mix(.014,.012,b)*(neckSkin?smoothstep(1.349,1.465,rest.y):1.);
     v=head.zyx-vec3(0.,0.,.025);
     N=nn.zyx;
   }else if(joint==1. && (kind==0.||kind==5.)){
@@ -247,7 +249,7 @@ void main(){
   float lamp=pow(max(0.,dot(R,L)),24.);
   float room=pow(max(0.,dot(R,F)),31.);
   float visibility=smoothstep(.39,1.28,p.y);
-  float ao=(bone==3.||bone>=7.)?max(.77,cloth.a):kind==1.?max(.86,cloth.a):cloth.a;
+  float ao=(bone==3.||bone>=7.)?max(.77,cloth.a):kind==10.?max(.933,cloth.a):kind==13.?max(.79,cloth.a):kind==1.?max(.86,cloth.a):cloth.a;
   float detail=texture2D(noise,vec2(rest.x+.4*rest.z,rest.y)*4.12).r;
   vec3 base=cloth.rgb, c;
   vec3 fill=.35*vec3(.79,.79,.94)+.21*vec3(1.,.7,.53)*max(0.,dot(N,F));
@@ -277,7 +279,11 @@ void main(){
         // The rear neck passes under the occiput when he turns to the
         // dish. Roll off the key into the scanned hairline at that seam.
         float nape=(1.-smoothstep(.044,.098,rest.x))*smoothstep(1.393,1.45,rest.y);
-        c*=mix(vec3(1.),vec3(.68,.63,.67),nape);
+        c*=mix(vec3(1.),vec3(.73,.69,.67),nape);
+        // The two turned necks receive soft spill from the door in
+        // front of the table. Fade back into occlusion beneath the jaw.
+        float mantle=1.-smoothstep(1.402,1.452,rest.y);
+        c+=skin*(.076+.238*mantle)*(.44+.56*max(0.,dot(N,V)));
       }
       else {
         float gap=abs(length(rest.xz-vec2(.377,.177))-.037);
@@ -351,12 +357,15 @@ void main(){
     c+=kind==10.?spill*vec3(.86,.716,.61)*max(vec3(0.),1.-.68*c):spill;
   }
   c=castShadows(c,rest,palette.z,bone,kind);
+  c=collarContact(c,rest.zyx,N,V,L,detail,bone,kind,palette.z);
   gl_FragColor=vec4(c*(.22+.78*visibility)*ao,1.);
 }`;
 
+import { combGuides } from "./guide-charts.mjs";
 import { openContour, refine } from "./contours.mjs";
 
-export function characterMesh(bytes) {
+import { mapPortrait, detailedIndex, inFocus } from "./close-focus.mjs";
+export function characterMesh(bytes,role) {
   const plate = openContour(bytes);
   if (!plate) return false;
   const { raw } = plate;
@@ -367,7 +376,7 @@ export function characterMesh(bytes) {
   if (!index) return false;
   const size = count + plate.extra;
   if (size > 65535) return false;
-  const pos = new Float32Array(size * 3),
+  let pos = new Float32Array(size * 3),
     normal = new Int8Array(size * 3),
     tint = new Uint8Array(size * 4),
     rig = new Uint8Array(size * 2);
@@ -381,19 +390,32 @@ export function characterMesh(bytes) {
     for (let j = 0; j < 4; j++) tint[i * 4 + j] = d.getUint8(k + 11 + j);
   }
   const geo = new T.BufferGeometry();
-  geo.setAttribute("position", new T.BufferAttribute(pos, 3));
-  geo.setAttribute("normal", new T.BufferAttribute(normal, 3, true));
-  geo.setAttribute("tint", new T.BufferAttribute(tint, 4, true));
-  geo.setAttribute("rig", new T.BufferAttribute(rig, 2));
-
   // Tiny accessories are the final index range, never another draw.
   geo.userData.full = triangles * 3;
   const detail = index
     .subarray(0, triangles * 3)
     .findIndex((i) => d.getUint8(8 + 16 * i + 15) === 1);
   geo.userData.short = detail > 0 ? detail : triangles * 3;
-  const curved = refine(plate, index, pos, normal, rig, tint, geo.userData);
-  if (!curved) return false;
+  const stage=role!==undefined && plate.extra && mapPortrait(plate,index,geo.userData,rig,tint);
+  const simple=refine(plate,index,pos,normal,rig,tint,geo.userData);
+  if(!simple)return false;
+  let curved=simple;
+  if(stage){
+    const extended=(a,k)=>{
+      const copy=new a.constructor((count+stage.extra)*k);
+      copy.set(a);return copy;
+    };
+    pos=extended(pos,3);normal=extended(normal,3);
+    rig=extended(rig,2);tint=extended(tint,4);
+    curved=detailedIndex(stage,plate,index,simple,pos,normal,rig,tint,geo.userData,role);
+    if(!curved)return false;
+  }
+  geo.setAttribute("position", new T.BufferAttribute(pos, 3));
+  geo.setAttribute("normal", new T.BufferAttribute(normal, 3, true));
+  geo.setAttribute("tint", new T.BufferAttribute(tint, 4, true));
+  geo.setAttribute("rig", new T.BufferAttribute(rig, 2));
+  geo.setAttribute("guide", new T.BufferAttribute(combGuides(index, triangles, rig, tint), 3, true));
+
   geo.setIndex(new T.BufferAttribute(curved, 1));
   geo.computeBoundingSphere();
   geo.boundingSphere.radius += 0.16;
@@ -402,7 +424,7 @@ export function characterMesh(bytes) {
 }
 
 export function patrons(room, raw, props) {
-  const geo = characterMesh(raw);
+  const geo = characterMesh(raw,1);
   if (!geo) return false;
   const layers = createGuestFabric();
   const body = seatedMotion(speaking.regularA, speaking.regularB);
@@ -445,9 +467,10 @@ export function patrons(room, raw, props) {
       body.uniforms,
     );
   };
-  pair.onBeforeRender = (_, __, cam) => {
+  pair.onBeforeRender = (renderer, __, cam) => {
     const low = props.compact?.value || cam.position.z > 3.24;
-    frameActor(geo, pair.userData.background, low, cam.position.z < 3.24);
+    frameActor(geo, pair.userData.background, low, cam.position.z < 3.24,
+      inFocus(geo,renderer,cam,1.8,1.46,.94));
   };
   room.add(pair);
   return true;

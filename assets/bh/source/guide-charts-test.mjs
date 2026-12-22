@@ -1,0 +1,192 @@
+// Inspect the production loader, including the Blender-authored accessory
+// ranges, then run settleHair on those exact vertices in WebGL2.
+import { buildSync } from "esbuild";
+import { chromium } from "playwright-core";
+import { readFileSync } from "node:fs";
+import { gunzipSync } from "node:zlib";
+import { fileURLToPath } from "node:url";
+import assert from "node:assert/strict";
+
+const { outputFiles } = buildSync({
+  stdin: {
+    resolveDir: fileURLToPath(new URL(".", import.meta.url)),
+    contents:
+      'export { characterMesh } from "./kanpai"; export { groomPose } from "./groom";',
+  },
+  write: false,
+  platform: "node",
+  format: "cjs",
+  bundle: true,
+});
+const M = { exports: {} };
+new Function("module", "exports", outputFiles[0].text)(M, M.exports);
+const { characterMesh, groomPose } = M.exports;
+const bytes = (name) =>
+  Uint8Array.from(
+    gunzipSync(readFileSync(new URL("../" + name + ".bin", import.meta.url))),
+  ).buffer;
+const kit = bytes("chef"),
+  split = 8 + new DataView(kit).getUint32(4, true);
+const samples = [];
+for (const [name, raw, expected] of [
+  ["bar", bytes("bartender"), 48],
+  ["pair", bytes("kanpai"), 104],
+  ["hotaru", kit.slice(8, split), 48],
+  ["kaede", kit.slice(split), 56],
+]) {
+  const geo = characterMesh(raw);
+  const { guide, position, rig, normal, tint } = geo.attributes;
+  assert(guide.normalized && guide.count === position.count);
+  const locks = new Map();
+  for (let i = 0; i < guide.count; i++) {
+    if (rig.getY(i) !== 13) {
+      assert.equal(guide.getZ(i), 0);
+      continue;
+    }
+    const seed = guide.getZ(i);
+    assert(seed > 0);
+    if (!locks.has(seed)) locks.set(seed, []);
+    locks.get(seed).push(i);
+    const role =
+      name === "bar"
+        ? 0
+        : name === "pair"
+          ? rig.getX(i) > 15
+            ? 3
+            : 1
+          : name === "hotaru"
+            ? 2
+            : 4;
+    const pair = name === "pair";
+    const x = position.getX(i),
+      y = position.getY(i),
+      z = position.getZ(i);
+    const nx = normal.getX(i),
+      ny = normal.getY(i),
+      nz = normal.getZ(i);
+    const v =
+      (tint.array[i * 4 + 1] * 16 + (tint.array[i * 4 + 2] & 15)) / 4095;
+    samples.push(
+      pair ? z + 0.025 : x,
+      y - 1.508,
+      (pair ? x : z) - 0.099,
+      pair ? nz : nx,
+      ny,
+      pair ? nx : nz,
+      guide.getX(i),
+      guide.getY(i),
+      seed,
+      role,
+      v,
+    );
+  }
+  assert.equal(locks.size, expected);
+  for (const group of locks.values()) {
+    assert.equal(group.length, 14);
+    for (let k = 0; k < 14; k++) {
+      assert.equal(guide.getX(group[k]), k % 2);
+      assert(Math.abs(guide.getY(group[k]) - Math.floor(k / 2) / 6) < 0.002);
+    }
+  }
+  geo.dispose();
+}
+
+function measure({ samples, groomPose }) {
+  const gl = document.createElement("canvas").getContext("webgl2");
+  const program = gl.createProgram();
+  function shader(stage, body) {
+    const code = gl.createShader(stage);
+    gl.shaderSource(code, "#version 300 es\nprecision highp float;\n" + body);
+    gl.compileShader(code);
+    if (!gl.getShaderParameter(code, gl.COMPILE_STATUS))
+      throw Error(gl.getShaderInfoLog(code));
+    gl.attachShader(program, code);
+  }
+  shader(
+    gl.VERTEX_SHADER,
+    `
+    #define attribute in
+    in vec3 p,n;in vec2 role;
+    out vec3 offset;
+    uniform float clock;
+    vec3 palette;
+    ${groomPose}
+    void main(){
+      palette=vec3(0.,role.y,role.x);
+      vec3 q=p,N=n;
+      settleHair(q,N,role.x,clock,vec4(0.,0.,.48,0.));
+      offset=q-p;
+      gl_Position=vec4(q,1.);
+    }`,
+  );
+  shader(gl.FRAGMENT_SHADER, "out vec4 shade;void main(){shade=vec4(1.);}");
+  gl.transformFeedbackVaryings(program, ["offset"], gl.INTERLEAVED_ATTRIBS);
+  gl.linkProgram(program);
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS))
+    throw Error(gl.getProgramInfoLog(program));
+  gl.useProgram(program);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(samples), gl.STATIC_DRAW);
+  for (const [key, bytes] of [
+    ["p", 0],
+    ["guide", 24],
+    ["role", 36],
+  ]) {
+    const loc = gl.getAttribLocation(program, key);
+    gl.enableVertexAttribArray(loc);
+    gl.vertexAttribPointer(
+      loc,
+      key === "role" ? 2 : 3,
+      gl.FLOAT,
+      false,
+      44,
+      bytes,
+    );
+  }
+  const count = samples.length / 11;
+  const data = new Float32Array(3 * count);
+  const feedback = gl.createBuffer();
+  gl.bindBuffer(gl.TRANSFORM_FEEDBACK_BUFFER, feedback);
+  gl.bufferData(gl.TRANSFORM_FEEDBACK_BUFFER, data.byteLength, gl.STREAM_READ);
+  gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, feedback);
+  gl.enable(gl.RASTERIZER_DISCARD);
+  const first = new Float32Array(data.length);
+  let drift = 0,
+    peak = 0,
+    wave = 0,
+    replay = 0;
+  for (const t of [0, 1, 1.5, 3, 0]) {
+    gl.uniform1f(gl.getUniformLocation(program, "clock"), t);
+    gl.beginTransformFeedback(gl.POINTS);
+    gl.drawArrays(gl.POINTS, 0, count);
+    gl.endTransformFeedback();
+    gl.getBufferSubData(gl.TRANSFORM_FEEDBACK_BUFFER, 0, data);
+    if (!peak) first.set(data);
+    for (let i = 0; i < count; i++) {
+      const r = samples[i * 11 + 7];
+      const mm = 1000 * Math.hypot(...data.subarray(i * 3, i * 3 + 3));
+      if (!r) drift = Math.max(drift, mm);
+      peak = Math.max(peak, mm);
+      const delta = 1000 * Math.abs(data[i * 3] - first[i * 3]);
+      if (r === 1) wave = Math.max(wave, delta);
+      if (t === 0) replay = Math.max(replay, delta);
+    }
+  }
+  if (gl.getError() !== gl.NO_ERROR) throw Error("guide transform failed");
+  return { locks: count / 14, drift, peak, wave, replay };
+}
+const browser = await chromium.launch({
+  channel: "chrome",
+  args: ["--enable-unsafe-swiftshader"],
+});
+try {
+  const values = await (
+    await browser.newPage()
+  ).evaluate(measure, { samples, groomPose });
+  console.log("Groom motion (mm)", values);
+  assert.equal(values.drift, 0);
+  assert.equal(values.replay, 0);
+  assert(values.peak < 4.5 && values.wave > 1.5);
+} finally {
+  await browser.close();
+}

@@ -25,7 +25,7 @@ vec2 meetEyes(float b,vec3 angles,float lean,vec4 shoulder,
   float reply=mix(exchange.x,exchange.y,b);
   float peer=mix(exchange.y,exchange.x,b);
   float reach=.175+.663*incline+.055*pitch+shift.x;
-  float rise=(.738+.008*b-.175*incline-.089*pitch+.0058*peer-.052*eyeDrop)*(.93+.07*b);
+  float rise=(.738+.008*b+mix(.004,-.008,b)-.175*incline-.089*pitch+.0058*peer-.052*eyeDrop)*(.93+.07*b);
   float swivel=f*(other.x-.124*other.y+.248*other.z-.089*across.w);
   vec3 mark=vec3(.902-reach,rise,.035*f-.025+shift.y+swivel+.097*yaw);
 
@@ -59,6 +59,7 @@ vec2 meetEyes(float b,vec3 angles,float lean,vec4 shoulder,
   v.xy=vec2(0.,.843)+turn(lean)*(v.xy-vec2(0.,.843));
   vec3 bend=angles*vec3(.365,.33,.385);
   vec3 swing=cross(bend,vec3(0.,.117,.03));
+  v.y+=mix(.008,-.004,b)-ack*mix(.014,.012,b);
   v=v.zyx+vec3(.025,-1.466,-.088)-swing-.5*cross(bend,swing);
   v.xz=turn(angles.y)*v.xz;
   v.yz=turn(-angles.x)*v.yz;

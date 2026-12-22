@@ -3,7 +3,15 @@ import * as T from "three/src/Three.js";
 
 // Optional detail streams are independent from the door and ordering demos.
 // Keep the original route operational on browsers without a gzip decoder.
-export async function plate(name) {
+let regulars;
+export function plate(name) {
+  if(name!=="kanpai")return loadPlate(name);
+  return regulars??=(loadPlate(name).then(bytes=>{
+    if(!bytes)regulars=undefined;
+    return bytes;
+  }));
+}
+async function loadPlate(name) {
   if (!window.DecompressionStream) return null;
   try {
     const req = await fetch("assets/bh/" + name + ".bin", {

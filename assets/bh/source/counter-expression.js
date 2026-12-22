@@ -3,6 +3,19 @@
 // Coordinates are in the unmirrored actor's local frame. Use the room clock
 // only for a short attention beat and a slight left/right preference shift.
 export const facialActions = `
+// Shorten only the exposed cervical column. Anchor the base in the
+// garment. Move the whole cranium (including hair and dental islands)
+// together, independent of the audio clock and the direction of gaze.
+void seatSkull(inout vec3 p,bool neck,float id,float height){
+  float drop=id==0.?.026:id==1.?.008:id==2.?.018:id==3.?-.004:.002;
+  float rack=neck?smoothstep(1.348,1.458,height):1.;
+  if(neck){
+    float bell=smoothstep(1.342,1.399,height)*(1.-smoothstep(1.41,1.46,height));
+    p.x*=1.-bell*(id==3.?.05:.032);
+    p.z-=bell*.003;
+  }
+  p.y-=rack*drop;
+}
 float muscle(float x,float inner,float outer){
   return 1.-smoothstep(inner,outer,abs(x));
 }

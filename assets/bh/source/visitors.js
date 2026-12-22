@@ -2,6 +2,7 @@ import { streetCurves } from "./street-curves.mjs";
 import * as T from "three/src/Three.js";
 import { plate } from "./roji";
 import { decodeVisitor } from "./visitor-mesh.mjs";
+import { scanOrbit, scanEyes, visitorPose } from "./street-eyes";
 
 // Two separate stops on the rail. Shoes are planted in the captured stance.
 // Everything above the hips follows one sway. The listening hand and handset
@@ -16,6 +17,7 @@ varying vec3 p, norm, pigment, local;
 varying vec2 st;
 uniform float travel;
 uniform bool caller;
+${scanOrbit}
 mat2 rotate2(float a){
   float c=cos(a),s=sin(a);
   return mat2(c,s,-s,c);
@@ -35,8 +37,17 @@ void main(){
   float voice=smoothstep(.08,.21,tick)*(1.-smoothstep(3.,4.1,tick));
   float nod=voice*(.017*sin(t*5.95)+.012*sin(t*8.2+.29));
   float neck=caller?smoothstep(1.33,1.595,h):smoothstep(1.344,1.462,h);
-  mat2 tilt=rotate2(neck*(caller?nod+.015*shift:-.135*check+.014*phase));
-  mat2 turn=rotate2(neck*(caller?.086*shift:.176*check));
+  // The eyes acquire a target before the neck settles. Counter the turn
+  // on the reading scan so she clears the phone to glance up the lane.
+  mat2 tilt=rotate2(neck*(caller?nod+.015*shift:-.184*check+.014*phase));
+  mat2 turn=rotate2(neck*(caller?.086*shift+.022*check:-.152*check));
+  if(v.z>(caller?.041:.088)&&abs(h-(caller?1.723:1.486))<.039){
+    vec3 q=eyeFrame(local,caller);
+    float temple=max(0.,1.-q.x*q.x*.48);
+    float forehead=max(0.,1.-abs(q.y-14.)*.052)*temple;
+    v.y+=.0025*attention.w*forehead*(1.+.16*q.z);
+    v.y-=.00144*attention.x*temple*max(0.,1.-abs(q.y-4.)*.08);
+  }
   v.y-=caller?1.535:1.406;
   v.yz=tilt*v.yz;n.yz=tilt*n.yz;
   v.y+=caller?1.535:1.406;
@@ -54,6 +65,8 @@ varying vec3 p,norm,pigment,local;
 varying vec2 st;
 uniform bool caller, textured;
 uniform sampler2D cloth;
+${scanOrbit}
+${scanEyes}
 void main(){
   vec3 N=normalize(norm), V=normalize(cameraPosition-p);
   float d=distance(cameraPosition,p);
@@ -78,7 +91,7 @@ void main(){
   lit+=sea*(.032+.144*edge)*f*f;
   // Separate the phone hand from the face using the two scan heights.
   // Light filtered through the brim weakens smoothly above the eyes.
-  float eyeLine=caller?1.586:1.484;
+  float eyeLine=caller?1.715:1.476;
   float head=skin*smoothstep(eyeLine-.139,eyeLine-.071,local.y);
   float brim=caller?0.:smoothstep(eyeLine-.06,eyeLine+.066,local.y);
   vec3 surface=vec3(.047,.009,.004)*(1.-l);
@@ -102,6 +115,7 @@ void main(){
   lit+=head*.047*fabric*vec3(.23,.32,.51);
   vec3 hot=max(vec3(.0),lit-.576);
   lit-=head*hot*hot/(.406+hot);
+  lit=gazeDetail(lit,local,caller,N,V,key,d);
   if(!caller){
     // The cool screen lights fingers, scarf and the chin under the brim.
     vec3 q=local-vec3(-.101,1.211,.299);
@@ -142,6 +156,7 @@ export function streetVisitors(scene, shared, haze, target) {
           uniforms: {
             ...shared,
             caller: { value: !!i },
+            attention: { value: new T.Vector4() },
             textured: { value: false },
             cloth: { value: null },
           },
@@ -174,6 +189,8 @@ export function streetVisitors(scene, shared, haze, target) {
             (!mirror || dist < 6 * 6) &&
             frustum.intersectsBox(bounds);
           const far = mirror || dist > 7.6 * 7.6;
+          if (visible)
+            visitorPose(material.uniforms.attention.value, shared.travel.value / 0.24, !!i);
           const close = payload.close && !mirror && dist < 3.7 * 3.7;
           g.setDrawRange(
             close ? payload.near + payload.far : far ? payload.near : 0,

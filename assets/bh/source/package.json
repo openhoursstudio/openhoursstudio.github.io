@@ -11,10 +11,10 @@
     "test:encounters": "node encounters.cjs",
     "test:tracking": "node tracking.cjs && node camera-rail-test.cjs && node threshold-test.cjs",
     "test:performance": "node performance-test.cjs && node gesture-test.cjs && node gait-test.cjs && node counter-motion-test.cjs && node counter-eyes-test.cjs && node counter-mouth-test.cjs && node hand-detail-test.cjs && node counter-skin-test.cjs && node room-reflection-test.cjs && node counter-expression-test.cjs && node contact-set-test.cjs && node cast-contact-test.cjs && node respiration-test.cjs && node seat-balance-test.cjs && node eyelines-test.cjs && node aizuchi-test.cjs && node wet-surface-test.cjs && node shop-light-test.cjs && node street-irradiance-test.cjs && node glazing-test.cjs && node shop-shadow-test.cjs",
-    "test:visitors": "node visitors-test.mjs && node street-curves-test.mjs",
+    "test:visitors": "node visitors-test.mjs && node street-curves-test.mjs && node street-eyes-test.cjs && node crossing-test.mjs",
     "test:visibility": "node street-window-test.mjs",
-    "test:drape": "node drape-test.cjs && node tailoring-test.cjs && node silk-test.cjs && node timber-scan-test.cjs",
-    "test:portraits": "node portraits-test.mjs && node contours-test.mjs",
+    "test:drape": "node drape-test.cjs && node tailoring-test.cjs && node silk-test.cjs && node timber-scan-test.cjs && node collar-contact-test.cjs",
+    "test:portraits": "node portraits-test.mjs && node contours-test.mjs && node guide-charts-test.mjs && node focus-test.mjs",
     "test:acting": "node acting.cjs"
   },
   "devDependencies": {

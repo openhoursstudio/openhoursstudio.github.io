@@ -69,10 +69,15 @@ function probe({ groomLight, fibres, tailoredFabric }) {
       vec3 N=normalize(vec3(0.,.32,1.));
       vec3 key=vec3(1.,.68,.4),rim=vec3(.41,.58,.85);
       vec3 c;
-      if(id<5.) c=styleHair(vec3(.19),vec3(.18),.00064*p+vec2(.67,.13),id,world,N,V,L,key,rim,13.);
+      if(id<5.) c=styleHair(vec3(.19),vec3(.18),.00064*p+vec2(.67,.13),id,world,N,V,L,key,rim,13.,vec3(0.));
+      else if(id==8.){
+        // Packed guide coordinates for an eight-pixel-wide dark lock.
+        vec3 comb=vec3(mod(gl_FragCoord.x,8.)*.125,gl_FragCoord.y/24.,.71);
+        c=styleHair(vec3(.15),vec3(.15),.00064*p+vec2(.86,.39),3.,world,N,V,L,key,rim,13.,comb);
+      }
       else if(id==5.) c=locks(vec3(.00073*p+vec2(.12,.5),.73),vec3(.07),N,V,L,key,rim,.5);
       else if(id==6.) c=clothLight(vec3(.43),world,N,V,L,.5);
-      else c=styleHair(vec3(.4),vec3(.18),.00064*p+vec2(.5,.47),0.,world,N,V,L,key,rim,10.);
+      else c=styleHair(vec3(.4),vec3(.18),.00064*p+vec2(.5,.47),0.,world,N,V,L,key,rim,10.,vec3(0.));
       shade=vec4(c,1.);
     }`,
   );
@@ -95,6 +100,13 @@ function probe({ groomLight, fibres, tailoredFabric }) {
       if (i % 8) sum += Math.abs(red[i] - red[i - 1]);
     return sum / ((w - w / 8) * h);
   }
+  const lock = draw(8, 1, 0),
+    moved = draw(8, 1, -0.6);
+  if (
+    !lock.every((r) => r > 0 && r < 255) ||
+    !lock.some((r, i) => r !== moved[i])
+  )
+    throw Error("guide highlights failed");
   const face = draw(7, 1, 0);
   if (!face.every((r) => r === 102)) throw Error("hair leaked onto cheek");
   return Array.from({ length: 7 }, (_, id) => {
