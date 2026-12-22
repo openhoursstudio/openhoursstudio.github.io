@@ -1,0 +1,122 @@
+// Gaze changes first. The cranium follows on a longer arc and the neck
+// carries a fraction of the turn down to the fixed collar. All timing is in
+// scene seconds. No stateful chasing when the scroll direction reverses.
+const ramp = (x, a, b) => {
+  const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+const hold = (x, a, b, c, d) => ramp(x, a, b) - ramp(x, c, d);
+const unit = () => ({ value: new Float32Array(4) });
+
+// Work cues are sampled once per actor. The viewer's direction comes from
+// the actual rendering camera, in the vertex stage.
+export function serviceFocus(bar) {
+  const attention = unit(), fixation = unit();
+  return {
+    uniforms: { attention, fixation },
+    sample(t, since, cafe, leave) {
+      const a = attention.value, e = fixation.value;
+      const phase = (t + (bar ? 1.21 : cafe ? 5.364 : 8.581)) % 14.61;
+      const meet = hold(since, .078, bar ? .369 : .421, cafe ? 1.89 : 1.68, 2.52);
+      const eye = hold(since, .011, .107, cafe ? 1.82 : 1.58, 1.949);
+      const listen = hold(phase, 6.04, 6.81, 7.93, 8.688) * (1 - meet);
+      const check = hold(phase, 5.87, 6.01, 7.74, 7.9) * (1 - meet);
+      const bead = hold(phase, 2.29, 2.478, 2.97, 3.51);
+      const side = cafe ? -.21 : bar ? .26 : .18;
+      const task = .29 + (bar ? .06 : 0) + .023 * Math.sin(1.388*t) + .055*bead;
+      // Head tilt, lateral look, eye contact and a short pause to swallow.
+      a[0] = task * (1 - meet - listen) + .026*listen -
+        .033*hold(since, 1.29, 1.487, 1.61, 1.924);
+      a[1] = (.034*Math.sin(t*1.615) + .071*bead)*(1 - meet) + side*listen
+        - .237*Math.sin(Math.PI*leave);
+      a[2] = meet;
+      a[3] = hold(phase, 9.35, 9.57, 9.64, 10.08)*(1 - meet);
+      e[0] = .0038*(check-listen)*Math.sign(side) +
+        .0018*(hold(phase, 2.118, 2.22, 2.88, 3.054)-bead);
+      e[1] = .00086*(1-eye) - .00156*(eye-meet) - .0012*(check-listen);
+      e[2] = eye-meet;
+      e[3] = .023*Math.sin(.817*t+side) + .016*listen - .029*meet;
+    },
+  };
+}
+
+// The seated pair share the same 13.46 s loop as the two CMU takes.
+// An eye saccade toward the glass precedes the dip at the end of a turn.
+export function tableFocus() {
+  const seatA = unit(), seatB = unit();
+  return {
+    uniforms: { seatA, seatB },
+    sample(t) {
+      for (let i = 0; i < 2; ++i) {
+        const beat = ((t + i*6.73) % 13.46 + 13.46) % 13.46;
+        const gaze = hold(beat, 5.48, 5.578, 6.554, 6.73);
+        const shift = hold(beat, 5.615, 6.104, 6.71, 7.13);
+        const ear = hold(beat, 7.12, 7.77, 10.05, 11.19);
+        const f = (i ? seatB : seatA).value;
+        f[0] = .21*shift + .025*ear;
+        f[1] = .18*shift - .051*ear;
+        // Short ocular lead in radians and hyoid travel in metres.
+        f[2] = .1 * (gaze - shift);
+        f[3] = .01 * hold(beat, 6.19, 6.402, 6.454, 6.864);
+      }
+    },
+  };
+}
+
+export const cervical = `
+varying vec2 throat;
+// Anatomical frame: Y up, Z forward, +X to the actor's left. Pitch is
+// positive down, yaw positive toward +X. Rotate a rigid head about the
+// translated atlas vertebra. Interpolate angles, never scaled positions,
+// to keep cross-section area through the turn toward the customer.
+void neckBend(inout vec3 v,inout vec3 N,vec3 angle,bool skin,float lift,float voice){
+  vec3 high=vec3(0.,1.466,.088);
+  vec3 low=vec3(0.,1.349,.058);
+  float h=skin?smoothstep(1.350,1.466,v.y):1.;
+  float arc=skin?smoothstep(1.348,1.453,v.y):1.;
+  float tension=angle.y;
+  vec3 bend=angle*vec3(.365,.33,.385);
+  // The short lower arc makes the head travel as the chin dips. Never
+  // swing the head around the body's origin or the tip of the nose.
+  vec3 base=high-low;
+  vec3 swing=cross(bend,base);
+  vec3 carry=swing+.5*cross(bend,swing);
+  vec3 pivot=skin?mix(low,high,clamp((v.y-low.y)/(high.y-low.y),0.,1.)):high;
+  v-=pivot;
+  if(skin){
+    float front=smoothstep(.01,.041,v.z);
+    float root=1.-smoothstep(.008,.024,abs(abs(v.x)-.024-.218*(pivot.y-1.354)));
+    float band=front*root*clamp(-v.x*tension*29.,0.,1.);
+    float adam=1.-smoothstep(.004,.022,length(vec2(v.x,pivot.y-(1.38+.009*lift))));
+    float rise=front*adam*(lift+.21*voice);
+    v.y+=.005*rise;
+    v.z+=.0028*rise;
+    v+=N*.0028*band;
+    N.y+=.163*rise-.092*band;
+    throat=vec2(band,rise);
+    angle*=vec3(h*h*(2.-h),h,h);
+  }
+  mat2 roll=turn(angle.z),flex=turn(angle.x),yaw=turn(-angle.y);
+  v.xy=roll*v.xy;N.xy=roll*N.xy;
+  v.yz=flex*v.yz;N.yz=flex*N.yz;
+  v.xz=yaw*v.xz;N.xz=yaw*N.xz;
+  v+=pivot+arc*carry;
+}
+`;
+
+export const neckLight = `
+varying vec2 throat;
+vec3 throatLight(vec3 base,vec3 N,vec3 V,vec3 L,vec3 rim,vec3 q,float grain){
+  float lean=q.y-1.39;
+  float tendon=abs(abs(q.x)-.033-.20*lean);
+  float h=1.-smoothstep(.004,.018,tendon);
+  float under=smoothstep(1.378,1.436,q.y);
+  float groove=1.-smoothstep(0.,.005,abs(lean+.007+.75*q.x*q.x));
+  float edge=pow(max(0.,1.-abs(dot(N,V))),3.);
+  float collar=smoothstep(-.061,-.012,lean);
+  float wrap=smoothstep(-.63,1.,dot(N,L));
+  vec3 c=base*(vec3(.576,.552,.604)+vec3(.44,.309,.217)*wrap+rim*edge*.184);
+  c+=vec3(.051,.023,.017)*throat.x+vec3(.046,.027,.016)*throat.y;
+  return c*(.826+.18*collar+.066*h-.046*groove-.114*under)*(.952+.091*grain);
+}
+`;

@@ -17,6 +17,14 @@ Five speaking roles use the [Digital Reality Lab HSRD-100](https://huggingface.c
 * Chest and leg sections measured from the five bodies are fitted to each character's tailored role costume. Arms, grips, collars, shoes and props are authored. Seated guests have rail and seat anchors. Staff have both legs behind the counter. Three pinned CMU performances drive additional hip, shoulder and knee channels. The bartender steps and toasts are procedural. Contact compensation keeps the mixing spoon, glass, cup and bowl attached to the hands.
 * The Japanese recordings feed the existing four articulation curves and the corrective texture. The ten indoor clips also drive the cadence of gestures. A paused audio context releases speech. The audience receives one face atlas through the wardrobe loader, 1440 × 640 at widths up to 800 CSS px or 2304 × 1024 otherwise. The coarse fallback has simplified features. No runtime inference, new animation loop, renderer pass or per-face texture request is needed.
 
+## Movement at the counter
+
+* cervical.py fits eleven rings per neck in Blender. The first rings sit below the shirt collar and the last ring enters the skull. cervical.js supplies a lower arc and an upper rotation shared by the skull, hair, eyelids and mouth. Interpolating angles along the neck keeps the width on turns. The look, nod, throat lift and listening tilt are scripted on the same scene clock as the counter performance. The eyes start turning before the head.
+* counter-eyes.js registers each eyelid to its own face. Upper and lower margins travel different distances and roll forward during closure. The existing albedo atlas supplies the iris colour. A local tangent frame drives the catchlight and tear line as the lamp and viewer move. Full closure suppresses both. There is no separate eyeball mesh or simulation of eye muscles.
+* grip.py stores the change from a firm grip toward release in RGB at 1/16 mm per step. Kinds starting at 32 address the finger and surface. Keep the fourth byte for ambient occlusion. digits.js reconstructs the material and uses the gesture, stirring or wiping phase to articulate each digit. Contact samples on the supporting hand stay pinned. This is a fitted performance for the existing props. Changing the vessel diameter requires a new fit.
+* drape.js integrates paired garment panels with moving attachments, damping and capped separation. The yoke, belt and cuff seams remain attached. The elbow crease responds to compression and changes the highlight as the fabric turns. The simulation uses local constraints and authored folds. It does not solve general cloth self-collision. Each actor advances once per scene tick. Both detail levels share the result.
+* To inspect the WebGL regression probes see cervical-check.cjs, digits-check.cjs and counter-eyes-test.cjs under test:performance. Check the frame rate sweep and seam anchors with test:drape. The probes use the exported buffers and production shaders. The three compressed indoor mesh files total 616,135 bytes. No new texture requests or draw passes are required.
+
 ## Rebuild
 
 Use Python with NumPy, SciPy, Numba and Pillow, Blender 5.3 and the existing npm lockfile. Unzip each verified Scan-LOD1 archive under a scratch path in its own pose folder, with the OBJ and diffuse PNG named as in the archive. Do not publish the downloads or the Blender studies. Work in this source folder. Set the same BH_PORTRAIT_SOURCE and BH_BLENDER_PLATES used in PORTRAITS.md for the outdoor performer.
@@ -34,11 +42,13 @@ foreach ($model in 'chef','kanpai','amagasa') {
 node actor-lod.cjs $out
 blender -b --factory-startup --python-exit-code 1 -P counter-fit-test.py -- $out
 blender -b --factory-startup --python-exit-code 1 -P grip-test.py -- $out
+blender -b --factory-startup --python-exit-code 1 -P digits-test.py -- $out
 foreach ($model in 'chef','bartender','kanpai') {
   Copy-Item "$out/$model.bin" ../
 }
 npm run build
 npm run test:performance
+npm run test:drape
 npm run test:portraits
 ```
 

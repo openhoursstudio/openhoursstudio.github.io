@@ -1,7 +1,9 @@
+import { lidMotion, wetEye } from "./counter-eyes";
 // Screen left and right are defined on the unposed head. Registration is
 // offline. The eyelids, jaw and lips share the audio clock with the body.
 export const counterPose = `
 varying vec4 eyes;
+${lidMotion}
 void articulate(inout vec3 q,inout vec3 normal0,vec4 say,vec4 mood,float part,vec2 look){
   if(part==13.)return;
   float u=palette.x, v=part==12.?.70:palette.y;
@@ -24,20 +26,14 @@ void articulate(inout vec3 q,inout vec3 normal0,vec4 say,vec4 mood,float part,ve
     eyes=vec4(opening,say.y,say.z,0.);
   }else{
     float side=1.-smoothstep(.04,.095,abs(d-.125));
-    float close=mood.x+.49*mood.y*(1.-mood.x);
-    float lid=side*(1.-smoothstep(.012,.058,abs(v-.5)));
     float crease=side*(1.-smoothstep(.014,.07,abs(v-.414)));
     shift.y+=.006*crease*mood.z;
-    // Close both tarsi onto a common line just below the resting iris.
-    float distanceToLid=v-.505;
-    shift.y+=.244*distanceToLid*lid*close;
-    shift.z+=.0012*lid*close;
     float apple=side*(1.-smoothstep(.018,.107,abs(v-.585)));
     shift.y+=.004*apple*smile;
     shift.z+=.0014*apple*smile;
-    normal0.y+=.061*crease*mood.z+lid*distanceToLid*4.*close-.15*weight*opening;
+    normal0.y+=.061*crease*mood.z-.15*weight*opening;
+    eyes=moveLids(shift,normal0,palette.xy,palette.z,mood,look);
     normal0=normalize(normal0);
-    eyes=vec4(look,close,smile);
   }
   q+=shift;
 }
@@ -47,6 +43,7 @@ export const counterLight = `
 varying vec4 eyes;
 uniform sampler2D houseMap;
 uniform bool houseReady;
+${wetEye}
 // A small submalar sample from the same actor keeps the hand, ear and
 // neck in one colour family. Sample in rest space, never in camera space.
 vec3 complexionAt(vec3 base,vec3 rest){
@@ -56,18 +53,6 @@ vec3 complexionAt(vec3 base,vec3 rest){
   vec2 uv=vec2(.357,.588)+.027*sin((rest.xy+rest.z*.37)*43.);
   vec3 cheek=texture2D(houseMap,(tile+uv)/vec2(3.,2.)).rgb;
   return mix(base,cheek,.48);
-}
-vec3 throatLight(vec3 base,vec3 N,vec3 V,vec3 L,vec3 rim,vec3 q,float grain){
-  float lean=q.y-1.39;
-  float tendon=abs(abs(q.x)-.034-.23*lean);
-  float h=1.-smoothstep(.004,.018,tendon);
-  float under=1.-smoothstep(.0,.055,abs(lean-.042));
-  float crease=1.-smoothstep(0.,.006,abs(lean+.007+.33*q.x*q.x));
-  float fresnel=pow(max(0.,1.-abs(dot(N,V))),3.);
-  float collar=smoothstep(-.053,-.01,lean);
-  float wrap=smoothstep(-.63,1.,dot(N,L));
-  vec3 c=base*(vec3(.584,.555,.602)+vec3(.39,.28,.2)*wrap+rim*fresnel*.21);
-  return c*(.821+.16*collar+.086*h-.055*crease-.085*under)*(.948+.094*grain);
 }
 vec3 mouthLight(){
   float x=abs(palette.x-.5), y=palette.y;
@@ -84,24 +69,13 @@ vec3 headLight(vec3 q, vec3 world, vec3 N, vec3 V, vec3 L, vec3 gold, vec3 rim, 
   // Interpolating an integer tile ID can land one ulp under 3 on mobile.
   float id=floor(palette.z+.5);
   vec2 tile=vec2(mod(id,3.),floor(id/3.));
-  vec2 iris=vec2(uv.x<.5?.375:.625,.5);
-  vec2 eye=uv-iris;
-  float wet=1.-smoothstep(.62,1.,length(eye*vec2(19.,45.)));
-  // Tiny anticipatory saccades. Keep both canthi stationary. The captured
-  // eye is occluded by the moving upper lid and its rolled lash edge.
-  float blink=eyes.z;
-  uv-=eyes.xy*wet*(1.-blink);
-  float lid=1.-smoothstep(.7,1.18,length(eye*vec2(17.,33.)));
-  uv.y-=.036*smoothstep(.37,.96,blink)*lid;
   vec3 pigment=texture2D(houseMap,(tile+clamp(uv,.007,.993))/vec2(3.,2.)).rgb;
-  float line=abs(eye.y-.011+eye.x*eye.x*2.);
-  float lash=1.-smoothstep(.0015,.0055,line);
-  pigment*=1.-lash*lid*blink*.78;
   float face=(1.-smoothstep(.166,.307,abs(uv.x-.5)))*smoothstep(.217,.326,uv.y);
   if(!houseReady){
     vec3 skin=palette.z<.5?vec3(.56,.345,.27):vec3(.88,.635,.5);
-    pigment=mix(vec3(.114,.072,.057),skin,face)*(1.-.84*wet);
+    pigment=mix(vec3(.114,.072,.057),skin,face);
   }
+  vec3 reflection=eyeSurface(pigment,world,N,V,L,tile,id);
   float key=max(0.,dot(L,N)),edge=pow(max(0.,1.-abs(dot(N,V))),3.);
   float temple=1.-face;
   float flank=max(0.,dot(N,vec3(-.72,.37,.51)));
@@ -111,9 +85,7 @@ vec3 headLight(vec3 q, vec3 world, vec3 N, vec3 V, vec3 L, vec3 gold, vec3 rim, 
                    fill+bounce,grain,2.,palette.z);
   vec3 hair=pigment*(fill+gold*(.16+.98*key))+rim*edge*.11;
   c=mix(c,hair,temple*.84);
-  vec2 dot0=(eye-eyes.xy+vec2(.007,.006))*vec2(180.,290.);
-  float glint=exp(-dot(dot0,dot0));
-  c+=vec3(1.,.905,.752)*glint*.78*wet*(1.-blink);
+  c+=reflection;
   c+=vec3(.026,.008,.004)*eyes.w*face;
   c+=rim*(.082+.084*temple)*flank*edge;
   return c;

@@ -301,6 +301,7 @@ function facePoints(role) {
   return [
     ...lips,
     ...[1536, 2559].flatMap((u) => [pick(u, 2015), pick(u, 2088)]),
+    ...require("./cervical-check.cjs").probes(role, geo, ranges),
   ];
 }
 const seam = [1761, 1802, 1863, 1925, 1986, 2048, 2109, 2170, 2232, 2293, 2334];
@@ -326,6 +327,7 @@ async function checkFace(page, role, sequence) {
   const frames = [...probes, ...sequence];
   const points = facePoints(role);
   const poses = await feedback(page, guest ? "kanpai" : "chef", points, frames);
+  require("./cervical-check.cjs").check(role, points, poses);
   // Undo the shorter guest's world scale, retaining head tilt, speech,
   // eyelid, body and captured gesture transforms. Measure millimetres.
   const offset = (f, a = 10, b = a + 1) => {
@@ -386,7 +388,7 @@ async function staff(page, role) {
   const bar = role === "bar",
     cafe = role === "kaede";
   const motion = vec(),
-    body = serviceMotion(speaking[role]);
+    body = serviceMotion(speaking[role], bar);
   const points = [
     [-0.125, 0, -0.035, 0, 0],
     [0.125, 0, -0.035, 0, 0],
@@ -552,6 +554,7 @@ async function seated(page) {
     const page = await browser.newPage();
     for (const who of ["bar", "hotaru", "kaede"]) await staff(page, who);
     await seated(page);
+    await require("./digits-check.cjs")(page, feedback, characterMesh, asset);
   } finally {
     await browser.close();
   }

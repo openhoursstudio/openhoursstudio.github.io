@@ -1,8 +1,10 @@
+import { cervical, neckLight } from "./cervical";
 import { counterPose, counterLight } from "./counter-face";
-﻿import * as T from "three/src/Three.js";
+﻿import { digitPose } from "./digits";
+import * as T from "three/src/Three.js";
 import { plate } from "./roji";
 import { frameActor, wardrobe, makeup, fittings } from "./atelier";
-import { serviceFabric, createServiceFabric } from "./drape";
+import { serviceFabric, tailoredFabric, createServiceFabric } from "./drape";
 import { facial } from "./facial";
 import { micro, tissue } from "./portrait";
 import { speaking } from "./performance";
@@ -20,7 +22,8 @@ ${makeup}
 ${micro}
 ${counterPose}
 ${serviceFabric}
-uniform vec4 motion, speech;
+${digitPose}
+uniform vec4 motion, speech, attention, fixation;
 uniform vec4 pelvis,upperBody,leftStep,rightStep;
 uniform float phonation;
 uniform bool bar;
@@ -38,7 +41,9 @@ mat2 turn(float a){
 float hold(float t,float a,float b,float c,float d){
   return smoothstep(a,b,t)*(1.-smoothstep(c,d,t));
 }
+${cervical}
 void main(){
+  throat=vec2(0.);
   textile=tint;
   eyes=vec4(0.);
   kind=rig.y;
@@ -51,37 +56,38 @@ void main(){
   float t=time*(cafe?.94:1.);
   float bow=clamp(motion.x/.236,0.,1.);
   float greet=hold(since,0.,.256,1.63,2.24);
+  if(kind>=32.){
+    digitFlex(v,N,kind,textile.rgb,joint,t,greet,bar?0.:cafe?2.:1.);
+    kind=1.;
+  }
   float listen=hold(mod(t,11.31),5.01,5.61,7.26,8.06)*(1.-greet);
   float breath=.012*sin(1.86*t+.26*sin(1.07*t));
-  if(joint==2.||joint==3.||joint>=7.){
-    float gaze=mix(-.25+.026*sin(2.23*t),-.037,greet+listen);
+  bool neckSkin=joint==1.&&kind==1.;
+  if(neckSkin||joint==2.||joint==3.||joint>=7.){
+    // Resolve the viewer in the actor frame, including the move to prep.
     vec3 delta=cameraPosition-modelMatrix[3].xyz;
-    float viewer=clamp(atan(-delta.x,max(.2,delta.z))+(bar?-.19:0.),-.74,.74);
-    float side=.29*listen+viewer*greet+.044*sin(t*1.94)*(1.-greet);
-    float blink=max(blinkCycle(t,cafe?.44:bar?3.98:6.72)*(1.-greet),blinkAt(since,cafe?.914:bar?.327:.569));
-    float smile=.094+(bar?.409:cafe?.495:.331)*greet+.14*listen+.227*hold(since,1.12,1.47,1.96,2.39);
-    float narrow=.085+.177*smile+.3*bow;
-    float brow=.048+.29*hold(since,.024,.221,.32,.57)+.26*hold(since,.928,1.24,1.61,1.889)-.2*bow;
-    vec3 pivot=vec3(0.,1.508,.099);
-    vec3 q=v-pivot;
-    vec2 look=vec2(0.);
-    {
-      look.x+=.00086*glance(t)+.00225*viewer*(hold(since,0.,.088,.27,.52)-greet*.35);
-      look.y+=.00131*hold(since,0.,.094,.264,.46)-.00134*bow;
+    float facing=dot(delta,modelMatrix[2].xyz)-.17;
+    float viewer=clamp(atan(dot(delta,modelMatrix[0].xyz),max(.2,facing)),-.68,.68);
+    float horizon=clamp((delta.y-1.509)/max(.84,facing),-.14,.115);
+    float meet=attention.z;
+    float pitch=attention.x+motion.y-horizon*meet*.7+.014*phonation;
+    float yaw=attention.y+(.87*viewer+upperBody.z)*meet+motion.z;
+    if(!neckSkin){
+      float blink=max(blinkCycle(t,cafe?.44:bar?3.98:6.72)*(1.-greet),blinkAt(since,cafe?.914:bar?.327:.569));
+      float smile=.094+(bar?.409:cafe?.495:.331)*greet+.14*listen+.227*hold(since,1.12,1.47,1.96,2.39);
+      float narrow=.085+.177*smile+.3*bow;
+      float brow=.048+.29*hold(since,.024,.221,.32,.57)+.26*hold(since,.928,1.24,1.61,1.889)-.2*bow;
+      vec3 pivot=vec3(0.,1.508,.099);
+      vec3 q=v-pivot;
+      vec2 look=fixation.xy;
+      look.x+=.00049*glance(t)+.0058*viewer*fixation.z+.0016*viewer*meet;
+      look.y-=.00116*bow+.0038*horizon*meet;
+      vec4 mood=vec4(blink,narrow,brow,smile);
+      if(kind>=10.) articulate(q,N,speech,mood,kind,look*3.);
+      else expression(q,N,joint,speech,mood);
+      v=pivot+q;
     }
-    vec4 mood=vec4(blink,narrow,brow,smile);
-    if(kind>=10.) articulate(q,N,speech,mood,kind,look*3.);
-    else expression(q,N,joint,speech,mood);
-    v=pivot+q;
-    gaze+=.061*greet+.025*hold(since,1.33,1.46,1.49,1.68);
-    vec3 neck=vec3(0.,1.451,.089);
-    v-=neck;
-    mat2 roll=turn(motion.w);v.xy=roll*v.xy;N.xy=roll*N.xy;
-    mat2 neckTilt=turn(-gaze+motion.y);
-    mat2 toward=turn(side-motion.z);
-    v.yz=neckTilt*v.yz; N.yz=neckTilt*N.yz;
-    v.xz=toward*v.xz; N.xz=toward*N.xz;
-    v+=neck;
+    neckBend(v,N,vec3(pitch,yaw,motion.w+fixation.w),neckSkin,attention.w,phonation);
   }else if(joint==4.||joint==5.){
     // The cloth traces a small oval inside the cup. Ease the movement
     // to rest as the master makes eye contact, then resume.
@@ -144,7 +150,9 @@ void main(){
 const fragment = `
 ${tissue}
 ${fittings}
+${tailoredFabric}
 ${counterLight}
+${neckLight}
 uniform bool bar;
 varying vec4 textile;
 varying vec3 p,n,rest;
@@ -239,6 +247,7 @@ void main(){
     C*=.927+.15*grain+.027*weave;
     if(kind==0.||kind==5.){
       C=tailoring(C,rest,N,V,L,counter);
+      C=clothLight(C,rest,N,V,L,grain);
       vec2 under=vec2(rest.x*9.8,(rest.y-1.345)*13.);
       float drop=exp(-dot(under,under));
       // Contact under the jaw, crossed collar, and narrow shadow at the cuff.
@@ -319,8 +328,8 @@ export function attendant(scene, time, grain, cafe) {
       start = time.value;
     since.value = start === undefined ? -1 : time.value - start;
     sampleBow(since.value, motion.value);
-    layers.pose(time.value, since.value, motion.value, false, cafe);
     body.pose(time.value, since.value, cafe);
+    layers.pose(time.value, since.value, motion.value, false, cafe, body.uniforms);
   };
 }
 
@@ -328,7 +337,7 @@ export function attendant(scene, time, grain, cafe) {
 // camera uses layer 1, never this optional actor.
 export function bartender(scene, props, canvas) {
   const layers = createServiceFabric();
-  const body = serviceMotion(speaking.bar);
+  const body = serviceMotion(speaking.bar, true);
   const since = { value: -1 },
     clock = { value: 0 },
     motion = { value: new T.Vector4() };
@@ -381,11 +390,11 @@ export function bartender(scene, props, canvas) {
       start = clock.value;
     since.value = start === undefined ? -1 : clock.value - start;
     sampleBow(since.value, motion.value);
-    layers.pose(clock.value, since.value, motion.value, true, false);
     // Move to the prep station as we pull focus. He stays on that
     // mark during the macro until the lens swings away from the glass.
     const leave = T.MathUtils.smoothstep(t, 1.421, 1.611);
     body.pose(clock.value, since.value, false, leave);
+    layers.pose(clock.value, since.value, motion.value, true, false, body.uniforms);
     body.place(cast, leave);
     frameActor(
       geo,

@@ -2,7 +2,7 @@
 
 The dorsal and palmar faces meet at each interdigital web. The pad side
 follows the changing radius of the prop. Every part uses the same joint as
-the contact object. Nothing runs per finger on the phone.
+the contact object. The optional pressure field shares the same vertices.
 """
 from math import cos, sin, pi, tau
 from mathutils import Vector as V
@@ -24,12 +24,14 @@ def ring(center, outward, across, scale, k):
             for d,h in SECTION]
 
 
+NAIL_PROFILE=((4,.71,.39,-.22),(5,.17,.74,.32),(5,.96,.82,.34),(6,.39,.75,-.13))
+
+
 def fingernail(emit, skin, rows, reverse=False):
     # The cuticle sinks into the dorsal facet. Follow the actual four
     # support rows rather than floating a flat plate above a bent tip.
     points=[]
-    for k,f,w,bias in [(4,.71,.39,-.22),(5,.17,.74,.32),
-                       (5,.96,.82,.34),(6,.39,.75,-.13)]:
+    for k,f,w,bias in NAIL_PROFILE:
         p=[a.lerp(b,f) for a,b in zip(rows[k],rows[k+1])]
         rise=(p[0]-p[4]).normalized()*bias
         points.extend([p[0].lerp(p[7],w)+rise,p[0]+rise,p[0].lerp(p[1],w)+rise])
@@ -253,3 +255,97 @@ def umbrella(mesh, skin):
     def emit(name,tint,v,f,fine):
         mesh(name,v,f,5,tint)
     hold(emit,skin,(0,1227,0),[(1111,16),(1255,18)],1,(214,1185,-201),.962,True)
+
+
+# Optional indoor articulation. The shipping layout keeps one ordinary
+# vertex stream. The base pose stays in the Blender masters. At export
+# bake each phalanx's range of motion into its available material bytes.
+def articulations(objects):
+    """Return tagged displacement fields keyed by Blender mesh and vertex."""
+    from mathutils import Quaternion
+    groups={}
+    motions={}
+    spoon='Spoon' in objects
+    seated='Cut crystal' in objects
+    for ob in sorted(objects,key=lambda o:o.name):
+        key=ob.name.partition('.')[0]
+        if key not in {'Finger','Thumb','Nail','Knuckles and fingers'}:
+            continue
+        groups.setdefault(ob['joint'],{}).setdefault(key,[]).append(ob)
+    for joint,parts in groups.items():
+        hand_id=joint%16
+        rest=hand_id==6
+        tool=hand_id==4 and spoon
+        polish=hand_id==4 and not spoon
+        grip=hand_id==5
+        mirrored=seated and joint>=16
+        assert len(parts['Nail'])==5
+        def local(pt):
+            # Staff are already facing the camera. The guests animate in
+            # a common pre-mirror, pre-height-scaled frame.
+            x,y,z=pt
+            return V((-x if mirrored else x,z/.93 if mirrored else z,-y))*1000
+        def assign(ob,index,part,vector):
+            payload=motions.setdefault(ob.name,{})
+            q=bytes(max(1,min(255,round(v*16)+128)) for v in vector)
+            payload[index]=(32+part*8+digit_id,q)
+        for digit_id in range(5):
+            thumb=digit_id==4
+            joined=not thumb and 'Knuckles and fingers' in parts
+            finger=parts['Thumb'][0] if thumb else (
+                parts['Knuckles and fingers'][0] if joined else parts['Finger'][digit_id])
+            nail=parts['Nail'][digit_id]
+            base=63*digit_id if joined else 0
+            verts=finger.data.vertices
+            # Skip the root row which shares a web with the next digit.
+            rows={k:[local(verts[base+k*8+j].co) for j in range(8)] for k in range(1,8)}
+            centers={k:sum(row,V())*.125 for k,row in rows.items()}
+            motion={}
+            for k,row in rows.items():
+                outward=(row[0]-row[4]).normalized()
+                tangent=(centers[min(7,k+1)]-centers[max(1,k-1)]).normalized()
+                hinge=tangent.cross(outward).normalized()
+                strength=(.81,1.,.94,.87,.65)[digit_id]
+                for j,p in enumerate(row):
+                    dorsal=max(0.,SECTION[j][0])
+                    lift=(0,.28,.69,1.,.8,.28,.07,0)[k]
+                    # Relax the bent finger about the proximal and distal
+                    # joints, preserving the root. Leave the load-bearing
+                    # side of the curved pads registered against the prop.
+                    amount=.052 if grip else .043
+                    if rest:
+                        amount=.121
+                    elif tool and digit_id in (0,3):
+                        amount=.104
+                    delta=V()
+                    for index,ratio in ((1,.46),(3,.76),(5,.48)):
+                        if k>index:
+                            arm=p-centers[index]
+                            delta+=Quaternion(hinge,amount*strength*ratio)@arm-arm
+                    if grip or tool or polish:
+                        # Pinned surfaces use the authored contact pose as
+                        # a hard limit. Tension is still visible above the pad.
+                        if grip:
+                            delta*=.54*dorsal
+                        elif tool and digit_id in (1,2,4):
+                            delta*=.38*dorsal
+                        elif polish:
+                            delta*=.49
+                    delta+=outward*(dorsal*lift*(.65 if rest else 1.04))
+                    motion[k,j]=delta
+                    part=2 if k in (2,3,5) and dorsal else 3 if k>=5 else 0
+                    assign(finger,base+k*8+j,part,delta)
+            if joined:
+                # The extensor tendons surface between the web and wrist.
+                for section,factor in enumerate((1.,.49)):
+                    idx=253+26*section+digit_id*3+2
+                    tendon=verts[idx].normal
+                    assign(finger,idx,1,-.00076*factor*local(tendon))
+            # The nail follows its three dorsal support columns and cannot
+            # slide sideways independently of the fingertip.
+            for i,(k,t,w,_) in enumerate(NAIL_PROFILE):
+                axis=motion[k,0].lerp(motion[k+1,0],t)
+                for col,j in enumerate((7,0,1)):
+                    edge=motion[k,j].lerp(motion[k+1,j],t)
+                    assign(nail,3*i+col,4,axis.lerp(edge,w))
+    return motions

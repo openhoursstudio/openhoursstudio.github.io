@@ -1,3 +1,4 @@
+import { serviceFocus, tableFocus } from "./cervical";
 import clips from "./counter-tracks.json";
 
 // 113_02, 18_08, 19_08. See GESTURE.md and counter-motion-bake.py. These
@@ -104,7 +105,8 @@ function step(out, u, side) {
   out[3] = yaw - turn;
 }
 
-export function serviceMotion(speech) {
+export function serviceMotion(speech, bar = false) {
+  const focusTrack = serviceFocus(bar);
   const voice = phrasing(speech);
   const channel = new Float32Array(8);
   const phonation = { value: 0 };
@@ -113,8 +115,9 @@ export function serviceMotion(speech) {
     leftStep = vec(),
     rightStep = vec();
   return {
-    uniforms: { pelvis, upperBody, leftStep, rightStep, phonation },
+    uniforms: { pelvis, upperBody, leftStep, rightStep, phonation, ...focusTrack.uniforms },
     pose(t, since, cafe, leave = 0) {
+      focusTrack.sample(t, since, cafe, leave);
       sample(tracks[0], channel, (since - 0.21) / 1.48, false);
       const chest = voice(t);
       // Settle into work on one foot, pause for eye contact, transfer once
@@ -153,6 +156,7 @@ export function serviceMotion(speech) {
 }
 
 export function seatedMotion(one, two) {
+  const focusTrack = tableFocus();
   const a = phrasing(one),
     b = phrasing(two);
   const near = new Float32Array(5),
@@ -161,8 +165,9 @@ export function seatedMotion(one, two) {
     turnB = vec(),
     exchange = vec();
   return {
-    uniforms: { turnA, turnB, exchange },
+    uniforms: { turnA, turnB, exchange, ...focusTrack.uniforms },
     pose(time) {
+      focusTrack.sample(time);
       const phase = time / 13.46;
       sample(tracks[1], near, phase, true);
       sample(tracks[2], far, phase, true);

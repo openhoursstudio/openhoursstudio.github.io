@@ -1,5 +1,7 @@
+import { cervical, neckLight } from "./cervical";
 import { counterPose, counterLight } from "./counter-face";
-﻿import * as T from "three/src/Three.js";
+﻿import { digitPose } from "./digits";
+import * as T from "three/src/Three.js";
 import { traffic } from "./night-air.js";
 
 // Two patrons, one opaque pass. Guest motion follows the room clock even
@@ -12,7 +14,7 @@ import {
   makeup,
   fittings,
 } from "./atelier";
-import { guestFabric, createGuestFabric } from "./drape";
+import { guestFabric, tailoredFabric, createGuestFabric } from "./drape";
 import { facial } from "./facial";
 import { micro, tissue } from "./portrait";
 import { speaking } from "./performance";
@@ -24,8 +26,9 @@ ${makeup}
 ${micro}
 ${counterPose}
 ${guestFabric}
+${digitPose}
 uniform vec4 guestA,guestB,speechA,speechB;
-uniform vec4 turnA,turnB,exchange;
+uniform vec4 turnA,turnB,exchange,seatA,seatB;
 uniform float guestTime,cheers;
 attribute vec2 rig;
 attribute vec4 tint;
@@ -39,7 +42,9 @@ mat2 turn(float a){
 float phrase(float t,float a,float b,float c,float d){
   return smoothstep(a,b,t)*(1.-smoothstep(c,d,t));
 }
+${cervical}
 void main(){
+  throat=vec2(0.);
   eyes=vec4(0.);
   kind=rig.y;
   cloth=tint;
@@ -67,45 +72,46 @@ void main(){
   float partner=mix(exchange.y,exchange.x,b)*(1.-ack);
   vec4 mouth=mix(speechA,speechB,b);
   float lift=phrase(greet,.093,.764,1.12,1.98);
+  if(kind>=32.){
+    digitFlex(v,N,kind,cloth.rgb,joint,t,joint==6.?reply*(1.-ack):max(lift,ack*.55),3.+b);
+    kind=1.;
+  }
   float address=(b<.5 ? phrase(t,.13,.41,4.73,5.11):phrase(t,6.77,7.05,11.86,12.29))*(1.-ack);
   float listening=phrase(beat,7.04,7.37,11.96,12.58);
   float nod=phrase(beat,8.34,8.57,8.63,8.95)+.64*phrase(beat,8.99,9.15,9.17,9.43)
     +.83*phrase(beat,11.84,12.15,12.19,12.48);
   float breath=sin(local*1.86+.47*sin(local*.93));
   float lean=.015+.009*breath+.009*listening+.017*partner-.014*reply+.02*ack+motion.x;
-  if(joint==2.||joint==3.||joint>=7.){
-    vec3 neck=vec3(.089,1.451,-.025);
-    float blink=max(blinkCycle(t,1.31+3.72*b),blinkAt(greet,mix(.564,1.056,b)));
-    float smile=clamp(.077+.149*address+.62*ack+.3*nod+.193*phrase(t,9.24,9.79,11.53,12.66),0.,1.);
-    float brow=clamp(.065+.34*phrase(greet,.04,.28,.54,.97)+.37*phrase(beat,.16,.4,.71,1.04)-.34*nod+.075*breath,-1.,1.);
-    vec4 mood=vec4(blink,.084+.24*smile+.08*nod,brow,smile);
-    vec3 centre=vec3(.099,1.508,-.025);
-    vec3 q=(v-centre).zyx,nn=N.zyx;
-    vec2 look=vec2(0.);
-    {
-      look.x+=.00118*glance(local)+.00225*(phrase(greet,.03,.14,.41,.61)-.68*phrase(greet,1.28,1.46,1.8,2.01));
-      look.y-=.0011*phrase(beat,4.98,5.16,5.82,6.02);
+  bool neckSkin=joint==1.&&kind==1.;
+  if(neckSkin||joint==2.||joint==3.||joint>=7.){
+    // Work in the same Y-up head space for the two mirrored seats.
+    vec3 head=v.zyx+vec3(.025,0.,0.),nn=N.zyx;
+    vec4 seat=mix(seatA,seatB,b);
+    float attend=phrase(greet,.076,.584,1.53,2.357);
+    float lead=phrase(greet,.012,.117,1.395,1.667)-attend;
+    float view=atan(max(.65,cameraPosition.z-origin.z),f*(cameraPosition.x-origin.x)-.1);
+    float target=clamp(view-.172,.56,1.29);
+    float pitch=-.019*breath+mix(.094-.162*b+seat.x,-.034,attend)
+      +.071*nod*(1.-attend)+.147*phrase(greet,.563,.821,1.009,1.345)
+      +.063*phrase(beat,12.72,13.,13.03,13.42)*(1.-attend)+motion.y;
+    float yaw=mix(.081+.084*b+.016*sin(local*1.37)+seat.y,target,attend)-motion.z*f;
+    float roll=-motion.w*f-.025*listening+.033*partner-.022*attend;
+    if(!neckSkin){
+      float blink=max(blinkCycle(t,1.31+3.72*b),blinkAt(greet,mix(.564,1.056,b)));
+      float smile=clamp(.077+.149*address+.62*ack+.3*nod+.193*phrase(t,9.24,9.79,11.53,12.66),0.,1.);
+      float brow=clamp(.065+.34*phrase(greet,.04,.28,.54,.97)+.37*phrase(beat,.16,.4,.71,1.04)-.34*nod+.075*breath,-1.,1.);
+      vec4 mood=vec4(blink,.084+.24*smile+.08*nod,brow,smile);
+      vec3 centre=vec3(0.,1.508,.099);
+      vec3 q=head-centre;
+      vec2 look=vec2(.00081*glance(local)+.00365*lead+.014*seat.z,
+                     .0158*seat.z-.00093*nod-.00067*attend);
+      if(kind>=10.) articulate(q,nn,mouth,mood,kind,look*3.);
+      else expression(q,nn,joint,mouth,mood);
+      head=centre+q;
     }
-    if(kind>=10.) articulate(q,nn,mouth,mood,kind,look*3.);
-    else expression(q,nn,joint,mouth,mood);
-    v=q.zyx+centre;
+    neckBend(head,nn,vec3(pitch,yaw,roll),neckSkin,seat.w*(1.-ack)*100.,reply);
+    v=head.zyx-vec3(0.,0.,.025);
     N=nn.zyx;
-    float pitch=.023*breath+mix(-.103+.171*b,.051,ack)
-      -.053*nod*(1.-ack)-.102*phrase(greet,.66,.81,.92,1.18)
-      -.088*phrase(beat,12.72,13.,13.03,13.42)*(1.-ack)-motion.y;
-    float yaw=.087+.106*b+.016*sin(local*1.37)
-      +.33*phrase(beat,5.92,6.41,6.59,7.11);
-    // Eyes find the viewer first. The chin follows, then dips.
-    float viewer=atan(max(.65,cameraPosition.z-origin.z),f*(cameraPosition.x-origin.x)-.1);
-    yaw=mix(yaw,clamp(viewer,.72,1.64),ack)-motion.z*f;
-    pitch-=.071*phrase(greet,.56,.84,.95,1.23);
-    mat2 glance=turn(yaw), tilt=turn(pitch);
-    v-=neck;
-    mat2 roll=turn(motion.w*f);
-    v.yz=roll*v.yz;N.yz=roll*N.yz;
-    v.xy=tilt*v.xy;N.xy=tilt*N.xy;
-    v.xz=glance*v.xz;N.xz=glance*N.xz;
-    v+=neck;
   }else if(joint==4.||joint==5.){
     vec3 elbow=vec3(.069,1.024,.242);
     vec3 shoulder=vec3(.085,1.252,.16);
@@ -149,7 +155,7 @@ void main(){
     float w=joint==6.?smoothstep(1.135,1.29,rest.y)
            :joint==1.?smoothstep(.845,1.078,rest.y):1.;
     mat2 sway=turn(-lean*w);
-    mat2 turnIn=turn((shoulder.y*f+.113*ack)*w);
+    mat2 turnIn=turn((shoulder.y*f+.178*ack)*w);
     mat2 settle=turn(-shoulder.z*f*w);
     v.xy=vec2(0.,.843)+sway*(v.xy-vec2(0.,.843));
     N.xy=sway*N.xy;
@@ -167,7 +173,9 @@ void main(){
 const fragment = `
 ${tissue}
 ${fittings}
+${tailoredFabric}
 ${counterLight}
+${neckLight}
 varying vec3 p,n,rest;
 varying vec4 cloth;
 flat varying float kind,bone;
@@ -244,6 +252,7 @@ void main(){
       base*=1.+k*.047*sin(471.*(rest.x+rest.y*.21));
     }
     c=tailoring(base*(fill+direct+bounced)*(.91+.174*detail),rest.zyx,N,V,L,gold);
+    if(kind==0.||kind==5.) c=clothLight(c,rest.zyx,N,V,L,detail);
     c+=gold*(edge*.28*warm+.05*lamp)+T*edge*.11*cool;
   }
   if(car.y>0.) c+=shaft(p)*(.3+.7*cool)*(.54+.46*edge);
@@ -322,6 +331,7 @@ export function patrons(room, raw, props) {
       props.cheers.value,
       guestA.value,
       guestB.value,
+      body.uniforms,
     );
     const low = props.compact?.value || cam.position.z > 3.24;
     frameActor(geo, pair.userData.background, low);

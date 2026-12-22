@@ -11,6 +11,7 @@ from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.dont_write_bytecode = True
+import cervical
 import acting
 import complexion
 import grooming, counter_head
@@ -96,8 +97,7 @@ def tailor():
     import counter_fit
     K = sys.modules[__name__]
     role = 'nao' if person else 'kei'
-    loft('Neck',skin,1,[(49,1299,-20,72,68),(61,1353,-20,54,54),(79,1413,-24,47,47),
-        (97,1484,-25,57,56)])
+    cervical.band(loft,role,skin)
     size=.83 if person else 1
     counter_fit.shirt(K,role,'Silk' if person else 'Oxford',coat,[(x,y,z,u*size,v*size) for x,y,z,u,v in [
         (1,840,0,116,139),(-6,874,-5,131,150),(3,918,-3,119,153),
@@ -160,7 +160,9 @@ def light(name,p,energy,color,size):
 
 
 def pack_mesh():
+    import grip
     bpy.context.view_layer.update()
+    pressure=grip.articulations(scene.objects)
     vertices,normals,attrs,faces=[],[],[],[]
     for ob in sorted(scene.objects,key=lambda ob:ob.get('fine',False)):
         if ob.type!='MESH':
@@ -170,6 +172,7 @@ def pack_mesh():
         m=g.materials[0].name
         mapped=complexion.encoded(ob)
         coords=counter_head.encode(ob) if 'counter' in ob else mapped or grooming.encoded(ob)
+        flex=pressure.get(ob.name,{})
         start=len(vertices)
         faces.extend(tuple(i+start for i in tri.vertices) for tri in g.loop_triangles)
         for vert in g.vertices:
@@ -177,7 +180,9 @@ def pack_mesh():
             a,b,c=vert.normal
             vertices.append(V((x,z,-y)))
             normals.append(V((a,c,-b)).normalized())
-            attrs.append((ob['joint'],ob.get('counter',9 if mapped else int(m[0])),coords[vert.index] if coords else bytes.fromhex(m[1:]),ob.get('fine',False)))
+            kind,col=flex.get(vert.index,(ob.get('counter',9 if mapped else int(m[0])),
+                            coords[vert.index] if coords else bytes.fromhex(m[1:])))
+            attrs.append((ob['joint'],kind,col,ob.get('fine',False)))
     tree=BVHTree.FromPolygons(vertices,faces,all_triangles=True)
     payload=bytearray(struct.pack('<4sHH',b'KNP1',len(vertices),len(faces)))
     for p,n,(joint,kind,col,fine) in zip(vertices,normals,attrs):

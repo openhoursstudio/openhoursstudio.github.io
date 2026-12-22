@@ -200,18 +200,136 @@ void streetDrape(inout vec3 v,inout vec3 n,float zone){
 }
 `;
 
+// Two coupled panels, anchored to the left and right of the moving yoke.
+// Resolve depth in metres relative to the instantaneous contact envelopes.
+// The fabric can lag or lead the driver, but neither panel may tunnel
+// through its support. The cross seam limits differential travel to 8 mm.
+// One solve per actor, shared across all camera and geometry passes.
+function yoke() {
+  const fit = new Float32Array(4);
+  const chest = spring(13, 1.68),
+    weight = spring(15, 1.35);
+  let l = 0,
+    r = 0,
+    vl = 0,
+    vr = 0,
+    oldL = 0,
+    oldR = 0;
+  return {
+    value: fit,
+    solve(dt, depth, twist, air, pull, frequency) {
+      const left = depth - twist,
+        right = depth + twist;
+      if (!(dt >= 0 && dt <= 0.2)) {
+        l = left;
+        r = right;
+        vl = vr = 0;
+      } else if (dt > 0) {
+        const count = Math.ceil(dt * 120);
+        const h = dt / count,
+          force = frequency * frequency,
+          drag = 1.23 * frequency;
+        for (let i = 1; i <= count; i++) {
+          const a = oldL + ((left - oldL) * i) / count,
+            b = oldR + ((right - oldR) * i) / count;
+          const cross = 0.24 * force * (r - b - (l - a));
+          vl += h * (force * (a - l) + cross - drag * vl);
+          vr += h * (force * (b - r) - cross - drag * vr);
+          const dl = l + h * vl - a,
+            dr = r + h * vr - b;
+          const shear = clip((dr - dl) * 0.5, 0.004);
+          const lag = clip((dl + dr) * 0.5, 0.006 - Math.abs(shear));
+          // Recover velocity from the allowed motion, not the overshoot.
+          const nextL = a + lag - shear,
+            nextR = b + lag + shear;
+          vl = clip((nextL - l) / h, 0.28);
+          vr = clip((nextR - r) / h, 0.28);
+          l = nextL;
+          r = nextR;
+        }
+      }
+      oldL = left;
+      oldR = right;
+      fit[0] = clip((l - left) / 0.006);
+      fit[1] = clip((r - right) / 0.006);
+      fit[2] = Math.max(0, clip(chest(air, dt)));
+      fit[3] = clip(weight(pull, dt));
+    },
+  };
+}
+
+// Front = +Z here. All layers at each attachment receive the same field,
+// including placket, brass, ties, lapels, piping, and the apron straps.
+// No per-normal expansion near a seam. The collar and belt stay pinned.
+const fitted = `
+varying vec3 fabricState;
+void shirt(inout vec3 q,inout vec3 norm,vec4 fit){
+  float ribs=smoothstep(.938,1.095,q.y)*(1.-smoothstep(1.228,1.332,q.y));
+  float side=smoothstep(-.145,.145,q.x);
+  float lag=mix(fit.x,fit.y,side);
+  float front=smoothstep(.022,.129,q.z);
+  float field=ribs*(1.-smoothstep(.118,.193,abs(q.x)));
+  float torsion=fit.y-fit.x;
+  float push=.0048*fit.z+.0033*lag;
+  // The front lifts with the breath. The looser back follows through.
+  q.z+=field*mix(-.0015*fit.z+.0022*lag,max(0.,push),front);
+  q.x+=field*.0025*torsion;
+  q.y+=field*(.0019*fit.z-.0024*fit.w);
+  norm.x-=field*.014*torsion*norm.z;
+  norm.y+=field*.028*norm.z*fit.z*smoothstep(1.17,1.31,q.y);
+  norm=normalize(norm);
+  fabricState.xy=field*vec2(lag,.3+.26*fit.z+.38*abs(fit.w));
+}
+
+// Bias-cut folds fan out of the crook of the arm. Compression pulls the
+// crest upward and deepens the occluded trough. Leave the seam rings still.
+void gather(inout vec3 q,inout vec3 norm,vec3 rise,float allowance,float load,float lag){
+  float strength=allowance*clamp(.19+.63*abs(load)+.29*abs(lag),0.,1.);
+  float phase=97.*(q.y-1.118)+17.*q.x+24.*q.z+1.12*load-.84*lag;
+  float wave=sin(phase);
+  float ridge=wave*(.82+.18*wave);
+  q+=rise*(.0041*strength*ridge);
+  q.y+=allowance*(.0028*lag+.0024*load);
+  float slope=strength*cos(phase)*(.82+.36*wave);
+  vec3 bend=vec3(.07,.398,.098)*slope;
+  norm=normalize(norm-bend+norm*dot(norm,bend));
+  fabricState.xy=mix(fabricState.xy,vec2(ridge*strength,strength),allowance);
+}
+`;
+
+// Macroscopic occlusion on moving folds and soft grazing highlights on
+// fibres. Phase follows rest coordinates; fade subpixel ridges instead of
+// shimmering on the distant pass. Reuse the existing woven grain sample.
+export const tailoredFabric = `
+varying vec3 fabricState;
+vec3 clothLight(vec3 color,vec3 q,vec3 N,vec3 V,vec3 L,float grain){
+  float ridge=fabricState.x, tension=fabricState.y, sheen=fabricState.z;
+  float phase=175.*q.y+41.*q.x-22.*q.z+1.43*ridge;
+  float visible=1.-smoothstep(.78,2.7,fwidth(phase));
+  float fold=tension*visible*sin(phase+.57*grain);
+  float light=max(0.,dot(N,L));
+  float edge=1.-min(1.,abs(dot(N,V)));
+  float nap=edge*edge*(.27+.73*light)*(.71+.42*grain);
+  float valley=max(0.,-ridge-.37*fold);
+  color*=1.-.228*valley+.074*ridge+.103*fold*light;
+  vec3 silk=mix(vec3(.79,.83,.9),vec3(1.,.85,.71),sheen);
+  return color+silk*nap*(.018+.044*sheen+.029*tension);
+}
+`;
+
 // Distinct responses for cotton at the elbow and the loose linen end.
 // The latter swings freely below the hand, clear of the lifted vessel.
 export function createServiceFabric() {
   let last;
+  const panel = yoke();
   const folds = new Float32Array(4);
   const collar = spring(16, 1.2),
     cuff = spring(13, 1.03);
   const cloth = spring(11, 1.18),
     hem = spring(14, 1.24);
   return {
-    uniforms: { workFolds: { value: folds } },
-    pose(time, since, motion, bar, cafe) {
+    uniforms: { workFolds: { value: folds }, workFit: { value: panel.value } },
+    pose(time, since, motion, bar, cafe, body) {
       const dt = time - last;
       if (dt === 0) return;
       last = time;
@@ -222,6 +340,21 @@ export function createServiceFabric() {
       const circle = (bar ? 4.26 : 6.26) * t;
       const drive = wipe * Math.sin(circle);
       const bow = motion.x;
+      const ribs = body?.upperBody.value;
+      const pelvis = body?.pelvis.value;
+      const voice = body?.phonation.value ?? 0;
+      const air =
+        0.47 +
+        0.36 * Math.sin(1.86 * t + 0.26 * Math.sin(1.07 * t)) -
+        0.18 * voice;
+      panel.solve(
+        dt,
+        0.32 * bow + (pelvis?.[2] ?? 0) + 0.0055 * voice,
+        0.168 * (ribs?.[2] ?? 0) + 0.005 * drive + 0.53 * (pelvis?.[0] ?? 0),
+        air,
+        3.62 * bow + 0.17 * wipe + 2.9 * (ribs?.[3] ?? 0),
+        bar ? 23 : cafe ? 15 : 18,
+      );
       folds[0] = clip(4 * collar(bow, dt));
       folds[1] = clip(cuff(drive, dt) - drive);
       folds[2] = clip(0.027 * (cloth(drive, dt) - drive), 0.02);
@@ -231,19 +364,19 @@ export function createServiceFabric() {
 }
 
 export const serviceFabric = `
-uniform vec4 workFolds;
+${fitted}
+uniform vec4 workFolds,workFit;
 void serviceDrape(inout vec3 v,inout vec3 n,float joint,float fabric){
-  if(fabric!=0.)return;
+  fabricState=vec3(0.,0.,.33);
+  if(fabric!=0.&&fabric!=3.&&fabric!=5.)return;
   if(joint==1.){
-    float side=smoothstep(.143,.192,abs(v.x));
-    float compression=workFolds.x+(v.x<0.?1.6:.24)*workFolds.y;
-    float b=side*compression*(1.-smoothstep(.025,.136,abs(v.y-1.149)));
-    float f=108.*v.y+16.*v.x+13.*v.z;
-    v+=n*.0046*b*sin(f);
-    v.z-=.0063*b;
-    n.y-=.29*b*cos(f);
-    n=normalize(n);
-  }else if(joint==4.&&v.z>.34){
+    float sleeve=smoothstep(.145,.19,abs(v.x))*(1.-smoothstep(.09,.144,v.z));
+    float band=smoothstep(1.084,1.155,v.y)*(1.-smoothstep(1.207,1.299,v.y));
+    float lag=v.x<0.?workFit.x:workFit.y;
+    float load=.54*workFolds.x+.43*workFit.w+(v.x<0.?1.12:.28)*workFolds.y;
+    shirt(v,n,workFit);
+    if(sleeve*band>0.)gather(v,n,vec3(n),sleeve*band,load,lag);
+  }else if(fabric==0.&&joint==4.&&v.z>.34){
     // Folded polishing towel on the cafe and ramen rigs only.
     float freeEnd=smoothstep(.34,.38,v.z)*(1.-smoothstep(1.098,1.166,v.y));
     vec2 sway=vec2(workFolds.z,.009*workFolds.w);
@@ -254,55 +387,98 @@ void serviceDrape(inout vec3 v,inout vec3 n,float joint,float fabric){
 }
 `;
 
-function guest() {
+function guest(panel) {
   const arm = spring(18, 1.13),
     forearm = spring(13, 1.17);
-  return (folds, k, beat, greet, motion, dt) => {
+  return (folds, k, beat, greet, motion, dt, time, body) => {
     const lift = hold(greet, 0.093, 0.764, 1.12, 1.98);
     const emphasis =
       0.5 * hold(beat, 0.51, 0.91, 1.08, 1.55) +
       hold(beat, 2.64, 3.04, 3.52, 4.08) +
       0.69 * hold(beat, 9.33, 10.4, 10.45, 11.17);
     const up = lift * (k ? 0.953 : 1) + (1 - lift) * emphasis * 0.302;
-    const pull = up + 3 * motion.x * (1 - hold(greet, 0, 0.48, 1.48, 2.34));
+    const blend = 1 - hold(greet, 0, 0.48, 1.48, 2.34);
+    const pull = up + 3 * motion.x * blend;
     folds[k] = clip(arm(pull, dt));
     folds[k + 1] = clip(3.8 * (forearm(pull, dt) - pull));
+    const turn = body?.[k ? "turnB" : "turnA"].value;
+    const voice = body?.exchange.value[k ? 1 : 0] ?? 0;
+    const phase = k ? time * 1.071 + 1.73 : time;
+    const air =
+      0.46 +
+      0.36 * Math.sin(phase * 1.86 + 0.47 * Math.sin(phase * 0.93)) -
+      0.15 * voice;
+    panel.solve(
+      dt,
+      0.37 * motion.x * blend - 0.0052 * voice + 0.004 * air,
+      (k ? -1 : 1) * 0.16 * (turn?.[1] ?? 0) * blend +
+        0.017 * (1 - blend) +
+        0.009 * up,
+      air,
+      0.66 * up + 2.9 * (turn?.[2] ?? 0) * blend + 0.21 * voice,
+      k ? 14 : 21,
+    );
   };
 }
 
 export function createGuestFabric() {
+  const first = yoke(),
+    second = yoke();
   const folds = new Float32Array(4),
-    a = guest(),
-    b = guest();
+    a = guest(first),
+    b = guest(second);
   let last;
   return {
-    uniforms: { guestFolds: { value: folds } },
-    pose(t, cheers, one, two) {
+    uniforms: {
+      guestFolds: { value: folds },
+      guestFitA: { value: first.value },
+      guestFitB: { value: second.value },
+    },
+    pose(t, cheers, one, two, body) {
       const dt = t - last;
       if (dt === 0) return;
       last = t;
-      a(folds, 0, t % 13.46, cheers, one, dt);
-      b(folds, 2, (t + 6.73) % 13.46, cheers - 0.102, two, dt);
+      a(folds, 0, t % 13.46, cheers, one, dt, t, body);
+      b(folds, 2, (t + 6.73) % 13.46, cheers - 0.102, two, dt, t, body);
     },
   };
 }
 
 export const guestFabric = `
-uniform vec4 guestFolds;
+${fitted}
+uniform vec4 guestFolds, guestFitA, guestFitB;
 void guestDrape(inout vec3 v,inout vec3 n,float joint,float fabric,float b){
-  if((fabric!=0.&&fabric!=5.)||(joint!=4.&&joint!=5.))return;
+  fabricState=vec3(0.,0.,mix(.25,.92,b));
+  if(fabric!=0.&&fabric!=5.&&fabric!=3.)return;
+  vec4 fit=mix(guestFitA,guestFitB,b);
+  if(joint==1.){
+    vec3 q=v.zyx,nn=n.zyx;
+    shirt(q,nn,fit);
+    v=q.zyx; n=nn.zyx;
+    return;
+  }
+  if(fabric==3.||(joint!=4.&&joint!=5.&&joint!=6.))return;
   vec2 pull=mix(guestFolds.xy,guestFolds.zw,b);
-  // Cotton gathers behind the crook. The knit sleeve on the second
-  // guest carries the recoil farther along the arm. Pin the watch band.
-  float upper=1.-smoothstep(1.068,1.213,v.y);
-  float distal=1.-smoothstep(.124,.212,v.x);
-  float weight=upper*distal;
-  float angle=joint==4.?114.*v.y+21.*v.x:86.*v.x+22.*v.z;
-  float stress=(.89*pull.x+.64*pull.y)*weight;
-  v+=.0052*n*stress*sin(angle);
-  v.y+=.0094*weight*pull.y;
-  if(joint==4.) n.y-=.34*stress*cos(angle);
-  else n.x-=.28*stress*cos(angle);
-  n=normalize(n);
+  // Forearm and watch clear the moving folds. The sleeve nearest the
+  // camera gathers on the toast. The far elbow stays on the counter.
+  bool farSide=joint==6.;
+  float upper=1.-smoothstep(1.162,1.283,v.y);
+  float distal=(1.-smoothstep(.128,.201,v.x))*smoothstep(1.006,1.087,v.y);
+  float band=upper*distal*(farSide?smoothstep(-.38,-.25,v.z):1.);
+  if(band<=0.)return;
+  float load=farSide?.53*fit.w:.79*pull.x+.48*pull.y+.21*fit.w;
+  float lag=farSide?fit.x:.6*fit.y+.39*pull.y;
+  vec3 q=v.zyx,nn=n.zyx;
+  // At the rolled cuff, use the axis of the forearm instead of each
+  // thread's own normal. A 1 mm stitch cannot expand like a 50 mm sleeve.
+  vec3 rise=nn;
+  if(joint==5.){
+    vec3 axis=vec3(-.12,.58,1.);
+    vec3 delta=q-vec3(.241,1.032,.085);
+    rise=delta-axis*(dot(delta,axis)/dot(axis,axis));
+    rise*=inversesqrt(max(.0016,dot(rise,rise)));
+  }
+  gather(q,nn,rise,band,load,lag);
+  v=q.zyx; n=nn.zyx;
 }
 `;

@@ -20,8 +20,7 @@ def uniform(cafe):
     role = 'kaede' if cafe else 'hotaru'
     counter_fit.standing(K,role)
     shirt='0e2bb8a' if cafe else indigo
-    loft('Throat',K.skin,1,[(43,1305,-25,57,68),(61,1354,-25,56,53),
-         (80,1412,-24,49,51),(95,1449,-25,59,52)])
+    K.cervical.band(loft,role,K.skin)
     counter_fit.shirt(K,role,'Shirt' if cafe else 'Samue',shirt,
          [(16,884,-25,115,147),(13,934,-25,119,144),(18,982,-25,113,148),
           (18,1023,-25,117,152),(16,1069,-25,120,158),(15,1115,-25,125,164),
@@ -78,8 +77,7 @@ def bar_uniform():
     # The counter occludes below the waist. Pleated white cotton,
     # stitched midnight vest, wing collar and oxblood bow tie.
     cotton,vest,lapel='0fff5e7','0202b3a','0344550'
-    loft('Neck',K.skin,1,[(39,1293,-25,61,68),(60,1348,-25,56,53),
-         (80,1412,-24,49,51),(95,1449,-25,59,52)])
+    K.cervical.band(loft,'bar',K.skin)
     loft('Shirt',cotton,1,[(39,1128,-25,94,112),(54,1174,-25,116,100),
         (60,1260,-25,109,119),(60,1313,-25,84,102),(61,1371,-25,57,62)],16)
     def opening(k,t,x,y,z):
