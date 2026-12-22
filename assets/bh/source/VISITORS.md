@@ -1,5 +1,8 @@
 # People in the Tokyo lane
 
+> The five shop roles now use [registered HSRD counter scans](COUNTER.md). The earlier portrait surface and rebuild steps below still apply to the outdoor speaker. Use the counter guide for current Blender exports and indoor triangle counts.
+
+
 ## Scope and provenance
 
 Two complete clothed scans now stand outside the shops. The woman reading her phone stands near the bar during the first approach. The caller is on the left between the ramen shop and the coffee counter. These are distinct from the six speaking roles. The original back view at the opening remains unchanged.

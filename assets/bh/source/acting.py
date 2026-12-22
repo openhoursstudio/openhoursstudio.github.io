@@ -334,7 +334,14 @@ def keys(collection,style,origin=None):
         # pronouncing M, B or P. Keep the horizontal stretch unchanged.
         for i,c in enumerate(CHANNELS+('sealCorrective',)):
             case=[float(i==k) for k in range(8)]
-            form=[pose(v,j,case,c=='sealCorrective') for v in rest]
+            if 'counter' in ob:
+                if c=='sealCorrective':continue
+                import counter_head
+                grid=counter_head.encode(ob)
+                form=[counter_head.morph(p,((a*16+d//16)/4095,(b*16+d%16)/4095),ob['counter'],case)
+                      for p,(a,b,d) in zip(rest,grid)]
+            else:
+                form=[pose(v,j,case,c=='sealCorrective') for v in rest]
             if c in BASIS and ob.get('portrait_uv'):
                 form=[retarget(v,p,c) for v,p in zip(rest,form)]
             if all(abs(a-b)<.025 for v,w in zip(rest,form) for a,b in zip(v,w)):

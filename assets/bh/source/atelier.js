@@ -13,6 +13,8 @@ let library;
 export function wardrobe() {
   if (library) return library;
   const maps = (library = {
+    houseMap: { value: null },
+    houseReady: { value: false },
     complexions: { value: null },
     tailors: { value: null },
     painted: { value: false },
@@ -23,6 +25,13 @@ export function wardrobe() {
     acting: { value: false },
   });
   const load = new TextureLoader();
+  // One set for the three rooms. The film is graded in display space.
+  const compact = window.matchMedia("(max-width: 800px)").matches;
+  load.load("assets/bh/counter" + (compact ? "-small" : "") + ".webp", (t) => {
+    t.flipY = false;
+    maps.houseMap.value = t;
+    maps.houseReady.value = true;
+  });
   load.load("assets/bh/complexions.webp", (t) => {
     t.flipY = false;
     t.colorSpace = SRGBColorSpace;

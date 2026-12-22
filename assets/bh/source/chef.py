@@ -1,4 +1,4 @@
-﻿"""Hotaru and Kaede. Standalone half-length portraits behind the counters.
+﻿"""Hotaru, Kaede and the bartender. Standing portraits behind the counters.
 blender -b --factory-startup -P chef.py -- <working-directory>
 Uses the same vertex layout and local portrait hinges as kanpai.py.
 """
@@ -10,25 +10,24 @@ from mathutils import Matrix, Vector
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.dont_write_bytecode = True
 import kanpai as K
+import counter_fit
 from kanpai import mesh, ball, tube, loft, brass, out, scene
 
 linen, indigo, seal = '0fff2de', '0223446', '0bd281c'
 jade, caramel, leather = '022504a','0c17b3f','0693c25'
 
 def uniform(cafe):
-    # Patterns cut on the bias. The apron and lapels follow the jersey,
-    # and the sleeves gather at the folded hems.
-    def drape(k,t,x,y,z):
-        d=sin(6*t+.83*k)+.57*sin(4*t-2*k)
-        return (x+5*d, y+4*d, z+4*sin(8*t+.54*k))
+    role = 'kaede' if cafe else 'hotaru'
+    counter_fit.standing(K,role)
     shirt='0e2bb8a' if cafe else indigo
     loft('Throat',K.skin,1,[(43,1305,-25,57,68),(61,1354,-25,56,53),
          (80,1412,-24,49,51),(95,1449,-25,59,52)])
-    loft('Shirt' if cafe else 'Samue',shirt,1,
-         [(21,623,-25,105,144),(20,731,-25,122,151),(16,884,-25,115,147),
-          (13,934,-25,119,144),(18,1023,-25,117,152),(15,1115,-25,125,164),
-          (33,1198,-25,128,178),(40,1257,-25,116,198),(40,1304,-25,95,205),
-          (50,1336,-25,73,133),(53,1356,-25,54,67)],16,warp=drape)
+    counter_fit.shirt(K,role,'Shirt' if cafe else 'Samue',shirt,
+         [(16,884,-25,115,147),(13,934,-25,119,144),(18,982,-25,113,148),
+          (18,1023,-25,117,152),(16,1069,-25,120,158),(15,1115,-25,125,164),
+          (23,1159,-25,128,171),(33,1198,-25,128,178),(38,1229,-25,121,188),
+          (40,1257,-25,116,198),(40,1282,-25,106,204),(40,1304,-25,95,205),
+          (50,1336,-25,73,133),(53,1356,-25,54,67)],18)
     if cafe:
         loft('Canvas apron',jade,1,[(12,619,-25,131,166),(13,756,-25,126,169),
              (20,940,-25,118,158),(24,984,-25,121,157)],13)
@@ -58,16 +57,6 @@ def uniform(cafe):
         loft('Maekake','02c2223',1,[(19,613,-25,133,170),(20,772,-25,123,161),
             (15,938,-25,125,153)],12)
         loft('Woven ties',seal,1,[(16,929,-25,129,155),(18,953,-25,129,154)],12)
-        # White tenugui knotted at the nape, with red trim.
-        loft('Tenugui',linen,2,[(-4,24,0,102,86),(-4,30,0,104,88),(-8,62,0,105,90),
-            (-8,73,0,99,86),(-7,77,0,93,82)],18)
-        loft('Stripe',seal,2,[(-3,31,0,106,89),(-3,36,0,106,89)],18)
-        ball('Rising sun',seal,2,99,52,0,4,14,14,10,5)
-        ball('Knot',linen,2,-107,47,3,18,23,23,7,5)
-        for s in (-1,1):
-            tube('Ends',linen,2,[(-112,41,0,11),(-131,30,s*26,13),(-135,2,s*41,17),
-                (-140,-35,s*55,18)],6,.25)
-
     # Elliptic porcelain bowl and two hands wiping the inside with a towel.
     X,Y,Z=319,1084,-25
     vessel='6e8b26e' if cafe else '6fff6dc'
@@ -85,6 +74,7 @@ def uniform(cafe):
 
 
 def bar_uniform():
+    counter_fit.standing(K,'bar')
     # The counter occludes below the waist. Pleated white cotton,
     # stitched midnight vest, wing collar and oxblood bow tie.
     cotton,vest,lapel='0fff5e7','0202b3a','0344550'
@@ -93,11 +83,14 @@ def bar_uniform():
     loft('Shirt',cotton,1,[(39,1128,-25,94,112),(54,1174,-25,116,100),
         (60,1260,-25,109,119),(60,1313,-25,84,102),(61,1371,-25,57,62)],16)
     def opening(k,t,x,y,z):
-        return x+3*sin(t*7+k),y-(193*max(0,cos(t))**5 if k==8 else 116*max(0,cos(t))**5 if k==7 else 86*max(0,cos(t))**5 if k==6 else 0),z
-    loft('Tailored waistcoat',vest,1,[(26,772,-25,128,148),(18,904,-25,123,150),
-        (18,942,-25,122,161),(18,957,-25,132,153),(19,1052,-25,136,164),
-        (29,1118,-25,132,172),(43,1196,-25,136,180),(46,1250,-25,129,183),
-        (60,1345,-25,88,125)],24,warp=opening)
+        drop = {1345:193,1250:116,1196:86}.get(y,0)
+        return x,y-drop*max(0,cos(t))**5,z
+    counter_fit.shirt(K,'bar','Tailored waistcoat',vest,
+        [(26,772,-25,128,148),(18,904,-25,123,150),
+         (18,942,-25,122,161),(18,957,-25,132,153),(18,993,-25,136,159),
+         (19,1020,-25,134,161),(19,1052,-25,136,164),(24,1085,-25,134,167),
+         (29,1118,-25,132,172),(43,1196,-25,136,180),(46,1250,-25,129,183),
+         (60,1345,-25,88,125)],24,opening=opening)
     import tailoring
     loft('Banded collar',cotton,1,[(53,1327,-25,87,82),(65,1370,-25,70,68),(69,1380,-25,65,63)])
     tailoring.evening_dress(K,cotton,vest,lapel)
@@ -120,12 +113,12 @@ def make(cafe,bar=False):
     K.height=K.sign=1
     K.collection=bpy.data.collections.new('Bartender' if bar else 'Barista' if cafe else 'Master')
     scene.collection.children.link(K.collection)
-    K.skin='1f0ae84' if cafe else '1d69268'
+    K.skin='1edc9b1' if cafe else '1d5a38e'
     K.lip='1c55744' if cafe else '1ba614f'
     K.hair='22a1b17' if cafe else '2242222'
     K.strand='23f2721'
     if bar:
-        K.hair,K.strand,K.skin='221191a','2312725','1edaf87'
+        K.skin='1886355'
     K.portrait(staff=True,bar=bar)
     if bar:
         bar_uniform()

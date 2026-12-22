@@ -8,6 +8,25 @@ Beyond Hours reduced the meshes, remapped the supplied colour plates, fitted
 a handset case, and added lighting and motion. The two people in the lane
 are part of a fictional scene. No affiliation or endorsement is implied.
 
+Indoor cast from HSRD-100 by Digital Reality Lab (2025), Scan LOD1
+https://huggingface.co/datasets/digitalrealitylab/HSRD-100
+Licensed under CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+kanpai.bin     HSR0015-Body-023 (Nao) and HSR0040-Body-037 (Kei)
+chef.bin       HSR0023-Body-017 (Hotaru) and HSR0028-Body-058 (Kaede)
+bartender.bin  HSR0042-Body-018 (bartender)
+Beyond Hours remeshed the five heads and projected the original surface
+colours onto the new geometry. The shared colour maps are counter.webp
+and counter-small.webp. We fitted sections of the scanned chests and legs
+to the characters' clothing and staff uniforms, then animated and lit the
+scenes. The characters and dialogue are fictional. No affiliation with or
+endorsement of the businesses by the people in the scans is implied.
+
+店内の登場人物には、上記の全身スキャン5点を使用しています。頭部のメッシュを
+作り直し、元のスキャンの色を新しい形状に投影しました。胸元や脚の形状を
+登場人物の服やスタッフの制服に合わせ、動きと照明を加えました。
+登場人物とセリフは架空のもので、モデルご本人と各店舗との関係や推薦を
+示すものではありません。
+
 Infinite, 3D Head Scan by Lee Perry-Smith
 https://github.com/keijiro/InfiniteScan/tree/150b6c46ebb6a011b93ed2e0fee9b612df78281b/Assets/InfiniteScan
 Creative Commons Attribution 3.0 Unported

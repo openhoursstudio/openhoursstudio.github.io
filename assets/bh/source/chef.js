@@ -1,3 +1,4 @@
+import { counterPose, counterLight } from "./counter-face";
 ﻿import * as T from "three/src/Three.js";
 import { plate } from "./roji";
 import { frameActor, wardrobe, makeup, fittings } from "./atelier";
@@ -6,6 +7,7 @@ import { facial } from "./facial";
 import { micro, tissue } from "./portrait";
 import { speaking } from "./performance";
 import { sampleBow } from "./gesture";
+import { serviceMotion } from "./counter-motion";
 import { characterMesh } from "./kanpai";
 
 // Staff are a single shared optional plate. Each room uploads just its own
@@ -16,8 +18,11 @@ const vertex = `
 ${facial}
 ${makeup}
 ${micro}
+${counterPose}
 ${serviceFabric}
 uniform vec4 motion, speech;
+uniform vec4 pelvis,upperBody,leftStep,rightStep;
+uniform float phonation;
 uniform bool bar;
 attribute vec2 rig;
 attribute vec4 tint;
@@ -35,6 +40,7 @@ float hold(float t,float a,float b,float c,float d){
 }
 void main(){
   textile=tint;
+  eyes=vec4(0.);
   kind=rig.y;
   bone=rig.x;
   palette=patchUV(tint.rgb,bar?0.:cafe?4.:2.);
@@ -52,29 +58,29 @@ void main(){
     vec3 delta=cameraPosition-modelMatrix[3].xyz;
     float viewer=clamp(atan(-delta.x,max(.2,delta.z))+(bar?-.19:0.),-.74,.74);
     float side=.29*listen+viewer*greet+.044*sin(t*1.94)*(1.-greet);
-    float blink=max(blinkCycle(t,cafe?.44:bar?3.98:6.72)*(1.-greet),blinkAt(since,.569));
-    float smile=.047+.32*greet+.12*listen+.181*hold(since,1.12,1.47,1.96,2.39);
+    float blink=max(blinkCycle(t,cafe?.44:bar?3.98:6.72)*(1.-greet),blinkAt(since,cafe?.914:bar?.327:.569));
+    float smile=.094+(bar?.409:cafe?.495:.331)*greet+.14*listen+.227*hold(since,1.12,1.47,1.96,2.39);
     float narrow=.085+.177*smile+.3*bow;
     float brow=.048+.29*hold(since,.024,.221,.32,.57)+.26*hold(since,.928,1.24,1.61,1.889)-.2*bow;
     vec3 pivot=vec3(0.,1.508,.099);
     vec3 q=v-pivot;
-    if(joint==7.){
-      q.x+=.00086*glance(t)+.00225*viewer*(hold(since,0.,.088,.27,.52)-greet*.35);
-      q.y+=.00131*hold(since,0.,.094,.264,.46)-.00134*bow;
+    vec2 look=vec2(0.);
+    {
+      look.x+=.00086*glance(t)+.00225*viewer*(hold(since,0.,.088,.27,.52)-greet*.35);
+      look.y+=.00131*hold(since,0.,.094,.264,.46)-.00134*bow;
     }
     vec4 mood=vec4(blink,narrow,brow,smile);
-    vec3 shift=kind==9.?retarget(q,speech,mood):vec3(0.);
-    expression(q,N,joint,speech,mood);
-    q+=shift;
+    if(kind>=10.) articulate(q,N,speech,mood,kind,look*3.);
+    else expression(q,N,joint,speech,mood);
     v=pivot+q;
-    gaze+=.025*hold(since,1.33,1.46,1.49,1.68);
+    gaze+=.061*greet+.025*hold(since,1.33,1.46,1.49,1.68);
     vec3 neck=vec3(0.,1.451,.089);
     v-=neck;
     mat2 roll=turn(motion.w);v.xy=roll*v.xy;N.xy=roll*N.xy;
     mat2 neckTilt=turn(-gaze+motion.y);
-    mat2 look=turn(side-motion.z);
+    mat2 toward=turn(side-motion.z);
     v.yz=neckTilt*v.yz; N.yz=neckTilt*N.yz;
-    v.xz=look*v.xz; N.xz=look*N.xz;
+    v.xz=toward*v.xz; N.xz=toward*N.xz;
     v+=neck;
   }else if(joint==4.||joint==5.){
     // The cloth traces a small oval inside the cup. Ease the movement
@@ -91,12 +97,44 @@ void main(){
     if(bar&&side>0.) v.z+=radius*polish*.016*cos(circle);
     v+=elbow;
   }
-  float weight=smoothstep(.85,1.07,v.y);
-  mat2 bend=turn(weight*(.033+breath+motion.x-.031*greet));
-  v.y-=.9;
-  v.yz=bend*v.yz; N.yz=bend*N.yz;
-  v.y+=.9;
-  v.x+=weight*.013*sin(t*.96);
+  if(joint==0.){
+    // Both soles stay fixed during the bow. The knee path is measured
+    // independently for each leg. Above the knee blend into the apron.
+    bool left=rest.x>0.;
+    float shin=smoothstep(.128,.455,rest.y);
+    float thigh=smoothstep(.455,.78,rest.y);
+    float knee=shin*(1.-thigh);
+    vec3 base=vec3(.51*pelvis.x,.37*pelvis.y,left?pelvis.w:upperBody.x);
+    if(bar){
+      // For a side-step, rotate the entire shoe around its own ankle.
+      vec4 foot=left?leftStep:rightStep;
+      vec2 ankle=vec2(left?.125:-.125,-.035);
+      mat2 toe=turn(foot.w*(1.-shin));
+      v.xz=ankle+toe*(v.xz-ankle); N.xz=toe*N.xz;
+      v+=foot.xyz*(1.-shin);
+      base+=vec3(.48*foot.x,.26*foot.y,.48*foot.z+1.23*foot.y);
+    }
+    v+=knee*base+thigh*pelvis.xyz;
+  }else{
+    // The collar and shoulders follow the measured counterturn. The
+    // grip frame rotates as one unit, independent of finger height.
+    float w=joint==1.?smoothstep(.835,1.062,rest.y):1.;
+    float bend=.033+breath+motion.x-.031*greet;
+    if(joint==4.||joint==5.){
+      // Compensate for the trunk tilt about a *common* vessel centre.
+      // Only blend on the forearms, well before the rim or hand contacts.
+      mat2 steady=turn(-.83*bend*smoothstep(.09,.19,rest.z));
+      vec2 centre=vec2(bar?1.16:1.122,.319);
+      v.yz=centre+steady*(v.yz-centre); N.yz=steady*N.yz;
+    }
+    mat2 incline=turn(w*bend);
+    mat2 tilt=turn(w*upperBody.w);
+    mat2 swivel=turn(w*upperBody.z);
+    v.yz=vec2(.9,0.)+incline*(v.yz-vec2(.9,0.)); N.yz=incline*N.yz;
+    v.xy=vec2(0.,1.24)+tilt*(v.xy-vec2(0.,1.24)); N.xy=tilt*N.xy;
+    v.xz=vec2(0.,.057)+swivel*(v.xz-vec2(0.,.057)); N.xz=swivel*N.xz;
+    v+=pelvis.xyz+w*vec3(upperBody.y,.0042*phonation,.0055*phonation);
+  }
   n=mat3(modelMatrix)*N;
   vec4 w=modelMatrix*vec4(v,1.);
   p=w.xyz;
@@ -106,6 +144,7 @@ void main(){
 const fragment = `
 ${tissue}
 ${fittings}
+${counterLight}
 uniform bool bar;
 varying vec4 textile;
 varying vec3 p,n,rest;
@@ -127,7 +166,9 @@ void main(){
   float grain=texture2D(clothMap,rest.xy*3.2+rest.z*.57).r;
   vec3 light=vec3(.27,.231,.207)+.21*rim*side+counter*max(0.,-N.y)*.22;
   vec3 C=textile.rgb;
-  if(kind==1.||kind==6.||kind==8.||kind==9.){
+  if(kind==12.) C=mouthLight();
+  else if(kind==10.||kind==13.) C=headLight(rest-vec3(0.,1.508,.099),p,N,V,L,counter,rim,grain);
+  else if(kind==1.||kind==6.||kind==8.||kind==9.){
     C*=light+vec3(1.,.77,.58)*wrap*.86;
     C+=counter*(.113*fresnel+.081*edge);
     if(kind==8.||kind==9.||(kind==1.&&bone!=1.&&rest.y>1.402)){
@@ -146,15 +187,17 @@ void main(){
       C+=rim*edge*side*(.062+.135*temple);
     }
     if(kind==1.&&(rest.y<=1.402||bone==1.)){
-      C=palmLight(textile.rgb,N,V,L,vec3(.93,.66,.46),rim,grain);
-      if(bone==1.) C*=.74-.26*smoothstep(1.35,1.425,rest.y);
+      vec3 skin=complexionAt(textile.rgb,rest);
+      C=palmLight(skin,N,V,L,vec3(.93,.76,.66),rim,grain);
+      if(bone==1.) C=throatLight(skin,N,V,L,rim,rest,grain);
       else {
         // Finger pads sit in the object's shadow. Centre and radius follow
         // the axial coordinates used by the grip fitter in Blender.
         vec2 delta=rest.xz-(bar?vec2(.031,.318):vec2(0.,.319));
         float rad=bar?.045:cafe?.049:.085;
         float pressure=1.-smoothstep(.0,.022,abs(length(delta)-rad));
-        C*=mix(vec3(.935,.921,.966),vec3(.745,.65,.648),pressure);
+        C=mix(C,skin*vec3(.847,.799,.756),.265);
+        C*=mix(vec3(1.,.966,.986),vec3(.745,.65,.648),pressure);
         C+=.025*rim*(.5+.5*grain)*edge;
       }
     }
@@ -207,7 +250,7 @@ void main(){
     }
     C+=edge*.18*rim+counter*fresnel*(kind==3.?.73:.061);
   }
-  C*=((bone==3.||bone>=7.)?max(.77,textile.a):textile.a)*(.37+.63*smoothstep(.88,1.21,rest.y));
+  C*=((bone==3.||bone>=7.)?max(.77,textile.a):kind==1.?max(.86,textile.a):textile.a)*(.37+.63*smoothstep(.88,1.21,rest.y));
   float air=smoothstep(.84,5.,length(cameraPosition-p));
   if(bar){
     C+=vec3(.76,.34,.094)*edge*key*.47+vec3(.13,.33,.38)*side*edge;
@@ -224,6 +267,7 @@ void main(){
 
 export function attendant(scene, time, grain, cafe) {
   const layers = createServiceFabric();
+  const body = serviceMotion(cafe ? speaking.kaede : speaking.hotaru);
   const since = { value: -1 },
     motion = { value: new T.Vector4() };
   let start;
@@ -246,6 +290,7 @@ export function attendant(scene, time, grain, cafe) {
           motion,
           ...wardrobe(),
           ...layers.uniforms,
+          ...body.uniforms,
           speech: cafe ? speaking.kaede : speaking.hotaru,
           cafe: { value: cafe },
           bar: { value: false },
@@ -275,6 +320,7 @@ export function attendant(scene, time, grain, cafe) {
     since.value = start === undefined ? -1 : time.value - start;
     sampleBow(since.value, motion.value);
     layers.pose(time.value, since.value, motion.value, false, cafe);
+    body.pose(time.value, since.value, cafe);
   };
 }
 
@@ -282,6 +328,7 @@ export function attendant(scene, time, grain, cafe) {
 // camera uses layer 1, never this optional actor.
 export function bartender(scene, props, canvas) {
   const layers = createServiceFabric();
+  const body = serviceMotion(speaking.bar);
   const since = { value: -1 },
     clock = { value: 0 },
     motion = { value: new T.Vector4() };
@@ -303,6 +350,7 @@ export function bartender(scene, props, canvas) {
             motion,
             ...wardrobe(),
             ...layers.uniforms,
+            ...body.uniforms,
             speech: speaking.bar,
             time: clock,
             cafe: { value: false },
@@ -323,6 +371,9 @@ export function bartender(scene, props, canvas) {
     });
   return (t, life) => {
     if (!cast) return;
+    // During the glass insert both the prep station and the bar floor are
+    // out of shot. The full-length actor sphere still touches this frustum.
+    cast.visible = t < 1.51 || t > 1.894;
     const geo = cast.geometry;
     clock.value = life?.time ?? 0;
     if (t < 1.19) start = undefined;
@@ -334,9 +385,8 @@ export function bartender(scene, props, canvas) {
     // Move to the prep station as we pull focus. He stays on that
     // mark during the macro until the lens swings away from the glass.
     const leave = T.MathUtils.smoothstep(t, 1.421, 1.611);
-    cast.position.x = 0.38 - 1.526 * leave;
-    cast.position.y = 0.103 + 0.013 * Math.sin(leave * 12.566);
-    cast.rotation.y = -0.19 - 0.67 * Math.sin(leave * Math.PI);
+    body.pose(clock.value, since.value, false, leave);
+    body.place(cast, leave);
     frameActor(
       geo,
       t < 1.23 || t > 1.5,

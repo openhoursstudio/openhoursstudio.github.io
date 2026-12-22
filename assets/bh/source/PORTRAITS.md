@@ -1,5 +1,8 @@
 # Tokyo portraits
 
+> The five shop roles now use [registered HSRD counter scans](COUNTER.md). The earlier portrait surface and rebuild steps below still apply to the outdoor speaker. Use the counter guide for current Blender exports and indoor triangle counts.
+
+
 The cast in the street, bar, ramen shop and coffee counter has six editable faces in five Blender studies. The two street encounters share one mesh and have separate skin, outfit and movement settings. The opening back view under the paper umbrella is a different kit, Wagasa. The site renders live. The review film uses a closer lens on these same actors and a fixed 24 Hz clock.
 
 ## Credits and source assets

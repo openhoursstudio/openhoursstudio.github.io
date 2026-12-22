@@ -47,7 +47,7 @@ async function pass(b, missing, noMaps = false) {
   });
   if (noMaps) {
     await p.route(
-      /\/(complexions|tailoring|relief|mimic|message|call)\.webp$/,
+      /\/(complexions|tailoring|relief|mimic|message|call|counter-small|counter)\.webp$/,
       (r) =>
         r.fulfill({
           status: 200,
@@ -208,7 +208,7 @@ async function pass(b, missing, noMaps = false) {
   }
   if (!missing) {
     const surfaces = await p.evaluate(() =>
-      ["urushi", "asphalt", "complexions", "tailoring", "relief", "mimic"].map(
+      ["urushi", "asphalt", "complexions", "tailoring", "relief", "mimic", "counter-small"].map(
         (n) => {
           const hits = performance
             .getEntriesByType("resource")
@@ -219,13 +219,13 @@ async function pass(b, missing, noMaps = false) {
         },
       ),
     );
-    if (noMaps) assert.deepEqual(surfaces.slice(2), [9, 9, 9, 9]);
+    if (noMaps) assert.deepEqual(surfaces.slice(2), [9, 9, 9, 9, 9]);
     else
       assert.ok(
         surfaces[2] > 100000 &&
           surfaces[3] > 30000 &&
           surfaces[4] > 20000 &&
-          surfaces[5] > 4000,
+          surfaces[5] > 4000 && surfaces[6] > 50000 && surfaces[6] < 115000,
         JSON.stringify(surfaces),
       );
     assert.ok(

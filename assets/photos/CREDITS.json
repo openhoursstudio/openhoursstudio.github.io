@@ -1908,5 +1908,50 @@
   "license": "CC BY 4.0",
   "landing": "https://huggingface.co/datasets/digitalrealitylab/HSRD-100",
   "terms": "https://creativecommons.org/licenses/by/4.0/"
+ },
+ {
+  "file": "../bh/counter.webp",
+  "title": "Projected surface colours for five fictional indoor characters, HSR0015-Body-023, HSR0023-Body-017, HSR0028-Body-058, HSR0040-Body-037 and HSR0042-Body-018",
+  "creator": "Digital Reality Lab (2025)",
+  "source": "HSRD-100",
+  "license": "CC BY 4.0",
+  "landing": "https://huggingface.co/datasets/digitalrealitylab/HSRD-100",
+  "terms": "https://creativecommons.org/licenses/by/4.0/"
+ },
+ {
+  "file": "../bh/counter-small.webp",
+  "title": "Reduced indoor cast colour atlas, HSR0015-Body-023, HSR0023-Body-017, HSR0028-Body-058, HSR0040-Body-037 and HSR0042-Body-018",
+  "creator": "Digital Reality Lab (2025)",
+  "source": "HSRD-100",
+  "license": "CC BY 4.0",
+  "landing": "https://huggingface.co/datasets/digitalrealitylab/HSRD-100",
+  "terms": "https://creativecommons.org/licenses/by/4.0/"
+ },
+ {
+  "file": "../bh/kanpai.bin",
+  "title": "Bar guests Nao and Kei, remeshed heads and fitted clothing from HSR0015-Body-023 and HSR0040-Body-037",
+  "creator": "Digital Reality Lab (2025)",
+  "source": "HSRD-100",
+  "license": "CC BY 4.0",
+  "landing": "https://huggingface.co/datasets/digitalrealitylab/HSRD-100",
+  "terms": "https://creativecommons.org/licenses/by/4.0/"
+ },
+ {
+  "file": "../bh/chef.bin",
+  "title": "Ramen and café staff, remeshed heads and fitted uniforms from HSR0023-Body-017 and HSR0028-Body-058",
+  "creator": "Digital Reality Lab (2025)",
+  "source": "HSRD-100",
+  "license": "CC BY 4.0",
+  "landing": "https://huggingface.co/datasets/digitalrealitylab/HSRD-100",
+  "terms": "https://creativecommons.org/licenses/by/4.0/"
+ },
+ {
+  "file": "../bh/bartender.bin",
+  "title": "Bartender, remeshed head and fitted uniform from HSR0042-Body-018",
+  "creator": "Digital Reality Lab (2025)",
+  "source": "HSRD-100",
+  "license": "CC BY 4.0",
+  "landing": "https://huggingface.co/datasets/digitalrealitylab/HSRD-100",
+  "terms": "https://creativecommons.org/licenses/by/4.0/"
  }
 ]

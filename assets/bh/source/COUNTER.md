@@ -1,0 +1,45 @@
+# Inside the shops
+
+Five speaking roles use the [Digital Reality Lab HSRD-100](https://huggingface.co/datasets/digitalrealitylab/HSRD-100) LOD1 scans, 2025, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See [the public credits](../CAST.txt), [motion sources](GESTURE.md), and [street visitors](VISITORS.md). All performances are fictional. Two of the people seen outside also appear in indoor roles in different captures.
+
+| Role | Scan | Source archive SHA-256 |
+| --- | --- | --- |
+| Bartender | HSR0042-Body-018 | e6465892644894ddd43ca0205327c33d8f0aee3994a66bfd53f70198e4c4f78f |
+| Kei | HSR0040-Body-037 | 7bc87b6938691a0bf537b867429b8279cc5c2090a2cb3632ef587d203b26aa8c |
+| Nao | HSR0015-Body-023 | bf11d248945efb31e523ad1bee07c0bdf4fa9d0fc81217a288a7ee96ddfdd8bb |
+| Hotaru | HSR0023-Body-017 | ff08db840cff8e57cb99a66b559f4f3b4fe7bef2636bc9926db0f0144ade5c38 |
+| Kaede | HSR0028-Body-058 | c8819682a3bc34b35250e0b336d0f6fd5aa1fd022ecb565b281b71868a77a7d3 |
+
+## What moves
+
+* Each head is rebuilt from its own surface, including the side profile, crown and original projected colour. A front orthographic fit using MediaPipe Face Landmarker on the clothed scans produced the anchor points saved in counter-fit.json. Coordinates are in metres, (-x,z,y) from the OBJ. They are enough to repeat the fit offline. Changing the cast requires new anchors. No detector is included in the browser.
+* counter-bake.py creates a common angular chart, with extra resolution around eye and lip landmarks. counter_head.py fits the neck, splits the lip seam, adds recessed mouth geometry and follows the crown with tapered strands. For the face, kind 10 stores two 12-bit coordinates in place of dye, kind 12 interpolates the depth of the oral cavity, kind 13 is the close groom. Each head has 2,376 face vertices plus 52 for the mouth. The 11 opposing pairs share corners and use distinct V codes. Keep these triangles through every distance switch. The back of the head and the hair are single surface approximations. Eyes use animated lid geometry and a moving iris sample from the same scan.
+* Chest and leg sections measured from the five bodies are fitted to each character's tailored role costume. Arms, grips, collars, shoes and props are authored. Seated guests have rail and seat anchors. Staff have both legs behind the counter. Three pinned CMU performances drive additional hip, shoulder and knee channels. The bartender steps and toasts are procedural. Contact compensation keeps the mixing spoon, glass, cup and bowl attached to the hands.
+* The Japanese recordings feed the existing four articulation curves and the corrective texture. The ten indoor clips also drive the cadence of gestures. A paused audio context releases speech. The audience receives one face atlas through the wardrobe loader, 1440 × 640 at widths up to 800 CSS px or 2304 × 1024 otherwise. The coarse fallback has simplified features. No runtime inference, new animation loop, renderer pass or per-face texture request is needed.
+
+## Rebuild
+
+Use Python with NumPy, SciPy, Numba and Pillow, Blender 5.3 and the existing npm lockfile. Unzip each verified Scan-LOD1 archive under a scratch path in its own pose folder, with the OBJ and diffuse PNG named as in the archive. Do not publish the downloads or the Blender studies. Work in this source folder. Set the same BH_PORTRAIT_SOURCE and BH_BLENDER_PLATES used in PORTRAITS.md for the outdoor performer.
+
+```powershell
+$env:BH_COUNTER = 'D:/scratch/indoor'
+$out = 'D:/scratch/counter-export'
+python scan-sections.py $env:BH_COUNTER
+python counter-bake.py $env:BH_COUNTER
+python counter-motion-bake.py --check --source D:/scratch/verified-cmu
+foreach ($model in 'chef','kanpai','amagasa') {
+  blender -b --factory-startup --python-exit-code 1 -P "$model.py" -- $out
+  if ($LASTEXITCODE) { throw $model }
+}
+node actor-lod.cjs $out
+blender -b --factory-startup --python-exit-code 1 -P counter-fit-test.py -- $out
+blender -b --factory-startup --python-exit-code 1 -P grip-test.py -- $out
+foreach ($model in 'chef','bartender','kanpai') {
+  Copy-Item "$out/$model.bin" ../
+}
+npm run build
+npm run test:performance
+npm run test:portraits
+```
+
+In Material Preview the cropped albedo is packed in the studies. Select the Expression control to inspect the sliders. The final lighting, speech and time-dependent cloth are in WebGL. counter-motion-test.cjs samples the actual loaded facial vertices by WebGL2 transform feedback across the five actors and checks planted feet, seats, elbows and grip frames using rig landmarks. For browser integration set BH_TEST_ORIGIN to an isolated origin including the trailing slash and run test:acting, test:materials, test:alley, test:encounters and test:walk. Monitor the per-render count in the alley test. During the glass insert, both groups should be culled. Mobile Chrome emulation verifies rendering, interaction and workload only. Test sustained FPS, thermals and audio latency on a real iPhone and Android before rollout.

@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.dont_write_bytecode = True
 import acting
 import complexion
-import grooming
+import grooming, counter_head
 
 out = Path(sys.argv[sys.argv.index("--")+1])
 out.mkdir(exist_ok=True, parents=True)
@@ -82,43 +82,31 @@ def tube(name,c,j,rs,n=7,aspect=1):
     strip(name,c,j,rows)
 
 def portrait(staff=False,bar=False):
-    for s in (-1,1):
-        if person:
-            ball('Pearl','3fff5bd',2,-2,-43,s*71,4,4,4,6,4)
-            tube('Drop',brass,2,[(-2,-46,s*71,1),(-3,-61,s*72,2)],4)
-        if not person and not staff:
-            # Keyhole bridge and thin tortoiseshell temples.
-            tube('Lens rim',iron,2,[(82-7*cos(t),-9+17.8*sin(t),s*(32+23*cos(t)),1.28+.36*sin(t))
-                for t in [i*tau/24 for i in range(25)]],5)
-            tube('Temple',iron,2,[(75,-3,s*54,1.75),(53,-2,s*61,1.6),(-10,0,s*76,1.25)],5)
-            ball('Hinge',brass,2,75,-3,s*54,1.62,2.1,1.5,6,4)
-    if not person and not staff:
-        tube('Bridge',iron,2,[(86,-4,-10,1.9),(88,-1,0,2),(86,-4,10,1.9)],6)
     def face_patch(label,material,joint,pts,polys,fine):
+        # The staff are rotated -90° before packing. Keep their anatomical
+        # X axis parallel to the seated rig's for spread and rounding.
+        if staff:
+            return mesh(label,material,joint,[(z,y,-x) for x,y,z in pts],polys,fine)
         return mesh(label,material,joint,[(z,y,x) for x,y,z in pts],[f[::-1] for f in polys],fine)
     style = 'bar' if bar else ('kaede' if person else 'hotaru') if staff else ('nao' if person else 'kei')
-    acting.features(face_patch,skin,lip,hair,delicate=bool(person),senior=bar,style=style)
-    import grooming
-    grooming.design(face_patch,style)
-    if style == 'nao':
-        tube('Kanzashi',brass,2,[(-83,88,67,2.4),(-120,29,-59,2.2)])
-        ball('Coral','3ff6430',2,-83,88,67,7,7,7)
+    counter_head.install(face_patch,style)
 
 
 def tailor():
-    def folds(k,t,x,y,z):
-        f=.62*sin(3*t-k*2)+.38*sin(6*t-1.3*k)
-        return x+8*f,y+7*f,z+5*sin(5*t+k)
+    import counter_fit
+    K = sys.modules[__name__]
+    role = 'nao' if person else 'kei'
     loft('Neck',skin,1,[(49,1299,-20,72,68),(61,1353,-20,54,54),(79,1413,-24,47,47),
         (97,1484,-25,57,56)])
     size=.83 if person else 1
-    loft('Silk' if person else 'Oxford',coat,1,[(x,y,z,u*size,v*size) for x,y,z,u,v in [
+    counter_fit.shirt(K,role,'Silk' if person else 'Oxford',coat,[(x,y,z,u*size,v*size) for x,y,z,u,v in [
         (1,840,0,116,139),(-6,874,-5,131,150),(3,918,-3,119,153),
         (6,940,-2,129,141),(8,978,-7,114,137),(9,1004,-9,122,141),
-        (13,1053,-9,119,151),(31,1126,-10,131,162),
+        (13,1053,-9,119,151),(20,1085,-9,123,155),(31,1126,-10,131,162),
+        (41,1163,-16,134,172),
         (48,1202,-21,135,179),(48,1240,-20,128,192),
-        (46,1289,-26,110,206),(47,1318,-24,91,179),
-        (52,1344,-20,73,110),(57,1355,-20,57,66)]],16,-.26,folds)
+        (47,1268,-23,118,202),(46,1289,-26,110,206),(47,1318,-24,91,179),
+        (52,1344,-20,73,110),(57,1355,-20,57,66)]],24,-.26)
     if not person:
         loft('Turn down collar','0efe7d3',1,[(62,1321,-22,87,85),(63,1346,-22,75,75),
             (68,1382,-22,67,65)],14,-.26)
@@ -139,11 +127,11 @@ def tailor():
         # Bent thighs, shins and instep aligned to the foot rail.
         kx=314+42*s
         kz=93*s-116
-        tube('Trouser seam',trousers,0,[(-113,833,s*72,47),(-45,842,s*84,90),
+        counter_fit.seated(K,role,s,[(-113,833,s*72,47),(-45,842,s*84,90),
             (40,842,s*87,96),(163,846,s*95-57,89),(kx-48,845,kz,72),
             (kx,817,kz,73),(kx+3,751,kz,64),(kx-26,675,kz+8,66),
             (kx-56,562,kz+11,59),(kx-92,469,kz+24,50),(kx-92,444,kz+25,57),
-            (kx-111,411,kz+28,51),(kx-114,383,kz+29,56),(kx-116,359,kz+30,53)],7)
+            (kx-111,411,kz+28,51),(kx-114,383,kz+29,56),(kx-116,359,kz+30,53)])
         for y,r,mat in [(273,13,ink),(294,19,shoes)]:
             loft('Oxfords',mat,0,[(kx-72,y-r,kz+10,113,45),(kx-69,y+r,kz+10,119,46)],7,-.3)
         loft('Heel',shoes,0,[(kx-67,301,kz+10,118,47),(kx-98,330,kz+20,82,45),
@@ -181,7 +169,7 @@ def pack_mesh():
         g.calc_loop_triangles()
         m=g.materials[0].name
         mapped=complexion.encoded(ob)
-        coords=mapped or grooming.encoded(ob)
+        coords=counter_head.encode(ob) if 'counter' in ob else mapped or grooming.encoded(ob)
         start=len(vertices)
         faces.extend(tuple(i+start for i in tri.vertices) for tri in g.loop_triangles)
         for vert in g.vertices:
@@ -189,7 +177,7 @@ def pack_mesh():
             a,b,c=vert.normal
             vertices.append(V((x,z,-y)))
             normals.append(V((a,c,-b)).normalized())
-            attrs.append((ob['joint'],9 if mapped else int(m[0]),coords[vert.index] if coords else bytes.fromhex(m[1:]),ob.get('fine',False)))
+            attrs.append((ob['joint'],ob.get('counter',9 if mapped else int(m[0])),coords[vert.index] if coords else bytes.fromhex(m[1:]),ob.get('fine',False)))
     tree=BVHTree.FromPolygons(vertices,faces,all_triangles=True)
     payload=bytearray(struct.pack('<4sHH',b'KNP1',len(vertices),len(faces)))
     for p,n,(joint,kind,col,fine) in zip(vertices,normals,attrs):
@@ -215,7 +203,7 @@ if __name__=='__main__':
         base,depth,height=(2255,975,.93) if person else (1353,940,1.)
         collection=bpy.data.collections.new('Nao' if person else 'Kei')
         scene.collection.children.link(collection)
-        skin='1ffb88b' if person else '1df9566'
+        skin='1f4c3ad' if person else '1d9a68f'
         coat='5b9313d' if person else '0b6cde2'
         hair='23f201d' if person else '21a1517'
         strand='24b271f' if person else '2251e20'

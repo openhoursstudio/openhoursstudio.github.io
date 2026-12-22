@@ -5,7 +5,7 @@ export function facialIsland(view, index) {
   const v = 8 + 16 * index;
   const joint = view.getUint8(v + 9) & 15;
   return (
-    joint === 3 || joint >= 7 || (joint === 2 && view.getUint8(v + 10) !== 2)
+    joint === 3 || joint >= 7 || (joint === 2 && ![2, 13].includes(view.getUint8(v + 10)))
   );
 }
 

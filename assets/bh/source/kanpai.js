@@ -1,3 +1,4 @@
+import { counterPose, counterLight } from "./counter-face";
 ﻿import * as T from "three/src/Three.js";
 import { traffic } from "./night-air.js";
 
@@ -16,12 +17,15 @@ import { facial } from "./facial";
 import { micro, tissue } from "./portrait";
 import { speaking } from "./performance";
 import { sampleConversation } from "./gesture";
+import { seatedMotion } from "./counter-motion";
 const vertex = `
 ${facial}
 ${makeup}
 ${micro}
+${counterPose}
 ${guestFabric}
 uniform vec4 guestA,guestB,speechA,speechB;
+uniform vec4 turnA,turnB,exchange;
 uniform float guestTime,cheers;
 attribute vec2 rig;
 attribute vec4 tint;
@@ -36,6 +40,7 @@ float phrase(float t,float a,float b,float c,float d){
   return smoothstep(a,b,t)*(1.-smoothstep(c,d,t));
 }
 void main(){
+  eyes=vec4(0.);
   kind=rig.y;
   cloth=tint;
   float b=step(16.,rig.x),joint=rig.x-16.*b;
@@ -57,6 +62,9 @@ void main(){
   float greet=cheers-.102*b;
   float ack=phrase(greet,0.,.48,1.48,2.34);
   vec4 motion=mix(guestA,guestB,b)*(1.-ack);
+  vec4 shoulder=mix(turnA,turnB,b)*(1.-ack);
+  float reply=mix(exchange.x,exchange.y,b);
+  float partner=mix(exchange.y,exchange.x,b)*(1.-ack);
   vec4 mouth=mix(speechA,speechB,b);
   float lift=phrase(greet,.093,.764,1.12,1.98);
   float address=(b<.5 ? phrase(t,.13,.41,4.73,5.11):phrase(t,6.77,7.05,11.86,12.29))*(1.-ack);
@@ -64,28 +72,28 @@ void main(){
   float nod=phrase(beat,8.34,8.57,8.63,8.95)+.64*phrase(beat,8.99,9.15,9.17,9.43)
     +.83*phrase(beat,11.84,12.15,12.19,12.48);
   float breath=sin(local*1.86+.47*sin(local*.93));
-  float lean=(.015+.009*breath+.013*listening-.01*address+.02*ack)+motion.x;
+  float lean=.015+.009*breath+.009*listening+.017*partner-.014*reply+.02*ack+motion.x;
   if(joint==2.||joint==3.||joint>=7.){
     vec3 neck=vec3(.089,1.451,-.025);
-    float blink=max(blinkCycle(t,1.31+3.72*b),blinkAt(greet,.805));
-    float smile=clamp(.055+.084*address+.51*ack+.21*nod+.193*phrase(t,9.24,9.79,11.53,12.66),0.,1.);
+    float blink=max(blinkCycle(t,1.31+3.72*b),blinkAt(greet,mix(.564,1.056,b)));
+    float smile=clamp(.077+.149*address+.62*ack+.3*nod+.193*phrase(t,9.24,9.79,11.53,12.66),0.,1.);
     float brow=clamp(.065+.34*phrase(greet,.04,.28,.54,.97)+.37*phrase(beat,.16,.4,.71,1.04)-.34*nod+.075*breath,-1.,1.);
     vec4 mood=vec4(blink,.084+.24*smile+.08*nod,brow,smile);
     vec3 centre=vec3(.099,1.508,-.025);
     vec3 q=(v-centre).zyx,nn=N.zyx;
-    if(joint==7.){
-      q.x+=.00118*glance(local)+.00225*(phrase(greet,.03,.14,.41,.61)-.68*phrase(greet,1.28,1.46,1.8,2.01));
-      q.y-=.0011*phrase(beat,4.98,5.16,5.82,6.02);
+    vec2 look=vec2(0.);
+    {
+      look.x+=.00118*glance(local)+.00225*(phrase(greet,.03,.14,.41,.61)-.68*phrase(greet,1.28,1.46,1.8,2.01));
+      look.y-=.0011*phrase(beat,4.98,5.16,5.82,6.02);
     }
-    vec3 shift=kind==9.?retarget(q,mouth,mood):vec3(0.);
-    expression(q,nn,joint,mouth,mood);
-    q+=shift;
+    if(kind>=10.) articulate(q,nn,mouth,mood,kind,look*3.);
+    else expression(q,nn,joint,mouth,mood);
     v=q.zyx+centre;
     N=nn.zyx;
     float pitch=.023*breath+mix(-.103+.171*b,.051,ack)
       -.053*nod*(1.-ack)-.102*phrase(greet,.66,.81,.92,1.18)
       -.088*phrase(beat,12.72,13.,13.03,13.42)*(1.-ack)-motion.y;
-    float yaw=.012+.066*b+.016*sin(local*1.37)
+    float yaw=.087+.106*b+.016*sin(local*1.37)
       +.33*phrase(beat,5.92,6.41,6.59,7.11);
     // Eyes find the viewer first. The chin follows, then dips.
     float viewer=atan(max(.65,cameraPosition.z-origin.z),f*(cameraPosition.x-origin.x)-.1);
@@ -111,7 +119,7 @@ void main(){
     if(joint==5.){
       // Supinate the hand against elbow rotation to keep the drink level.
       vec3 wrist=vec3(.291,1.152,.195);
-      float radial=smoothstep(.224,.28,v.x);
+      float radial=smoothstep(.175,.25,rest.x);
       mat2 steady=turn(-radial*lower*.926);
       v.xy=wrist.xy+steady*(v.xy-wrist.xy);
       N.xy=steady*N.xy;
@@ -120,18 +128,36 @@ void main(){
     }
     v.xy=shoulder.xy+elevate*(v.xy-shoulder.xy);N.xy=elevate*N.xy;
   }else if(joint==6.){
-    float explain=address*(.46+.49*sin(local*4.3))*.33;
+    // Keep the table hand at rest until its owner speaks. The wrist
+    // follows the captured elbow-to-hand rise through the phrase.
+    float explain=reply*(1.-ack)*(.157+mix(exchange.z,exchange.w,b));
     mat2 raise=turn(-explain);
-    float a=smoothstep(.32,.42,-v.z);
+    float a=smoothstep(.396,.468,-rest.z);
     v.yz=mix(v.yz,vec2(1.087,-.377)+raise*(v.yz-vec2(1.087,-.377)),a);
     N.yz=mix(N.yz,raise*N.yz,a);
   }
-  // Pin the far elbow and pelvis, carry neck and near arm together.
-  if(joint>0.){
-    float w=joint==6.?smoothstep(1.135,1.29,v.y):1.;
+  // Seated weight transfer. Keep the thighs on the seat and shoes on
+  // the rail. Rotate the knees slightly with the measured pelvis turn.
+  float hips=shoulder.w*f+.033*ack;
+  if(joint==0.){
+    float knee=smoothstep(.386,.783,rest.y)*smoothstep(.063,.259,rest.x);
+    mat2 adjust=turn(knee*hips);
+    v.xz=adjust*v.xz; N.xz=adjust*N.xz;
+  }else{
+    // The far elbow stays on the counter. Use rest-space weights for a
+    // continuous shoulder, with a single rigid transform on the drink.
+    float w=joint==6.?smoothstep(1.135,1.29,rest.y)
+           :joint==1.?smoothstep(.845,1.078,rest.y):1.;
     mat2 sway=turn(-lean*w);
+    mat2 turnIn=turn((shoulder.y*f+.113*ack)*w);
+    mat2 settle=turn(-shoulder.z*f*w);
     v.xy=vec2(0.,.843)+sway*(v.xy-vec2(0.,.843));
     N.xy=sway*N.xy;
+    vec3 anchor=vec3(.052,1.258,-.025);
+    v-=anchor;
+    v.yz=settle*v.yz; N.yz=settle*N.yz;
+    v.xz=turnIn*v.xz; N.xz=turnIn*N.xz;
+    v+=anchor+w*vec3(0.,.0058*reply,.012*ack-f*shoulder.x);
   }
   p=(v-vec3(0.,.764,0.))*scale+origin;
   n=N*vec3(f,1.,1.);
@@ -141,6 +167,7 @@ void main(){
 const fragment = `
 ${tissue}
 ${fittings}
+${counterLight}
 varying vec3 p,n,rest;
 varying vec4 cloth;
 flat varying float kind,bone;
@@ -159,13 +186,15 @@ void main(){
   float lamp=pow(max(0.,dot(R,L)),24.);
   float room=pow(max(0.,dot(R,F)),31.);
   float visibility=smoothstep(.39,1.28,p.y);
-  float ao=(bone==3.||bone>=7.)?max(.77,cloth.a):cloth.a;
+  float ao=(bone==3.||bone>=7.)?max(.77,cloth.a):kind==1.?max(.86,cloth.a):cloth.a;
   float detail=texture2D(noise,vec2(rest.x+.4*rest.z,rest.y)*4.12).r;
   vec3 base=cloth.rgb, c;
   vec3 fill=.35*vec3(.79,.79,.94)+.21*vec3(1.,.7,.53)*max(0.,dot(N,F));
   vec3 direct=vec3(1.,.62,.29)*warm;
   vec3 bounced=gold*.22*max(0.,-N.y)+T*.21*cool;
-  if(kind==1.||kind==6.||kind==8.||kind==9.){
+  if(kind==12.) c=mouthLight();
+  else if(kind==10.||kind==13.) c=headLight((rest-vec3(.099,1.508,-.025)).zyx,p,N,V,L,gold,T,detail);
+  else if(kind==1.||kind==6.||kind==8.||kind==9.){
     // Soft, wraparound key from paper lanterns, warm bounce under the chin.
     direct=vec3(1.,.62,.36)*max(0.,.31+.76*dot(N,L));
     c=base*(fill+direct+bounced)*vec3(1.12,1.07,1.);
@@ -180,8 +209,9 @@ void main(){
       c+=T*edge*.117*cool;
     }
     if(kind==1.&&(rest.y<=1.402||bone==1.)){
-      c=palmLight(base,N,V,L,vec3(.86,.644,.446),T,detail);
-      if(bone==1.) c=mix(c,base*vec3(.64,.59,.62),.52)*(.95-.17*smoothstep(1.335,1.433,rest.y));
+      vec3 skin=complexionAt(base,rest);
+      c=palmLight(skin,N,V,L,vec3(.86,.703,.562),T,detail);
+      if(bone==1.) c=throatLight(skin,N,V,L,T,rest.zyx+vec3(.025,0.,0.),detail);
       else {
         float gap=abs(length(rest.xz-vec2(.377,.177))-.037);
         c+=vec3(.076,.045,.032)*ao;
@@ -262,6 +292,7 @@ export function patrons(room, raw, props) {
   const geo = characterMesh(raw);
   if (!geo) return false;
   const layers = createGuestFabric();
+  const body = seatedMotion(speaking.regularA, speaking.regularB);
   const guestA = { value: new T.Vector4() },
     guestB = { value: new T.Vector4() };
   const pair = new T.Mesh(
@@ -273,6 +304,7 @@ export function patrons(room, raw, props) {
         ...props,
         ...wardrobe(),
         ...layers.uniforms,
+        ...body.uniforms,
         guestA,
         guestB,
         speechA: speaking.regularA,
@@ -284,6 +316,7 @@ export function patrons(room, raw, props) {
   pair.name = "Late regulars";
   pair.onBeforeRender = (_, __, cam) => {
     sampleConversation(props.guestTime.value, guestA.value, guestB.value);
+    body.pose(props.guestTime.value);
     layers.pose(
       props.guestTime.value,
       props.cheers.value,

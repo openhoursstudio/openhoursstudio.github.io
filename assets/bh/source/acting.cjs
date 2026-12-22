@@ -65,7 +65,7 @@ function instrument(cuts) {
     vectors = gl.uniform4fv;
   gl.uniform1i = function (id, x) {
     const name = names.get(id);
-    if (x && ["acting", "scanned", "painted", "woven"].includes(name))
+    if (x && ["acting", "scanned", "painted", "woven", "houseReady"].includes(name))
       log.active[name] = true;
     return integer.apply(this, arguments);
   };
@@ -174,7 +174,7 @@ function instrument(cuts) {
     for (const i of [0, 2, 6, 8, 9, 10, 11])
       assert.ok(result.last[i] === 0, "release " + i);
     assert.deepEqual(errors.concat(result.errors), []);
-    for (const key of ["acting", "scanned", "painted", "woven"])
+    for (const key of ["acting", "scanned", "painted", "woven", "houseReady"])
       assert.ok(result.active[key], key);
     for (const key of ["hemMotion", "knit", "guestFolds", "workFolds"])
       assert.ok(result.fabric[key] > 2, key);

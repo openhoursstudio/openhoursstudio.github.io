@@ -47,11 +47,11 @@ function check(raw, role, stride, full, compact, far, heads) {
     const v = faces[i];
     if (
       header.getUint8(8 + v * stride + (stride === 16 ? 10 : 9)) ===
-      (stride === 16 ? 9 : 22)
+      (stride === 16 ? 10 : 22)
     )
       mapped.add(v);
   }
-  assert.equal(mapped.size, 1505 * heads);
+  assert.equal(mapped.size, (stride === 16 ? 2376 : 1505) * heads);
   if (stride === 16 && far) {
     const kept = (a) =>
       a.filter((v, i) => facialIsland(header, a[i - (i % 3)]));
@@ -77,10 +77,10 @@ function check(raw, role, stride, full, compact, far, heads) {
   }
   console.log(role, full, compact, far, mapped.size);
 }
-check(unpack("kanpai"), "Kei and Nao", 16, 23246, 21524, 12499, 2);
-check(unpack("bartender"), "Bartender", 16, 12142, 10290, 6268, 1);
+check(unpack("kanpai"), "Kei and Nao", 16, 20950, 19424, 12675, 2);
+check(unpack("bartender"), "Bartender", 16, 11704, 9924, 6793, 1);
 check(unpack("amagasa"), "Pedestrian", 13, 11078, 11078, 1260, 1);
 const kit = unpack("chef");
 const split = 8 + new DataView(kit).getUint32(4, true);
-check(kit.slice(8, split), "Hotaru", 16, 10552, 9932, 0, 1);
-check(kit.slice(split), "Kaede", 16, 11574, 10402, 0, 1);
+check(kit.slice(8, split), "Hotaru", 16, 10260, 9652, 0, 1);
+check(kit.slice(split), "Kaede", 16, 10728, 9680, 0, 1);
