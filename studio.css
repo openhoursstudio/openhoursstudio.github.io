@@ -231,6 +231,9 @@ html:not([lang="ja"]) .about-grid h2 { font-size: 28px; }
 .legal h2 { font-size: 21px; margin: 26px 0 8px; }
 html:not([lang="ja"]) .legal h2 { font-size: 26px; }
 .legal p { margin: 0; color: var(--ink-2); }
+.legal p + p, .legal ul + p, .legal ol + p { margin-top: 10px; }
+.legal ul, .legal ol { margin: 8px 0 0; padding-inline-start: 1.4em; color: var(--ink-2); }
+.legal li + li { margin-top: 6px; }
 .faq { max-width: 860px; }
 .faq h2, .faq h3 { margin-bottom: 16px; }
 .faq details { border-bottom: 1px solid var(--line); }
