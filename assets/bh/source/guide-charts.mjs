@@ -35,6 +35,15 @@ export function combGuides(index, triangles, rig, tint, pos, normal) {
   if (pos && normal) {
     dressLocks(starts, pos);
     turnUnder(starts.length, rig, pos);
+    // At the pole the triangulated scalp falls a fraction of a millimetre
+    // inside the fitted hair bed. Seat both corners of the first row in
+    // that bed. Fade out by the third row so the crown keeps its volume.
+    for (const root of starts) {
+      for (let j = 0; j < 12; j++) {
+        const k = 3 * root + j;
+        pos[k] -= normal[k] * ((j < 6 ? 0.00131 : 0.00031) / 127);
+      }
+    }
   }
   return out;
 }

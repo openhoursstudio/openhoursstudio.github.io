@@ -4,6 +4,8 @@ const assert = require("node:assert/strict");
 const { chromium } = require("playwright-core");
 const origin = process.env.BH_TEST_ORIGIN || "http://127.0.0.1:8117/";
 
+const loadTimeout = /^https:/.test(origin) ? 60000 : 10000;
+
 function probe() {
   const state = (window.alleyPerf = {
     cast: 0,
@@ -57,7 +59,13 @@ function probe() {
           active = args[1];
         } else {
           // Allocating a new target can bind it several times without drawing.
-          if (active && active !== last) state.mirrors++;
+          if (active && active !== last) {
+            // In the bar, two captures start each render. A delayed scroll
+            // can also include ambient renders between the 48 inputs.
+            if (state.barFrames && state.mirrors % 2 === 0)
+              state.barFrames.push(0);
+            state.mirrors++;
+          }
           last = active;
           if (key === "drawElementsInstanced" && args[1] === 11 * 7 * 6)
             state.atmosphere = args.at(-1);
@@ -70,11 +78,15 @@ function probe() {
             cast.has(programs.get(this))
           )
             state.cast += args[1] / 3;
-          if (args[0] === this.TRIANGLES)
-            state.triangles +=
+          if (args[0] === this.TRIANGLES) {
+            const triangles =
               (args[key.includes("Elements") ? 1 : 2] *
                 (key.includes("Instanced") ? args.at(-1) : 1)) /
               3;
+            state.triangles += triangles;
+            const frames = state.barFrames;
+            if (frames?.length) frames[frames.length - 1] += triangles;
+          }
         }
       }
       return original.apply(this, args);
@@ -94,7 +106,7 @@ async function run(browser, width, height) {
   p.on("console", (msg) => {
     if (msg.type() === "error") errors.push(msg.text().slice(0, 320));
   });
-  p.setDefaultTimeout(10000);
+  p.setDefaultTimeout(loadTimeout);
   await p.addInitScript(probe);
   await p.goto(origin + (touch ? "?lang=ja" : "?lang=en"));
   await p.waitForSelector(".dot span");
@@ -138,6 +150,7 @@ async function run(browser, width, height) {
       let prev = await wait();
       const d = [];
       stats.cast = stats.draws = stats.triangles = stats.mirrors = 0;
+      stats.barFrames = first > 1 ? [] : null;
       let release;
       for (let i = 0; i < 48; i++) {
         if (i === 47) release = performance.now();
@@ -152,6 +165,7 @@ async function run(browser, width, height) {
       await wait();
       await wait();
       const counts = { ...stats };
+      stats.barFrames = null;
       // lanterns.js schedules ambient motion 205 ms after the last move.
       // Under load six frames can run past that deadline. Test the actual
       // quiet interval AND require the first ambient draw to arrive.
@@ -175,6 +189,8 @@ async function run(browser, width, height) {
         medianMs: Math.round(d[24] * 10) / 10,
         p90Ms: Math.round(d[43] * 10) / 10,
         cast: counts.cast,
+        peakBarTriangles: counts.barFrames && Math.max(...counts.barFrames),
+        totalTriangles: counts.triangles,
         draws: counts.draws / 48,
         triangles: Math.round(counts.triangles / 48),
         mirrors: counts.mirrors,
@@ -269,13 +285,18 @@ async function run(browser, width, height) {
   console.log("Inside", width, bar);
   // Only fully rendered frames count towards the per-frame budget.
   const insideFrames = bar.mirrors / 2;
-  const perRender = Math.round((bar.triangles * 48) / insideFrames);
+  assert.ok(Number.isInteger(insideFrames));
+  const perRender = Math.round(bar.totalTriangles / insideFrames);
   // Separate batches for the two regulars and for the bartender. Neither is in a reflection.
   const guests = bar.draws * 48 - insideFrames * 5;
   assert.ok(guests > 0 && guests <= insideFrames * 2);
   assert.ok(bar.cast > 0 && bar.cast <= insideFrames * (21942 + 12212));
   console.log("Triangles per frame", { perRender, actors: Math.round(bar.cast / insideFrames) });
+  // Keep the 100k mean budget on both paths. Also guard the worst
+  // mobile frame, including frames with all three actors visible.
   assert.ok(perRender < 100000);
+  assert.ok(bar.peakBarTriangles >= perRender);
+  if (touch) assert.ok(bar.peakBarTriangles < 100000);
   assert.ok(perRender - bar.cast / insideFrames < 85000);
   console.log("Indoor triangles per render", perRender);
   const bytes = await p.evaluate(() =>
@@ -331,7 +352,6 @@ async function run(browser, width, height) {
   await scrub(0.313);
   assert.deepEqual(await scrub(1.717), close);
   assert.ok(bar.mirrors >= 84 && bar.draws >= 4 && bar.draws <= 9);
-  assert.ok(bar.triangles < 100000);
   assert.equal(bar.idle, 0);
   await scrub(0.62);
   console.log("threshold reversal passed");
@@ -396,7 +416,7 @@ async function withoutDecoder(browser) {
     });
     const fallback = p.waitForEvent("console", {
       predicate: (m) => m.text().includes("Bar fallback"),
-      timeout: 10000,
+      timeout: loadTimeout,
     });
     await p.goto(origin + "?lang=ja#next");
     // The hero status dot can already be hidden on a deep link.

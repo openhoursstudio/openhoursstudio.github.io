@@ -7,13 +7,16 @@ export const facialActions = `
 // garment. Move the whole cranium (including hair and dental islands)
 // together, independent of the audio clock and the direction of gaze.
 void seatSkull(inout vec3 p,bool neck,float id,float height){
-  float drop=id==0.?.020:id==1.?.012:id==2.?.014:id==3.?.002:-.006;
+  float drop=id==0.?.020:id==1.?.018:id==2.?.020:id==3.?.007:-.003;
   float rack=neck?smoothstep(1.348,1.458,height):1.;
   if(neck){
     float bell=smoothstep(1.342,1.399,height)*(1.-smoothstep(1.41,1.46,height));
     // Ease the sides down into the collar. Keep both attachment
     // rings fixed and avoid the straight tube silhouette on the turn.
-    p.x*=1.-bell*(id==3.?.057:.05);
+    // Taper only above the stand, so the base retains trapezius
+    // volume when the torso and jaw turn in opposite directions.
+    float turnIn=smoothstep(1.379,1.406,height);
+    p.x*=1.+bell*(.019-(id==3.?.065:.042)*turnIn);
     p.z+=bell*(p.z-.079)*.036;
     p.y+=bell*(.0034-.006*smoothstep(.035,.132,p.z));
     p.z-=bell*.003;

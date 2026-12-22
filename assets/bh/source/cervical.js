@@ -109,7 +109,12 @@ void neckBend(inout vec3 v,inout vec3 N,vec3 angle,bool skin,float lift,float vo
     // nape lengthens on a bow and gathers when the actor looks up.
     float nape=(1.-smoothstep(-.044,-.011,v.z))*mid;
     v.y+=nape*angle.x*.012;
-    v.z-=nape*(.0015+.004*max(0.,angle.x));
+    // Carry the occipital slope into a bow without stretching the
+    // front. The moving tendon rounds off where it seats at the ear.
+    v.z-=nape*(.0028+.011*max(0.,angle.x));
+    float sternum=mid*smoothstep(.011,.042,abs(v.x));
+    v.x+=sternum*sign(v.x)*(.0013*band+.0016*abs(angle.y));
+    N.x+=sternum*sign(v.x)*(.075*band-.045*nape);
     v.x+=.0016*mid*angle.y;
     N.z-=.045*band;
     N.y+=.18*nape*angle.x;
@@ -158,12 +163,12 @@ vec3 throatLight(vec3 base,vec3 N,vec3 V,vec3 L,vec3 rim,vec3 q,float grain){
   float rimWrap=smoothstep(-.54,.91,dot(N,L)+.32*edge);
   float softness=(1.-.57*under)*(.53+.47*front);
   float fold=softness*(.034*roll-.083*groove);
-  float ridge=(.091+.057*rimWrap)*h-.106*recess;
+  float ridge=(.129+.074*rimWrap)*h-.149*recess;
   // Broad bounce from the shoulder and lamp around the angle of the
   // jaw. Keep the throat recessed so the animated chin still occludes it.
   float back=1.-smoothstep(.011,.111,q.z);
   float fill=(.65+.35*rimWrap)*back*(.54+.46*under);
-  c+=base*vec3(.173,.157,.15)*fill;
+  c+=base*vec3(.229,.201,.19)*fill;
   c+=vec3(.029,.018,.011)*front*rimWrap*(1.-under);
   // A curved shadow follows the underside of the mandible. Keep the
   // lower reflected band visible on the side facing the doorway.

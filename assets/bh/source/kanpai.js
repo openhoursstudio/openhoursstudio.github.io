@@ -1,3 +1,4 @@
+import { readWeights, shoulderBlade } from "./tsugi";
 import { headProjection } from "./portrait-key";
 import { createReactions } from "./aizuchi";
 import { createBalance, seatBalance } from "./seat-balance";
@@ -45,13 +46,16 @@ varying vec3 p,n,rest;
 varying vec4 cloth;
 flat varying float kind,bone;
 mat2 turn(float a){
-  float s=sin(a),c=cos(a);
-  return mat2(c,s,-s,c);
+  // Independent trig approximations compound through neck and grip
+  // chains. Keep the two columns orthonormal even on ANGLE backends.
+  vec2 cs=normalize(vec2(cos(a),sin(a)));
+  return mat2(cs.x,cs.y,-cs.y,cs.x);
 }
 float phrase(float t,float a,float b,float c,float d){
   return smoothstep(a,b,t)*(1.-smoothstep(c,d,t));
 }
 ${toastSleeve}
+${shoulderBlade}
 ${cervical}
 ${headProjection}
 ${anchors}
@@ -160,6 +164,15 @@ void main(){
     v.yz=mix(v.yz,vec2(1.087,-.377)+raise*(v.yz-vec2(1.087,-.377)),a);
     N.yz=mix(N.yz,raise*N.yz,a);
   }
+  if(bindMix>0. && joint!=0.){
+    vec3 q=v.zyx+vec3(.025,0.,0.),nu=N.zyx;
+    // The glass hand rises first. The resting arm answers more quietly.
+    float nearArm=step(0.,q.x);
+    vec2 shift=mix(vec2(.032*reply,-.025*ack),vec2(.078*lift,.052*ack),nearArm);
+    shift+=vec2(.019*food+.26*shoulder.z,-.048*food+.17*shoulder.y*f);
+    girdle(q,nu,clamp(shift,vec2(-.083),vec2(.083)));
+    v=q.zyx-vec3(0.,0.,.025); N=nu.zyx;
+  }
   vec3 beforeAir=v;
   breathePose(v,N,rest,joint,b,air,true);
   if(joint==1.&&!neckSkin)blocker+=(beforeAir-v).zyx;
@@ -168,7 +181,8 @@ void main(){
   float hips=shoulder.w*f+.033*ack;
   if(joint==0.){
     float knee=smoothstep(.386,.783,rest.y)*smoothstep(.063,.259,rest.x);
-    mat2 adjust=turn(knee*hips);
+    // Reduce knee yaw along the weighted calf. Toe and shoe stay planted.
+    mat2 adjust=turn(knee*hips*(1.-.39*bindMix));
     v.xz=adjust*v.xz; N.xz=adjust*N.xz;
   }else{
     // The far elbow stays on the counter. Use rest-space weights for a
@@ -367,6 +381,18 @@ void main(){
     }
     c=tailoring(base*(fill+direct+bounced)*(.91+.174*detail),rest.zyx,N,V,L,gold);
     if(kind==0.||kind==5.) c=clothLight(c,rest.zyx,N,V,L,detail);
+    // A soft crease catches reflected light from the lacquer. Its
+    // direction follows the bent thigh rather than the camera.
+    if(bone==0. && rest.y>.43){
+      float knee=rest.z<-.118?.272:.356;
+      vec2 band=vec2(rest.x-knee,rest.y-.811);
+      float side=smoothstep(.22,.82,abs(N.z));
+      float tight=1.-smoothstep(.056,.179,length(band));
+      float gather=sin(104.*(band.x+.43*band.y)+.41*sin(band.y*132.));
+      float fold=smoothstep(-.85,.89,gather);
+      c*=1.+tight*side*(.28*fold-.16);
+      c+=vec3(.071,.064,.059)*(.22+.78*side)*tight*(.55+.45*fold);
+    }
     c*=vec3(.864,.897,.94)+barBounce(N)*.112;
     c+=gold*(edge*.28*warm+.05*lamp)+T*edge*.11*cool;
   }
@@ -439,6 +465,7 @@ export function characterMesh(bytes,role) {
   geo.setAttribute("rig", new T.BufferAttribute(rig, 2));
   geo.setAttribute("guide", new T.BufferAttribute(combGuides(index, triangles, rig, tint, pos, normal), 3, true));
 
+  geo.setAttribute("bindMix", new T.BufferAttribute(readWeights(d, plate, count, pos.length / 3), 1, true));
   geo.setIndex(new T.BufferAttribute(curved, 1));
   fitRoots(geo, count);
   geo.computeBoundingSphere();

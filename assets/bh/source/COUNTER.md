@@ -32,6 +32,64 @@ node build.cjs
 * The umbrella rig shares kanpai.bin and chef.bin requests with the bar and cafe. crossing.mjs reverses the seated transform for Nao at night and projects Kaede's standing scan onto the return crossing. Their geometry, UVs, eye calibration and hair guides all follow the same casting. The pose uses the walking, gaze and speech clocks under the original canopies. Mirror, missing plate and missing atlas paths retain the original silhouette. The phone carriers still use their own body scans. None of the people represent the business owners.
 * Check a complete turn, a closing blink, a vowel, a bow and a hand on the glass. Inspect the kit on a physical iPhone and midrange Android before release. A desktop WebGL run with touch emulation only measures that desktop GPU.
 
+## Tsugi full-body fit
+
+The five indoor actors use the completed Kasumi plates at `5c84318`. The two
+seated actors are mirrored in the KNP layout. Work in a shared Y-up frame in
+millimetres, then transform the bind back to the original seat before packing.
+The separate Blender master uses metres, positive Z up and the original
+seated or service pose for each actor. Do not feed fitted plates through a
+second time. Start from the three original gzip files for every iteration.
+
+Run this example in `assets/bh/source` with Blender 5.3. Keep the staging
+directory outside the site. Substitute your Blender executable as needed.
+
+```powershell
+$work = Join-Path $env:TEMP ('tsugi-' + [guid]::NewGuid().ToString())
+New-Item -ItemType Directory -Path $work
+git -C ../../.. archive --format=tar --output="$work/input.tar" 5c84318 assets/bh/kanpai.bin assets/bh/bartender.bin assets/bh/chef.bin
+tar -xf "$work/input.tar" -C $work
+blender -b --factory-startup -t 3 --python-exit-code 1 -P tsugi-groom.py -- "$work/assets/bh" "$work/hair"
+blender -b --factory-startup -t 3 --python-exit-code 1 -P tsugi-neck.py -- "$work/hair" "$work/join"
+blender -b --factory-startup -t 3 --python-exit-code 1 -P tsugi.py -- "$work/join" "$work/out"
+blender -b --factory-startup "$work/out/Tsugi.blend" -t 3 --python-exit-code 1 -P tsugi-check.py
+```
+
+Append a folder of registered PNGs to the `tsugi.py` command for a packed
+face study. The five file stems are listed under `PHOTOS`. Textures for
+this study have no effect on the exported plates. Keep the attribution in
+`../CAST.txt` with the study. After validation, install only the three
+`.bin` files in `assets/bh`, run `node build.cjs` and check the six suites
+listed under Kasumi plus `test:alley`. Keep the old source plates and
+Blender outputs out of the web directory.
+
+- The groom pass shapes the crown and hair ribbons. Keep the guide roots
+  under the surface. The loader seats the cheek strands on the actual
+  scanned chart before adding the compact and full draw ranges.
+- The second pass fits the neck and collar separately. Keep the skin
+  transition below the chin and check a profile during a turn. In the
+  body pass, a continuous normal field spans the two upper sleeve caps
+  and their shirt panels. Short-range Blender BVH rays bake only local
+  garment occlusion. The moving props retain their own live shadows.
+- Each armature has one root and 24 deform bones, up to four influences
+  per vertex. Select the corresponding ARM_ object in Pose Mode. Frame 1
+  is the bind, 28 is an FK demonstration, and 61 is the return. The
+  browser has its own recorded motion, fingertip contacts and facial rig.
+  The FK demonstration is for inspecting the weights, not a web clip.
+- The web renderer retains the analytic joint chains and bakes the
+  clavicle or shin influence from the Blender weights into bits 1–7 of
+  byte 15 in the 16-byte vertex. Bit 0 and the value 1 for detail-only
+  vertices are preserved. Cached Kasumi data defaults to zero. The
+  loader reconstructs the weights at curved midpoints. 248 near splits
+  moved from flat back panels to the legs. No additional draw range,
+  material, map or vertex is needed.
+- `counter-motion-test.cjs` compares the output of the real vertex shader
+  with and without the projected weights, checks both seats on the toast
+  and samples plants, grip, neck extension and mouth closure. Check the
+  two mobile quality levels. Walking only through the first part of the
+  alley will not load the later rooms until progress exceeds 1.3. Go to
+  `#walk` before waiting for all of the shop readiness flags.
+
 ## Kasumi close-up pass
 
 Start with the three finished Aya plates `kanpai.bin`, `bartender.bin` and `chef.bin` in commit `dc48350`. Keep them in a separate input directory. The corrective pass is a single sculpt on the original bind pose. Applying it twice distorts the silhouette.

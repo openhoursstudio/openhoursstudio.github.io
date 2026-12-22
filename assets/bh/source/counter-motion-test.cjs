@@ -182,6 +182,7 @@ async function runGPU({ vertex, points, frames, atlas }) {
     ["rig", 2, 12],
     ["tint", 4, 20],
     ["normal", 3, 36],
+    ["bindMix", 1, 48],
   ]) {
     const id = gl.getAttribLocation(program, key);
     if (id < 0 || offset >= points[0].length * 4) continue;
@@ -246,8 +247,7 @@ async function feedback(page, name, points, frames) {
 const asset = (name) => fs.readFileSync(path.join(__dirname, "..", name));
 // Read the quantized positions, dye bytes and joint indices from the
 // distributable meshes. No surrogate mouth or procedural landmarks.
-function facePoints(role) {
-  const second = role === "regularB";
+function castMesh(role) {
   const file = role.startsWith("regular")
     ? "kanpai"
     : role === "bar"
@@ -264,6 +264,12 @@ function facePoints(role) {
     mesh.buffer.slice(mesh.byteOffset, mesh.byteOffset + mesh.byteLength),
   );
   assert(geo, role + " failed runtime mesh validation");
+  return geo;
+}
+
+function facePoints(role) {
+  const second = role === "regularB";
+  const geo = castMesh(role);
   const { position, rig, tint, normal } = geo.attributes;
   // A valid but unused vertex would still pass transform feedback.
   // Verify that both the compact range and the distant face pass draw it.
@@ -312,7 +318,46 @@ function facePoints(role) {
 }
 const seam = [1761, 1802, 1863, 1925, 1986, 2048, 2109, 2170, 2232, 2293, 2334];
 
+// Compare the same gesture with and without the projected Blender
+// weights. Drive the real position stream, including the compact elbow.
+async function checkSkin(page, role, sequence) {
+  const geo = castMesh(role);
+  const { position, rig, tint, normal, bindMix } = geo.attributes;
+  const guest = role.startsWith("regular");
+  const groups = [[], []];
+  for (let i=0; i<position.count; ++i) {
+    if ((rig.getX(i) >= 16) !== (role === "regularB")) continue;
+    const w=bindMix.getX(i);
+    if (!w) continue;
+    const j=rig.getX(i)%16;
+    assert(j===0 || j===1 || j===4 || j===6);
+    assert([0,5].includes(rig.getY(i)),role + " weight leaked into head, prop or digits");
+    const point=[position,rig,tint,normal,bindMix].flatMap(a=>
+      Array.from({length:a.itemSize},(_,k)=>a.getComponent(i,k)));
+    groups[j===0?0:1].push(point);
+  }
+  const points=groups.flatMap(g=>{
+    assert(g.length>12);
+    // Include a central span of each garment to avoid testing only the hem.
+    return g.filter((_,i)=>i%Math.ceil(g.length/36)===0);
+  });
+  const control=points.map(point=>[...point.slice(0,12),0]);
+  const frames=sequence.filter((_,i)=>i%12===0);
+  const poses=await feedback(page,guest?"kanpai":"chef",points.concat(control),frames);
+  const max=[0,0];
+  for (const pose of poses) {
+    for(let i=0;i<points.length;i++){
+      const delta=distance(pose[i],pose[i+points.length])*1000;
+      const slot=points[i][3]%16===0?0:1;
+      max[slot]=Math.max(max[slot],delta);
+    }
+  }
+  console.log(role, "Blender skin deltas (mm)", max);
+  assert(max[0] < 14 && max[1] > .3 && max[1] < 22);
+}
+
 async function checkFace(page, role, sequence) {
+  await checkSkin(page, role, sequence);
   const second = role === "regularB",
     guest = role.startsWith("regular");
   const key = guest ? (second ? "speechB" : "speechA") : "speech";

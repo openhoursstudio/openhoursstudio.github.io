@@ -124,6 +124,11 @@ vec3 styleHair(vec3 c,vec3 pigment,vec2 uv,float id,vec3 world,vec3 N,
     group=.4*group+.39*sin(seed)+.21*drift;
   }
   float lengthwise=smoothstep(.027,.13,v);
+  // The underside of the bob is in shadow on the captured chart.
+  // Restore depth to its dyed clumps where the cut turns under. Avoid
+  // pulling the dark hem across Kaede's uncovered ear.
+  float hem=bob?smoothstep(id==4.&&u>0.?.356:.242,.411,x)*
+                 smoothstep(.515,.742,v):0.;
   float tone=.973+(.128*group+.263*strand)*(.54+.46*lengthwise);
   // Individual translucent wisps break up the skin boundary. Use the
   // photographed pigment to gate the dark fringe on the two bobs.
@@ -145,8 +150,11 @@ vec3 styleHair(vec3 c,vec3 pigment,vec2 uv,float id,vec3 world,vec3 N,
   float crown=smoothstep(-.1,.82,N.y);
   vec3 dye=pigment*mix(vec3(.87,.873,.896),vec3(1.),float(grey));
   float protective=bob?smoothstep(.25,.61,pigment.r):0.;
-  if(bob)dye=mix(dye,id==4.?vec3(.23,.147,.105):vec3(.112,.088,.083),
-                 protective*(lock?.91:.35*veil));
+  if(bob){
+    vec3 shaft=id==4.?vec3(.23,.147,.105):vec3(.112,.088,.083);
+    dye=mix(dye,shaft,protective*(lock?.91:.35*veil));
+    dye=mix(dye,max(dye,shaft),.67*hem);
+  }
   vec3 base=dye*(vec3(.36,.375,.426)+(.156+.54*key)*gold+rim*.17*crown);
   float polish=bob?1.:grey?.76:.47;
   vec3 sheen=mix(vec3(1.),gold,.39)*(.01+.144*primary*polish);
@@ -191,9 +199,17 @@ vec3 styleHair(vec3 c,vec3 pigment,vec2 uv,float id,vec3 world,vec3 N,
                    grey?vec3(.416,.38,.355):vec3(.093,.066,.053);
     vec3 shaft=root*(vec3(.39,.387,.42)+(.24+.61*key)*gold);
     base=mix(base,shaft,bob?.66:.39);
+    // At a curled tip the atlas can show a pale neck texel where the
+    // strand has turned over. Keep the line's shadow even at subpixel
+    // coverage instead of leaving light pins on the underside.
+    if(bob)c=mix(c,min(c,shaft+.017),smoothstep(.483,.613,v));
     cover=mass*(.56+.14*strand);
   }
+  // A soft warm reflection from the counter catches the returning tips.
+  // Pigment and highlight share the filtered comb, even at grazing angles.
+  vec3 bounce=(gold*.029+rim*.021)*(.89+.41*group+.49*strand);
   vec3 result=mix(c,(base+sheen)*tone,density*cover);
+  result+=bounce*(hem*(.37+.63*edge));
   return result*(1.-wisp*(grey?.069:.18));
 }
 `;

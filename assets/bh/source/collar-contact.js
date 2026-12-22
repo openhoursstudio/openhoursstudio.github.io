@@ -26,6 +26,12 @@ vec3 collarContact(vec3 c,vec3 q,vec3 N,vec3 V,vec3 L,float grain,float bone,flo
   float raise=role==0.?.005:role==1.?.010:role==2.?.004:role==3.?.004:.006;
   float fall=raise*(1.-smoothstep(0.,.073,q.z))-depth*smoothstep(.031,.128,q.z);
   fall+=.002*sin(50.*q.x)*smoothstep(.024,.075,abs(q.x));
+  // Match the raised rear stand and swept sides of tsugi-neck.py.
+  // Leave the opening for the knot lower than the nape.
+  float neckBack=1.-smoothstep(.008,.102,q.z);
+  float sweep=role==0.?.007:role==2.?.010:.008;
+  fall+=sweep*(1.-smoothstep(.067,.126,q.z))*(.76+.24*neckBack);
+  fall+=smoothstep(.012,.064,abs(q.x))*(.0019*sin(97.*q.z)-.0014*sin(52.*q.x));
   float h=q.y-(cut.x+fall);
   float side=abs(q.x);
   float radial=length(vec2(q.x,q.z-cut.w));
@@ -58,6 +64,10 @@ vec3 collarContact(vec3 c,vec3 q,vec3 N,vec3 V,vec3 L,float grain,float bone,flo
   float neck=1.-smoothstep(cut.z+.003,cut.z+.022,radial);
   float liner=neck*high*(1.-smoothstep(.0,.012,abs(h)));
   shadow+=liner*(.136+.074*rim);
+  // Fold the highlight away from the cap into the seam. The former
+  // full-width bright disc read as a hard, open edge at glancing angles.
+  float inward=1.-smoothstep(cut.z-.013,cut.z+.001,radial);
+  shadow+=.29*inward*high*(1.-smoothstep(.0,.017,abs(h)));
   float close=1.-smoothstep(.0012,.0046,span);
   float roll=1.-smoothstep(.0003,.0021,abs(h+.0038));
   float edge=roll*neck*close*(.32+.68*key);

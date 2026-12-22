@@ -98,7 +98,7 @@ for (const [name, raw, expected, perimeter, compact] of [
       assert.equal(guide.getX(group[k]), k % 2);
       assert(Math.abs(guide.getY(group[k]) - Math.floor(k / 2) / 6) < 0.002);
     }
-    if (seed * 255 < 139.5) continue;
+    const authored = seed * 255 < 139.5;
     const width = (i) => {
       const [a, b] = group.slice(i, i + 2);
       return Math.hypot(
@@ -107,8 +107,10 @@ for (const [name, raw, expected, perimeter, compact] of [
         ),
       );
     };
-    assert(width(6) > 0.0006 && width(6) < 0.0051);
-    assert(width(12) > 0 && width(12) < 0.1 * width(6));
+    if (!authored) {
+      assert(width(6) > 0.0006 && width(6) < 0.0051);
+      assert(width(12) > 0 && width(12) < 0.1 * width(6));
+    }
     // Independent world-space check against the unpacked head. Both
     // sides of a root have to be buried before movement begins.
     for (const root of group.slice(0, 2)) {
@@ -131,10 +133,12 @@ for (const [name, raw, expected, perimeter, compact] of [
         }
       }
       assert(
-        depth > 0.00065 && Math.sqrt(min) < 0.003,
+        depth > (authored ? 0.0005 : 0.00065) &&
+          Math.sqrt(min) < (authored ? 0.005 : 0.003),
         name + " root offset " + depth,
       );
     }
+    if (authored) continue;
     for (const i of group) {
       assert.equal(rig.getX(i), rig.getX(group[0]));
       assert(

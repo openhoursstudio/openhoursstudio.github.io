@@ -4,7 +4,7 @@
 const assert = require("node:assert/strict");
 
 module.exports = async (page, feedback, mesh, frames) => {
-  const {position,rig,tint,normal}=mesh.attributes;
+  const {position,rig,tint,normal,bindMix}=mesh.attributes;
   const points=[], rings=[];
   for (const start of [3498,8751]) {
     for (const [offset,count,sides,bone] of [[0,15,12,4],[348,7,10,5],[488,9,11,5]]){
@@ -13,7 +13,7 @@ module.exports = async (page, feedback, mesh, frames) => {
         for(let j=0;j<sides;j++){
           const i=start+offset+r*sides+j;
           assert.equal(rig.getX(i)%16,bone);
-          points.push([position,rig,tint,normal].flatMap(a=>
+          points.push([position,rig,tint,normal,bindMix].flatMap(a=>
             Array.from({length:a.itemSize},(_,index)=>a.getComponent(i,index))));
         }
         rings.push({k,sides,scale,offset});

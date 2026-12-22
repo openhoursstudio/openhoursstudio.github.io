@@ -38,13 +38,16 @@ function sample() {
     ${Wardrobe.neckLight}
     out vec4 pixel;
     uniform float bone, kind, error, pitch;
-    uniform bool lit;
+    uniform bool lit, back;
     void main(){
       int i=int(gl_FragCoord.y*.5);
       float id=float(i);
       // Front contact samples at z=122 mm on the five dipped necklines.
       float tops[5]=float[](1.3671,1.3632,1.3431,1.3771,1.3602);
-      vec3 q=vec3(.0,tops[i]+pitch*(gl_FragCoord.x-.5),.122);
+      // Heights at the nape follow the fitted roll, not the lower throat.
+      float rear[5]=float[](1.389,1.397,1.370,1.400,1.395);
+      float y=back?rear[i]:tops[i];
+      vec3 q=vec3(.0,y+pitch*(gl_FragCoord.x-.5),back?.008:.122);
       vec3 v=vec3(.0,.0,1.);
       vec3 l=normalize(vec3(.4,.6,.7));
       vec3 c=lit?throatLight(vec3(.45,.32,.232),v,v,l,vec3(.25,.74,.92),q,.4):vec3(.5);
@@ -54,10 +57,11 @@ function sample() {
   gl.linkProgram(program);
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
   gl.useProgram(program);
-  function render(bone, kind, pitch, error = 0, lit = false) {
+  function render(bone, kind, pitch, error = 0, lit = false, back = false) {
     for (const [key, value] of Object.entries({ bone, kind, pitch, error }))
       gl.uniform1f(gl.getUniformLocation(program, key), value);
     gl.uniform1i(gl.getUniformLocation(program, "lit"), lit);
+    gl.uniform1i(gl.getUniformLocation(program, "back"), back);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     const pixels = new Uint8Array(80 * 10 * 4);
     gl.readPixels(0, 0, 80, 10, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
@@ -69,7 +73,7 @@ function sample() {
     skin: render(1, 1, .001), slight: render(1, 1, .001, -.000001),
     sleeve: render(4, 1, .001), hair: render(1, 2, .001),
     near: render(1, 0, -.001), far: render(1, 0, -.004),
-    lit: render(1, 1, .001, 0, true),
+    lit: render(1, 1, .001, 0, true), rear: render(1, 1, .001, 0, false, true),
   };
 }
 
@@ -78,7 +82,7 @@ function sample() {
   try {
     const page = await browser.newPage();
     await page.addScriptTag({ content: outputFiles[0].text });
-    const { skin, slight, sleeve, hair, near, far, lit } = await page.evaluate(sample);
+    const { skin, slight, sleeve, hair, near, far, lit, rear } = await page.evaluate(sample);
     assert.deepEqual(skin, slight);
     for (let i=0; i<5; i++) {
       const row = skin[i];
@@ -89,8 +93,14 @@ function sample() {
       assert(sleeve[i].every(v=>v===row[48]) && hair[i].every(v=>v===row[48]));
       assert(near[i][4] >= far[i][1] + 5);
       assert(lit[i].every(v=>v>25 && v<215));
+      const nape = rear[i];
+      assert(nape[0] < 105 && nape[6] > nape[0] + 11);
+      // Bob hair shadows the nape even above the roll.
+      if (i < 3) assert(nape[36] > nape[6]);
+      else assert(nape[36] > nape[0] + 9 && nape[36] < 110);
+      assert(nape.slice(1).every((v,j) => Math.abs(v-nape[j]) < 8));
     }
-    console.log("Five collar gradients, skin response, ID roundoff, material isolation and subpixel roll passed.");
+    console.log("Five front and rear collar gradients, skin response, ID roundoff, material isolation and subpixel roll passed.");
   } finally {
     await browser.close();
   }

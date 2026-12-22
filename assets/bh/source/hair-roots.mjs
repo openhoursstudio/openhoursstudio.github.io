@@ -125,7 +125,7 @@ function crop(id) {
   return paths;
 }
 
-function trace(sample, path, width, height, offset, seed) {
+function trace(sample, path, width, height, offset, seed, hem) {
   const rings = [];
   for (let i = 0; i < 7; i++) {
     const t = i / 6,
@@ -146,6 +146,29 @@ function trace(sample, path, width, height, offset, seed) {
     const mm =
       -2.1 * r * r + height * arch + (0.77 + 0.56 * Math.sin(seed)) * t * t;
     point.p.addScaledVector(point.n, 0.001 * mm);
+    if (hem && i > 2) {
+      // Past the cheek keep following gravity, rather than wrapping all
+      // the way back onto the cut underside of the neck scan. Vary the
+      // lengths in groups and curl each tip back in towards the jaw.
+      const drop = ((i - 2) / 4) ** 2;
+      const inward = hem.sign * drop * (0.004 - 0.009 * drop);
+      const forward = drop * (0.013 + 0.005 * Math.cos(seed));
+      point.p.y -= drop * (0.012 + 0.007 * Math.sin(seed));
+      if (hem.seated) {
+        // At Nao's front cheek the bob ends higher than the nape.
+        // Tuck the free strand into the curved mass, away from the jaw.
+        const temple = Math.max(0, 1 - hem.f * 1.8);
+        point.p.x += .005 * drop * temple - .24 * forward;
+        point.p.y += drop * (.008 + .013 * temple);
+        point.p.z += inward;
+      } else {
+        point.p.x += inward;
+        point.p.z += forward;
+      }
+      // Reuse captured pigment above the clipped shirt instead of
+      // stretching a few texels from the near-black occluded region.
+      point.y -= 0.066 * drop;
+    }
     rings.push(point);
   }
   const across = new Vector3();
@@ -207,13 +230,18 @@ function collect(geo, base, count) {
                   sign * (cheek + 32 + 104 * f),
                   676 + 48 * f + 32 * Math.sin(seed),
                 ];
+          const hem =
+            (role === 3 || sign < 0) && j > 0 && j < 11
+              ? { sign, seated: role === 3, f }
+              : null;
           const strip = trace(
             sample,
             path,
             width,
-            3.24 + 0.45 * Math.cos(seed),
+            (hem ? 5.34 : 3.24) + 0.45 * Math.cos(seed),
             0,
             seed,
+            hem,
           );
           if (!strip) return;
           comb.push(strip);
@@ -233,6 +261,9 @@ function collect(geo, base, count) {
           pass ? 4.78 : 3.63,
           pass ? (j % 2 === 0 ? -5.4 : 5.4) : 0,
           seed,
+          role >= 3 && paths[j][7] > 655
+            ? { sign: Math.sign(paths[j][6]), seated: role === 3, f: Math.max(0, (Math.abs(paths[j][6])-246)/109) }
+            : null,
         );
         if (!curve) return;
         set.push(curve);

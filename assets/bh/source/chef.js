@@ -1,3 +1,4 @@
+import { shoulderBlade } from "./tsugi";
 import { headProjection } from "./portrait-key";
 import { traffic } from "./night-air";
 import { anchors, wristContact, castContact } from "./cast-contact";
@@ -42,12 +43,15 @@ varying vec4 textile;
 varying vec3 p,n,rest;
 flat varying float kind,bone;
 mat2 turn(float a){
-  float c=cos(a),s=sin(a);
-  return mat2(c,s,-s,c);
+  // Independent trig approximations compound through neck and grip
+  // chains. Keep the two columns orthonormal even on ANGLE backends.
+  vec2 cs=normalize(vec2(cos(a),sin(a)));
+  return mat2(cs.x,cs.y,-cs.y,cs.x);
 }
 float hold(float t,float a,float b,float c,float d){
   return smoothstep(a,b,t)*(1.-smoothstep(c,d,t));
 }
+${shoulderBlade}
 ${cervical}
 ${headProjection}
 ${anchors}
@@ -133,6 +137,14 @@ void main(){
     if(bar&&side>0.) v.z+=radius*polish*.016*cos(circle);
     v+=elbow;
   }
+  if(bindMix>0. && joint!=0.){
+    // Scapular glide follows the actual wipe and bow. Do not feed any
+    // motion into the cuff, utensil or cup.
+    float effort=polish*sin(circle)*sign(rest.x);
+    vec2 shift=vec2(.021*effort-.039*bow+.029*phonation,
+                    .066*bow-.032*effort+.027*greet);
+    girdle(v,N,clamp(shift,vec2(-.083),vec2(.083)));
+  }
   vec3 prior=v;
   breathePose(v,N,rest,joint,0.,breathing(0.),false);
   if(joint==1.&&!neckSkin)blocker+=prior-v;
@@ -143,6 +155,8 @@ void main(){
     float shin=smoothstep(.128,.455,rest.y);
     float thigh=smoothstep(.455,.78,rest.y);
     float knee=shin*(1.-thigh);
+    // Keep the planted ankle and femur fixed while the leg takes weight.
+    knee*=1.+.26*bindMix*(1.-bindMix);
     vec3 base=vec3(.51*pelvis.x,.37*pelvis.y,left?pelvis.w:upperBody.x);
     if(bar){
       // For a side-step, rotate the entire shoe around its own ankle.
