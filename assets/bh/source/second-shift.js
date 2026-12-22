@@ -38,13 +38,13 @@ function lane([side, z], next) {
       0.002,
     ],
     [
-      0.264,
-      side * 0.38,
+      0.246,
+      side * 0.521,
       1.57,
       z - 0.11,
-      side * 2.71,
-      1.73,
-      z - 0.84,
+      side * 2.82,
+      1.67,
+      z - 1.04,
       59,
       0.006 * side,
     ],
@@ -60,45 +60,47 @@ function lane([side, z], next) {
   return [
     ...path,
     [
-      0.404,
-      0.094 * side,
+      0.412,
+      0.028 * side,
       1.576,
       z + 0.303 * (d - z),
-      0.31 * side,
-      1.67,
+      0.47 * side,
+      1.19,
       z + 0.303 * (d - z) - 3.37,
       54,
       0.009 * side,
     ],
     [
-      0.547,
-      0.038 * side,
+      0.551,
+      -.158 * side,
       1.536,
       z + 0.666 * (d - z),
       s * 1.89,
-      1.77,
+      1.682,
       d - 1.21,
       54,
       -0.003 * side,
     ],
     [
-      0.674,
-      -s * 0.046,
+      0.691,
+      s * 0.157,
       1.57,
       d + 0.478,
       2.61 * s,
       1.816,
-      d - 0.165,
+      d - 0.255,
       57,
       -0.009 * side,
     ],
-    [0.775, 0.46 * s, 1.55, d + 0.14, 2.71 * s, 1.74, d, 59, -0.006 * side],
+    [0.789, 0.674 * s, 1.55, d + 0.14, 2.71 * s, 1.74, d, 59, -0.006 * side],
     [0.91, 1.64 * s, 1.5, d + 0.015, 3.8 * s, 1.53, d, 60, 0],
     [1, 2.28 * s, 1.49, d, 4 * s, 1.49, d, 60, 0],
   ];
 }
 export const lanes = doors.map((d, i) => lane(d, doors[i + 1]));
-export const laneTime = (t) => t - 0.021 * Math.sin(Math.PI * 2 * t);
+// Accelerate along the door axis, leaving more scroll for the pan
+// between the façades. A single broad dip eases the pan at its midpoint.
+export const laneTime = (t) => t - 0.008 * Math.sin(Math.PI * 4 * t);
 export function secondShift(renderer, world, camera, canvas, invalidate) {
   const grain = turbulence();
   const cloth = threshold(renderer, grain);
@@ -189,7 +191,9 @@ export function secondShift(renderer, world, camera, canvas, invalidate) {
     // Ease the step across the threshold into the new dolly, in either
     // direction. The ticket interaction and screen handoff keep their marks.
     const edge = Math.min(t, 1 - t);
-    const settle = edge * (1 - fade(edge, 0, 0.112)) * 0.73;
+    // Match the stationary view projected into the doorway, from
+    // either direction. Leave the rail unchanged after the first 9%.
+    const settle = edge * (1 - fade(edge, 0, 0.09));
     const time =
       index === 2
         ? menuTime(t)

@@ -1,3 +1,4 @@
+import { barReturn, candleReturn } from "./shop-light";
 import { patrons } from "./kanpai";
 import { upholstery, lacquerContact, passContact, tablePose, serviceContact } from "./contact-set";
 import { bartender } from "./chef";
@@ -194,6 +195,7 @@ varying vec3 ambient;
 uniform float time;
 uniform bool mirror,outside;
 ${upholstery}
+${barReturn}
 float disk(vec2 v,float scale){return exp(-dot(v,v)*scale);}
 float strip(float x,float w){return 1.-smoothstep(w,w*1.6,abs(x));}
 ${optics}
@@ -426,11 +428,15 @@ void main(){
    c*=mix(1.,ambient.x,strength);
    // One diffuse bounce returned by the real shelf, floor and lantern
    // geometry. Do not light the lamp filament with its own energy.
-   c+=vec3(1.,.51,.224)*ambient.z*(.126+.46*albedo)*strength;
-   c+=vec3(.083,.32,.399)*aperture*(.42+.5*edge)*(.87+.22*grit);
+   float receiver=kind==9.||kind==11.||kind==14.||kind==10.?0.:1.;
+   if(receiver>0.){
+     vec3 scatter=barSpill(p,N,ambient,poolLight,strength);
+     c+=scatter*(.194+.71*albedo)*(.94+.106*grit);
+   }
+   c+=vec3(.061,.242,.329)*aperture*(.27+.50*edge)*(.87+.22*grit);
    float fade=1.-smoothstep(2.7,4.0,abs(p.x))*.64;
    c*=fade*(.76+.24*smoothstep(.02,.85,p.y));
-   c+=vec3(.86,.073,.013)*disk(vec2(p.x-2.7,p.y-1.61),.91)*.27;
+   c+=vec3(.86,.073,.013)*disk(vec2(p.x-2.7,p.y-1.61),.91)*.16;
    c+=vec3(.016,.36,.43)*disk(vec2(p.z-.21,p.y-1.7),.72)*smoothstep(2.64,3.61,p.x)*.61;
    c+=vec3(.015,.057,.069)*min(1.,distanceToEye*.2);
    if(p.y<.93 && p.z<.31) c+=glow*exp(-abs(p.y-.91)*9.)*.45*(.23+.77*poolLight);
@@ -518,6 +524,7 @@ uniform sampler2D noise,reflected,lightMap,sumi;
 uniform sampler2D urushi;
 uniform float grainMix;
 ${lacquerContact}
+${candleReturn}
 ${passContact}
 ${traffic}
 float pool(vec2 v,float k){return exp(-dot(v,v)*k);}
@@ -556,8 +563,8 @@ void main(){
  vec3 wood=vec3(.47,.149,.045)*(.27+line*.41+.24*age+.2*fibre);
  vec2 d=vec2(mod(p.x+.66,1.32)-.66,p.z+.22);
  wood+=vec3(.31,.123,.023)*pool(d,4.)*line;
- vec2 light=vec2(mod(p.x+.056+.748,1.496)-.748,p.z+.23);
- wood+=vec3(.54,.25,.041)*pool(light,23.)*(1.-smoothstep(1.61,1.9,abs(p.x)));
+ float glow=candlePool(p.xz);
+ wood+=vec3(.764,.359,.071)*glow;
  vec2 caustic=p.xz-vec2(.62,.226);
  float tear=caustic.x-.16*caustic.y+.013*(fibre-.47);
  float spot=pool((caustic-vec2(.003,.138))*vec2(1.85,.94),82.);
@@ -572,7 +579,7 @@ void main(){
  vec3 c=wood*(baked*baked*1.18)+image*(.165+.46*fresnel)*(.28+.72*baked.r);
  c+=vec3(1.,.56,.16)*(cusp*.86+spot*.18)*(.32+.76*line)*smoothstep(.08,.098,caustic.y);
  c+=vec3(.97,.63,.36)*pow(max(0.,dot(reflect(-V,n),normalize(vec3(-d.x,1.09,-p.z-.43)))),48.)*(.18+.32*cedar)*baked;
- if(car.y>0.)c+=shaft(p)*(.41+.41*fibre)*baked;
+ if(car.y>0.)c+=(shaft(p)*(.41+.41*fibre)+paperTrail(p,car)*(.61+.36*gloss))*baked;
  if(n.y<.9)c=wood*.48+vec3(.48,.22,.07)*max(0.,n.y);
  else if(p.y>1.02){
    c*=woodContact(p);

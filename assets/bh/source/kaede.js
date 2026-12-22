@@ -1,3 +1,4 @@
+import { cafeReturn } from "./shop-light";
 import { dress, grain } from "./machiya";
 import { attendant } from "./chef";
 import { passContact, serviceContact } from "./contact-set";
@@ -572,6 +573,7 @@ const vertexShader = `
    gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
  }`;
 const fragmentShader = `
+ ${cafeReturn}
  varying vec3 p,n,base; varying float k; varying vec2 st;
  uniform sampler2D latte,grainMap;
  ${passContact}
@@ -735,14 +737,12 @@ const fragmentShader = `
            R=reflect(-v,N);
         }
      }
-     vec3 light=vec3(.32,.33,.36)+vec3(.24,.18,.12)*max(0.,dot(N,normalize(vec3(-.2,.96,.45))));
+     vec3 light=vec3(.248,.267,.311)+vec3(.21,.16,.11)*max(0.,dot(N,normalize(vec3(-.2,.96,.45))));
      light+=vec3(1.,.77,.5)*max(0.,dot(L,N))*sun*shadow*1.21;
-     light+=vec3(.309,.146,.062)*max(-N.y,0.);
+     light+=kaedeSpill(p,N,sun*shadow);
      // Warm bounce along the counter edge and the cooler return off the window.
      float nearTop=1.-smoothstep(.03,.54,abs(p.y));
-     float fill=clamp(.41-N.y,0.,1.)*nearTop;
-     light+=vec3(.141,.066,.029)*fill;
-     light+=vec3(.063,.093,.121)*max(0.,-N.x)*smoothstep(-1.88,1.68,p.x);
+     light+=vec3(.089,.045,.029)*clamp(.41-N.y,0.,1.)*nearTop;
      if(k<.5 && p.y<.006 && p.y>0.){
         spec=.15;
         ao*=.53+.47*smoothstep(.0,.0036,p.y);
@@ -770,7 +770,7 @@ const fragmentShader = `
         reflectedLight*=vec3(1.,.847,.621);
         reflectedLight+=vec3(.302,.163,.077)*(1.-smoothstep(.023,.14,abs(R.y-.28)))*max(.0,R.z);
      }
-     col+=spec*reflectedLight*(.56+.44*ao);
+     col+=spec*reflectedLight*(.51+.49*ao);
      col+=spec*vec3(.22,.15,.06)*smoothstep(.962,.992,abs(R.y-.1))*smoothstep(.5,.8,R.z);
    }
    col+=vec3(.061,.035,.017)*smoothstep(.04,3.,d);

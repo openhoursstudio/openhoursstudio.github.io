@@ -825,7 +825,7 @@ export async function district(scene, renderer) {
   shadow.uniforms.dawn = { value: 0 };
   shadow.uniforms.spillLight = { value: lightVolume(spill) };
   renderer.domElement.dataset.bounce =
-    spill?.byteLength === 45396 ? "baked" : "base";
+    shadow.uniforms.spillLight.value.image.depth > 1 ? "baked" : "base";
   shadow.uniforms.sumi = { value: grainPlate(relief) };
   shadow.uniforms.afterRain = { value: 0 };
   shadow.uniforms.greet = { value: -1 };
@@ -854,7 +854,7 @@ export async function district(scene, renderer) {
     print,
   );
   const detail = build(scene, material);
-  const beams = shafts(sources, stone);
+  const beams = shafts(sources, stone, shadow.uniforms.travel, shadow.uniforms.dawn);
   scene.add(beams);
   scene.background = new T.Color(0x030d16);
   const world = wetStreet(

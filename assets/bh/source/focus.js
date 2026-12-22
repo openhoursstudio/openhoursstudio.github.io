@@ -18,6 +18,7 @@ export function takingLens(renderer) {
     optics: { value: new T.Vector4() },
     compact: { value: false },
     display: { value: false },
+    lane: { value: false },
   };
   const screen = new T.Mesh(
     new T.PlaneGeometry(2, 2),
@@ -33,7 +34,7 @@ export function takingLens(renderer) {
       uniform sampler2D image,depth;
       uniform vec2 pixel;
       uniform vec4 optics;
-      uniform bool compact,display;
+      uniform bool compact,display,lane;
       // Linear in diopters, so a change of focus has a consistent speed
       // between the counter and the far wall. Negative on the near side.
       float defocus(vec2 st){
@@ -68,6 +69,26 @@ export function takingLens(renderer) {
             sum+=c*w; norm+=w;
           }
           col=mix(col,sum/norm,smoothstep(.48,1.65,radius));
+        }
+        if(lane){
+          // Soft spill around bright paper and tube lights from the
+          // existing linear mip pyramid. No feedback across a reverse
+          // scroll. Do not pick up lettering or overlay UI as a source.
+          float level=log2(.019/max(pixel.x,pixel.y));
+          vec3 veil=textureLod(image,uv0,max(1.,level)).rgb;
+          if(!compact)veil=mix(veil,textureLod(image,uv0,level+1.38).rgb,.34);
+          float hot=max(veil.r,max(veil.g,veil.b));
+          float scatter=smoothstep(.16,.88,hot)*.096;
+          vec3 key=veil*vec3(1.12,.89,.76);
+          float luma=dot(col,vec3(.213,.715,.072));
+          vec2 axis=uv0-.5;
+          float aperture=1.-.19*dot(axis,axis);
+          // Protect wet midtones. Keep the blacks cool while rolling
+          // highlights toward warm paper rather than clipping one channel.
+          float toe=smoothstep(.009,.24,luma);
+          col*=aperture*mix(.779,1.154,toe);
+          col+=scatter*key*(1.-min(col,vec3(1.)));
+          col=col/(1.+.225*max(vec3(0.),col-.36));
         }
         // Kaede has an authored display response. The other sets provide
         // linear radiance, including the wet street's secondary reflections.
@@ -123,6 +144,7 @@ export function takingLens(renderer) {
       uniforms.pixel.value.set(1 / w, 1 / h);
     },
     street(set, camera, t, distance, stroll) {
+      uniforms.lane.value = true;
       if (stroll !== undefined) {
         // Keep both sides of the actual doorway sharp as it fills the view.
         const open = fade(stroll, 0.23, 0.39) * (1 - fade(stroll, 0.6, 0.736));
@@ -150,6 +172,7 @@ export function takingLens(renderer) {
       draw(set, camera, focus, stop);
     },
     detail(set, camera, index, t) {
+      uniforms.lane.value = false;
       const lock = fade(t, 0.17, 0.42) * (1 - fade(t, 0.672, 0.88));
       let focus, aperture;
       if (index === 2) {

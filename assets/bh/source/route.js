@@ -25,11 +25,22 @@ export const shot = (x) => cuts.reduce((n, edge) => n + (x >= edge), 0);
 export const phaseAt = (x, i) => unit(x, cuts[i - 1] ?? 0, cuts[i] ?? last);
 
 export function menuTime(t) {
-  if (t < 0.145) return 0.16 * fade(t, 0, 0.145);
+  if (t < 0.145) {
+    // Integrate a smooth velocity ramp through the master's bow.
+    // The camera arrives at the interactive ticket with zero speed
+    // and zero acceleration instead of braking throughout the zoom.
+    const u = unit(t, 0, 0.145);
+    const edge = Math.min(u, 1 - u);
+    const width = 0.28;
+    const v = edge / width;
+    const s = (v < 1 ? width * v ** 3 * (1 - 0.5 * v) : edge - width / 2) / (1 - width);
+    return 0.16 * (u < 0.5 ? s : 1 - s);
+  }
   if (t < 0.222) return 0.16;
   if (t < 0.4) {
+    // Match unit travel speed where the macro shot takes over.
     const u = unit(t, 0.222, 0.4);
-    return 0.16 + 0.24 * u * u * (2.26 - 1.26 * u);
+    return 0.16 + u * u * (0.542 - 0.302 * u);
   }
   return t;
 }

@@ -1,3 +1,4 @@
+import { kitchenReturn } from "./shop-light";
 import { dress, grain } from "./machiya";
 import { attendant } from "./chef";
 import { passContact, serviceContact } from "./contact-set";
@@ -101,15 +102,7 @@ const material = (noise, vessel) =>
     float noise(vec2 v){return texture2D(noiseMap,v/256.).r;}
     float sat(float x){return clamp(x,0.,1.);}
     float spot(vec3 x){return 1./(1.+dot(x,x));}
-    // Soft axial sconces along the pass, warmer where the paper lanterns hang.
-    // These are position-based irradiance lobes. The colour stays on the wall as the eye moves.
-    vec3 bounced(vec3 x,vec3 n){
-      float b=spot((x-vec3(.29,1.05,.26))*vec3(.84,3.8,2.4));
-      float a=spot(vec3(min(abs(x.x+1.71),abs(x.x-1.065)),x.y-1.534,x.z-.38)*2.12);
-      float t=spot(vec3(x.x*.41,x.y-1.45,x.z+1.15)*vec3(.61,2.64,1.8));
-      return b*vec3(.247,.089,.027)*sat(.58-n.y)
-             +a*vec3(.73,.095,.028)+t*vec3(.083,.137,.151)*sat(.59-n.z);
-    }
+    ${kitchenReturn}
     float glint(vec3 dir, vec3 r, float k){return pow(sat(dot(normalize(dir),r)),k);}
     void main(){
       vec3 v=cameraPosition-p;
@@ -238,12 +231,16 @@ const material = (noise, vessel) =>
       light+=vec3(1.,.53,.21)*spot(fill*1.83)*(.15+1.45*sat(dot(N,normalize(fill))));
       light+=vec3(.23,.72,1.)*spot(street*.87)*(.1+1.4*sat(dot(N,normalize(street))));
       light+=vec3(1.,.083,.014)*spot(red*2.7)*(.34+2.5*sat(dot(N,normalize(red))));
-      light+=bounced(p,N);
+      light+=kitchenSpill(p,N);
       vec3 c=base*light;
       vec3 shine=vec3(1.,.8,.53)*(glint(key,r,shininess)*3.2*warm+glint(fill,r,shininess)*.69);
       shine+=glint(red,r,shininess*.55)*vec3(1.,.095,.018);
       shine+=glint(street,r,shininess*.35)*vec3(.19,.62,.9);
       shine+=vec3(.85,.58,.36)*pow(1.-sat(dot(v,N)),4.)*(.24+warm);
+      if(k==2||k==5||k==6){
+        float lampShape=shadeSheen(key,r,k==2?.061:.015);
+        shine+=vec3(.87,.642,.363)*lampShape*1.44;
+      }
       c=(c+gloss*shine)*ao;
       if(k==3)c=base;
       if(k==2){
@@ -310,8 +307,9 @@ const material = (noise, vessel) =>
           c*=.58+.42*smoothstep(.012,.068,length(p.xz-vec2(.144,.407)));
           c*=.57+.43*smoothstep(.022,.061,length(p.xz-vec2(.544,.113)));
           c*=.56+.44*smoothstep(.052,.185,length(p.xz-vec2(.351,.392)));
-          float lamp=exp(-abs(p.x-.295)*37.-abs(p.z-.336)*4.);
-          c+=vec3(.045,.018,.005)*lamp*(.11+grain);
+          // Reflection stretches across the grain as we enter the room.
+          float lamp=shadeSheen(key,r,.039);
+          c+=vec3(.246,.112,.038)*lamp*(.24+.76*grain);
           float satin=noise(s*vec2(8.,212.));
           float pore=noise(s*vec2(37.,2810.));
           c*=.816+.437*satin+.216*pore;

@@ -82,7 +82,11 @@ if ($LASTEXITCODE) { throw 'Street bake failed' }
 Copy-Item -LiteralPath "$dest/spill.bin" -Destination "assets/bh/spill.bin"
 ```
 
-The node script extracts the two production mesh batches without launching a browser. The Blender script adds the Roji objects, the road, upper floors and shopfronts before tracing 128 rays from each of 11,349 grid points. The packed volume stores square-root encoded RGB and a sky term. Its sample spacing, origin and orientation match `indirect` in rain-light.js. When adjusting the atlas, update the window and sign emission palette in street-study.py as well. This is a static approximation of one diffuse bounce. Direct light, weather and reflections are dynamic.
+The node script extracts the two production mesh batches without launching a browser. Blender adds the Roji objects, road, upper floors and shopfronts. At each of 11,349 grid points it traces 192 rays and samples a second diffuse return at eligible opaque hits. Update the window and sign emission palette in street-study.py when changing the atlas.
+
+The gzip stream contains two consecutive 13 × 9 × 97 RGBA8 volumes. The first stores square-root RGB and sky access. The second stores the first directional moment of the incident field and nearby visibility. Both share a single linear-filtered texture. Keep the origin, spacing and half-texel bounds in street-irradiance.js aligned with the bake. The loader in roji.js still accepts a legacy single slab or missing bake. Direct lights, weather and reflections stay dynamic. The rooms combine the previous visibility bake with local analytic return light in shop-light.js. The wet road reuses the existing overscanned mirror pass and changes the sampling directions with asphalt roughness and rain impacts.
+
+Run `npm run test:performance` from assets/bh/source with Chrome installed to exercise the street volume, wet surface and shop shaders as well as the cast. Run `npm run test:tracking` to check framing and the reversible camera rails at fixed scroll increments. Those movement checks are independent of frame delivery time.
 
 Regenerate `bounce.bin` with `light-study.py` whenever the Blender export of `yoi.bin` changes. It samples the checked-in geometry in vertex order. Keep the compressed streams as plain binary files. The browser decodes the inner gzip layer. Rebuild the runtime together with the streams when changing a binary layout.
 

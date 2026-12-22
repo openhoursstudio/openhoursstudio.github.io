@@ -22,16 +22,19 @@ export async function plate(name) {
   }
 }
 
-// 45 KB on GPU. Each voxel stores a diffuse bounce and sky access.
+import { probeCount } from './street-irradiance';
+
+// One 3D texture. Legacy diffuse plates and a neutral sky fallback are supported.
 // Hardware trilinear filtering keeps it continuous at every viewing angle.
 export function lightVolume(raw) {
-  const full = raw?.byteLength === 13 * 9 * 97 * 4;
+  const directional = raw?.byteLength === probeCount * 8;
+  const full = directional || raw?.byteLength === probeCount * 4;
   const data = full ? new Uint8Array(raw) : new Uint8Array([0, 0, 0, 112]);
   const volume = new T.Data3DTexture(
     data,
     full ? 13 : 1,
     full ? 9 : 1,
-    full ? 97 : 1,
+    directional ? 194 : full ? 97 : 1,
   );
   volume.minFilter = volume.magFilter = T.LinearFilter;
   volume.needsUpdate = true;

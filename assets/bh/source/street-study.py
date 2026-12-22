@@ -1,6 +1,7 @@
-"""One diffuse bounce from the actual Yokocho mesh, sampled in metres, Y up.
+"""Directional diffuse transport with a second bounce from the actual Yokocho mesh, sampled in metres, Y up.
 Blender 5.3. Run street-study.cjs first in the same scratch directory.
 RGB is square-root encoded scene radiance. A is upward sky visibility.
+The second layer holds incident direction and short-range visibility.
 """
 from pathlib import Path
 import math, gzip, struct, json, sys
@@ -115,27 +116,67 @@ def reflected(p,n,idx):
     cache[key]=Vector([base[k]*irradiance[k] for k in range(3)])
     return cache[key]
 
-rays=[]
-for i in range(128):
-    y = (i+.5)/64-1
+# A paired cosine-weighted ray transports indirect light back from a
+# second surface. The receiving patch is diffuse, so the cosine and PDF
+# cancel. Keep this result out of the direct cache to prevent recursion.
+from random import Random
+rng = Random(9508)
+def gather(pt, n, idx):
+    base, emitted = surfaces[idx]
+    if emitted.length_squared: return emitted, 0.
+    direct = reflected(pt, n, idx)
+    # Normalising n plus a uniform sphere sample gives a cosine hemisphere.
+    y = 2*rng.random()-1
+    a = 2*math.pi*rng.random()
+    r = math.sqrt(1-y*y)
+    ray = n + Vector((r*math.cos(a), y, r*math.sin(a)))
+    ray.normalize()
+    q, axis, j, _ = tree.ray_cast(pt+.003*n, ray, 7.)
+    if q is None or axis.dot(ray)>=0: return direct, 0.
+    secondary = reflected(q, axis, j)
+    diffuse = Vector([secondary[k]*min(.82,base[k]) for k in range(3)])
+    return direct + diffuse, sum(diffuse)
+
+# Both layers share exactly the same grid. Use 3D hardware interpolation
+# for each half of the texture. The sky and moment travel with each probe.
+count = 192
+rays = []
+for i in range(count):
+    y = 2*(i+.5)/count-1
     r = math.sqrt(1-y*y)
     rays.append(Vector((r*math.cos(2.39996323*i),y,r*math.sin(2.39996323*i))))
-data=bytearray()
+luma = Vector((.28,.56,.16))
+data, incident = bytearray(), bytearray()
+total = extra = 0.
 for z in range(97):
     for y in range(9):
         for x in range(13):
             p = Vector(((x-6)*.46,.17+y*.56,-32+z*.45))
-            energy = Vector()
-            sky = 0.
+            energy, moment = Vector(), Vector()
+            sky = blocked = 0.
             for d in rays:
-                pt,n,i,h = tree.ray_cast(p,d,8.)
-                if pt is None: sky+=max(0.,d.y)
-                elif n.dot(d)<0: energy+=reflected(pt,n,i)
-            data.extend(min(255,round(356*math.sqrt(c/len(rays)))) for c in energy)
-            data.append(min(255,round(sky*8)))
-print(len(faces),"faces",len(cache),"surfels",len(data),"bytes")
-assert len(data)==13*9*97*4
+                pt, n, i, h = tree.ray_cast(p,d,8.)
+                if pt is None:
+                    sky += max(0.,d.y)
+                    continue
+                blocked += max(0.,1-h/1.24)**2
+                if n.dot(d) >= 0: continue
+                e, transport = gather(pt,n,i)
+                energy += e
+                moment += d * e.dot(luma)
+                extra += transport
+            total += sum(energy)
+            moment /= max(energy.dot(luma), .0025*count)
+            data.extend(min(255,round(356*math.sqrt(c/count))) for c in energy)
+            data.append(min(255,round(sky*1020/count)))
+            # Five significant bits per direction are sufficient after
+            # trilinear reconstruction. Store zero exactly at byte 128.
+            incident.extend(max(0,min(255,128+round(c*16)*8)) for c in moment)
+            incident.append(255-min(255,round(31*blocked/count)*8))
+    if z%16==0: print("slice",z,"of 97",flush=True)
+print(len(faces),"faces",len(cache),"surfels","secondary fraction",extra/total)
+assert 0 < extra < total and len(data)==len(incident)==13*9*97*4
 for k in range(4):
     ch=sorted(data[k::4])
     print("distribution",k,[ch[int(q*len(ch))] for q in (0,.05,.25,.5,.75,.95,.999)])
-(out/'spill.bin').write_bytes(gzip.compress(data,9,mtime=0))
+(out/'spill.bin').write_bytes(gzip.compress(data+incident,9,mtime=0))

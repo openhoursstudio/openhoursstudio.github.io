@@ -1,3 +1,4 @@
+import { deskReturn } from "./shop-light";
 import * as T from "three/src/Three.js";
 import { turbulence } from "./weather";
 
@@ -237,6 +238,7 @@ function surfaces() {
 }
 
 const fragment = `
+${deskReturn}
 uniform sampler2D ink,grain,depth,portrait;
 uniform vec3 fit;
 uniform float rack;
@@ -673,8 +675,8 @@ void main(){
    // It lights downward-facing edges and softens the transition into shade.
    float tabletop=smoothstep(-.005,.0,P.y)*(1.-smoothstep(.0,.32,P.y));
    float facing=sat(.49-.51*n.y);
-   float spill=tabletop*(.49+1.25*bounce+.28*sat(P.x+.4));
-   light+=vec3(.396,.179,.063)*spill*facing;
+   light+=deskSpill(P,n,visibility,bounce);
+   light+=vec3(.156,.088,.039)*tabletop*facing;
    // A narrow warm return along the front of the Mac and under the cup.
    float grazing=strip(P.y,.018)*facing*tabletop;
    light+=vec3(.29,.156,.061)*grazing;

@@ -1,4 +1,6 @@
+import { irradiance, wetWindow } from "./street-irradiance";
 import { displayPrint } from "./showcases";
+import { wetSurface } from "./wet-surface.js";
 import { takingLens } from "./focus";
 import { makeRoom } from "./izakaya";
 import { shadeFunctions } from "./weather";
@@ -11,23 +13,13 @@ export const haze =
   shadeFunctions +
   `
 uniform float dawn;
-uniform highp sampler3D spillLight;
-vec3 indirect(vec3 p, vec3 n){
- // Offset into the incident hemisphere to keep walls from leaking across
- // the lattice. Light volume stays in world space even in the mirror.
- vec3 q=p+vec3(.27,.19,.23)*n;
- vec3 uvw=((q+vec3(2.76,-.17,32.))/vec3(.46,.56,.45)+.5)/vec3(13.,9.,97.);
- vec4 field=texture(spillLight,uvw);
- vec3 reflected=field.rgb*field.rgb*.514;
- float sky=field.a*(.5+.45*n.y);
- return reflected*(1.-.41*dawn)+sky*mix(vec3(.006,.026,.043),vec3(.32,.147,.079),dawn*dawn);
-}
+${irradiance}
 vec3 mist(vec3 c,vec3 p){
  float d=distance(cameraPosition,p);
- float f=smoothstep(3.,34.,d);
+ float f=smoothstep(3.,36.,d);
  float sky=1.-smoothstep(1.7,9.,p.y);
  float glow=exp(-.027*dot(p.xy-vec2(-1.,1.),p.xy-vec2(-1.,1.)));
- vec3 air=vec3(.001,.004,.008)+vec3(.003,.051,.069)*sky+vec3(.002,.047,.061)*glow;
+ vec3 air=vec3(.001,.004,.008)+vec3(.002,.034,.055)*sky+vec3(.003,.028,.043)*glow;
  air+=dawn*dawn*vec3(.37,.105,.038)*glow;
  return mix(c,air,min(.9998,f*1.04));
 }
@@ -57,7 +49,7 @@ export function streetMaterial(shops, signs, grain, noise, light, print) {
       gl_Position=projectionMatrix*viewMatrix*vec4(vPos,1.);
     }`,
     fragmentShader:
-      haze +
+      haze + wetWindow +
       `
     varying vec3 vPos,vNormal,vTint;
     varying vec2 vUV;
@@ -90,6 +82,7 @@ export function streetMaterial(shops, signs, grain, noise, light, print) {
         float spots=.5+.5*cos(5.14*p.z+.42);
         c=display*vec3(1.16,.81,.574)*(.12+.84*edge)*(.7+.5*moisture)*(.32+.94*spots);
         c+=vec3(.11,.047,.016)*spots*edge*smoothstep(.52,.86,st.y);
+        c+=windowImage(p,ray,moisture,rim)*.72;
         c+=vec3(.01,.024,.031)*(.2+.9*moisture);
         c+=vec3(.061,.16,.24)*(.28*rim+.34*band)+vec3(.16,.072,.028)*shade;
       }else if(style>7.5){
@@ -156,7 +149,8 @@ export function streetMaterial(shops, signs, grain, noise, light, print) {
         float glint=exp(-19.*abs(level-.36));
         c*=.63+.29*inset+.17*wet;
         c*=.47+.53*smoothstep(.02,.096,min(bay,1.-bay));
-        c+=vec3(.026,.109,.147)*glint*(.27+rim*.81);
+        c+=windowImage(p,ray,.57*wet+.43*condensation,rim);
+        c+=vec3(.016,.081,.12)*glint*(.2+rim*.62);
         c+=vec3(.002,.047,.061)*frost*rim;
         c+=vec3(.38,.048,.014)*bounce*(.11+.95*rim);
       }else{
@@ -187,7 +181,7 @@ export function streetMaterial(shops, signs, grain, noise, light, print) {
         float seam=abs(mod(p.z-(p.x>0.?8.68:8.)+1.925,3.85)-1.925);
         ao*=1.-sill*.38*smoothstep(1.43,1.83,seam);
         ao*=1.-sill*.32*(1.-smoothstep(.0,.33,abs(p.y-2.95)));
-        vec3 light=vec3(.071,.107,.144)+vec3(.11,.52,.67)*max(0.,dot(l,n))*(.32+frost);
+        vec3 light=vec3(.047,.074,.106)+vec3(.11,.494,.62)*max(0.,dot(l,n))*(.32+frost);
         light+=vec3(1.,.096,.037)*(.11+lamp)*max(0.,dot(n,normalize(vec3(-sign(p.x)*.7,-.53,1.))));
         light+=vec3(1.,.317,.081)*(.55*spill+.21*shop)*sill;
         float patina=mix(.21+rough*2.,.09+1.47*fibre+.24*age,wood);
@@ -197,7 +191,7 @@ export function streetMaterial(shops, signs, grain, noise, light, print) {
         vec3 edgeColour=mix(vec3(.26,.205,.135),vec3(.24,.119,.052),wood);
         c=timber*(light*patina*ao*(.42+.58*shade)+diffuse*(.82+.31*patina));
         c+=edgeColour*scuff*(.27+.42*shade);
-        c+=diffuse*(.024+.18*damp+.06*rim);
+        c+=diffuse*(.036+.201*damp+.071*rim);
         c+=vec3(.068,.14,.18)*damp*highlight;
         c+=highlight*vec3(.12,.43,.58)*rough*(.23+.77*shade);
         c+=vec3(.55,.06,.02)*pow(max(0.,dot(n,normalize(v+vec3(-.2,.24,-.6)))),16.)*rough*lamp;
@@ -217,7 +211,7 @@ export function streetMaterial(shops, signs, grain, noise, light, print) {
 // Bound the scattering to each actual lamp cone. March only the fragment's
 // interval inside its bounding sphere, clipped by the street and the lamp.
 // The GPU depth test occludes the shaft behind opaque props.
-export function shafts(sources, grain) {
+export function shafts(sources, grain, time, dawn) {
   const group = new T.Group();
   const cone = new T.ConeGeometry(1.69, 3.54, 24, 1, false);
   for (const [x, z] of sources) {
@@ -227,6 +221,7 @@ export function shafts(sources, grain) {
       side: T.BackSide,
       depthWrite: false,
       uniforms: {
+        time, dawn,
         source: { value: new T.Vector3(x, 3.58, z) },
         grain: { value: grain },
         compact: { value: false },
@@ -236,6 +231,7 @@ export function shafts(sources, grain) {
      void main(){vec4 world=modelMatrix*vec4(position,1.);endPoint=world.xyz;gl_Position=projectionMatrix*viewMatrix*world;}`,
       fragmentShader: `
     uniform vec3 source;
+    uniform float time,dawn;
     uniform bool compact;
     uniform sampler2D grain;
     varying vec3 endPoint;
@@ -248,21 +244,36 @@ export function shafts(sources, grain) {
       vec3 center=delta-vec3(0.,2.174,0.);
       vec3 ortho=cross(center,dir);
       float start=max(0.,dot(center,dir)-sqrt(max(0.,4.73-dot(ortho,ortho))));
+      // Intersect the viewing ray with the actual cone. The back face
+      // supplies the exit, so the pass never samples beyond a practical.
+      float a=1.-1.22791*dir.y*dir.y;
+      float b=dot(dir,delta)-1.22791*dir.y*delta.y;
+      float c=dot(delta,delta)-1.22791*delta.y*delta.y;
+      float root=sqrt(max(0.,b*b-a*c));
+      if(a>.0001)start=max(start,(b-root)/a);
+      if(dir.y<-.0001)start=max(start,delta.y/dir.y);
+      if(dir.y>.0001)start=max(start,(delta.y-3.54)/dir.y);
       float sum=0.;
       float jitter=.38+.24*fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
-      float stepLen=(d-start)/(compact?5.:9.);
+      float stepLen=max(0.,d-start)/(compact?5.:9.);
       for(int i=0;i<9;i++){
        if(compact&&i>=5)break;
        vec3 p=dir*(d-(float(i)+jitter)*stepLen)-delta;
        float h=-p.y;
-       float cone=1.-smoothstep(.02,1.,dot(p.xz,p.xz)/max(.0001,h*h*.224));
-       float beam=step(.0,h)*smoothstep(0.,.26,h)*cone/(.24+h*h*.45);
+       float width=dot(p.xz,p.xz)/max(.0001,h*h*.224);
+       float cone=max(0.,1.-width);
+       float beam=smoothstep(.0,.23,h)*cone*cone/(.20+h*h*.41);
        sum+=beam;
       }
       float core=length(cross(delta,dir));
       float bloom=.033/(.07+core*core);
-      float density=.62+texture2D(grain,endPoint.xy*.08+endPoint.zy*.17).r;
-      float scatter=(sum*stepLen*.194+bloom*.85)*density*smoothstep(.01,.29,3.58-endPoint.y)*(.24+.76*smoothstep(.0,1.85,d));
+      // Taper the optical veil with actual path length. A constant
+      // bloom inside the cone produced a hard triangular silhouette.
+      vec3 fogPoint=cameraPosition+dir*((d+start)*.5);
+      vec2 wind=vec2(.034,-.047)*time;
+      float density=.69+.67*texture2D(grain,fogPoint.xy*.174+fogPoint.zy*.092+wind).r;
+      float scatter=(sum*stepLen*.215+bloom*.61*smoothstep(.0,.75,d-start))*
+        density*(1.-.58*dawn)*smoothstep(.012,.19,3.58-endPoint.y)*smoothstep(.14,1.92,d);
       gl_FragColor=vec4(vec3(.34,.87,1.)*scatter,1.);
     }`,
     });
@@ -338,6 +349,8 @@ export function wetStreet(
    uniform vec2 bystanders;
    uniform vec3 splashHit;
    uniform bool compact;
+   uniform mat4 mirrorVP;
+   ${wetSurface}
    void main(){
      vec2 st=ground.xz*.52;
      float height=texture2D(pavement,st).r;
@@ -369,20 +382,18 @@ export function wetStreet(
      roughWet=clamp(roughWet+tooth*exposed,.03,.89);
      vec2 tilt=grain.xy*1.84*exposed;
      pool=mix(pool,.24+.61*relief,ironwork);
-     float water=texture2D(pavement,st*vec2(.53,2.4)+travel*.048).r;
-     vec2 grid=ground.xz*1.7;
-     vec2 cell=floor(grid);
-     float phase=fract(dot(cell,vec2(.235,.797))+travel*(4.2+1.22*sin(cell.x+cell.y)));
-     vec2 ripple=fract(grid)-.5+.09*sin(cell.yx*6.71+cell);
-     float attenuation=close*(1.-ironwork);
-     float r=length(ripple);
-     float wave=attenuation*sin(89.*(r-phase*.39))*(1.-phase)*(1.-smoothstep(.02,.09,abs(r-phase*.42)));
-     vec2 bend=(slope+wave*ripple*.98)*vec2(.071,.207)*(1.-.63*pool);
-     bend+=micro*vec2(.079,.23)*roughWet*close;
-     bend+=tilt*vec2(.088,.177);
-     bend+=bevel*.056*close;
-     bend.y+=(water-.31)*.049;
-     float glint=0.;
+     // Pool boundaries stay locked to the stone in both directions.
+     // Inside a low spot the water bridges many high-frequency grains.
+     float glass=smoothstep(.32,.87,pool)*(1.-ironwork);
+     float meniscus=4.*glass*(1.-glass);
+     roughWet=mix(roughWet,.047+.06*pebble.b,.88*glass);
+     float footprint=max(length(dFdx(ground.xz)),length(dFdy(ground.xz)));
+     float attenuation=close*(1.-ironwork)*(1.-afterRain);
+     vec3 ring=rainMark(ground.xz,travel/.24,footprint,.18+.82*pool)*attenuation;
+     vec2 gritSlope=(.066*slope+.047*micro*roughWet)*(1.-.86*glass);
+     vec2 bend=gritSlope*close+.021*tilt+.014*bevel*close;
+     bend+=.061*ring.xy;
+     float glint=ring.z*ring.z*(.33+.67*glass);
      if(splashHit.z>=0. && splashHit.z<1.5){
        // The crest travels in street metres. The reflected image bends in
        // opposite directions on either side of the impact.
@@ -392,22 +403,17 @@ export function wetStreet(
        float train=1.-smoothstep(.025,.24,abs(front+.053));
        float force=train*(1.-smoothstep(.12,1.5,age))*(.48+.72*pool);
        float a=force*sin(front*64.+.72*aggregate);
-       bend+=a*d/(rad+.03)*vec2(.042,.099);
-       glint=max(a,0.)*max(a,0.)*(.45+.68*pebble.b);
+       bend+=a*d/(rad+.03)*.107;
+       glint+=max(a,0.)*max(a,0.)*(.45+.68*pebble.b);
      }
-     vec2 uv=projected.xy/projected.w*.5+.5+bend;
-     vec2 offset=vec2(.002,.002+roughWet*.043+abs(water-.27)*.018);
-     vec3 reflectance=texture2D(image,uv).rgb*.5;
-     reflectance+=(texture2D(image,uv+offset).rgb+texture2D(image,uv-offset).rgb)*.25;
-     if(!compact){
-       reflectance=mix(reflectance,(texture2D(image,uv+offset*2.6).rgb+texture2D(image,uv-offset*2.6).rgb)*.5,.23);
-     }
-     vec3 V=normalize(cameraPosition-ground);
-     vec3 N=normalize(vec3(tilt.x,1.,tilt.y));
-     float grazing=1.-clamp(dot(N,V),0.,1.);
+     float distanceToEye=length(cameraPosition-ground);
+     vec3 V=(cameraPosition-ground)/max(.01,distanceToEye);
+     vec3 N=normalize(vec3(tilt.x+ring.x*.115,1.,tilt.y+ring.y*.115));
      float grit=mix(height,aggregate,.34);
-     float wet=(.135+grazing*.35+pool*.46)*smoothstep(.045,.315,grit);
-     wet*=1.-.67*roughWet;
+     float blurWidth=.047*roughWet*roughWet+.011*roughWet;
+     vec3 reflectance=wetImage(image,projected,mirrorVP,V,bend,distanceToEye,blurWidth,compact);
+     float wet=waterReturn(dot(N,V),pool,roughWet,smoothstep(.032,.32,grit));
+     wet*=.86+.19*smoothstep(.27,.65,aggregate)+.035*meniscus;
      float edge=1.-smoothstep(1.975,2.34,abs(ground.x));
      vec3 c=vec3(.022,.035,.045)*height*height+reflectance*wet;
      vec3 bounce=indirect(ground,vec3(0.,1.,0.));
@@ -486,7 +492,9 @@ export function wetStreet(
        // Soft occlusion in the pool of light below the moving umbrella.
        c*=1.-visibility*(.44*exp(-4.*dot(offset,offset))+.27*exp(-dot(offset*vec2(21.,6.),offset)));
      }
-     c+=glint*vec3(.112,.176,.206);
+     // A wet crest picks up the local paper lamp or shop sign colour.
+     c+=glint*(vec3(.042,.083,.117)+reflectance*.51);
+     c+=reflectance*.11*meniscus*close*smoothstep(.24,.58,aggregate);
      c*=.14+.86*edge;
      gl_FragColor=vec4(mist(c,ground),1.);
      #include <colorspace_fragment>
@@ -560,6 +568,11 @@ export function wetStreet(
         camera.rotation.order,
       );
       mirror.projectionMatrix.copy(camera.projectionMatrix);
+      // Capture a guard band without increasing the target dimensions.
+      const lens = mirror.projectionMatrix.elements;
+      lens[0] *= .934;
+      lens[5] *= .892;
+      mirror.projectionMatrixInverse.copy(mirror.projectionMatrix).invert();
       mirror.updateMatrixWorld();
       project.multiplyMatrices(
         mirror.projectionMatrix,
