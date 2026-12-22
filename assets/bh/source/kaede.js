@@ -1,4 +1,5 @@
 import { cafeReturn } from "./shop-light";
+import { garden, maple, branchWind } from "./shop-shadow";
 import { dress, grain } from "./machiya";
 import { attendant } from "./chef";
 import { passContact, serviceContact } from "./contact-set";
@@ -574,6 +575,7 @@ const vertexShader = `
  }`;
 const fragmentShader = `
  ${cafeReturn}
+ ${garden}
  varying vec3 p,n,base; varying float k; varying vec2 st;
  uniform sampler2D latte,grainMap;
  ${passContact}
@@ -607,7 +609,9 @@ const fragmentShader = `
    float ao=1.,spec=0.,shadow=1.;
    vec2 w=p.yz+vec2(.51,-.47)*(2.38-p.x);
    float sun=(1.-edge(w.y/.72+.22,.406))*(1.-edge(w.x/.36+.18,.427));
-   sun*=smoothstep(-2.,-.37,p.z);
+   // Project the outdoor maple along the same oblique ray as the muntins.
+   float leaves=leafLight(w.yx+vec2(1.76,-.53),1.58+.44*max(0.,2.4-p.x));
+   sun*=smoothstep(-2.,-.37,p.z)*leaves;
    float d=distance(p,cameraPosition);
    vec2 a=p.xz+.68*p.xy;
    float fleck=noise(a*1410.);
@@ -764,7 +768,7 @@ const fragmentShader = `
      float sharp=1.-smoothstep(.085,.29,fwidth(reflected.x)+fwidth(reflected.y));
      windowLight*=1.-edge(reflected.x/.72,.404)*.84*sharp;
      windowLight*=1.-edge((reflected.y+.14)/.36,.41)*.73*sharp;
-     vec3 reflectedLight=vec3(1.,.87,.65)*(.419*windowLight+.29*f*f+.84*pow(max(0.,dot(R,L)),74.));
+     vec3 reflectedLight=vec3(1.,.87,.65)*(.419*windowLight+.29*f*f+.84*leaves*pow(max(0.,dot(R,L)),74.));
      reflectedLight+=vec3(.097,.05,.024)*nearTop*max(-R.y,0.);
      if(k>3.5&&k<4.5){
         reflectedLight*=vec3(1.,.847,.621);
@@ -788,6 +792,8 @@ export async function kaede(idle = () => Promise.resolve()) {
   const caster = serviceContact(scene, "Kaede barista");
   const uniforms = {
     vessel: caster.uniform,
+    mapleMap: { value: maple() },
+    breeze: { value: new T.Vector2() },
     grainMap: { value: grain() },
     latte: { value: crema(random) },
     time: { value: 0 },
@@ -836,6 +842,7 @@ export async function kaede(idle = () => Promise.resolve()) {
   }
   function pose(camera, t, mobile, elapsed = 0) {
     uniforms.time.value = elapsed;
+    branchWind(uniforms.breeze.value, elapsed);
     greet(t);
     caster.pose();
     const enter = ease(t / 0.45),

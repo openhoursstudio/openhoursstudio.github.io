@@ -1,7 +1,9 @@
+import { profileLight } from "./portrait-key";
 // The rightmost lower panel of the wardrobe atlas is divided into six
 // squares. Five contain U/V residual slopes and signed curvature measured
 // before simplifying each scan. A neutral gutter protects the mip chain.
 export const skinResponse = `
+${profileLight}
 float areaLobe(float nh, float width) {
   float a=width*width;
   float d=1.-nh*nh*(1.-a);
@@ -26,7 +28,7 @@ vec3 handFinish(vec3 skin,vec3 ink,vec3 N,vec3 V,vec3 L,vec2 tissue){
   return lit+vec3(.027,.023,.017)*fog*(.45+edge+plate);
 }
 vec3 roomSkin(vec3 pigment,vec2 uv,float id,vec2 tile,vec3 q,vec3 world,
-              vec3 N,vec3 V,vec3 L,vec3 gold,vec3 rim){
+              vec3 N,vec3 V,vec3 L,vec3 gold,vec3 rim,vec3 source){
   vec2 st=(uv-vec2(.2,.25))/.6;
   vec2 ds=dFdx(st),dt=dFdy(st);
   vec3 dx=dFdx(world),dy=dFdy(world);
@@ -80,22 +82,40 @@ vec3 roomSkin(vec3 pigment,vec2 uv,float id,vec2 tile,vec3 q,vec3 world,
   // Soft paper key and a tall, cooler doorway. In the bar the lantern
   // is behind the pair, so the back of the room is a second light source.
   bool seated=id==1.||id==3.;
-  float warm=id>3.5?.73:1.;
-  vec3 F=normalize(seated?vec3(.33,.43,.91):vec3(.76,.41,.61));
-  if(id>3.5) F=normalize(vec3(-.67,.31,.77));
+  float warm=id>3.5?.917:id==0.?1.32:1.123;
+  // Wide doorway opposite the table, side window by the stove, pale
+  // return off the shaded wall in Kaede. These points stay in the rooms.
+  vec3 panel=seated?vec3(1.82,1.97,2.84):id==2.?vec3(-1.3,1.28,1.94):
+             id==4.?vec3(-1.41,1.16,1.033):vec3(3.62,1.91,1.27);
+  vec3 F=normalize(panel-world);
   float fill=clamp(.23+.77*dot(n,F),0.,1.);
   float crown=clamp(.4+.6*n.y,0.,1.);
-  vec3 key=mix(vec3(.91,.788,.7),gold,.29);
+  vec3 key=mix(vec3(1.,.855,.74),gold,id==4.?.08:.24);
+  float shadeKey=portraitShade(q,normalize(source),id,socket);
+  vec3 direct=key*tissueKey(shadeKey);
+  // A cream reflector under the cheek is the top of the counter. Vary
+  // the return with the distance from the chin to the illuminated wood.
+  float clearance=max(.0,world.y-(id==4.?0.:1.03));
+  float returned=.052+.119/(1.+clearance*clearance*6.2);
+  float philtrum=1.-smoothstep(.017,.052,abs(v-.647)+.38*u);
+  float crease=smoothstep(.613,.685,v)*(1.-smoothstep(.69,.764,v))*
+               (1.-smoothstep(.001,.034,abs(u-.084+.18*(.68-v))));
   vec3 rad=vec3(.39,.242,.178)+vec3(.24,.113,.06)*thin;
   vec3 wrap=clamp((nl+rad)/(1.+rad),0.,1.);
-  vec3 diffuse=vec3(.215,.202,.246)+vec3(.065,.067,.077)*crown
-    +vec3(.93,.977,1.08)*fill*(seated?.434:.264)
-    +key*wrap*warm+.133*gold*under;
+  vec3 diffuse=vec3(.127,.128,.167)+vec3(.06,.078,.094)*crown
+    +vec3(.885,.961,1.09)*fill*(seated?.611:id==0.?.314:.248)
+    +direct*wrap*warm+returned*gold*(.32+.86*under);
+  // Skin receives a broad backlight from the shelves and shoji. This is
+  // diffuse contour, so it stays still as the camera moves past.
+  float back=max(.0,dot(n,vec3(-.54,.393,-.742)));
+  diffuse+=vec3(.21,.163,.118)*back*back;
   float angle=dot(L,V);
   float through=(1.-smoothstep(-.94,-.04,angle))*(.25+.75*edge);
   float red=smoothstep(-.56,.13,nl)*(1.-smoothstep(.05,.59,nl));
   float soft=clamp(1.-.081*socket-.184*chin-.102*under+.74*cavity-.19*nape,.52,1.13);
+  soft*=1.-.083*philtrum-.042*crease;
   vec3 dye=pigment*vec3(1.,1.-.036*pouch-.067*lip,1.-.045*pouch-.034*lip);
+  dye*=vec3(1.051,1.02,1.01);
   vec3 c=dye*dye*diffuse*soft*soft;
   c+=vec3(1.,.245,.11)*dye*(.045*red+.235*through*thin);
   // Wide matte lobe + narrow oil lobe. Integrated source size limits
@@ -103,14 +123,20 @@ vec3 roomSkin(vec3 pigment,vec2 uv,float id,vec2 tile,vec3 q,vec3 world,
   float oil=clamp(.74*bridge+.37*forehead+.29*pouch+.98*water-.59*socket,0.,1.);
   float h=clamp(dot(localN,normalize(V+L+vec3(.0001))),0.,1.);
   float f=clamp(dot(localN,normalize(V+F)),0.,1.);
-  float veil=soft*(1.-.66*socket)*(1.-.44*chin);
-  float main=.006*areaLobe(h,.486)+(.0018+.0026*oil)*areaLobe(h,.318-.149*oil*fine);
+  float veil=soft*(1.-.81*socket)*(1.-.48*chin);
+  float main=(.006*areaLobe(h,.486)+(.0018+.0026*oil)*areaLobe(h,.318-.149*oil*fine))*(1.-shadeKey);
   float side=areaLobe(f,.357)*(.0029+.0016*oil);
   c+=veil*(mix(vec3(1.),key,.56)*main*smoothstep(-.09,.59,nl)
         +vec3(.829,.898,1.)*side*fill);
-  c+=rim*.038*edge*edge*smoothstep(-.47,.71,n.x)*(.7+.3*veil);
+  // The bar shelf is a line source above the far cheek. Preserve its
+  // narrow amber edge where the contour leaves the field of the doorway.
+  vec3 shelf=normalize(vec3(0.,id==4.?1.16:2.04,-1.86)-world);
+  float nearRim=max(.0,dot(shelf,n));
+  c+=vec3(.193,.086,.038)*nearRim*edge*(.5+.5*veil);
+  c+=rim*.043*edge*edge*smoothstep(-.47,.71,n.x)*(.7+.3*veil);
   // Compress only highlights. Retain the measured shadows on dark skin.
-  c/=1.+.58*max(vec3(0.),c-.57);
+  vec3 hot=max(vec3(0.),c-.47);
+  c-=hot*hot/(.467+hot);
   return sqrt(max(c,vec3(0.)));
 }
 `;

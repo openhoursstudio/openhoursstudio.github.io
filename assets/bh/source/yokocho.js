@@ -1,3 +1,4 @@
+import { bambooMask } from "./street-shadow";
 import { streetWindow } from "./street-window.mjs";
 import { streetShadows, turbulence, vents } from "./weather";
 import * as T from "three/src/Three.js";
@@ -854,6 +855,7 @@ export async function district(scene, renderer) {
     print,
   );
   const detail = build(scene, material);
+  material.uniforms.bamboo = { value: bambooMask(detail) };
   const beams = shafts(sources, stone, shadow.uniforms.travel, shadow.uniforms.dawn);
   scene.add(beams);
   scene.background = new T.Color(0x030d16);

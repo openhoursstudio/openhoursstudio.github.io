@@ -49,6 +49,11 @@ foreach ($name in 'hanamise', 'nokiba', 'uwakai', 'neko', 'amagasa', 'kanpai', '
 }
 node assets/bh/source/actor-lod.cjs $dest
 if ($LASTEXITCODE) { throw "Actor range packing failed" }
+# Ordinary Python in the build environment, outside Blender
+python -m pip install zopfli==0.4.3
+if ($LASTEXITCODE) { throw "Facade compressor unavailable" }
+python assets/bh/source/pack-facades.py $dest
+if ($LASTEXITCODE) { throw "Facade mesh validation or packing failed" }
 foreach ($name in 'nokiba','uwakai','neko','amagasa','kanpai','chef','bartender') {
     Copy-Item -LiteralPath "$dest/$name.bin" -Destination "assets/bh/$name.bin"
 }
@@ -71,6 +76,10 @@ foreach ($asset in 'roji','bounce','sumi','counter-study','hotaru-set','kaede-se
 }
 npm.cmd --prefix assets/bh/source run build
 ```
+
+The two facade streams include six timber entrances and twenty upper storeys. Retain their sorted depth bands for the visibility ranges. The lossless pack step verifies indices, ordering and size including the cat. New joinery in koshi.py moves with the two leaves. The master uses glass IOR 1.52. In the browser, glazing.js calculates the thickness and air gap in metres, projects the reflected facade and offsets the existing room capture through reeded glass. Drops live on the leaf, highlights live in the street. There is no additional scene render for the second image.
+
+Street shadows reuse the leaf faces to make one 256 × 128 mask. Keep the planter locations and shop type masks in street-shadow.js aligned with yokocho.js. A passing umbrella attenuates direct streetlight. The interior fields in shop-shadow.js follow the existing curtain, traffic and room clocks. The cafe canopy is shared. For skin lighting, portrait-key.js expresses the source direction in the local moving head frame and uses measured landmarks. These are approximations, so recheck the occlusion when changing the cast, gestures or key light locations. The WebGL checks for glazing, foliage, lit rooms and skin are part of `npm run test:performance`.
 
 The street light volume uses the current exported Roji, Uwakai and Nokiba geometry. Run the following **after** the previous copy. Repeat after changing lamp positions, the street builder or its static meshes.
 

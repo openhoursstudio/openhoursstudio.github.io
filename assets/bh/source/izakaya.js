@@ -1,4 +1,5 @@
 import { barReturn, candleReturn } from "./shop-light";
+import { shojiHem, shojiRail } from "./shop-shadow";
 import { patrons } from "./kanpai";
 import { upholstery, lacquerContact, passContact, tablePose, serviceContact } from "./contact-set";
 import { bartender } from "./chef";
@@ -196,6 +197,8 @@ uniform float time;
 uniform bool mirror,outside;
 ${upholstery}
 ${barReturn}
+${shojiHem}
+${shojiRail}
 float disk(vec2 v,float scale){return exp(-dot(v,v)*scale);}
 float strip(float x,float w){return 1.-smoothstep(w,w*1.6,abs(x));}
 ${optics}
@@ -390,6 +393,12 @@ void main(){
      c+=vec3(.14,.36,.47)*disk((lane-vec2(1.8,-.24))*vec2(1.82,.66),3.)*diffusion;
      c+=vec3(.085,.191,.24)*smoothstep(.62,.81,run)*mist;
      c+=vec3(.41,.123,.043)*disk(reflection-vec2(.43,-.29),8.);
+     // The indigo noren shades the warm lantern return, while the cold
+     // lights on the far side of the paper remain visible through it.
+     if(p.y>1.83 && p.y<2.55){
+       float fringe=cottonShade(p.zy,time);
+       c+=vec3(.163,.078,.038)*fringe*wash*(.48+.52*mist);
+     }
    }
    // Silhouettes in the soft reflection stand in for the back row of bottles.
    if(mirror && shelf>.5){
@@ -412,7 +421,7 @@ void main(){
        c*=1.-body*.65*(1.-smoothstep(1.38,1.69,p.y));
        c+=passing*(.88+.22*grit);
      }else if(p.x>-.6){
-       c+=shaft(p)*(.25+.55*max(N.x,0.)+edge*.38);
+       c+=shaft(p)*railLight(p)*(.25+.55*max(N.x,0.)+edge*.38);
      }
    }
    if(p.y<.03){
@@ -525,6 +534,7 @@ uniform sampler2D urushi;
 uniform float grainMix;
 ${lacquerContact}
 ${candleReturn}
+${shojiRail}
 ${passContact}
 ${traffic}
 float pool(vec2 v,float k){return exp(-dot(v,v)*k);}
@@ -579,7 +589,7 @@ void main(){
  vec3 c=wood*(baked*baked*1.18)+image*(.165+.46*fresnel)*(.28+.72*baked.r);
  c+=vec3(1.,.56,.16)*(cusp*.86+spot*.18)*(.32+.76*line)*smoothstep(.08,.098,caustic.y);
  c+=vec3(.97,.63,.36)*pow(max(0.,dot(reflect(-V,n),normalize(vec3(-d.x,1.09,-p.z-.43)))),48.)*(.18+.32*cedar)*baked;
- if(car.y>0.)c+=(shaft(p)*(.41+.41*fibre)+paperTrail(p,car)*(.61+.36*gloss))*baked;
+ if(car.y>0.)c+=(shaft(p)*railLight(p)*(.41+.41*fibre)+paperTrail(p,car)*(.61+.36*gloss))*baked;
  if(n.y<.9)c=wood*.48+vec3(.48,.22,.07)*max(0.,n.y);
  else if(p.y>1.02){
    c*=woodContact(p);

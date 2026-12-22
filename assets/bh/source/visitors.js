@@ -75,7 +75,19 @@ void main(){
   vec3 lit=fabric*light;
   lit+=copper*pow(max(0.,dot(N,normalize(V+key))),24.)*(.018+.032*skin)*l;
   lit+=sea*(.032+.144*edge)*f*f;
-  lit+=skin*vec3(.047,.009,.004)*(1.-l);
+  // Separate the phone hand from the face using the two scan heights.
+  // Light filtered through the brim weakens smoothly above the eyes.
+  float eyeLine=caller?1.586:1.484;
+  float head=skin*smoothstep(eyeLine-.139,eyeLine-.071,local.y);
+  float brim=caller?0.:smoothstep(eyeLine-.06,eyeLine+.066,local.y);
+  vec3 surface=vec3(.047,.009,.004)*(1.-l);
+  lit+=skin*surface;
+  vec3 penumbra=clamp((dot(N,key)+vec3(.39,.21,.14))/vec3(1.39,1.21,1.14),0.,1.);
+  vec3 tissue=fabric*(copper*(penumbra*(.824-.433*brim)-.89*l)
+              +vec3(.046,.033,.024)+edge*vec3(.106,-.034,-.042));
+  lit+=head*(tissue-.55*surface);
+  vec3 hot=max(vec3(.0),lit-.576);
+  lit-=head*hot*hot/(.406+hot);
   if(!caller){
     // The cool screen lights fingers, scarf and the chin under the brim.
     vec3 q=local-vec3(-.101,1.211,.299);

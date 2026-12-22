@@ -1,3 +1,5 @@
+import { glazing } from "./glazing";
+import { gardenShade, streetShade } from "./street-shadow";
 import { irradiance, wetWindow } from "./street-irradiance";
 import { displayPrint } from "./showcases";
 import { wetSurface } from "./wet-surface.js";
@@ -49,12 +51,13 @@ export function streetMaterial(shops, signs, grain, noise, light, print) {
       gl_Position=projectionMatrix*viewMatrix*vec4(vPos,1.);
     }`,
     fragmentShader:
-      haze + wetWindow +
+      haze + wetWindow + glazing + gardenShade +
       `
     varying vec3 vPos,vNormal,vTint;
     varying vec2 vUV;
     varying float style;
     uniform sampler2D shops,signs,grain,noise,decals,sumi,displayPaper;
+    uniform float afterRain;
     void main(){
       vec3 p=vPos,n=normalize(vNormal);
       vec3 c;
@@ -65,13 +68,33 @@ export function streetMaterial(shops, signs, grain, noise, light, print) {
       vec3 toLamp=lampCentre()-p;
       float bounce=max(0.,dot(n,normalize(toLamp)))/(.54+dot(toLamp,toLamp));
       float shade=visibility(p+n*.024);
+      // Tangent coordinates follow the physical facade, so precipitation
+      // slides down the glass instead of with the camera or the shop atlas.
+      float span=max(fwidth(p.z),fwidth(p.y));
+      float paneShadow=0.;
+      if(style<1.5||style>8.5) paneShadow=leaves(p,travel);
+      vec4 drops=vec4(0.);
+      vec3 reflection=vec3(0.);
+      vec2 shiftUV=vec2(0.);
+      float fresnel=0.;
+      if((style>.5&&style<1.5)||style>8.5){
+        drops=rainOnPane(p.zy,travel/.24,1.-afterRain,span);
+        vec2 offset=glassPath(v);
+        vec3 warped=normalize(n+vec3(0.,drops.y,drops.x));
+        fresnel=paneReflectance(abs(v.x));
+        vec3 ray=reflect(-v,warped);
+        reflection=glassReturn(p,ray,offset,.36-.12*drops.w,fresnel,lampX,dawn);
+        // Map tangent metres to the aperture. The shaded inside stop
+        // prevents a grazing view from seeing an adjacent atlas tile.
+        shiftUV=(offset+drops.xy*.26)*vec2(sign(p.x)/3.64,1./2.46);
+      }
       if(style>8.5){
         // The stock sits a little behind wet glass. The drift is limited
         // at grazing angles so neither half can sample the neighbouring shop.
         float pane=step(9.5,style);
         float moisture=texture2D(sumi,p.zy*vec2(2.67,.4)).b;
         float reeds=sin(p.z*197.)*(1.-smoothstep(.003,.02,fwidth(p.z)));
-        vec2 drift=vec2(-v.z*sign(p.x),-v.y)*vec2(.078,.12)/(.46+abs(v.x));
+        vec2 drift=vec2(-v.z*sign(p.x),-v.y)*vec2(.078,.12)/(.46+abs(v.x))+shiftUV;
         vec2 st=clamp((vUV-.5)*vec2(.855,.593)+.5+drift+vec2(.0019,.00043)*reeds+.005*(moisture-.5),.014,.986);
         vec3 display=texture2D(displayPaper,vec2(.5*(pane+st.x),st.y)).rgb;
         vec2 paneEdge=min(vUV,1.-vUV);
@@ -82,7 +105,7 @@ export function streetMaterial(shops, signs, grain, noise, light, print) {
         float spots=.5+.5*cos(5.14*p.z+.42);
         c=display*vec3(1.16,.81,.574)*(.12+.84*edge)*(.7+.5*moisture)*(.32+.94*spots);
         c+=vec3(.11,.047,.016)*spots*edge*smoothstep(.52,.86,st.y);
-        c+=windowImage(p,ray,moisture,rim)*.72;
+        c=c*(1.-.32*fresnel)+reflection*(1.-.44*moisture);
         c+=vec3(.01,.024,.031)*(.2+.9*moisture);
         c+=vec3(.061,.16,.24)*(.28*rim+.34*band)+vec3(.16,.072,.028)*shade;
       }else if(style>7.5){
@@ -122,7 +145,9 @@ export function streetMaterial(shops, signs, grain, noise, light, print) {
       }else if(style>.5){
         float top=fract(vUV.y*2.);
         float inset=smoothstep(.0,.13,min(top,1.-top));
-        vec3 shop=texture2D(shops,vUV).rgb;
+        vec2 quadrant=floor(vUV*2.)*.5;
+        vec2 behind=clamp(vUV+.482*shiftUV,quadrant+.008,quadrant+.492);
+        vec3 shop=texture2D(shops,behind).rgb;
         c=shop*vec3(1.,.68,.54)*(.52+1.12*smoothstep(.15,1.24,p.y))*(.48+.38*inset+.14*shade);
         // Moist panes carry dim sliding reflections from across the lane.
         float bay=fract(vUV.x*2.);
@@ -139,6 +164,7 @@ export function streetMaterial(shops, signs, grain, noise, light, print) {
           float bayIndex=floor((p.z-(p.x>0.?8.68:8.)+1.925)/3.85);
           float shift=fract(bayIndex*.347+sign(p.x)*.17+travel*.321);
           vec2 person=vec2((bay-.5)*3.64-(shift-.5)*12.,p.y-1.55);
+          person+=shiftUV*vec2(3.64,2.46);
           person.x+=v.z*.17*sign(p.x);
           person.y+=.022*cos(shift*132.)+.037*cos(shift*26.);
           float head=length(person*vec2(1.23,1.))-.15;
@@ -149,7 +175,8 @@ export function streetMaterial(shops, signs, grain, noise, light, print) {
         float glint=exp(-19.*abs(level-.36));
         c*=.63+.29*inset+.17*wet;
         c*=.47+.53*smoothstep(.02,.096,min(bay,1.-bay));
-        c+=windowImage(p,ray,.57*wet+.43*condensation,rim);
+        c*=1.-.49*fresnel;
+        c+=reflection*(1.-.21*wet-.27*condensation+.177*drops.w);
         c+=vec3(.016,.081,.12)*glint*(.2+rim*.62);
         c+=vec3(.002,.047,.061)*frost*rim;
         c+=vec3(.38,.048,.014)*bounce*(.11+.95*rim);
@@ -198,6 +225,8 @@ export function streetMaterial(shops, signs, grain, noise, light, print) {
         c+=vec3(.03,.095,.124)*rim*(.36+.6*age)*(.3+.7*shade);
         c+=vec3(.93,.18,.045)*bounce*(.29*vTint+.038*rough);
       }
+      c*=1.-vec3(.27,.36,.38)*paneShadow;
+      c+=vec3(.13,.201,.224)*drops.z+vec3(.029,.014,.008)*drops.w;
       // Preserve the warm key and soften clipped lightbox whites before haze.
       float hot=max(0.,max(c.r,max(c.g,c.b))-.72);
       c*=1./(1.+.41*hot);
@@ -351,6 +380,7 @@ export function wetStreet(
    uniform bool compact;
    uniform mat4 mirrorVP;
    ${wetSurface}
+   ${streetShade}
    void main(){
      vec2 st=ground.xz*.52;
      float height=texture2D(pavement,st).r;
@@ -429,6 +459,18 @@ export function wetStreet(
      float spot=pow(max(0.,lamps*lamps),5.)/(1.+3.*pow(abs(ground.x-lamps*1.24),2.));
      c+=vec3(.018,.19,.24)*spot*height*height;
      float shade=visibility(ground);
+     float canopy=0.;
+     if(footTime>=0. && footTime<13.1){
+       float path=mix(-3.6,-14.05,afterRain)+1.1*footTime;
+       vec2 caster=vec2(mix(-.546,.296,afterRain),path-.118);
+       canopy=kasaShadow(ground.xz,caster,afterRain)*smoothstep(.6,1.95,cameraPosition.z-path);
+     }
+     // Block the sky and direct lamp, keeping the mirror image alive.
+     float grille=latticeLight(ground.xz,travel,footprint);
+     c+=vec3(.155,.059,.018)*grille*(grit+.19)*(.99-.71*pool);
+     vec3 reflected=reflectance*wet;
+     c-=max(vec3(0.),c-reflected)*canopy*vec3(.25,.48,.56);
+     shade*=1.-.68*canopy;
      vec2 foot=(ground.xz-lampCentre().xz-vec2(.39,-.61))*vec2(1.38,1.06);
      float silhouette=1.-smoothstep(.47,1.19,length(foot));
      // Keep the near-grazing reflection in shade. Only darken the direct light.
@@ -490,7 +532,7 @@ export function wetStreet(
        vec2 offset=ground.xz-vec2(mix(-.58,.33,afterRain),path);
        float visibility=smoothstep(.6,1.95,cameraPosition.z-path);
        // Soft occlusion in the pool of light below the moving umbrella.
-       c*=1.-visibility*(.44*exp(-4.*dot(offset,offset))+.27*exp(-dot(offset*vec2(21.,6.),offset)));
+       c*=1.-visibility*(.19*exp(-4.*dot(offset,offset))+.36*exp(-dot(offset*vec2(21.,6.),offset)));
      }
      // A wet crest picks up the local paper lamp or shop sign colour.
      c+=glint*(vec3(.042,.083,.117)+reflectance*.51);
@@ -506,6 +548,7 @@ export function wetStreet(
   scene.add(floor);
   return {
     optics,
+    cedar: shadow.uniforms.sumi.value,
     warm(camera) {
       return Promise.all([curtain.warm(camera), optics.warm(camera)]);
     },

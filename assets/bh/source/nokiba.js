@@ -145,7 +145,13 @@ export function shopEaves(scene, raw, shared, haze) {
         vec3 n=normalize(cross(dFdx(p),dFdy(p)));
         vec3 v=normalize(cameraPosition-p);
         vec2 st=vec2(p.z+.83*p.x,p.y);
-        vec4 patina=texture2D(sumi,st*vec2(1.7,.63));
+        // Sumi's long-grain layer runs along U. Turn it up the stiles
+        // and along the rails. Use the same sample's roughness for the
+        // wet zone, tapering up from the exposed ends of the cedar.
+        float rail=min(min(abs(p.y-.361),abs(p.y-1.027)),abs(p.y-2.171));
+        bool upright=kind==0. && abs(p.x)>2.5 && rail>.033 && p.y<2.155;
+        vec2 grainUV=upright?st.yx*vec2(.59,2.23):st*vec2(.69,1.99);
+        vec4 patina=texture2D(sumi,kind==0.?grainUV:st*vec2(1.7,.63));
         vec3 printInk=texture2D(slips,sheet).rgb;
         vec3 reflection=reflect(-v,n);
         float sky=visibility(p+n*.02);
@@ -167,14 +173,33 @@ export function shopEaves(scene, raw, shared, haze) {
           float thread=cos(231.*st.x)*(1.-smoothstep(.01,.028,fwidth(st.x)));
           pigment*=.92+.106*thread;
           glow=pigment*vec3(.21,.19,.14);
+        }else if(kind<.5){
+          float wet=1.-smoothstep(.27,.84,p.y+.22*(patina.b-.41));
+          pigment*=(.45+1.01*patina.a)*(1.-.34*wet);
+          // Shop light on the exposed faces, cooler returns to the sides.
+          float inset=smoothstep(2.51,2.71,abs(p.x));
+          glow+=pigment*vec3(.61,.24,.068)*inset*abs(n.x)*(1.-.64*dawn);
+        }else{
+          // Dull green oxide breaks up brass on sheltered, rough facets.
+          float oxide=smoothstep(.38,.82,patina.b)*max(0.,1.-n.y);
+          pigment=mix(pigment,vec3(.115,.174,.139),.23*oxide);
         }
         float key=max(dot(n,normalize(vec3(-sign(p.x),1.3,.52))),.0);
         vec3 light=vec3(.096,.15,.205)+vec3(.57,.31,.117)*(.43+key)+
           vec3(.23,.46,.68)*(.09+sky)*key+vec3(.27,.14,.071)*dawn;
         vec3 c=glow+pigment*light+(.021+.63*pigment)*indirect(p,n);
         c*=.77+.28*patina.r+.13*patina.g;
+        if(kind<.5 && abs(p.x)>2.51 && abs(p.x)<2.76){
+          // The recessed sides receive less skylight, strongest at
+          // the mortise. Thin highlights mark the exposed rail lips.
+          float inset=smoothstep(2.53,2.705,abs(p.x));
+          float joint=1.-smoothstep(.02,.122,rail);
+          float lip=1.-smoothstep(.001,.009,abs(rail-.026));
+          c*=1.-.49*inset-.17*joint*(1.-abs(n.y));
+          c+=vec3(.076,.039,.019)*lip*(1.-inset);
+        }
         float strip=exp(-21.*abs(reflection.y-.21));
-        float sheen=1.-smoothstep(.0,.46,abs(kind-1.));
+        float sheen=(1.-smoothstep(.0,.46,abs(kind-1.)))*(1.-.74*patina.b);
         c+=vec3(.21,.46,.57)*edge*(.054+.21*sheen);
         c+=vec3(1.,.47,.11)*strip*(.019+.26*sheen);
         gl_FragColor=vec4(mist(c,p),1.);
@@ -183,7 +208,7 @@ export function shopEaves(scene, raw, shared, haze) {
   });
   const mesh = new T.Mesh(geo, mat);
   mesh.layers.enable(2);
-  // Sorted by descending triangle centroid. Preserve the whole occluder set
+  // Sorted by descending metre band. Preserve the whole occluder set
   // in the one-time sun bake, discard complete bands behind the tracking eye.
   let index = 0;
   const bands = Array.from({ length: 40 }, (_, i) => {

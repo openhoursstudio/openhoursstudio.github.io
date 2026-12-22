@@ -1,4 +1,5 @@
 import { deskReturn } from "./shop-light";
+import { garden, maple, branchWind } from "./shop-shadow";
 import * as T from "three/src/Three.js";
 import { turbulence } from "./weather";
 
@@ -239,6 +240,7 @@ function surfaces() {
 
 const fragment = `
 ${deskReturn}
+${garden}
 uniform sampler2D ink,grain,depth,portrait;
 uniform vec3 fit;
 uniform float rack;
@@ -618,8 +620,12 @@ void main(){
     fresnel=.52-.39*crema;
  }
  float key=sat(dot(n,l));
+ // Extend the sun ray to the table plane. Keep the lamp, screen, sky fill
+ // and contact bake independent of the travelling garden silhouette.
+ vec2 tablePlane=P.xz-P.y*vec2(.847,-.424);
  float sunbeam=1.-.35*strip(fract((P.z+.424*P.y)*2.71)-.47,.214);
  sunbeam*=1.-.46*strip(fract((P.x-.847*P.y)*2.62)-.63,.18);
+ sunbeam*=leafLight(tablePlane+vec2(.55,.71),2.23+.41*max(0.,.67-P.y));
  sunbeam=mix(sunbeam,1.,.51*smoothstep(.31,.75,-P.y));
  float occ=ambient;
  vec2 visibility=vec2(1.);
@@ -909,6 +915,8 @@ export async function kissaten(idle = () => Promise.resolve()) {
         rack: { value: 0 },
         grain: { value: grain },
         depth: { value: shadows },
+        mapleMap: { value: maple() },
+        breeze: { value: new T.Vector2() },
         time: clock,
       },
       vertexShader: `attribute vec4 finish;
@@ -935,6 +943,7 @@ export async function kissaten(idle = () => Promise.resolve()) {
       reframe = ease(0.37, 0.84, t),
       push = ease(0.52, 0.97, t);
     clock.value = elapsed;
+    branchWind(room.material.uniforms.breeze.value, elapsed);
     rackWindow(t, mobile, ease(0.116, 0.47, t));
     room.material.uniforms.rack.value = ease(0.898, 0.944, t);
     const fov = 59 - (mobile ? 14 : 22) * arrival - 3 * push;

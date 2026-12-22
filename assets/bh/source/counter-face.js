@@ -58,7 +58,7 @@ vec3 complexionAt(vec3 base,vec3 rest){
 ${oralLight}
 ${groomLight}
 ${skinResponse}
-vec3 headLight(vec3 q, vec3 world, vec3 N, vec3 V, vec3 L, vec3 gold, vec3 rim, float grain,float part){
+vec3 headLight(vec3 q, vec3 world, vec3 N, vec3 V, vec3 L, vec3 gold, vec3 rim, float grain,float part,vec3 source){
   vec2 uv=palette.xy;
   // Interpolating an integer tile ID can land one ulp under 3 on mobile.
   float id=floor(palette.z+.5);
@@ -74,7 +74,7 @@ vec3 headLight(vec3 q, vec3 world, vec3 N, vec3 V, vec3 L, vec3 gold, vec3 rim, 
   float temple=1.-face;
   float flank=max(0.,dot(N,vec3(-.72,.37,.51)));
   vec3 fill=vec3(.294,.303,.341)+.19*flank*rim;
-  vec3 c=roomSkin(pigment,uv,id,tile,q,world,N,V,L,gold,rim);
+  vec3 c=roomSkin(pigment,uv,id,tile,q,world,N,V,L,gold,rim,source);
   vec3 hair=pigment*(fill+gold*(.16+.98*key))+rim*edge*.11;
   c=mix(c,hair,temple*.31);
   c+=reflection;

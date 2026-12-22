@@ -1,3 +1,4 @@
+import { headProjection } from "./portrait-key";
 import { createReactions } from "./aizuchi";
 import { createBalance, seatBalance } from "./seat-balance";
 import { createRespiration, respiration } from "./respiration";
@@ -49,6 +50,7 @@ float phrase(float t,float a,float b,float c,float d){
   return smoothstep(a,b,t)*(1.-smoothstep(c,d,t));
 }
 ${cervical}
+${headProjection}
 ${anchors}
 ${respiration}
 ${seatBalance}
@@ -94,6 +96,7 @@ void main(){
     kind=1.;
   }
   float lean=.016+listen.w+.02*ack+motion.x;
+  vec3 headAngles=vec3(0.);
   bool neckSkin=joint==1.&&kind==1.;
   if(neckSkin||joint==2.||joint==3.||joint>=7.){
     // Work in the same Y-up head space for the two mirrored seats.
@@ -123,6 +126,7 @@ void main(){
       head=centre+q;
     }
     vec3 angles=vec3(pitch,yaw,roll);
+    headAngles=angles;
     neckBend(head,nn,angles,neckSkin,seat.w*(1.-ack)*100.,reply);
     if(neckSkin)chinAnchor(head,angles,mouth.x*(1.-mouth.w));
     v=head.zyx-vec3(0.,0.,.025);
@@ -185,6 +189,17 @@ void main(){
     v.yz=settle*v.yz; N.yz=settle*N.yz;
     v.xz=turnIn*v.xz; N.xz=turnIn*N.xz;
     v+=anchor+w*vec3(0.,.0058*reply,.012*ack-f*shoulder.x);
+    if(kind==10.||kind==13.){
+      // Balance translates the head; both shoulders and the mirrored
+      // right chair must be undone before projecting the nasal shadow.
+      vec3 lift3=vec3(0.);
+      lift3.xz=mix(loadA,loadB,b).zw;
+      vec3 source=(vec3(1.82,2.08,.19)-origin)/scale+vec3(0.,.764,0.)-v-lift3;
+      source.xz=source.xz*turnIn;
+      source.yz=source.yz*settle;
+      source.xy=source.xy*sway;
+      blocker=headRay(source.zyx,headAngles);
+    }
   }
   balancePose(v,N,rest,joint,b);
   // Draw the glass back towards the near shoulder before reaching
@@ -233,7 +248,7 @@ void main(){
   vec3 direct=vec3(1.,.62,.29)*warm;
   vec3 bounced=gold*.22*max(0.,-N.y)+T*.21*cool;
   if(kind==12.) c=mouthLight(p,N,V,L);
-  else if(kind==10.||kind==13.) c=headLight((rest-vec3(.099,1.508,-.025)).zyx,p,N,V,L,gold,T,detail,kind);
+  else if(kind==10.||kind==13.) c=headLight((rest-vec3(.099,1.508,-.025)).zyx,p,N,V,L,gold,T,detail,kind,blocker);
   else if(kind==1.||kind==6.||kind==8.||kind==9.){
     // Soft, wraparound key from paper lanterns, warm bounce under the chin.
     direct=vec3(1.,.62,.36)*max(0.,.31+.76*dot(N,L));
@@ -322,7 +337,11 @@ void main(){
     c+=gold*(edge*.28*warm+.05*lamp)+T*edge*.11*cool;
   }
   c=roomGlint(c,p,N,V,palette.z,kind,palette.xy,eyes.z,car);
-  if(car.y>0.) c+=shaft(p)*(.3+.7*cool)*(.54+.46*edge);
+  if(car.y>0. && kind!=12.){
+    vec3 spill=shaft(p)*(.3+.7*cool)*(.54+.46*edge);
+    // Light scattered by the paper reaches skin as a soft cool source.
+    c+=kind==10.?spill*vec3(.86,.716,.61)*max(vec3(0.),1.-.68*c):spill;
+  }
   c=castShadows(c,rest,palette.z,bone,kind);
   gl_FragColor=vec4(c*(.22+.78*visibility)*ao,1.);
 }`;

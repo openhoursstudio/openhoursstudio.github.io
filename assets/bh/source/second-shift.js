@@ -110,7 +110,7 @@ export function secondShift(renderer, world, camera, canvas, invalidate) {
     previous = -1;
   let door;
   const lens = camera.clone();
-  makeDoor(renderer, grain)
+  makeDoor(renderer, grain, world)
     .then((d) => {
       door = d;
       canvas.dataset.rail = "ready";

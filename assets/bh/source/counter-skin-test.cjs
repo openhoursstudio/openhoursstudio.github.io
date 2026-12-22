@@ -7,7 +7,7 @@ const { readFileSync } = require("node:fs");
 const path = require("node:path");
 const assert = require("node:assert/strict");
 
-async function sample({ source, pixels }) {
+async function sample({ source, projection, pixels }) {
   const canvas = document.createElement("canvas");
   const size = 192;
   canvas.width = canvas.height = size;
@@ -33,7 +33,10 @@ async function sample({ source, pixels }) {
     out vec4 outputColor;
     uniform sampler2D captured, houseMap;
     uniform bool houseReady, scanned;
-    uniform float id, side;
+    uniform float id, side, rotated;
+    uniform bool blockers;
+    mat2 turn(float a){return mat2(cos(a),sin(a),-sin(a),cos(a));}
+    ${projection}
     float softSpot(vec2 d){return exp(-dot(d,d));}
     ${source}
     void main() {
@@ -41,9 +44,21 @@ async function sample({ source, pixels }) {
       vec3 p=vec3(uv.x,-uv.y,0.);
       vec3 n=normalize(vec3(uv.x-.5,.55-uv.y,.48));
       vec3 l=normalize(vec3(side,.56,.68));
+      if(blockers){
+        // Sweep a 106 mm strip of cheek just below each nose. Rotate
+        // the frame with the key. Head-relative shadows must stay put.
+        float h=id==0.?-.023:id==1.?-.036:id==2.?-.032:id==3.?-.041:-.038;
+        vec3 cheek=vec3((uv.x-.5)*.184,h-.014,.084);
+        vec3 key=normalize(vec3(side,.59,.61));
+        key.xz=turn(-rotated)*key.xz;
+        vec3 local=headRay(key,vec3(0.,rotated,0.));
+        float shade=portraitShade(cheek,local,id,0.);
+        outputColor=vec4(tissueKey(shade),1.);
+        return;
+      }
       vec3 dye=texture(houseMap,(tile+uv)/vec2(3.,2.)).rgb;
       vec3 c=roomSkin(dye,uv,id,tile,p,p,n,vec3(0.,0.,1.),l,
-                     vec3(1.,.64,.32),vec3(.22,.65,.84));
+                     vec3(1.,.64,.32),vec3(.22,.65,.84),l);
       outputColor=vec4(c,1.);
     }`);
   gl.linkProgram(program);
@@ -71,6 +86,22 @@ async function sample({ source, pixels }) {
   }
   const results = [];
   for (let i = 0; i < 5; ++i) {
+    gl.uniform1i(loc("blockers"),1);
+    gl.uniform1f(loc("rotated"),0);
+    const left = draw(i, .74, false, size);
+    const right = draw(i, -.74, false, size);
+    gl.uniform1f(loc("rotated"),.91);
+    const turn = draw(i, .74, false, size);
+    const darkest = row => {
+      let index=0;
+      for (let j=4; j<4*size; j+=4) if(row[j]<row[index])index=j;
+      if(row[index]>205 || row[index+2]>=row[index])throw Error("Lost soft tissue shadow");
+      return index/4;
+    };
+    if(darkest(left)>=size*.45||darkest(right)<=size*.55)
+      throw Error("Shadow points toward the lamp");
+    if(left.some((v,k)=>Math.abs(v-turn[k])>1))throw Error("Unstable head projection");
+    gl.uniform1i(loc("blockers"),0);
     const key = draw(i, .74, true, size);
     const base = draw(i, .74, false, size);
     const fill = draw(i, -.74, true, size);
@@ -90,7 +121,10 @@ async function sample({ source, pixels }) {
 (async () => {
   const m = {};
   const build = buildSync({
-    entryPoints: [path.join(__dirname, "counter-skin.js")],
+    stdin: {
+      resolveDir: __dirname,
+      contents: 'export {skinResponse} from "./counter-skin"; export {headProjection} from "./portrait-key";',
+    },
     bundle: true, format: "cjs", write: false,
   });
   new Function("module", build.outputFiles[0].text)(m);
@@ -101,7 +135,7 @@ async function sample({ source, pixels }) {
     const page = await browser.newPage();
     for (const name of ["counter", "counter-small"]) {
       const pixels = readFileSync(path.join(__dirname,"..",name+".webp")).toString("base64");
-      const results = await page.evaluate(sample, { source: m.exports.skinResponse, pixels });
+      const results = await page.evaluate(sample, { source: m.exports.skinResponse, projection: m.exports.headProjection, pixels });
       console.log(name, results);
       for (const { changed, lamps, hot, quiet } of results) {
         assert(changed > 900 && lamps > 8000, "missing relief or direct light");

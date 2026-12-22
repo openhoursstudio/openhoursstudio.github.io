@@ -1,4 +1,6 @@
 import * as T from "three/src/Three.js";
+import { glazing } from "./glazing";
+import { wetWindow } from "./street-irradiance";
 import { fade } from "./route";
 
 // Blender positions in metres, flat normals, finish and signed sliding leaf.
@@ -37,13 +39,14 @@ async function woodwork() {
   return g;
 }
 
-export async function makeDoor(renderer, grain) {
+export async function makeDoor(renderer, grain, world) {
   const mesh = await woodwork();
   const scene = new T.Scene(),
     size = new T.Vector2();
   let view;
   const uniforms = {
     room: { value: null },
+    cedar: { value: world.cedar },
     noise: { value: grain },
     pixels: { value: size },
     slide: { value: 0 },
@@ -51,6 +54,9 @@ export async function makeDoor(renderer, grain) {
     tone: { value: new T.Color() },
     stain: { value: new T.Color() },
     sun: { value: 0 },
+    seconds: { value: 0 },
+    lamp: { value: 1.33 },
+    rain: { value: 1 },
   };
   const material = new T.ShaderMaterial({
     uniforms,
@@ -61,12 +67,13 @@ export async function makeDoor(renderer, grain) {
     attribute vec2 rail;
     uniform float slide;
     varying float finish;
-    varying vec3 p,N,eye;
+    varying vec3 p,N,eye,street;
     void main(){
       p=position;
       finish=rail.x;
       vec3 pos=p;
       pos.x+=rail.y*.793*slide;
+      street=(modelMatrix*vec4(pos,1.)).xyz;
       vec4 mv=modelViewMatrix*vec4(pos,1.);
       N=normalMatrix*normal;
       eye=-mv.xyz;
@@ -74,50 +81,97 @@ export async function makeDoor(renderer, grain) {
     }`,
     fragmentShader: `
     varying float finish;
-    varying vec3 p,N,eye;
-    uniform sampler2D room,noise;
+    varying vec3 p,N,eye,street;
+    uniform sampler2D room,noise,cedar;
     uniform vec2 pixels;
     uniform vec3 tone,stain;
-    uniform float slide,blend,sun;
+    uniform float slide,blend,sun,seconds,lamp,rain;
+    ${wetWindow}
+    ${glazing}
     void main(){
       vec2 uv=gl_FragCoord.xy/pixels;
       float lead=pow(1.-slide,1.3);
       // The room moves outwards as the eye approaches the jamb.
       vec2 pane=(uv-.5)*(1.+.11*lead)+.5;
-      vec3 light=texture2D(room,pane).rgb;
+      vec2 pixelSpan=fwidth(p.xy);
       float edge=smoothstep(.72,.86,abs(p.x));
       vec3 n=normalize(N),v=normalize(eye);
       float rim=pow(max(0.,1.-abs(dot(n,v))),3.);
       vec3 r=reflect(-v,n);
       vec3 c;
       if(finish>3.5){
-        c=light*(1.-lead*(edge*.36+.19));
+        c=texture2D(room,pane).rgb*(1.-lead*(edge*.36+.19));
         c+=tone*lead*.057;
       }else if(finish>2.5){
-        float rib=sin(447.*p.x);
-        vec2 st=pane+vec2(.0038*rib,.001)*(.5+lead);
-        vec3 behind=texture2D(room,st).rgb;
-        float mist=texture2D(noise,p.xy*.88).r;
-        vec2 drop=fract(p.xy*vec2(54.,46.))-.5;
-        float bead=step(.51,texture2D(noise,floor(p.xy*vec2(54.,46.))*.019).r)*(1.-smoothstep(.085,.118,length(drop)));
-        vec3 sky=mix(vec3(.055,.175,.21),vec3(.39,.27,.15),sun);
-        float shaft=exp(-19.*abs(r.x+.46+.14*r.y));
-        c=mix(behind*.77,sky,.31+.19*mist)+.024*rib+.36*rim+shaft*vec3(.14,.28,.26)+.16*bead;
+        float width=max(pixelSpan.x,pixelSpan.y);
+        float rib=sin(447.*p.x)*(1.-smoothstep(.003,.011,pixelSpan.x));
+        vec3 view=normalize(cameraPosition-street);
+        float side=sign(street.x);
+        vec2 path=glassPath(view);
+        float frost=texture2D(noise,p.xy*vec2(3.1,.81)).r;
+        vec4 water=rainOnPane(p.xy,seconds,rain,width);
+        float end=min(abs(abs(p.x)-.786),abs(abs(p.x)-.062));
+        float joint=min(abs(p.y-1.11),abs(p.y-1.899));
+        float cavity=1.-smoothstep(.006,.087,min(end,joint));
+        float haze=clamp(.12+.22*frost+.24*cavity-.14*water.w,0.,.65);
+        float reflectivity=paneReflectance(abs(view.x));
+        vec3 normal=normalize(vec3(-side,water.y,side*(water.x+.019*rib)));
+        vec3 ray=reflect(-view,normal);
+        // Screen transmission uses the captured room. The outdoor radiance
+        // stays in world space, independent of which leaf slides past it.
+        vec2 slope=vec2(rib*.005,0.)+water.xy*.16+path*vec2(side,1.)*.039;
+        vec2 offset=vec2(.0019+.0071*haze,.0027)*(.44+lead);
+        vec2 st=pane+slope*(.48+lead);
+        vec3 behind=texture2D(room,st+offset).rgb;
+        behind=mix(behind,texture2D(room,st-offset).rgb,.48);
+        vec3 sky=mix(vec3(.039,.135,.17),vec3(.41,.249,.136),sun);
+        vec3 image=glassReturn(street,ray,path,haze,reflectivity,lamp,sun);
+        // A recessed surface receives a short, soft shadow from the grille.
+        float lattice=abs(mod(abs(p.x)-.092+.0415+.009,.083)-.0415);
+        float shade=1.-smoothstep(.006,.016+pixelSpan.x,lattice);
+        float rimLight=smoothstep(.002,.068,end);
+        vec3 clear=behind*vec3(.94,.959,.971)*(.96-.24*reflectivity);
+        c=mix(clear,sky,haze*.71)+sqrt(max(vec3(0.),image))*.46;
+        c+=vec3(.21,.317,.35)*reflectivity+.092*water.z+.018*water.w+.012*rib;
+        c*=.84+.16*rimLight;
+        c*=1.-.205*shade;
       }else{
-        float fibre=texture2D(noise,p.xy*vec2(3.6,.062)).r;
-        float varnish=texture2D(noise,p.xy*vec2(31.,.4)+fibre*.12).r;
-        float a=sin(542.*p.x+12.*fibre);
-        vec3 key=normalize(vec3(.57,.74,.57));
-        float spec=pow(max(0.,dot(r,key)),22.);
+        float x=abs(p.x);
+        float rail=min(min(abs(p.y-.28),abs(p.y-.626)),min(abs(p.y-1.11),min(abs(p.y-1.899),abs(p.y-2.154))));
+        float post=min(abs(x-.034),abs(x-.815));
+        // Alder cross rails and vertical cedar have separate end grain.
+        bool along=post>.033 && (rail<.03 || p.y>2.2 || p.y<.24);
+        vec2 st=along?p.xy:p.yx;
+        float fibre=texture2D(noise,st*vec2(.18,4.36)).r;
+        vec4 patina=texture2D(cedar,st*vec2(.49,2.45)+vec2(.117,fibre*.036));
+        float varnish=patina.a;
+        vec3 key=normalize(vec3(-.57,.84,.63));
+        float spec=pow(max(0.,dot(r,key)),mix(36.,13.,patina.b));
         float lip=abs(n.x)+abs(n.y);
-        vec3 wood=mix(vec3(.134,.061,.036),vec3(.46,.238,.115),.5*fibre+.44*varnish+.06*a);
-        wood=mix(wood,stain*(.43+.58*fibre+.28*varnish),.78);
-        c=wood*(.56+.61*max(0.,dot(n,key)))+.06*rim;
-        if(finish>1.5)c*=.29;
-        else if(finish>.5)c=vec3(.77,.496,.192)*(.37+.39*varnish+.35*lip)+.19*rim;
-        c+=vec3(.87,.64,.34)*(spec+.117*lip);
+        vec3 wood=mix(vec3(.097,.048,.021),vec3(.50,.247,.117),.36*fibre+.64*varnish);
+        wood=mix(wood,stain*(.16+.42*fibre+.6*varnish),.68);
+        float head=smoothstep(.7,2.03,p.y);
+        c=wood*(.38+.46*max(0.,dot(n,key))+.143*head)+.044*rim;
+        float warm=1./(1.+dot(street-vec3(lamp,1.87,-5.),street-vec3(lamp,1.87,-5.)));
+        c+=wood*warm*vec3(.64,.25,.11);
+        if(finish>1.5)c*=.34;
+        else if(finish>.5){
+          float band=1./(1.+pow(13.*abs(r.y-.067),2.));
+          float paten=clamp(.34+.42*patina.g+.13*varnish-.24*patina.b,0.,1.);
+          c=vec3(.76,.439,.16)*paten*(.72+.85*lip)+.15*rim;
+          c+=vec3(.86,.65,.33)*(.57*band+.077*head)+vec3(.12,.19,.245)*max(0.,r.y);
+        }
+        c+=vec3(.87,.64,.34)*(spec+.095*lip);
+        // Directional reveal shade along the mullions and a small offset
+        // contact on the lacquer plate from the raised 32 mm brass pull.
+        float recess=1.-smoothstep(.027,.065,p.z);
+        float shade=min(smoothstep(.016,.085,rail),smoothstep(.026,.094,post));
+        float handle=length(max(vec2(0.),abs(p.xy-vec2(sign(p.x)*.115+.023,1.099))-vec2(.011,.137)));
+        c*=1.-.46*recess*(1.-shade);
+        c*=1.-.57*(1.-smoothstep(.001,.03,handle))*(1.-smoothstep(.073,.107,p.z));
+        c*=.67+.33*smoothstep(.0,.14,2.235-p.y);
         // Feet darken the threshold. Palms wear the lacquer at handle height.
-        float grain=texture2D(noise,p.xy*vec2(14.,.94)).r;
+        float grain=patina.r;
         float touch=exp(-19.*(p.y-1.11)*(p.y-1.11));
         float toe=1.-smoothstep(.01,.29,p.y+.094*grain);
         float rubbed=smoothstep(.28,.92,.53*grain+.47*varnish)*touch;
@@ -161,6 +215,9 @@ export async function makeDoor(renderer, grain) {
         new CustomEvent("slider", { detail: { slide, z } }),
       );
       uniforms.sun.value = sun;
+      uniforms.seconds.value = world?.living?.time ?? 0;
+      uniforms.rain.value = 1 - (world?.living?.afterRain ?? 0);
+      uniforms.lamp.value = world?.living?.lampX ?? 1.33;
       renderer.autoClear = false;
       renderer.clearDepth();
       renderer.render(scene, camera);

@@ -5,7 +5,7 @@ import random
 import struct
 import sys
 from pathlib import Path
-from math import cos, sin, pi
+from math import cos, sin, pi, ceil
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
@@ -180,6 +180,43 @@ def cabinet(s,z,width,base):
         card(s,2.255,2.073+rng.uniform(-.01,.01),z+s*width*(k-1)*.273,width*.267,.31,t)
 
 
+def entrance(s, z, cafe):
+    """Koshi sidelights and copper weather moulding on the six shop doors.
+    The returns, lintel and sill sit in front of the existing shopDoor frame,
+    outside its moving leaves and the painted rectangle of the tenant sign.
+    """
+    timber = '975b39' if cafe else '7e4229'
+    metal = 'ab8858' if cafe else 'ad7341'
+
+    def profile(name, section, a, b, tint, kind=0):
+        # Sweep the open profile along the wall. Hidden backs meet the door.
+        pts = [(s*x, y, z+u) for x,y in section for u in (a,b)]
+        part(name, pts, [(i,i+1,i+3,i+2) for i in range(0,len(pts)-2,2)], tint, kind)
+
+    profile('Folded copper cap', [(2.68,2.74),(2.48,2.709),(2.48,2.674),
+                                    (2.513,2.669)], -1.266,1.266,metal,1)
+    profile('Cypress reveal', [(2.63,2.25),(2.53,2.25),(2.55,2.213),
+                                 (2.67,2.213)], -1.213,1.213,timber)
+    for side in (-1,1):
+        u = side*1.222
+        # The brass end grain guard wraps the exposed mitre.
+        box(s*2.574,2.465,z+u,.087,.441,.041,metal,1)
+        for y in (.361,1.027,2.171):
+            profile('Koshi rail',[(2.76,y+.03),(2.531,y+.021),(2.53,y-.033),
+                                  (2.76,y-.033)],u-.308,u+.308,timber)
+        for i in range(7):
+            # Alternating deep stiles and shorter, recessed muntins give a
+            # pronounced parallax without shading the entire display.
+            lower = .38 if i%2 == 0 else 1.045
+            front = 2.55 if i%2 == 0 else 2.596
+            c = u+(i-3)*.087
+            half = .018 if i%2 == 0 else .012
+            section = [(2.709,c-half),(front,c-half),(front,c+half),(2.709,c+half)]
+            pts = [(s*x,y,z+p) for x,p in section for y in (lower,2.154)]
+            part('Rebated stile',pts,[(k,k+1,k+3,k+2) for k in (0,2,4)],
+                 timber if i%2 == 0 else '603927')
+
+
 block('01 - Drinks and grill')
 awning(-1,2.49,4.405,9,['284867','2d536a','d4b486','284867'],1.76,2.102)
 sudare(1,4.81,1.827,.611,1.966)
@@ -201,6 +238,11 @@ awning(-1,-23.965,-22.62,5,['9d562d','90422f'],2.112,1.955)
 lamp(-1,-27.934,1.713,15)
 sudare(-1,-29.216,.95,.889,1.585)
 awning(1,-27.446,-24.738,11,['21403e','23514a','2f5751'],2.013,1.993)
+block('05 - Shop thresholds')
+for z in (-3.75, -14.42, -22.12):
+    entrance(1,z,True)
+for z in (-7.4, -18.95, -26.65):
+    entrance(-1,z,False)
 
 # Bake short-range contact occlusion with the roof, rack and counter in place.
 bpy.context.view_layer.update()
@@ -231,7 +273,17 @@ for tri in struct.iter_unpack('<3H', flowers[12+n*12:]):
     assert max(tri)<n
     faces.append(tuple(start+i for i in tri))
 assert 0 < len(points) <= 65535
-faces.sort(key=lambda f: -sum(points[i].z for i in f))
+# Store only referenced vertices. In particular the cotton hem has two
+# independent strips sharing a seam, each using only two of its three rows.
+used = sorted({j for f in faces for j in f})
+index = {j:i for i,j in enumerate(used)}
+points = [points[j] for j in used]
+finishes = [finishes[j] for j in used]
+faces = [tuple(index[j] for j in f) for f in faces]
+# Preserve construction order within each metre to compress adjacent
+# triangles together. Reproduce nokiba.js Float32 Z rounding at boundaries.
+z32 = [struct.unpack('<f',struct.pack('<f',round(p.z*1000)/1000))[0] for p in points]
+faces.sort(key=lambda f: (-ceil(sum(z32[i] for i in f)/3), min(f), f))
 bvh = BVHTree.FromPolygons(points,faces,all_triangles=True)
 directions = []
 for k in range(22):
@@ -246,6 +298,12 @@ for p,(r,g,b,t,u,v) in zip(points,finishes):
             hit = bvh.ray_cast(p+.002*ray,ray,.32)[3]
             if hit is not None:
                 shade -= .032*.127/(.127+hit)
+    if t<8:
+        u = 0
+        if t!=3: v = 0
+    # Uniform six-bit contact shade preserves the pigment hue. The slips
+    # and luminous panels retain the original authored colour and UVs.
+    if t<5: shade = round(shade*63)/63
     raw.extend(struct.pack('<3h6B',round(p.x*8000),round(p.y*8000),round(p.z*1000),
                           round(r*shade),round(g*shade),round(b*shade),t,u,v))
 for face in faces:

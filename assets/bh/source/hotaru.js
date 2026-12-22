@@ -1,4 +1,5 @@
 import { kitchenReturn } from "./shop-light";
+import { bowlShade } from "./shop-shadow";
 import { dress, grain } from "./machiya";
 import { attendant } from "./chef";
 import { passContact, serviceContact } from "./contact-set";
@@ -75,13 +76,14 @@ function tickets() {
   a.anisotropy = 4;
   return a;
 }
-const material = (noise, vessel) =>
+const material = (noise, vessel, pendant) =>
   new T.ShaderMaterial({
-    uniforms: { noiseMap: { value: noise }, paper: { value: tickets() }, vessel },
+    uniforms: { noiseMap: { value: noise }, paper: { value: tickets() }, vessel, pendant },
     vertexColors: true,
     side: T.DoubleSide,
     vertexShader: `
     attribute float kind;
+    uniform vec2 pendant;
     varying vec3 p,n,albedo;
     varying float finish;
     varying vec2 st;
@@ -91,13 +93,24 @@ const material = (noise, vessel) =>
       st=uv;
       albedo=color;
       finish=kind;
-      gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);
+      if(kind>=20.){
+        // The cord and shade share one pivot at the ceiling. The other
+        // two lamps stay still, as do the plates directly below them.
+        finish-=20.;
+        mat2 swing=mat2(pendant.y,pendant.x,-pendant.x,pendant.y);
+        vec2 pivot=vec2(.24,2.975);
+        p.xy=pivot+swing*(p.xy-pivot);
+        n.xy=swing*n.xy;
+      }
+      gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
     }`,
     fragmentShader: `
     varying vec3 p,n,albedo;
     varying float finish;
     varying vec2 st;
     uniform sampler2D noiseMap,paper;
+    uniform vec2 pendant;
+    ${bowlShade}
     ${passContact}
     float noise(vec2 v){return texture2D(noiseMap,v/256.).r;}
     float sat(float x){return clamp(x,0.,1.);}
@@ -219,11 +232,13 @@ const material = (noise, vessel) =>
       }
       vec3 r=reflect(-v,N);
       // Pendant, hot kitchen pass, reflected teal streetlight, red paper lantern.
-      vec3 key=vec3(.24,1.81,.18)-p;
+      vec3 bulb=vec3(.24+1.15*pendant.x,2.975-1.15*pendant.y,.201);
+      vec3 key=bulb-p;
       vec3 fill=vec3(.7,1.63,-.43)-p;
       vec3 street=vec3(-1.3,1.28,1.94)-p;
       vec3 red=vec3(1.02,1.62,.36)-p;
       float warm=spot(key*1.44);
+      if(k==1&&abs(p.y-.9)<.001) warm*=cedarShade(p.xz,bulb.xz);
       float intensity=spot((p-vec3(.32,1.,.33))*vec3(5.,1.,5.));
       vec3 light=vec3(.046,.044,.058);
       light+=vec3(1.,.76,.49)*warm*(.36+1.9*sat(dot(N,normalize(key))));
@@ -811,7 +826,8 @@ function kitchen({ box, cyl, wheel, sign }, dish, dressed) {
     }
   }
   for (const x of [-1.22, 0.24, 1.53]) {
-    cyl(x, 2.42, 0.201, [0.013, 1.11, 0.013], iron);
+    const hanging = x === 0.24 ? 20 : 0;
+    cyl(x, 2.42, 0.201, [0.013, 1.11, 0.013], iron, hanging);
     wheel(
       x,
       1.82,
@@ -824,9 +840,9 @@ function kitchen({ box, cyl, wheel, sign }, dish, dressed) {
         [0, 0.16],
       ],
       iron,
-      2,
+      2 + hanging,
     );
-    cyl(x, 1.825, 0.201, [0.349, 0.019, 0.349], 0xffca74, 3);
+    cyl(x, 1.825, 0.201, [0.349, 0.019, 0.349], 0xffca74, 3 + hanging);
   }
   for (const x of [-1.71, 1.065]) {
     const z = 0.38;
@@ -959,7 +975,8 @@ export async function hotaru(idle = () => Promise.resolve()) {
   if (bowl) scene.add(bowl);
   else shoyu(batch);
   await idle();
-  scene.add(new T.Mesh(batch.finish(), material(noise, caster.uniform)), vapour(time));
+  const pendant = { value: new T.Vector2(0, 1) };
+  scene.add(new T.Mesh(batch.finish(), material(noise, caster.uniform, pendant)), vapour(time));
   const cameraPose = new Float32Array(7),
     tracks = [route(false), route(true)];
   function pose(camera, t, mobile, elapsed = 0) {
@@ -990,6 +1007,10 @@ export async function hotaru(idle = () => Promise.resolve()) {
     camera.fov = cameraPose[6];
     camera.updateProjectionMatrix();
     time.value = elapsed;
+    // Small pendulum, omega = sqrt(g / 1.15 m). The slow envelope keeps
+    // its motion below 3 cm in the draught from the kitchen pass.
+    const lean = (.016 + .008 * Math.sin(.62 * elapsed)) * Math.sin(2.92 * elapsed);
+    pendant.value.set(Math.sin(lean), Math.cos(lean));
     greet(t);
     caster.pose();
   }

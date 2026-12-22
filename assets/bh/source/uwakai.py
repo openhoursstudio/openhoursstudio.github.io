@@ -157,6 +157,28 @@ class House:
             self.plate(.336, base+.412*height, u, .0215, width, frame)
             self.plate(.331, base+.41*height, u, .045, width, iron)
 
+        # Project the rain sill past the outer face. The underside catches
+        # the warm glow from the shop while the lip faces the blue street.
+        left,right = u-width*.5-.117,u+width*.5+.117
+        strip = [(.315,base-.012),(.406,base-.037),(.409,base-.068),(.251,base-.068)]
+        for (d,y),(e,h) in zip(strip,strip[1:]):
+            self.quad(old if frame==chrome else bronze,
+                      (d,y,left),(d,y,right),(e,h,right),(e,h,left))
+
+    def rafter_tails(self):
+        # Keep alternate deep cedar tails under the overhang of the inn
+        # and machiya. Exposed ends are picked out in a lighter end grain.
+        for j in range(-4,5):
+            a,b = j*.339-.038,j*.339+.038
+            self.quad(smoke,(.341,4.896,a),(.615,4.85,a),(.615,4.85,b),(.341,4.896,b))
+            self.quad(cedar,(.615,4.85,a),(.615,4.85,b),(.615,4.954,b),(.615,4.954,a))
+            for p in (a,b):
+                self.quad(smoke,(.341,4.896,p),(.615,4.85,p),(.615,4.954,p),(.341,5.007,p))
+        # Recess the slender transom bars behind the face of the main posts.
+        for j in range(-7,8):
+            if j%4:
+                self.plate(.298,4.712,.022+j*.17875,.326,.031,cedar)
+
     def condenser(self):
         # Fit an axial guard onto the old condenser box; preserve its louvres
         # behind as a no-data fallback. The guard is anti-aliased in uwakai.js.
@@ -191,6 +213,7 @@ for side, program in [(-1, "ZSICSMIZCM"), (1, "ICMSZIICSM")]:
                 house.beam(.282, 3.18+height/2, p, .125, height, .121, smoke)
             house.window(.022, 3.361, 2.86, 1.547, 4, paper if kind=='I' else glass, smoke)
             house.visor(5.088, .022, 3.21, .373, .059, roof)
+            house.rafter_tails()
             if kind == 'M':
                 house.plate(.339, 4.115, .974, 1.446, .892, tea)
             else:

@@ -1,3 +1,4 @@
+import { headProjection } from "./portrait-key";
 import { traffic } from "./night-air";
 import { anchors, wristContact, castContact } from "./cast-contact";
 import { cervical, neckLight } from "./cervical";
@@ -47,6 +48,7 @@ float hold(float t,float a,float b,float c,float d){
   return smoothstep(a,b,t)*(1.-smoothstep(c,d,t));
 }
 ${cervical}
+${headProjection}
 ${anchors}
 ${wristContact}
 void main(){
@@ -70,6 +72,7 @@ void main(){
     kind=1.;
   }
   float listen=hold(mod(t,11.31),5.01,5.61,7.26,8.06)*(1.-greet);
+  vec3 headAngles=vec3(0.);
   bool neckSkin=joint==1.&&kind==1.;
   float polish=(1.-greet)*(.67+.33*sin(t*1.73));
   float circle=bar?4.26*t:6.26*t;
@@ -106,6 +109,7 @@ void main(){
       v=pivot+q;
     }
     vec3 angles=vec3(pitch,yaw,motion.w+fixation.w);
+    headAngles=angles;
     neckBend(v,N,angles,neckSkin,attention.w,phonation);
     if(neckSkin)chinAnchor(v,angles,speech.x*(1.-speech.w));
   }else if(joint==4.||joint==5.){
@@ -162,6 +166,14 @@ void main(){
     v.xy=vec2(0.,1.24)+tilt*(v.xy-vec2(0.,1.24)); N.xy=tilt*N.xy;
     v.xz=vec2(0.,.057)+swivel*(v.xz-vec2(0.,.057)); N.xz=swivel*N.xz;
     v+=pelvis.xyz+w*vec3(upperBody.y,.0042*phonation,.0055*phonation);
+    if(kind==10.||kind==13.){
+      vec3 lamp=bar?vec3(.016,1.89,-.31):cafe?vec3(2.25,1.39,.71):vec3(.31,1.88,.314);
+      vec3 source=(lamp-modelMatrix[3].xyz)*mat3(modelMatrix)-v;
+      source.xz=source.xz*swivel;
+      source.xy=source.xy*tilt;
+      source.yz=source.yz*incline;
+      blocker=headRay(source,headAngles);
+    }
   }
   n=mat3(modelMatrix)*N;
   vec4 w=modelMatrix*vec4(v,1.);
@@ -200,7 +212,7 @@ void main(){
   vec3 light=vec3(.27,.231,.207)+.21*rim*side+counter*max(0.,-N.y)*.22;
   vec3 C=textile.rgb;
   if(kind==12.) C=mouthLight(p,N,V,L);
-  else if(kind==10.||kind==13.) C=headLight(rest-vec3(0.,1.508,.099),p,N,V,L,counter,rim,grain,kind);
+  else if(kind==10.||kind==13.) C=headLight(rest-vec3(0.,1.508,.099),p,N,V,L,counter,rim,grain,kind,blocker);
   else if(kind==1.||kind==6.||kind==8.||kind==9.){
     C*=light+vec3(1.,.77,.58)*wrap*.86;
     C+=counter*(.113*fresnel+.081*edge);

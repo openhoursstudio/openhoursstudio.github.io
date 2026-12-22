@@ -296,7 +296,14 @@ export function pedestrian(scene, raw, shared, haze) {
             if(part==22.||(coat.r>.47&&coat.g<.85&&part!=12.&&part!=20.)){
               vec3 wrap=skinLight(p,q,n,v,key,amber,part==22.?faceInk(q):coat,amber*.74,
                  vec3(.21,.169,.15)+.49*fill+.42*cyan*cool,grain,part==22.?2.:float(part==13.||part==17.),palette.z);
-              c=wrap*wrap+.068*rim*cyan;
+              // The washi canopy is above the head. Its tinted
+              // transmission is strongest at the temples, then gives
+              // way to reflected street light beneath the jaw.
+              vec3 paper=mix(vec3(.121,.026,.012),vec3(.009,.085,.082),afterRain);
+              float sky=smoothstep(-.34,.74,n.y);
+              float jaw=smoothstep(.11,.94,-n.y);
+              c=wrap*wrap*(1.-.094*sky+paper*sky)+.058*rim*cyan;
+              c+=jaw*(.061*fill+.012*cyan);
             }else if(part==12.||part==20.){
               vec3 wet=eyeLight(coat,part==20.?14.:7.,q,n,v,key);
               c=wet*wet*.78;

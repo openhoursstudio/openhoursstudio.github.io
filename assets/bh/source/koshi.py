@@ -14,11 +14,17 @@ for title, color, rough, metal in [
     ('Burnished cedar', (.16,.045,.02),.39,0),
     ('Aged bronze', (.62,.31,.095),.29,.91),
     ('Charred sill', (.028,.018,.02),.56,.31),
-    ('Reeded glass', (.108,.19,.16),.15,.42)]:
+    ('Reeded glass', (.74,.89,.87),.135,0)]:
     mat=bpy.data.materials.new(title)
     mat.diffuse_color=(*color,1)
     mat.roughness=rough
     mat.metallic=metal
+    if title == 'Reeded glass':
+        mat.use_nodes=True
+        bsdf=mat.node_tree.nodes.get('Principled BSDF')
+        bsdf.inputs['Transmission Weight'].default_value=1.
+        bsdf.inputs['IOR'].default_value=1.52
+        bsdf.inputs['Roughness'].default_value=rough
     materials.append(mat)
 data=bytearray()
 
@@ -74,11 +80,31 @@ for leaf in [0,-1,1]:
         for j in range(5):
             for d in [-1,1]:
                 part(leaf*(.132+j*.146),2.02,.04,.011,.233,.018,.001,1,d*.617)
+        # The inside stop follows the glass. The bronze lip is proud
+        # of the wood by 2 mm. Keep the darker end grain in the reveals.
+        for y in [.665,1.069,1.151,1.858]:
+            part(c,y,.046,.719,.014,.014,.002,2)
+            part(c,y,.053,.714,.005,.004,0,1)
+        for x in [.07,.779]:
+            part(x*leaf,1.504,.031,.011,.693,.024,.002)
+        # Floating infill inside the kick panel, pegged to the rails.
+        part(c,.458,.052,.691,.225,.029,.004)
+        for y in [.341,.575]:
+            part(c,y,.067,.713,.015,.015,.002)
+        for x in [.034,.815]:
+            for y in [.28,.626,1.11,1.899,2.154]:
+                part(x*leaf,y,.068,.017,.017,.009,0,2,math.pi/4)
+                part(x*leaf,y,.074,.008,.008,.003,0,1,math.pi/4)
         # Recessed plate, standoffs and grip.
         part(leaf*.115,1.12,.06,.062,.36,.016,.004,2)
         for y in [.986,1.254]:
             part(leaf*.115,y,.084,.024,.022,.072,.003,1)
         part(leaf*.115,1.12,.121,.026,.298,.032,.006,1)
+        for y in [.96,1.28]:
+            part(leaf*.115,y,.071,.016,.016,.008,.001,1,math.pi/4)
+        for y in [.985,1.254]:
+            part(leaf*.115,y,.121,.033,.01,.04,.002,2)
+            part(leaf*.115,y+.006,.121,.032,.004,.039,0,1)
     name=['Lintel and threshold','Right leaf','Left leaf'][leaf]
     g=bpy.data.meshes.new(name)
     whole.to_mesh(g)
