@@ -4,7 +4,20 @@ import * as T from "three/src/Three.js";
 // Optional detail streams are independent from the door and ordering demos.
 // Keep the original route operational on browsers without a gzip decoder.
 const sharedPlates=new Map();
+// Single-use handoff for a first visit. A slow or rejected optional plate
+// never prevents the WebGL renderer falling back to its base materials.
+const firstPass = new Map();
+export function primeStreet() {
+  for (const name of ["sumi", "roji", "spill"])
+    if (!firstPass.has(name)) firstPass.set(name,loadPlate(name));
+  return Promise.all(firstPass.values());
+}
 export function plate(name) {
+  if (firstPass.has(name)) {
+    const bytes = firstPass.get(name);
+    firstPass.delete(name);
+    return bytes;
+  }
   if(name!=="kanpai"&&name!=="chef")return loadPlate(name);
   if(!sharedPlates.has(name)){
     sharedPlates.set(name,loadPlate(name).then(bytes=>{

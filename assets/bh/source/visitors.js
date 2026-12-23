@@ -1,3 +1,5 @@
+import { corrective, tug, nap } from "./crease.mjs";
+import { windowLight } from "./lantern-key.mjs";
 import { phoneRig, phoneMotion, phonePose, fitHandset } from "./phone-rig.mjs";
 import { streetCurves } from "./street-curves.mjs";
 import * as T from "three/src/Three.js";
@@ -24,6 +26,7 @@ mat2 rotate2(float a){
   return mat2(c,s,-s,c);
 }
 ${phonePose}
+${tug}
 void main(){
   vec3 v=position,n=normal;
   local=position;
@@ -31,6 +34,12 @@ void main(){
   st=uv;
   float t=travel*4.166667;
   float h=v.y;
+  // Elbow compression is driven by the swipe and the answering
+  // forearm, while the jacket below the waist moves on its own phase.
+  float pull=caller?.34-5.8*gesture.x+2.35*gesture.z:.26+7.5*gesture.x-.86*gesture.y;
+  float waist=caller?.98:.806;
+  float load=mix(.41+.31*gesture.w,pull,smoothstep(waist-.07,waist+.13,h));
+  compressWool(v,load);
   armPose(v,n,caller);
   float high=smoothstep(.75,1.48,h);
   float phase=sin(1.59*t+.2*sin(.83*t));
@@ -69,6 +78,8 @@ const fragment = `
 varying vec3 p,norm,pigment,local;
 varying vec2 st;
 uniform bool caller, textured;
+uniform vec3 lantern;
+${nap}
 uniform sampler2D cloth;
 ${scanOrbit}
 ${scanEyes}
@@ -81,7 +92,7 @@ void main(){
   }
   vec3 fabric=pigment*pigment;
   if(textured&&st.x>0.)fabric=texture2D(cloth,st).rgb;
-  vec3 lantern=caller?vec3(-1.87,2.48,-11.32):vec3(1.94,2.36,.21);
+  pressNormal(N,p);
   vec3 key=normalize(lantern-p);
   vec3 window=normalize(caller?vec3(.73,.14,-.42):vec3(-.88,.26,-.23));
   vec3 copper=vec3(1.55,.686,.274), sea=vec3(.138,.571,.72);
@@ -143,6 +154,20 @@ void main(){
   }
   lit*=1.-flesh*vec3(.144,.065,.028);
   lit+=flesh*(.013+.071*grazing)*vec3(.32,.43,.53);
+  // The sleeve, ear and cheek share the same lantern. Pin soft
+  // occlusion to the handset, and hold the brim shadow as she reads.
+  float detail=1.-smoothstep(2.6,4.2,d);
+  if(detail>0.){
+    float cheek=smoothstep(-.49,.73,dot(N,key));
+    float hat=caller?0.:1.-smoothstep(.015,.083,abs(local.y-eyeLine));
+    float receiver=caller?1.-smoothstep(.036,.131,
+      length(local-vec3(-.076,1.653,.027))):0.;
+    vec3 split=mix(vec3(.67,.79,.93),vec3(1.18,1.09,.97),cheek);
+    vec3 colour=lit*split*(1.-head*(.26*receiver+.13*hat));
+    colour+=vec3(.033,.122,.163)*grazing*edge;
+    colour*=1.+clamp(95.*ridge,-.27,.13);
+    lit=mix(lit,colour,detail);
+  }
   lit=gazeDetail(lit,local,caller,N,V,key,d);
   if(!caller){
     // The cool screen lights fingers, scarf and the chin under the brim.
@@ -201,6 +226,8 @@ export function streetVisitors(scene, shared, haze, target) {
             if (!scan.uv[j]) scan.uv[j + 1] = 65535;
           }
         }
+        scan.pleat = corrective(name, scan.xyz.length / 3);
+        const lamp = windowLight(!!i);
         const payload = streetCurves(scan, i ? 0 : 30);
         const g = new T.BufferGeometry();
         g.setAttribute("position", new T.BufferAttribute(payload.xyz, 3));
@@ -210,6 +237,7 @@ export function streetVisitors(scene, shared, haze, target) {
         );
         g.setAttribute("dye", new T.BufferAttribute(payload.dye, 3, true));
         g.setAttribute("uv", new T.BufferAttribute(payload.uv, 2, true));
+        g.setAttribute("pleat", new T.BufferAttribute(payload.pleat, 4));
         g.setAttribute("flex", new T.BufferAttribute(payload.flex, 4, true));
         g.setIndex(new T.BufferAttribute(payload.indices, 1));
         g.computeBoundingSphere();
@@ -218,6 +246,7 @@ export function streetVisitors(scene, shared, haze, target) {
           uniforms: {
             ...shared,
             caller: { value: !!i },
+            lantern: { value: new T.Vector3(lamp.x, lamp.y, lamp.z) },
             attention: { value: new T.Vector4() },
             gesture: { value: new T.Vector4() },
             textured: { value: false },

@@ -1,3 +1,4 @@
+export { primeStreet } from "./roji";
 import { encounters } from "./encounters";
 import { filmCamera } from "./dolly";
 import { shopTaps } from "./taps";
@@ -415,6 +416,7 @@ export async function enterAlley(stage) {
     height,
     frame = 0,
     last = -1,
+    programsReady = false,
     hasContext = true;
   const smooth = (t) => (
     (t = Math.min(1, Math.max(0, t))),
@@ -486,7 +488,9 @@ export async function enterAlley(stage) {
   function draw(now, preparing = false) {
     clearTimeout(ambientTimer);
     frame = 0;
-    if (!hasContext || document.hidden) return;
+    // Intersection and audio callbacks can arrive while compileAsync is
+    // pending. Drawing then can synchronously block the scroll thread.
+    if (!programsReady || !hasContext || document.hidden) return;
     const w = canvas.clientWidth,
       h = canvas.clientHeight;
     const progress =
@@ -645,6 +649,7 @@ export async function enterAlley(stage) {
   camera.position.set(0, 1.41, 9);
   camera.layers.enable(1);
   await world.warm(camera);
+  programsReady = true;
   camera.layers.disable(1);
   world
     .prepareBar(camera)

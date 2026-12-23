@@ -1,8 +1,9 @@
+import { kasane } from "./matsuri.mjs";
 import plate from "./aruki-data.mjs";
 import { stitch } from "./aruki-cut.mjs";
 
 // The skin under the holding sleeve shares the normally empty hair guide.
-// Head data stays byte-identical. Missing optional scans still use the
+// Far head data stays byte-identical. Missing optional scans still use the
 // authored proxy with the same arm clock and the original draw ranges.
 export function fitCrossing(mesh) {
   const body = stitch(mesh, plate.welt);
@@ -14,7 +15,7 @@ export function fitCrossing(mesh) {
       if (body.skin[id * 4] === 1) a[id * 3] = plate.carry[i + 1];
     }
   }
-  return body;
+  return kasane(body);
 }
 
 // Periodic spline through measured, parent-relative rotations. The main

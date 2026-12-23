@@ -50,6 +50,17 @@ vec3 underCanopy(vec3 p,vec3 N,vec3 V,vec3 L,vec3 key,vec3 fill,vec3 rim,float p
   // shadow along the far ear and the nape under the hair.
   pigment+=ink*cheek*(vec3(.051,.011,.002)*wrap+vec3(.0,.019,.047)*door);
   vec3 outHair=styleHair(pigment,ink,uv,id,p,N,V,L,keyColour,rim,part-20.,eyes.xyz);
+  // Match a narrow lock back to its scanned bed at the edges. This
+  // filters the cutout on portrait cameras without alpha or a second pass.
+  if(part==33.){
+    float resolved=1.-smoothstep(.06,.27,fwidth(eyes.x));
+    float core=smoothstep(.03,.46,min(eyes.x,1.-eyes.x));
+    float lift=smoothstep(.041,.37,eyes.y)*(1.-.56*smoothstep(.75,1.,eyes.y));
+    float fade=resolved*(1.-core)*lift*(1.-smoothstep(2.42,3.37,length(cameraPosition-p)));
+    vec3 shaft=mix(vec3(.129,.10,.098),vec3(.192,.135,.119),step(3.5,id));
+    vec3 bed=min(pigment,shaft+vec3(.126,.106,.096));
+    outHair=mix(outHair,bed,.64*fade);
+  }
   return outHair*outHair;
 }
 `;

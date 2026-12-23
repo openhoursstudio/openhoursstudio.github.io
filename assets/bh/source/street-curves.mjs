@@ -146,6 +146,7 @@ export function streetCurves(mesh, reserve = 0) {
   const rgb = extend(dye, 3),
     patch = extend(uv, 2),
     rig = extend(skin, 4),
+    pleat = extend(mesh.pleat, 4),
     flex = extend(mesh.flex, 4);
   for (let k = 0; k < count; k++) {
     const a = pairs[2 * k],
@@ -180,6 +181,10 @@ export function streetCurves(mesh, reserve = 0) {
         0.5 * (xyz[u + axis] + xyz[v + axis]) + scale * (db * B - da * A);
       normal[w + axis] = Math.round((A + B) * normalize);
       if (rgb) rgb[w + axis] = (dye[u + axis] + dye[v + axis] + 1) >> 1;
+    }
+    if (pleat) {
+      for (let j = 0; j < 4; j++)
+        pleat[4 * m + j] = Math.round(.5 * (pleat[4 * a + j] + pleat[4 * b + j]));
     }
     if (flex) {
       // The visitor's FK masks remain continuous on the curved range.
@@ -237,6 +242,7 @@ export function streetCurves(mesh, reserve = 0) {
     dye: rgb,
     skin: rig,
     flex,
+    pleat,
     indices: all,
     close,
   };

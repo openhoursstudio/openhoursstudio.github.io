@@ -1,3 +1,5 @@
+import { corrective, tug, nap } from "./crease.mjs";
+import { lanternKey } from "./lantern-key.mjs";
 import { fitCrossing, stridePose, rainRig } from "./aruki.mjs";
 import { crossing, cafePlate } from "./crossing.mjs";
 import { crossingLight } from "./crossing-light";
@@ -50,6 +52,7 @@ export function pedestrian(scene, raw, shared, haze, registers, staff) {
   const guests=registers&&characterMesh(registers);
   const cafe=cafePlate(staff);
   const body=fitCrossing(crossing(street,guests,index.length,tris*3,cafe&&characterMesh(cafe)));
+  g.setAttribute("pleat", new T.BufferAttribute(corrective("rain", body.xyz.length / 3), 4));
   g.setAttribute("guide", new T.BufferAttribute(body.guide,3,true));
   g.setIndex(new T.BufferAttribute(body.indices, 1));
   g.setAttribute("position", new T.BufferAttribute(body.xyz, 3));
@@ -64,6 +67,7 @@ export function pedestrian(scene, raw, shared, haze, registers, staff) {
     uniforms: {
       ...shared,
       ...gait.uniforms,
+      porch: { value: new T.Vector4() },
       aruki: { value: joints },
       stature: { value: fit },
       ...layers.uniforms,
@@ -111,6 +115,7 @@ export function pedestrian(scene, raw, shared, haze, registers, staff) {
       }
       ${raglan}
       ${rainRig}
+      ${tug}
       void main(){
         float t=clamp(footTime,0.,13.15);
         float stepAngle=sleeve.z;
@@ -155,6 +160,15 @@ export function pedestrian(scene, raw, shared, haze, registers, staff) {
             v.y-=.074*(1.-smoothstep(1.46,1.63,v.y));
           }
         }
+        // Let pressure build at the elbow first, then pull the larger
+        // folds up toward the lifted shoulder. hemMotion.w carries the
+        // spring recoil from the independent pose clock.
+        float flexion=afterRain>.5?gesture(.55,.95,1.55,1.96):gesture(.19,.65,1.68,2.11);
+        float reach=afterRain>.5?.75*gesture(.49,.97,1.47,2.01):gesture(.14,.62,1.61,2.19);
+        float load=zone==3.?.17+.54*flexion+.27*hemMotion.w+.43*abs(sleeve.y):
+          local.x>.14?.48+.26*bow+.16*(1.-pause)*cos(stepAngle-.53):
+          .21+.57*reach+.18*bow+.58*abs(sleeve.x);
+        compressWool(v,load);
         streetDrape(v,n,zone);
         if(zone==2.){
           vec4 boot=v.x<0. ? bootR : bootL;
@@ -181,14 +195,10 @@ export function pedestrian(scene, raw, shared, haze, registers, staff) {
             v.z+=hem*.8*mix(drape,bridge,centre);
             coatEase(v,n,stepAngle,pause);
           }else if(zone==3. || zone==8. || zone==9.){
-            float raise=gesture(.14,.62,1.61,2.19);
-            float bend=gesture(.19,.65,1.68,2.11);
+            float raise=reach;
+            float bend=flexion;
             float beat=8.6-2.32*afterRain;
             float wave=gesture(.49,.68,1.44,1.78)*sin((greet-.59)*beat);
-            if(afterRain>.5){
-              raise=.75*gesture(.49,.97,1.47,2.01);
-              bend=gesture(.55,.95,1.55,1.96);
-            }
             vec3 elbow=vec3(-.253,1.075,.008);
             vec3 shoulder=vec3(-.209,1.327,-.044);
             float abduction=-.57*raise;
@@ -329,6 +339,9 @@ export function pedestrian(scene, raw, shared, haze, registers, staff) {
       flat varying float part;
       varying float fade;
       ${rainFinish}
+      ${nap}
+      uniform vec4 porch;
+      uniform vec3 chest;
       void main(){
         // World distance controls both passes. Dither instead of alpha blending
         // so the front of the canopy never shows through the back.
@@ -336,17 +349,36 @@ export function pedestrian(scene, raw, shared, haze, registers, staff) {
         if(fade<=grain)discard;
         vec3 v=normalize(cameraPosition-p),n=normalize(N);
         if(dot(v,n)<0.)n=-n;
+        pressNormal(n,p);
 
+        // The honey and charcoal lapels share the same two facing
+        // pieces. Identify them by panel and dye before lighting, never
+        // by the red channel alone (honey is as bright as a fingertip).
+        bool lapel=part==1.&&coat.g>mix(.553,.695,afterRain);
+        float edgeLine=abs(local.x)-.031-.62*(local.y-1.169);
+        float insideLine=abs(local.x)-.012-.21*(local.y-1.159);
+        if(lapel){
+          float roll=smoothstep(-.044,-.001,edgeLine)-.41;
+          roll-=.39*hemShade(insideLine-.005,.009);
+          float notch=local.y-1.327+.13*(abs(local.x)-.05);
+          n=normalize(n+vec3(.69*roll*sign(local.x)*(2.*afterRain-1.),
+                      -.39*roll+.29*hemShade(notch,.009),0.));
+        }
         float rim=pow(1.-clamp(dot(v,n),0.,1.),2.25);
-        vec3 key=normalize(vec3(-.82,.37,.47));
-        vec3 cold=normalize(vec3(.71,.4,-.59));
+        // The camera passes beneath the umbrella. Project the key ray
+        // through a soft disk so the paper cuts off the upper key and
+        // casts a coloured penumbra over the brow as the walker turns.
+        vec3 lamp=porch.xyz-p;
+        vec3 key=normalize(lamp+vec3(0.,-.19,.43));
+        float halfStreet=1.-2.*afterRain;
+        vec3 cold=vec3(.71*halfStreet,.4,-.58);
         vec3 fill=indirect(p,n);
         float vending=exp(-.32*(p.z-2.89)*(p.z-2.89));
         float edge=max(0.,dot(n,key));
         float cool=max(0.,dot(n,cold));
         vec3 gold=vec3(1.,.4,.169);
         vec3 cyan=vec3(.11,.52,.74);
-        vec3 amber=mix(gold,vec3(.61,.87,1.),vending*.8);
+        vec3 amber=mix(gold,vec3(.61,.87,1.),vending*.8)*porch.w;
         vec3 light=vec3(.24,.23,.217)+fill+.78*amber*edge+cyan*cool;
         vec3 c=coat*coat*light;
         float polish=pow(max(0.,dot(reflect(-v,n),key)),19.);
@@ -380,7 +412,7 @@ export function pedestrian(scene, raw, shared, haze, registers, staff) {
             c*=red*(.59+.43*edge+.37*fold+.44*lit);
           }
           c+=.12*fill+.29*rim*cyan+.46*polish*amber;
-        }else if(part>11.5||(part>6.5&&part<7.5)||(part>8.5&&part<9.5)||((part<1.5||part==5.||part>7.5)&&coat.r>.82&&coat.g>.49&&coat.b>.39)){
+        }else if(part>11.5||(part>6.5&&part<7.5)||(part>8.5&&part<9.5)||(part==5.&&coat.r>.82&&coat.g>.49&&coat.b>.39)){
           // Warm transmitted light under the umbrella and a bounce from
           // shop windows soften the facial shadow without lifting the hair.
           c+=coat*coat*vec3(.255,.112,.059);
@@ -549,6 +581,35 @@ export function pedestrian(scene, raw, shared, haze, registers, staff) {
           c*=1.-.33*sideShadow;
           c+=vec3(.023,.035,.045)*pow(rim,1.2);
           c=woolEdge(c,n,v,amber,rim,closeUp);
+          // The underarm fans toward the fixed belt. Keep the highest
+          // contrast on the shadow side of a fold in the pattern.
+          if(part==1.&&coat.b>.29&&local.z<-.064&&!lapel){
+            float along=abs(local.x)-.123;
+            float b=local.y-1.071-.67*along;
+            float tuck=hemShade(along,.068)*hemShade(b-.025,.082);
+            float edge=local.y-.902+.28*along;
+            float pocket=abs(local.x)-.091-(local.y-.815)*.457;
+            float gathered=b-1.8*along*along-3.1*ridge;
+            float pinch=.24*hemShade(gathered-.038,.008)+
+                        .31*hemShade(gathered+.009,.012)-
+                        .16*hemShade(gathered-.011,.016);
+            float recess=hemShade(pocket-.014,.009)*hemShade(edge+.04,.061);
+            c*=1.-closeUp*(pinch*tuck+.29*recess);
+          }
+          if(part==1.&&local.z<-.095&&local.y>1.13){
+            float outer=hemShade(edgeLine-.004,.013);
+            float under=hemShade(insideLine-.002,.009);
+            float notch=local.y-1.327+.13*(abs(local.x)-.05);
+            if(lapel){
+              float turn=hemShade(edgeLine+.01,.009);
+              float fold=hemShade(notch,.006);
+              c*=1.24+.17*turn-.12*under-.23*fold;
+              c+=closeUp*vec3(.039,.029,.019)*hemShade(edgeLine+.006,.0017);
+            }else{
+              float taper=smoothstep(1.149,1.19,local.y)*(1.-smoothstep(1.29,1.37,local.y));
+              c*=1.-taper*(.38*outer+.22*under);
+            }
+          }
         }else if(part==4.)c=satchel(c,closeUp);
         if(part==11. && local.y>1.265){
           // Broad soft shadow of the actual nod on the scarf. Use the same
@@ -558,6 +619,30 @@ export function pedestrian(scene, raw, shared, haze, registers, staff) {
           float rise=smoothstep(1.30,1.483,local.y+.039*dip);
           float throat=1.-smoothstep(.019,.117,abs(local.x)+.38*abs(local.z+.145));
           c*=1.-rise*(.17+throat*(.26+.37*dip));
+        }
+        float detail=1.-smoothstep(3.,4.75,length(cameraPosition-p));
+        if(detail>0. && part!=6.){
+          // A narrow strip of light along the far side of the wet coat,
+          // a much softer bounce at the near side of the jaw.
+          float nl=dot(n,key);
+          float surface=clamp(.48+.65*nl,0.,1.);
+          float roll=max(0.,dot(n,cold)+.18);
+          vec3 jade=vec3(.049,.175,.237);
+          float faceWeight=(part>=30.||part==22.)?1.:0.;
+          float upper=1.-smoothstep(.72,1.07,chest.y-p.y);
+          float ray=(chest.y+.478-p.y)/max(.11,lamp.y);
+          vec2 crossAt=p.xz-chest.xz+lamp.xz*ray;
+          float shade=1.-smoothstep(.22,.91,length(crossAt));
+          vec3 transmitted=mix(vec3(.95,.62,.44),vec3(.48,.84,1.),afterRain);
+          vec3 cut=mix(vec3(1.),transmitted,.41*shade);
+          vec3 keyTint=mix(vec3(.69,.77,.89),vec3(1.23,1.12,1.),surface);
+          vec3 value=c*keyTint*cut*(.81+.27*porch.w);
+          float wash=roll*roll*rim;
+          value+=jade*wash*(.51+.36*upper);
+          value+=faceWeight*(.017+.048*rim)*roll*vec3(.38,.75,.93);
+          // Keep the deep seam dark and let a crease crest catch the lamp.
+          value*=1.+clamp(99.*ridge,-.32,.19);
+          c=mix(c,value,detail);
         }
         c*=.52+.48*smoothstep(.0,.22,p.y);
         gl_FragColor=vec4(mist(c,p),1.);
@@ -572,6 +657,7 @@ export function pedestrian(scene, raw, shared, haze, registers, staff) {
     commuter(t, chest, afterRain.value);
     const visible = t >= 0 && t < 13.1 && eye.position.z - chest.z > 0.6;
     if (visible) {
+      lanternKey(material.uniforms.porch.value, chest, afterRain.value > .5);
       material.uniforms.laneYaw.value=heading(t,afterRain.value);
       material.uniforms.meetHeight.value = T.MathUtils.clamp(
         Math.atan2(Math.abs(eye.position.y) - chest.y - 0.108, eye.position.z - chest.z),

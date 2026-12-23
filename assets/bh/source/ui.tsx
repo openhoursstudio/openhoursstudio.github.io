@@ -101,6 +101,21 @@ if (street) {
     },
     { rootMargin: "320px 0px" },
   );
+  if (document.documentElement.dataset.dusk === "lit") {
+    // Start the first street data while the lantern is on screen. Load
+    // GPU resources only after the hero hand-off or an actual scroll.
+    const ready = () => document.dispatchEvent(new Event("bh:foyer"));
+    if (innerHeight > 660 && window.DecompressionStream) {
+      import("./lanterns")
+        .then(({ primeStreet }) => loaded ? undefined : primeStreet())
+        .then(ready, ready);
+      document.addEventListener("bh:opened", () => {
+        if (loaded || document.hidden) return;
+        nearby = true;
+        prepare();
+      }, { once: true });
+    } else ready();
+  }
   incoming.observe(street);
   incoming.observe(document.querySelector(".walk"));
   window.addEventListener("scroll", anticipate, { passive: true });

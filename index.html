@@ -9,8 +9,85 @@
 <meta property="og:url" content="https://openhoursstudio.github.io/"><meta property="og:title" content="Beyond Hours Studio｜日本のお店のウェブ制作とアプリ開発">
 <meta property="og:description" content="日本のお店のためのウェブサイト制作と、LINEを使った業務アプリの開発。制作事例と自社プロダクトをご紹介します。"><meta property="og:type" content="website">
 <meta property="og:image" content="https://openhoursstudio.github.io/assets/bh/studio-share.jpg">
+<script>
+/* Paint the opening only on arrival. A failed controller must leave a usable page. */
+(() => {
+  const page = document.documentElement;
+  const nav = performance.getEntriesByType("navigation")[0]?.type;
+  if (location.hash || nav === "back_forward" || !window.HTMLDialogElement ||
+      navigator.connection?.saveData || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  try {
+    if (localStorage.getItem("bh-motion") === "off" ||
+       (nav !== "reload" && sessionStorage.getItem("bh-night"))) return;
+  } catch {}
+  page.dataset.dusk = "waiting";
+  setTimeout(() => { if (page.dataset.dusk === "waiting") delete page.dataset.dusk; }, 5400);
+  const bypass = (e) => {
+    if (page.dataset.dusk !== "waiting") return;
+    if (e.target.closest?.(".andon-pass") || e.key === "Escape") {
+      delete page.dataset.dusk;
+    }
+  };
+  document.addEventListener("click", bypass, {once:true});
+  document.addEventListener("keydown", bypass, {once:true});
+  const lamp = document.createElement("link");
+  lamp.rel = "preload";
+  lamp.as = "image";
+  lamp.fetchPriority = "high";
+  lamp.href = "assets/bh/chouchin.webp";
+  document.head.append(lamp);
+})();
+</script>
+<style>html[data-dusk="waiting"]{background:#030c11}</style>
+<link rel="stylesheet" href="assets/bh/andon.css">
+<script defer src="assets/bh/andon.js"></script>
 <link rel="icon" href="assets/bh/torii.svg">
 <link rel="preload" href="assets/bh/gate.webp" media="(min-width:721px)" as="image" fetchpriority="high">
+<script type="module" src="assets/bh/runtime/ui.js"></script>
+<link rel="preload" href="assets/bh/gate-mobile.webp" media="(max-width:720px)" as="image" fetchpriority="high">
+</head>
+<body id="top" data-base="ja" data-key="ohs-ja" data-title-en="Beyond Hours Studio · Websites and apps for shops in Japan" class="studio">
+
+<dialog id="andon" aria-labelledby="andon-title">
+ <div class="noren" aria-hidden="true"><i></i><i></i></div>
+ <div class="andon-air" aria-hidden="true">
+  <div class="andon-rain"></div>
+  <div class="andon-water"><i></i><i></i><i></i></div>
+ </div>
+ <div class="andon-meta">
+  <b>BEYOND HOURS<span>STUDIO</span></b>
+  <button type="button" class="andon-pass" autofocus><span data-caption="Skip">スキップ</span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m5 5 8 7-8 7m13-14v14"/></svg></button>
+ </div>
+ <div class="andon-halo" aria-hidden="true"></div>
+ <div class="andon-hook" aria-hidden="true">
+  <div class="andon-line"><div class="andon-paper">
+   <div class="andon-flame"></div>
+   <img alt="" width="640" height="960" fetchpriority="high">
+  </div></div>
+ </div>
+ <div class="andon-poem" id="andon-title">
+   <span data-caption="Night falls">夜が来て</span>
+   <span data-caption="Tokyo lights up">街に灯りがともる</span>
+ </div>
+ <div class="andon-base">
+   <div><span class="andon-where">TOKYO, JP</span> <span class="andon-time"></span></div>
+   <div class="andon-label" role="status"></div>
+   <div class="andon-count" aria-hidden="true"><span>0</span><small>%</small></div>
+   <div class="andon-meter" role="progressbar" aria-labelledby="andon-title" aria-valuenow="0"><i></i></div>
+ </div>
+</dialog>
+<script>
+/* This layout can paint before the shop styles or React arrive. */
+if (document.documentElement.dataset.dusk) {
+  const panel = document.getElementById("andon");
+  let lang = new URLSearchParams(location.search).get("lang");
+  try { lang ||= localStorage.getItem("ohs-ja-lang"); } catch {}
+  panel.lang = lang === "en" ? "en" : "ja";
+  if (panel.lang === "en") panel.querySelectorAll("[data-caption]").forEach(node => {
+    node.textContent = node.dataset.caption;
+  });
+}
+</script>
 <link rel="stylesheet" href="assets/bh/site.css">
 <link rel="stylesheet" href="assets/bh/cinema.css">
 <link rel="stylesheet" href="assets/bh/after.css">
@@ -20,11 +97,6 @@
 <link rel="stylesheet" href="assets/bh/runtime/ui.css">
 <link rel="stylesheet" href="assets/bh/encore.css">
 <link rel="stylesheet" href="assets/bh/crossing.css">
-<script type="module" src="assets/bh/runtime/ui.js"></script>
-<link rel="preload" href="assets/bh/gate-mobile.webp" media="(max-width:720px)" as="image" fetchpriority="high">
-</head>
-<body id="top" data-base="ja" data-key="ohs-ja" data-title-en="Beyond Hours Studio · Websites and apps for shops in Japan" class="studio">
-
 <a href="#main" class="skip"><span data-en="Skip to content">本文へ移動</span></a>
 <header>
  <a class="brand" href="index.html"><img src="assets/bh/torii.svg" alt="" width="45" height="42"><b>BEYOND HOURS<small>STUDIO</small></b></a>

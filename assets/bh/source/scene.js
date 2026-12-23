@@ -131,7 +131,11 @@ if (hero && document.querySelector(".walk")) {
   const prepare = () => {
     if (motion() && !ready) {
       ready = true;
-      import("./wagasa").then((m) => m.crossing()).catch(() => {});
+      const still = () => document.dispatchEvent(new Event("bh:still"));
+      import("./wagasa")
+        .then((m) => m.crossing())
+        .then((canPaint) => { if (!canPaint) still(); })
+        .catch(still);
     }
   };
   prepare();

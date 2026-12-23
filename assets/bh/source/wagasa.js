@@ -257,6 +257,11 @@ export async function crossing() {
   )
     return;
   const [body, maple, bead] = await meshes();
+  if (document.documentElement.dataset.dusk === "lit") {
+    document.dispatchEvent(new CustomEvent("bh:maple", {
+      detail: maple.getAttribute("position").data,
+    }));
+  }
   const renderer = new T.WebGLRenderer({
     canvas: el,
     alpha: true,
@@ -537,4 +542,5 @@ export async function crossing() {
   document.addEventListener("motion", show);
   resize();
   show();
+  return true;
 }

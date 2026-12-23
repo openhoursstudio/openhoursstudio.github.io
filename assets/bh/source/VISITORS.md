@@ -3,6 +3,37 @@
 > The five shop roles now use [registered HSRD counter scans](COUNTER.md). The earlier portrait surface and rebuild steps below still apply to the outdoor speaker. Use the counter guide for current Blender exports and indoor triangle counts.
 
 
+## Matsuri close-ups
+
+Run the Aruki recipe below first. Keep its temporary directory, including
+`bind.json`, `Aruki.blend` and `StreetPhones.blend`. Run the following in
+the same shell from `assets/bh/source`. The lantern bake is independent of
+the rigs. The Blender files stay outside the published tree.
+
+```powershell
+blender -b --factory-startup --python-exit-code 1 -P matsuri.py -- "$out"
+blender -b --factory-startup --python-exit-code 1 -P crease.py -- "$out"
+blender -b --factory-startup --python-exit-code 1 -P chouchin.py -- "$out"
+Copy-Item "$out/matsuri-data.mjs","$out/crease-data.mjs" -Destination .
+Copy-Item "$out/chouchin.webp","$out/chouchin-small.webp" -Destination ..
+node build.cjs
+npm.cmd run test:visitors
+npm.cmd run test:andon
+```
+
+Serve the site for the last test as described below. Keep the two WebP
+files together. The smaller bake can be seen before the main CSS arrives.
+Use the [entrance notes](../../../docs/MATSURI.md) for milestones and checks.
+
+In `Kasane.blend`, compare both shape keys and the three layers of locks on
+each head. Check the lip and eyelid anchors in `landmarks.json`. The web
+loader applies the extra facial edges and hair geometry to near shots only.
+Compare bent and straight arms in `RaincoatFolds.blend` and
+`HandsetFolds.blend`. The runtime mixes compact corrective data according
+to joint motion. Keep the existing cast notices with the files.
+If the street layout changes, update the shared light coordinates in
+`alley-lamps.mjs`, then check the key along both paths and their reflections.
+
 ## Aruki street rigs
 
 There are four separately editable Blender armatures. The night and morning
