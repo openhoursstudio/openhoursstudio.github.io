@@ -1,3 +1,4 @@
+import { drinks, yen } from "./omakase";
 // One local atlas for the relief of the ironwork and all small signs. No
 // network images or per-frame canvas redraws. Coordinates in CSS pixels.
 import * as T from "three/src/Three.js";
@@ -91,13 +92,18 @@ export function streetPrint() {
   }
   for (let i = 0; i < 4; i++) {
     const x = 512 + 128 * i;
-    g.fillStyle = i === 0 ? "#cb1905" : "#0048aa";
+    g.fillStyle = "#13212e";
     g.fillRect(x, 332, 128, 84);
+    g.fillStyle = i === 0 ? "#b02516" : "#055087";
+    g.fillRect(x + 2, 334, 124, 32);
+    g.fillStyle = "#ebefe6";
+    g.fillRect(x + 2, 366, 124, 48);
     g.fillStyle = "#fcfcff";
     g.font = "bold 22px sans-serif";
     g.fillText(i === 0 ? "あたたかい" : "つめたい", x + 64, 350);
-    g.font = "bold 46px sans-serif";
-    g.fillText(["¥140", "¥130", "¥160", "¥150"][i], x + 64, 388);
+    g.fillStyle = "#091726";
+    g.font = "bold 42px sans-serif";
+    g.fillText(yen(drinks[i][2]), x + 64, 388);
   }
   g.fillStyle = "#0e1920";
   g.fillRect(512, 416, 512, 96);

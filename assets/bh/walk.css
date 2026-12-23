@@ -109,106 +109,187 @@
   z-index: 4;
 }
 .vend-machine {
+  position: relative;
   text-align: center;
-  width: max-content;
-  background: #041823eb;
-  border: 1px solid #cae7ec55;
-  border-radius: 20px;
-  padding: 10px 12px 3px;
-  box-shadow: 0 12px 40px #01041688;
+  width: min(94vw, 422px);
+  padding: 6px;
+  border-radius: 21px;
+  border: 1px solid #fff4d446;
+  background: linear-gradient(164deg, #13232aed, #070c10f7);
+  box-shadow:
+    inset 0 1px #fff3,
+    0 13px 50px #01041688;
 }
 .vend-machine small {
   display: block;
-  color: #ffefcf;
-  letter-spacing: 0.04em;
+  color: #fff3dc;
+  font:
+    500 13px/1.8 Space,
+    sans-serif;
+  letter-spacing: 0.03em;
+  margin-bottom: 3px;
+  font-variant-numeric: tabular-nums;
 }
-.vend-machine > div {
+.vend-machine small:before {
+  content: "";
+  display: inline-block;
+  vertical-align: 2px;
+  width: 6px;
+  height: 6px;
+  margin-right: 9px;
+  background: #96ffdd;
+  box-shadow: 0 0 8px #6effce96;
+  border-radius: 50%;
+}
+.flavours {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+.flavours button {
   display: flex;
   align-items: center;
-}
-.vend-machine button {
-  border-radius: 24px;
-  padding: 0 10px;
-  min-height: 44px;
-  font-size: 14px;
-}
-.vend-machine button i {
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  margin-right: 8px;
-  background: var(--lamp);
-  border-radius: 50%;
-  box-shadow: 0 0 10px var(--lamp);
-}
-.vend-machine button {
-  --lamp: #61bfff;
-}
-.vend-machine button:first-child {
-  --lamp: #ff7959;
-}
-.vend-machine button:last-child {
-  --lamp: #42d7ff;
-}
-.vend-machine [aria-pressed="true"] {
-  color: var(--lamp);
-}
-.vend-machine .drink {
-  position: absolute;
-  left: calc(50% - 23px);
-  bottom: calc(100% + 15px);
-  height: 85px;
-  width: 46px;
   justify-content: center;
-  transform: rotate(12deg);
-  border-radius: 7px;
+  border-radius: 11px;
+  gap: clamp(4px, 1vw, 8px);
+  font-size: clamp(11px, 3vw, 13px);
+  line-height: 1.45;
+  color: #fffaf0;
+  background: #fff1;
+  min-height: 54px;
+  box-shadow: inset 0 1px #fff2;
+}
+.flavours button[aria-pressed="true"] {
+  background: #233942;
+  box-shadow: inset 0 0 0 1.5px #9ee2fa;
+}
+.flavours button span {
+  text-align: left;
+}
+.flavours em {
+  display: block;
+  color: #bcdcee;
+  font:
+    500 11px/1.4 Code,
+    monospace;
+}
+.flavours button:first-child em {
+  color: #ffb6a0;
+}
+.vend-machine .tin {
+  position: relative;
+  display: block;
+  width: 19px;
+  aspect-ratio: 0.52;
+  border-radius: 12% / 8%;
+  box-shadow: 0 2px 6px #0007;
+  overflow: hidden;
+}
+.tin canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: fill;
+}
+.tin:after {
+  content: "";
+  position: absolute;
+  inset: 0;
   background:
     linear-gradient(
       90deg,
-      #1d120bc4,
-      #fff4cc30 20%,
-      transparent 50%,
-      #442a13a6
+      #18120c98,
+      #fff3 17%,
+      #fff5 23%,
+      transparent 33%,
+      #0001 68%,
+      #0007 90%,
+      #fff3
     ),
-    #aa2012;
+    linear-gradient(
+      #615b50,
+      #e2e4e6 2%,
+      #9f9889 3%,
+      transparent 4% 94%,
+      #262219 96%,
+      #e0e0df 97%,
+      #706b60
+    );
+}
+.vend-machine .drink {
+  position: absolute;
+  bottom: calc(100% + 15px);
+  left: 50%;
+  margin-left: -34px;
+  pointer-events: none;
+  transform: rotate(9deg);
+}
+.vend-machine .drink .tin {
+  width: 68px;
   box-shadow:
-    inset 0 4px #d4ced2,
-    inset 0 -4px #adb4bf,
-    0 12px 14px #0007;
-  font: 800 16px serif;
-  writing-mode: vertical-rl;
-  animation: serve 0.3s var(--ease);
+    0 13px 33px #040d19ae,
+    0 1px 5px #fff7;
 }
-.vend-machine .drink[data-drink="2"] {
-  background-color: #0c243b;
-}
-.vend-machine .drink[data-drink="3"] {
-  background-color: #abe9eb;
-  color: #17252b;
-}
-.vend-machine .drink[data-drink="4"] {
-  background-color: #326037;
-}
-@media (max-width: 370px) {
-  .vend-machine button {
-    padding: 0 6px;
+@media (min-width: 940px) {
+  .night-run #vend {
+    right: max(9vw, 100px);
+    left: auto;
+    bottom: 16%;
+    transform: translateY(calc(10px * (1 - var(--enter, 0))));
+  }
+  .night-run .vend-machine {
+    width: min(27vw, 316px);
+  }
+  .night-run .flavours {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .night-run .flavours button {
+    font-size: 15px;
+    min-height: 62px;
+  }
+  .night-run .flavours em {
     font-size: 13px;
   }
-  .vend-machine button i {
-    margin-right: 4px;
-    width: 7px;
-    height: 7px;
+  .night-run .flavours .tin {
+    width: 24px;
+  }
+  .night-run .vend-machine .drink {
+    margin-left: -46px;
+    bottom: calc(100% + 25px);
+  }
+  .night-run .drink .tin {
+    width: 92px;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .vend-machine .drink {
-    animation: none;
+@media (max-width: 720px) {
+  .night-run #vend {
+    bottom: max(7%, 32px);
+  }
+}
+@media (max-width: 360px) {
+  .flavours .tin {
+    width: 16px;
+  }
+  .flavours button {
+    gap: 3px;
+    letter-spacing: -0.03em;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .play .vend-machine .drink {
+    animation: serve 0.37s var(--ease);
+  }
+  .play .flavours .tin {
+    transition: transform 0.19s var(--ease);
+  }
+  .play .flavours [aria-pressed="true"] .tin {
+    transform: translateY(-3px) rotate(6deg);
   }
 }
 @keyframes serve {
   from {
     opacity: 0;
-    transform: translateY(-28px) rotate(-17deg);
+    transform: translateY(23px) scale(0.8) rotate(-17deg);
   }
 }
 .walk [data-example] {
@@ -1051,4 +1132,350 @@ shop's physical counterpart control colour and texture. */
       transform: rotate(360deg);
     }
   }
+}
+
+/* Regulars and a tangible order pad. Keep the 3D focus reachable. */
+.walk .regular {
+  position: absolute;
+  inset: auto 6vw 9svh auto;
+  z-index: 2;
+}
+.advice {
+  display: inline-flex;
+  border: 1px solid #ffe6bf4f;
+  align-items: center;
+  min-height: 48px;
+  padding: 5px 15px 5px 6px;
+  line-height: 1.3;
+  gap: 9px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #fff8e9;
+  background: #08131aef;
+  box-shadow:
+    inset 0 1px #fff2,
+    0 5px 22px #01050b5e;
+  border-radius: 28px;
+}
+.advice svg,
+.regular-name svg {
+  width: 35px;
+  height: 35px;
+  display: block;
+  border-radius: 50%;
+}
+.advice svg {
+  box-shadow: 0 0 0 1px #fff4;
+}
+.regular-name svg {
+  width: 62px;
+  height: 62px;
+}
+.walk:not(.running) .regular {
+  inset: 30px 6vw auto auto;
+}
+.walk:not(.running) [data-example="bar"] {
+  padding-top: 120px;
+}
+.walk .friend,
+.walk .kippu {
+  position: fixed;
+  padding: 0;
+  width: min(92vw, 390px);
+  max-width: 100%;
+  max-height: calc(100dvh - 28px);
+  border-radius: 24px;
+  color: #fff9ed;
+  background: #101a1f;
+  border: 1px solid #f4e3bf48;
+  text-shadow: none;
+  box-shadow: 0 24px 80px #040c13a8;
+}
+.walk .friend:focus,
+.walk .kippu:focus {
+  outline: none;
+}
+.walk :is(.friend, .kippu)::backdrop {
+  background: #020a11b9;
+  backdrop-filter: blur(8px);
+}
+html:has(:is(.friend, .kippu)[open]) {
+  overflow: hidden;
+}
+.friend > div {
+  padding: 23px;
+  background: radial-gradient(
+    ellipse at 2% 5%,
+    color-mix(in srgb, var(--regular) 11%, transparent),
+    transparent 82%
+  );
+}
+.regular-name,
+.menu-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 18px;
+  line-height: 1.4;
+  font-weight: 600;
+}
+.regular-name small,
+.menu-head small {
+  display: block;
+  color: #ecd6bb;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+}
+:is(.friend, .kippu) .close-pick {
+  width: 44px;
+  height: 44px;
+  margin-left: auto;
+  border-radius: 50%;
+  background: #fff1;
+  font: 400 27px/1 sans-serif;
+}
+.friend blockquote {
+  margin: 1.05em 0;
+  text-wrap: pretty;
+  font:
+    600 23px/1.5 "Yu Mincho",
+    Georgia,
+    serif;
+}
+.friend .use-pick,
+.kippu .meal-total {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: 6px;
+  padding: 8px 14px;
+  min-height: 52px;
+  color: #17141a;
+  background: var(--regular);
+  font-size: 15px;
+  font-weight: 650;
+  border-radius: 13px;
+}
+.friend .use-pick span {
+  font-size: 1.35em;
+}
+.walk .first-round {
+  color: var(--dye);
+  font-weight: 700;
+  font-size: 14px;
+  min-height: 34px;
+}
+.walk .show-dishes {
+  color: #ffead0;
+  text-shadow: none;
+  padding: 6px 17px;
+  font-weight: 600;
+  margin-top: 14px;
+  font-size: 15px;
+  width: min(345px, 100%);
+  border: 1px solid #efb98462;
+  background: #341914ea;
+  border-radius: 12px;
+  min-height: 48px;
+}
+.walk .show-dishes,
+.show-dishes b,
+.meal-list button b {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+.show-dishes b {
+  color: #ffd39e;
+}
+.show-dishes svg {
+  width: 1.1em;
+}
+.walk .show-dishes + .stub {
+  margin-top: 8px;
+}
+.walk .kippu {
+  width: min(93vw, 468px);
+  background: #201612;
+}
+.kippu > div {
+  display: flex;
+  flex-direction: column;
+  padding: 19px;
+  max-height: calc(100dvh - 32px);
+}
+.menu-head b {
+  font-size: 25px;
+  letter-spacing: -0.03em;
+}
+.meal-list {
+  min-height: 0;
+  overflow: auto;
+  padding: 2px 8px;
+  margin: 7px -8px;
+  overscroll-behavior: contain;
+}
+.meal-list fieldset {
+  border: 0;
+  padding: 0;
+  min-width: 0;
+  margin: 8px 0 15px;
+}
+.meal-list legend {
+  font-size: 14px;
+  padding: 0;
+  color: #f7d8b3;
+  margin-bottom: 6px;
+}
+.meal-list fieldset > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.meal-list button {
+  background: #fff3df;
+  padding: 6px 13px;
+  color: #281916;
+  font-size: 15px;
+  border-radius: 10px;
+  line-height: 1.52;
+  font-weight: 600;
+  text-align: left;
+}
+.meal-list button[aria-pressed="true"] {
+  background: #ffd093;
+  box-shadow: inset 0 0 0 2px #ef9149;
+}
+.meal-list b {
+  font-family: Code, monospace;
+  font-size: 14px;
+  color: #8f2f17;
+}
+.meal-list button i {
+  font:
+    600 17px Space,
+    sans-serif;
+}
+.kippu .meal-total {
+  background: #f1a365;
+}
+.kippu .meal-total b {
+  font-weight: 600;
+}
+@media (min-width: 940px) {
+  .running #menu-slip {
+    bottom: 24%;
+    left: 6%;
+    transform: none;
+  }
+  .running #menu-slip button {
+    border-radius: 25px;
+  }
+}
+@media (max-width: 939px) {
+  .walk.running .regular {
+    inset: auto 4vw auto auto;
+    top: max(86px, 11svh);
+  }
+  .running #menu-slip {
+    bottom: max(13svh, 85px);
+  }
+  .walk.running [data-example="bar"] .regular {
+    inset: auto 5vw 6svh auto;
+  }
+}
+@media (max-width: 720px) {
+  .walk.running [data-example="bar"] .regular {
+    inset: 79px 6vw auto auto;
+  }
+  .walk.running [data-example="bar"] .advice {
+    padding: 4px;
+    min-height: 44px;
+    min-width: 44px;
+    justify-content: center;
+  }
+  .walk.running [data-example="bar"] .advice span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .walk .show-dishes {
+    margin-top: 8px;
+    font-size: 14px;
+    min-height: 44px;
+  }
+  .walk.running [data-example="hotaru"] .stub {
+    padding-block: 8px;
+  }
+  .walk.running [data-example="hotaru"] .shop-link {
+    margin-top: 1px;
+  }
+  .walk.running [data-example="hotaru"] .shop-copy p {
+    margin: 6px 0;
+  }
+  .walk.running [data-example="hotaru"] .shop-copy h2 {
+    margin-block: 5px;
+  }
+  .advice {
+    font-size: 13px;
+    min-height: 46px;
+  }
+}
+@media (max-width: 380px) {
+  .walk .kippu > div {
+    padding: 14px;
+  }
+  .meal-list button {
+    font-size: 14px;
+    padding: 7px 8px;
+  }
+  .meal-list b,
+  .kippu .meal-total {
+    font-size: 13px;
+  }
+}
+@media (max-height: 760px) and (max-width: 720px) {
+  .walk.running [data-example="hotaru"] .shop-copy p {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .play :is(.friend, .kippu)[open] {
+    animation: open-ticket 0.23s var(--ease);
+  }
+  .play .advice svg {
+    transition: transform 0.2s var(--ease);
+  }
+  @media (hover: hover) {
+    .play .advice:hover svg {
+      transform: rotate(-9deg) scale(1.05);
+    }
+  }
+}
+@keyframes open-ticket {
+  from {
+    transform: translateY(8px) scale(0.97);
+    opacity: 0;
+  }
+}
+
+.walk .shop-ticket .bouquet-ink {
+  min-height: 44px;
+  font-size: 0.94em;
+  border-bottom: 1px solid #fff2;
+}
+.walk .bouquet-ink i {
+  width: 14px;
+  height: 14px;
+  background: #fe958b;
+  box-shadow: inset 0 0 0 1px #fff3;
+  border-radius: 50%;
+}
+.walk .bouquet-ink[aria-pressed="true"] i {
+  background: #d392d0;
 }

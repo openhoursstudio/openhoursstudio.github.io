@@ -1,8 +1,8 @@
-import{c as H}from"./shared-MXR7S33Q.js";import{e as O,i as N,j as Y,k as X}from"./shared-JKMYXL47.js";import{G,L as D,a as W,f as E,h as T,k as R,r as M,s as _,x as V}from"./shared-63BJBOTS.js";import{b as S,d as A}from"./shared-ZYLOECWV.js";import"./shared-QA6ZRUG5.js";import{Ea as K,Ja as U,i as B,la as I,na as L}from"./shared-4WGKZ4YV.js";import"./shared-UMM5QLAE.js";async function J(m){let e=await fetch("assets/bh/kissaten.bin");if(!e.ok)throw Error("Missing caf\xE9 mesh");let n=await new Response(e.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer(),h=new DataView(n),l=(h.byteLength-8-512*512*2)/13,p=h.getUint32(0,!0),g=h.getUint32(4,!0);if(l<=0||l%3!==0||p>=g||g>l||p%3||g%3)throw Error("Damaged caf\xE9 mesh");let x=new Float32Array(l*3),s=new Int8Array(l*3),t=new Uint8Array(l*4);for(let i=0;i<l;i++){let v=8+i*13,c=h.getUint8(v+9),d=c>=128?1e-5:2e-4;for(let r=0;r<3;r++)x[3*i+r]=h.getInt16(v+r*2,!0)*d,s[3*i+r]=h.getInt8(v+6+r),t[4*i+r]=h.getUint8(v+10+r);t[4*i+3]=c&127}let o=new R;o.setAttribute("position",new T(x,3)),o.setAttribute("normal",new T(s,3,!0)),o.setAttribute("finish",new T(t,4,!1));let a=new _(new Uint8Array(n,8+l*13),512,512,U);return a.magFilter=I,a.minFilter=L,a.generateMipmaps=!0,a.needsUpdate=!0,await m(),{mesh:o,shadows:a,start:p,end:g}}async function Q(){let m=document.createElement("canvas");m.width=m.height=2048;let e=m.getContext("2d"),n=new V(m);n.anisotropy=4;let h=document.createElement("canvas");h.width=768,h.height=1536;let l=new V(h),p=await Promise.all(["ramen","coffee"].map(async s=>{let t=new Image;t.src="assets/bh/"+s+".webp";try{return await t.decode(),t}catch{return null}}));e.textAlign="center",e.textBaseline="middle",e.fillStyle="#202328",e.fillRect(0,1350,2048,698),e.fillStyle="#dddde0",["esc F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 \u25CE","` 1 2 3 4 5 6 7 8 9 0 - = \u232B","\u21E5 Q W E R T Y U I O P [ ] \xA5","\u21EA A S D F G H J K L ; \u2019 \u21B5","\u21E7 Z X C V B N M , . / \u21E7","fn \u2303 \u2325 \u2318 \u2022 \u2318 \u2325 \u25C0 \u25B2 \u25B6"].forEach((s,t)=>{let o=s.split(" "),a=o.map(()=>1);t===1&&(a[13]=1.6),t===2&&(a[0]=1.6),t===3&&(a[0]=1.78,a[12]=1.82),t===4&&(a[0]=2.28,a[11]=2.32),t===5&&(a=[1,1,1,1.3,5.1,1.3,1,1,1,1]);let i=0,v=2048/a.reduce((c,d)=>c+d);e.font=(t===0?"26":"36")+"px Arial",o.forEach((c,d)=>{e.fillText(c,i+v*a[d]*.5,1418+t*86),i+=v*a[d]})}),e.font="600 84px serif",e.fillStyle="#edd9ae",e.fillText("\u7D14\u3000\u55AB\u3000\u8336\u3000\u3000\u671D\u3000\u9727",1024,1975),e.fillStyle="#d3a469",e.font="700 51px serif",e.fillText("\u73C8 \u7432 \u306E \u8A18 \u9332",268,1949),e.font="500 27px Code, monospace",e.fillText("A S A G I R I",268,2014);function x(){let s=document.documentElement.lang!=="en";e.fillStyle="#030c11",e.fillRect(0,0,2048,1332),e.textAlign="left",e.fillStyle="#74faf3",e.font="500 27px Code, monospace",e.fillText("03\u3000/\u3000SELECTED WORK",180,159),e.fillStyle="#ff344e";for(let o=0;o<4;o++)e.beginPath(),e.moveTo(98+o*17,147),e.lineTo(107+o*17,147),e.lineTo(96+o*17,171),e.lineTo(87+o*17,171),e.fill();e.font=s?"700 92px 'Yu Gothic',sans-serif":"800 91px BH,Arial",e.fillStyle="#fff6e9",e.fillText(s?"\u591C\u306E\u30E9\u30FC\u30E1\u30F3\u5C4B\u3068\u3001\u671D\u306E\u55AB\u8336\u5E97\u3002":"Midnight ramen. Morning coffee.",94,287,1860),p.forEach((o,a)=>{let i=94+a*944;o&&e.drawImage(o,i,405,911,607),e.font="500 25px Code,monospace",e.fillStyle="#8ca7a9",e.fillText((a?s?"\u30CF\u30F3\u30C9\u30C9\u30EA\u30C3\u30D7\u73C8\u7432\u5E97":"Hand-drip caf\xE9":s?"\u6DF1\u591C\u30E9\u30FC\u30E1\u30F3\u5E97":"Late-night ramen")+"\u3000/\u3000"+(s?"\u30B3\u30F3\u30BB\u30D7\u30C8":"CONCEPT"),i,1073),e.fillStyle="#fff6e9",e.font="700 60px BH,'Yu Gothic',sans-serif",e.fillText(a?"Kaede & Kettle":s?"\u9EBA\u5C4B\u307B\u305F\u308B":"Menya Hotaru",i,1147),e.fillStyle="#ff344e",e.fillText("\u2197",i+827,1147)});let t=h.getContext("2d");t.fillStyle="#030c11",t.fillRect(0,0,768,1536),t.fillStyle="#74faf3",t.font="500 23px Code, monospace",t.fillText("03\u3000/\u3000SELECTED WORK",46,134),t.fillStyle="#fff6e9",t.font=s?"700 59px 'Yu Gothic',sans-serif":"800 67px BH,Arial",t.fillText(s?"\u591C\u306E\u30E9\u30FC\u30E1\u30F3\u5C4B\u3068\u3001":"Midnight ramen.",45,243,690),t.fillText(s?"\u671D\u306E\u55AB\u8336\u5E97\u3002":"Morning coffee.",45,332,690),p.forEach((o,a)=>{o&&t.drawImage(o,45,401+672*a,678,452)}),t.font="500 24px Code,'Yu Gothic',sans-serif",t.fillStyle="#8ca7a9",t.fillText(s?"\u6DF1\u591C\u30E9\u30FC\u30E1\u30F3\u5E97\u3000/\u3000\u30B3\u30F3\u30BB\u30D7\u30C8":"Late-night ramen\u3000/\u3000CONCEPT",45,917),t.fillStyle="#fff6e9",t.font="700 51px BH,'Yu Gothic',sans-serif",t.fillText(s?"\u9EBA\u5C4B\u307B\u305F\u308B":"Menya Hotaru",45,998),t.fillStyle="#ff344e",t.fillText("\u2197",656,998),l.needsUpdate=!0,n.needsUpdate=!0}return x(),document.addEventListener("langchange",x),{tex:n,mobile:l}}function ee(){let m=H(),e=m.image.data,n=new Uint8Array(e.length*4),h=1981,l=()=>(h=Math.imul(h,1664525)+1013904223>>>0)/4294967296;for(let p=0;p<e.length;p++)n[4*p]=e[p],n[4*p+1]=Math.floor(l()*256);for(let p=0;p<1940;p++){let g=p<77,x=l()*256,s=l()*256,t=g?l()*Math.PI:(l()-.5)*.083,o=Math.cos(t),a=Math.sin(t),i=g?7+l()*19:2+l()*8,v=85+l()*170;for(let c=0;c<i;c++){let d=x+c*o&255,r=s+c*a&255,u=4*(d+256*r)+(g?3:2);n[u]=Math.max(n[u],v*Math.sin(Math.PI*c/i))}}return m.format=K,m.image.data=n,m}var te=`
-${O}
-${Y}
-uniform sampler2D ink,grain,depth,portrait;
-uniform vec3 fit;
+import{c as Y}from"./shared-MXR7S33Q.js";import{e as $,i as J,j as Q,k as ee}from"./shared-JKMYXL47.js";import{G as U,L as C,a as Z,f as V,h as D,k as B,r as F,s as H,x as G}from"./shared-63BJBOTS.js";import{b as A,d as E}from"./shared-ZYLOECWV.js";import"./shared-QA6ZRUG5.js";import{Ea as I,i as O,la as X,na as R}from"./shared-4WGKZ4YV.js";import"./shared-UMM5QLAE.js";async function ie(u){let t=await fetch("assets/bh/kissaten.bin");if(!t.ok)throw Error("Missing caf\xE9 mesh");let r=await new Response(t.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer(),c=new DataView(r),f=c.getUint32(16,!0),v=r.byteLength-512*512*4,P=c.getUint32(0,!0),g=c.getUint32(4,!0),b=c.getUint32(8,!0),e=c.getUint32(12,!0);if(c.getUint32(20)!==1263747377||f<=0||f>3e5||24+f>v||f%3!==0||P>=g||g>e||e>=f||b>=P||b%3||e%3||P%3||g%3)throw Error("Damaged caf\xE9 mesh");let h=new Float32Array(f*3),a=new Int8Array(f*3),s=new Uint8Array(f*4),n=new Uint8Array(13),l=new DataView(n.buffer),p=24+f;for(let y=0;y<f;y++){let w=c.getUint8(24+y);if(w){if(w>y)throw Error("Invalid caf\xE9 corner");let i=y-w;for(let m=0;m<3;m++)h[3*y+m]=h[3*i+m],a[3*y+m]=a[3*i+m];for(let m=0;m<4;m++)s[4*y+m]=s[4*i+m];continue}if(p+13>v)throw Error("Truncated caf\xE9 mesh");for(let i=0;i<13;i++)n[i]+=c.getUint8(p++);let o=n[9],z=o>=128?1e-5:2e-4;for(let i=0;i<3;i++)h[3*y+i]=l.getInt16(i*2,!0)*z,a[3*y+i]=l.getInt8(6+i),s[4*y+i]=n[10+i];s[4*y+3]=o&127}if(p!==v)throw Error("Invalid caf\xE9 byte count");let d=new B;d.setAttribute("position",new D(h,3)),d.setAttribute("normal",new D(a,3,!0)),d.setAttribute("finish",new D(s,4,!1));let x=new H(new Uint8Array(r,v),512,512,I);return x.magFilter=X,x.minFilter=R,x.generateMipmaps=!0,x.needsUpdate=!0,await u(),{mesh:d,shadows:x,start:P,end:g,laptop:b,phone:e}}async function le(){let u=document.createElement("canvas");u.width=u.height=2048;let t=u.getContext("2d"),r=new G(u);r.anisotropy=4;let c=document.createElement("canvas");c.width=1296,c.height=864;let f=new G(c),v=new Image;v.src="assets/bh/ramen.webp",await v.decode().catch(()=>{}),v.naturalWidth&&c.getContext("2d").drawImage(v,0,0,c.width,c.height),t.textAlign="center",t.textBaseline="middle",t.fillStyle="#202328",t.fillRect(0,1350,2048,698),t.fillStyle="#dddde0",["esc F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 \u25CE","` 1 2 3 4 5 6 7 8 9 0 - = \u232B","\u21E5 Q W E R T Y U I O P [ ] \xA5","\u21EA A S D F G H J K L ; \u2019 \u21B5","\u21E7 Z X C V B N M , . / \u21E7","fn \u2303 \u2325 \u2318 \u2022 \u2318 \u2325 \u25C0 \u25B2 \u25B6"].forEach((b,e)=>{let h=b.split(" "),a=h.map(()=>1);e===1&&(a[13]=1.6),e===2&&(a[0]=1.6),e===3&&(a[0]=1.78,a[12]=1.82),e===4&&(a[0]=2.28,a[11]=2.32),e===5&&(a=[1,1,1,1.3,5.1,1.3,1,1,1,1]);let s=0,n=2048/a.reduce((l,p)=>l+p);t.font=(e===0?"26":"36")+"px Arial",h.forEach((l,p)=>{t.fillText(l,s+n*a[p]*.5,1418+e*86),s+=n*a[p]})}),t.font="600 84px serif",t.fillStyle="#edd9ae",t.fillText("\u7D14\u3000\u55AB\u3000\u8336\u3000\u3000\u671D\u3000\u9727",1024,1975),t.fillStyle="#d3a469",t.font="700 51px serif",t.fillText("\u73C8 \u7432 \u306E \u8A18 \u9332",268,1949),t.font="500 27px Code, monospace",t.fillText("A S A G I R I",268,2014);function g(){let b=document.documentElement.lang!=="en",e=t;e.clearRect(0,0,2048,1332);for(let[h,a]of[[2048,1332],[768,1536]]){let s=h<a;e.save(),s&&e.translate(1376,0);let n=s?664/768:1360/2048;e.scale(n,n),e.beginPath(),e.rect(0,0,h,a),e.clip();let l=e.createLinearGradient(0,a,s?0:h*.84,s?a*.21:a*.48);l.addColorStop(0,"rgba(3,10,14,.98)"),l.addColorStop(.42,"rgba(3,10,14,.76)"),l.addColorStop(1,"rgba(3,10,14,0)"),e.fillStyle=l,e.fillRect(0,0,h,a),e.textAlign="left",e.textBaseline="alphabetic";let p=h*.065,d=a*(s?.78:.695);e.fillStyle="#f9624a",e.beginPath(),e.arc(p+10,d-138,10,0,Math.PI*2),e.fill(),e.fillStyle="#fff8ec",e.font="500 28px Code, monospace",e.fillText("00:00   /   OSAKA",p+36,d-129),e.font=b?"700 88px 'Yu Mincho',serif":"800 87px BH,Arial",e.fillText(b?"\u9EBA\u5C4B\u307B\u305F\u308B":"Menya Hotaru",p,d,h*.87),e.font="500 24px Code, monospace",e.fillText("BEYOND HOURS    /    CONCEPT",p,a*.13),e.fillRect(p,a*.92,h*.87,2),e.fillStyle="#f9624a",e.fillRect(p,a*.92-3,80,8),e.restore()}r.needsUpdate=!0}return g(),document.addEventListener("langchange",g),{tex:r,artwork:f}}function ne(){let u=Y(),t=u.image.data,r=new Uint8Array(t.length*4),c=1981,f=()=>(c=Math.imul(c,1664525)+1013904223>>>0)/4294967296;for(let v=0;v<t.length;v++)r[4*v]=t[v],r[4*v+1]=Math.floor(f()*256);for(let v=0;v<1940;v++){let P=v<77,g=f()*256,b=f()*256,e=P?f()*Math.PI:(f()-.5)*.083,h=Math.cos(e),a=Math.sin(e),s=P?7+f()*19:2+f()*8,n=85+f()*170;for(let l=0;l<s;l++){let p=g+l*h&255,d=b+l*a&255,x=4*(p+256*d)+(P?3:2);r[x]=Math.max(r[x],n*Math.sin(Math.PI*l/s))}}return u.format=I,u.image.data=r,u}var re=`
+${$}
+${Q}
+uniform sampler2D ink,grain,depth,plate;
+uniform bool handset;
 uniform float rack;
 uniform float time;
 varying vec3 P,C,N;
@@ -14,7 +14,8 @@ float noiseAt(vec2 uv){return texture2D(grain,uv/256.).r;}
 // Prefiltered penumbrae, no shadow camera and no per-frame sample loop.
 vec2 shadow(){
  vec2 uv=P.xz/vec2(1.44,.814)+.5;
- return textureLod(depth,uv,1.08).rg;
+ vec4 v=textureLod(depth,uv,1.08);
+ return handset?v.ba:v.rg;
 }
 vec2 rotateXZ(vec2 p,float a){
  return mat2(cos(a),sin(a),-sin(a),cos(a))*p;
@@ -45,16 +46,18 @@ float weld(float dist,float width){
 // and lacquer. A coarse mip models the roughness of each reflector.
 // Occlusion of the opposite face is implicit in the plane intersection.
 vec3 displayLight(vec3 ray,float rough){
- const vec3 center=vec3(0.,.118686,-.12685);
- const vec3 axis=vec3(0.,.2338,.97228);
+ vec3 center=handset?vec3(0.,.104,-.019):vec3(0.,.118686,-.12685);
+ vec3 axis=handset?vec3(0.,.25321,.96741):vec3(0.,.2338,.97228);
  float denominator=max(.15,-dot(ray,axis));
  float hit=dot(P-center,axis)/denominator;
  vec3 spot=P-center+ray*hit;
- vec2 st=vec2(spot.x/.303,spot.y/.1862);
+ vec2 st=spot.xy/(handset?vec2(.069,.142215):vec2(.303,.191548));
  vec2 panel=1.-smoothstep(vec2(.38),vec2(.54),abs(st));
  float visibility=panel.x*panel.y*smoothstep(.15,.43,-dot(ray,axis))*step(0.,hit);
- vec2 uv=vec2(.5,.6748)+vec2(1.,.65)*clamp(st,vec2(-.478),vec2(.478));
- return textureLod(ink,uv,rough).rgb*visibility;
+ vec2 uv=clamp(st,vec2(-.478),vec2(.478))+.5;
+ if(handset)uv.x=.358+.313*uv.x;
+ vec3 sky=textureLod(plate,uv,rough).rgb;
+ return sky*visibility;
 }
 // A faint water mark where an earlier guest left a glass.
 float cupMark(vec2 delta,float radius,float flow){
@@ -86,34 +89,31 @@ void main(){
  vec2 pick=P.xz+vec2(.314,.006);
  float rim=strip(r.x-.59,.115)+strip(r.x-.87,.052)+strip(r.x+.6,.08);
  float lamp=pow(max(0.,dot(r,normalize(vec3(-.72,.59,-.34)))),24.);
- if(k==5){
-    vec2 uv=vec2(.5+P.x/.303,1.-(1332./2048.)*(.5-(P.y-.118686)/.191548));
-    vec2 glass=vec2(P.x,P.y-.118686);
-    if(glass.y>.078&&boxSDF(glass,vec2(.15144,.09579),.005)>.0){
+ if(k==30){
+    gl_FragColor=vec4(C+.017*glassLight(r,.032),1.);
+    return;
+ }
+ if(k==5||k==29){
+    vec2 glass=vec2(P.x,P.y-(handset?.104:.118686));
+    vec2 st=glass/(handset?vec2(.069,.142215):vec2(.303,.191548));
+    if(!handset&&glass.y>.078&&boxSDF(glass,vec2(.15144,.09579),.005)>.0){
       gl_FragColor=vec4(.036,.039,.043,1.);return;
     }
-    vec3 screen=texture2D(ink,uv).rgb;
-    if(fit.z>0.){
-      // A responsive layout takes over as the camera becomes parallel
-      // to the panel. Keep both lines in frame on a narrow phone.
-      vec2 crop=vec2(P.x,P.y-.118686)*fit.xy+.5;
-      if(fit.x<6.){
-        vec2 st=mix(uv,vec2(crop.x,.353+.645*clamp(crop.y,0.,1.)),fit.z);
-        screen=texture2D(ink,st,6.1*rack).rgb;
-      }else{
-        // A narrow dawn reflection travels across the glass. The visible
-        // layout changes behind that edge, never double-exposing text.
-        float edge=fit.z*1.25-.125-(1.-uv.y)/.65-.09*(uv.x-.5);
-        vec3 next=texture2D(portrait,crop,5.6*rack).rgb;
-        screen=mix(screen,next,smoothstep(-.009,.009,edge));
-        screen+=vec3(.39,.219,.124)*strip(edge,.06);
-      }
-    }
-    // Rack focus onto the real page as the last window reflection passes.
-    float sheen=strip(P.x*fit.x-.32*(P.y-.119)*fit.y+1.05-rack*1.25,.5);
-    screen+=vec3(.27,.161,.078)*rack*sheen;
-    float reflection=(.09*lamp+.044*rim)*smoothstep(.24,.62,length(P-cameraPosition));
-    float paneLight=smoothstep(.32,.85,distance(P,cameraPosition));
+    // Two labels share the keyboard atlas. Dissolve only the lettering
+    // and its shade so the photograph itself stays optically continuous.
+    vec2 scale=handset?vec2(664.,1328.):vec2(1360.,884.53);
+    vec2 uv=(st+.5)*scale+vec2(handset?1376.:0.,2048.-scale.y);
+    vec4 printInk=texture2D(ink,uv/2048.);
+    vec2 shot=st+.5;
+    if(handset)shot.x=.36415+.31293*shot.x;
+    else shot.y=.015+.97*shot.y;
+    vec3 screen=texture2D(plate,shot,.65*rack).rgb;
+    screen=mix(screen,printInk.rgb,printInk.a*(1.-smoothstep(.15,.55,rack)));
+    float sheen=strip(st.x-.29*st.y+1.05-rack*1.98,.49);
+    screen+=vec3(.26,.152,.067)*rack*sheen;
+    float distanceToGlass=distance(P,cameraPosition)*(handset?1.77:1.);
+    float reflection=(.09*lamp+.044*rim)*smoothstep(.24,.62,distanceToGlass);
+    float paneLight=smoothstep(.22,.85,distanceToGlass);
     screen+=glassLight(r,.045)*.069*paneLight;
     // Smears only catch the shoji at a grazing angle, never over the
     // project artwork as the camera comes level with the display.
@@ -391,7 +391,7 @@ void main(){
  vec2 visibility=vec2(1.);
  if(desk){
    visibility=shadow();
-   occ*=1.-.61*strip(length(max(abs(P.xz)-vec2(.156,.109),vec2(0.))),.015);
+   occ*=1.-.61*strip(max(0.,handset?boxSDF(P.xz+vec2(0.,.024),vec2(.0555,.0475),.024):boxSDF(P.xz,vec2(.156,.109),.013)),.015);
    occ*=1.-.77*strip(length(P.xz-vec2(.243,.036)),.107);
    occ*=1.-.67*strip(length(P.xz-vec2(.517,-.206)),.083);
    occ*=1.-.72*strip(length(P.xz-vec2(-.507,-.206)),.098);
@@ -412,7 +412,7 @@ void main(){
     float gx=P.x< -1.23?-1.61:P.x< -.36?-.85:P.x<.585?.13:P.x<1.39?1.04:1.74;
     float bottle=gx-.025+.082*clamp(floor((P.x-gx+.025)/.082+.5),-1.,1.);
     float stack=-.82+.139*clamp(floor((P.x+.82)/.139+.5),0.,3.);
-    float siphon=.75+.227*clamp(floor((P.x-.75)/.227+.5),0.,2.);
+    float siphon=1.338+.227*clamp(floor((P.x-1.338)/.227+.5),0.,2.);
     float jars=length(vec2(P.x-bottle,P.z+1.23));
     float cups=length(vec2(P.x-stack,P.z+1.));
     float stand=length(vec2(P.x-siphon,P.z+1.));
@@ -420,6 +420,8 @@ void main(){
     occ*=.26+.74*smoothstep(.021,.061,jars);
     occ*=.2+.8*smoothstep(.017,.088,cups);
     occ*=.2+.8*smoothstep(.065,.142,stand);
+    occ*=.4+.6*smoothstep(.04,.18,length(P.xz-vec2(.206,-.968)));
+    occ*=.69+.31*smoothstep(.16,.33,length(P.xz-vec2(.383,-.746)));
     visibility.r*=.43+.57*smoothstep(.016,.061,length(vec2(P.x+.061-bottle,P.z+1.20)));
  }
  vec3 lampVector=vec3(-.507,.251,-.206)-P;
@@ -447,28 +449,57 @@ void main(){
    float grazing=strip(P.y,.018)*facing*tabletop;
    light+=vec3(.29,.156,.061)*grazing;
    if(P.y>=-.001&&P.z>-.104&&P.y<.108&&abs(P.x)<.35){
-     vec3 toScreen=vec3(0.,.118686,-.12685)-P;
+     vec3 toScreen=(handset?vec3(0.,.104,-.019):vec3(0.,.118686,-.12685))-P;
      float falloff=1./(1.+36.*dot(toScreen,toScreen));
-     float panelFill=falloff*sat(dot(n,normalize(toScreen)));
+     float panelFill=(handset?.21:1.)*falloff*sat(dot(n,normalize(toScreen)));
      light+=vec3(.304,.224,.183)*panelFill*(1.-smoothstep(.22,.35,abs(P.x)));
      // Keep projections soft on the anodized enclosure. The display is
      // reflected more clearly by the polished keycaps and the dark coffee.
      float strength=k==6?.264:k==20?.225:k==15?.53:.222;
      float smoothness=k==6?5.84:k==20?6.39:k==15?4.1:6.4;
      reflection=displayLight(r,smoothness)*strength;
-     if(k==1)reflection*=smoothstep(.0,.09,boxSDF(P.xz,vec2(.157,.112),.012));
+     if(k==1&&!handset)reflection*=smoothstep(.0,.09,boxSDF(P.xz,vec2(.157,.112),.012));
    }
    if(k==1){
      // Proxy reflection of the dark laptop and saucer in French polish.
      // Each is projected back to its own height. Roughness blurs the edge.
      vec2 hit=P.xz+r.xz*.011/max(.096,r.y);
-     float metalEdge=1.-smoothstep(-.016,.031,boxSDF(hit,vec2(.155,.109),.013));
+     float metalEdge=1.-smoothstep(-.016,.031,(handset?boxSDF(hit+vec2(0.,.024),vec2(.0555,.0475),.024):boxSDF(hit,vec2(.155,.109),.013)));
      float ceramic=1.-smoothstep(.024,.087,length(hit-vec2(.243,.036)));
      light*=1.-.29*metalEdge-.12*ceramic;
      reflection+=vec3(.137,.11,.08)*ceramic;
    }
  }
  vec3 c=base*light*occ;
+ if(k>30) {
+   vec3 cloth=base;
+   vec3 q=P-vec3(.408,.586,-.678);
+   if(k==32) {
+     vec3 axis=normalize(vec3(q.x,max(.0,q.y-.01)*1.58,q.z));
+     n=normalize(mix(n,axis,.81));
+   }
+   float back=pow(1.-sat(dot(n,v)),2.);
+   float edge=sat(dot(n,normalize(vec3(.44,.8,-.4))));
+   float crown=smoothstep(.31,.67,P.y);
+   float collar=1.-.39*strip(P.y-.44,.055);
+   float bounce=sat(dot(n,normalize(vec3(-.72,.51,.22))));
+   if(k==32){
+     float streak=atan(q.x,q.z)+.68*q.y+.025*sin(23.*q.y+12.*q.x);
+     float hairs=noiseAt(vec2(streak*186.,q.y*42.));
+     cloth*=.83+.39*hairs;
+     cloth+=vec3(.187,.121,.078)*pow(sat(dot(n,normalize(vec3(-.27,.42,.807)))),8.)*(.65+.54*hairs);
+   }
+   if((k==31||k==34)&&base.g<.21){
+     float fold=sin(P.y*68.+sin(P.x*32.)+4.*n.y);
+     float rumple=sin(P.y*111.+.93*fold+P.x*16.);
+     cloth*=.79+.18*noiseAt(P.xy*vec2(898.,635.))+.082*fold+.038*rumple;
+     cloth*=.79+.21*smoothstep(.266,.381,P.y);
+   }
+   c=cloth*(vec3(.48,.475,.47)+vec3(.93,.664,.41)*edge+.48*bounce)*collar;
+   c+=vec3(.637,.38,.22)*edge*back*(.32+.81*crown);
+   c+=vec3(.11,.161,.181)*bounce*back;
+   c*=.47+.53*smoothstep(-.25,.04,P.y);
+ }
  vec3 env=glassLight(r,.092);
  float bounceSpec=pow(sat(dot(r,normalize(lampVector))),16.);
  float broad=fresnel*(.45+.61*fr)+metal*.49+patina*.57;
@@ -504,7 +535,7 @@ void main(){
  c-=.128*max(c-.819,0.);
  c+=.026*min(c,.48);
  gl_FragColor=vec4(c,1.);
-}`;function ae(m,e,n,h){let l=()=>{let f=new R;for(let[y,b]of Object.entries(e.geometry.attributes))f.setAttribute(y,b);return f},p=e.geometry,g=l(),x=l(),s=new Uint32Array(p.attributes.position.count-(h-n));for(let f=0;f<s.length;f++)s[f]=f<n?f:f+(h-n);x.setIndex(new T(s,1)),g.setDrawRange(n,h-n);let t=new E;t.add(new M(g,e.material));let o=new M(new G(2,2),new D({uniforms:{image:{value:null},opening:{value:0},inv:{value:new S}},vertexShader:`varying vec2 st;
+}`;function ce(u,t,r,c,f,v){let P=()=>{let o=new B;for(let[z,i]of Object.entries(t.geometry.attributes))o.setAttribute(z,i);return o},g=t.geometry,b=P(),e=P(),h=new Uint32Array(g.attributes.position.count-(c-r));for(let o=0;o<h.length;o++)h[o]=o<r?o:o+(c-r);e.setIndex(new D(h,1)),b.setDrawRange(r,c-r);let a=new V;a.add(new F(b,t.material));let s=new F(new U(2,2),new C({uniforms:{image:{value:null},opening:{value:0},inv:{value:new A}},vertexShader:`varying vec2 st;
        void main(){st=uv;gl_Position=vec4(position.xy,.99999,1.);}`,fragmentShader:`varying vec2 st;
        uniform sampler2D image;uniform float opening; uniform vec2 inv;
        void main(){
@@ -521,7 +552,7 @@ void main(){
          tint/=total;
          vec3 spill=textureLod(image,st,4.).rgb;
          gl_FragColor=vec4(mix(base,tint,opening)+spill*spill*.16,1.);
-       }`,depthTest:!1,depthWrite:!1}));o.renderOrder=-10,o.frustumCulled=!1,o.visible=!1,m.add(o);let a,i,v,c=!1,d=new S,r=matchMedia("(pointer:coarse)");m.onBeforeRender=(f,y,b,w)=>{if(!c){o.visible=!1,e.geometry=p,a&&(a.dispose(),a=null,i=null,o.material.uniforms.image.value=null);return}f.getDrawingBufferSize(d);let z=Math.min(.71,Math.sqrt(554e3/(d.x*d.y))),k=Math.round(d.x*z),P=Math.round(d.y*z);if(a||(a=new W(k,P,{minFilter:L,generateMipmaps:!0}),o.material.uniforms.image.value=a.texture,f.domElement.addEventListener("webglcontextrestored",u)),e.geometry=x,o.visible=!0,(k!==a.width||P!==a.height)&&(a.setSize(k,P),i=null),o.material.uniforms.inv.value.set(1/k,1/P),v!==i)try{f.setRenderTarget(a),f.render(t,b),i=v}finally{f.setRenderTarget(w)}};function u(){i=null}return(f,y,b)=>{v=f,c=!y&&!r.matches,o.material.uniforms.opening.value=b}}function oe(m,e){let n=new M(new G(.136,.191),new D({transparent:!0,depthWrite:!1,uniforms:{grain:{value:m},clock:e},vertexShader:`varying vec2 st;
+       }`,depthTest:!1,depthWrite:!1}));s.renderOrder=-10,s.frustumCulled=!1,s.visible=!1,u.add(s);let n,l,p,d=!1,x=new A,y=matchMedia("(pointer:coarse)");u.onBeforeRender=(o,z,i,m)=>{if(!d){s.visible=!1,t.geometry=g,n&&(n.dispose(),n=null,l=null,s.material.uniforms.image.value=null);return}o.getDrawingBufferSize(x);let k=Math.min(.71,Math.sqrt(554e3/(x.x*x.y))),M=Math.round(x.x*k),T=Math.round(x.y*k);if(n||(n=new Z(M,T,{minFilter:R,generateMipmaps:!0}),s.material.uniforms.image.value=n.texture,o.domElement.addEventListener("webglcontextrestored",w)),t.geometry=e,s.visible=!0,(M!==n.width||T!==n.height)&&(n.setSize(M,T),l=null),s.material.uniforms.inv.value.set(1/M,1/T),p!==l)try{o.setRenderTarget(n),o.render(a,i),l=p}finally{o.setRenderTarget(m)}};function w(){l=null}return(o,z,i,m)=>{let k=m?f:0,M=m?g.attributes.position.count:v;g.setDrawRange(k,M-k),e.setDrawRange(k,M-k-(c-r)),t.material.uniforms.handset.value=m,p=o<.45?o-1-Math.floor(t.material.uniforms.time.value*15):o,d=!z&&!y.matches,s.material.uniforms.opening.value=i}}function fe(u,t){let r=new F(new U(.136,.191),new C({transparent:!0,depthWrite:!1,uniforms:{grain:{value:u},clock:t},vertexShader:`varying vec2 st;
    void main(){
     st=uv;
     vec4 p=modelViewMatrix*vec4(0.,0.,0.,1.);
@@ -544,10 +575,23 @@ void main(){
       layer+=exp(-q*q*283./(.37+2.*h))*(.45+.32*sin(h*14.-clock*3.+a*2.)+.23*eddy);
     }
     gl_FragColor=vec4(1.,.945,.84,.54*layer*(.29+1.18*fold)*(1.-smoothstep(.16,.88,h))*smoothstep(0.,.115,h)*smoothstep(0.,.14,min(st.x,1.-st.x)));
-   }`}));return n.position.set(.243,.1615,.036),n}async function ne(m=()=>Promise.resolve()){let e=new E,[{mesh:n,shadows:h,start:l,end:p},g]=await Promise.all([J(m),Q()]),x=ee(),s={value:0},t=new M(n,new D({side:B,uniforms:{ink:{value:g.tex},portrait:{value:g.mobile},fit:{value:new A},rack:{value:0},grain:{value:x},depth:{value:h},mapleMap:{value:N()},breeze:{value:new S},time:s},vertexShader:`attribute vec4 finish;
+   }`}));return r.position.set(.243,.1615,.036),r}async function de(u=()=>Promise.resolve()){let t=new V,[{mesh:r,shadows:c,start:f,end:v,laptop:P,phone:g},b]=await Promise.all([ie(u),le()]),e=ne(),h={value:0},a=new F(r,new C({side:O,uniforms:{ink:{value:b.tex},plate:{value:b.artwork},handset:{value:!1},rack:{value:0},grain:{value:e},depth:{value:c},mapleMap:{value:J()},breeze:{value:new A},time:h},vertexShader:`attribute vec4 finish;
    varying vec3 P,C,N;
+   uniform float time;
    varying float K;
    void main(){
      P=position;N=normal;C=finish.rgb/255.;K=finish.a;
-     gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
-   }`,fragmentShader:te})),o=ae(e,t,l,p),a=oe(x,s);e.add(t,a);let i=new A,v=new A,c=(r,u,f)=>{let y=Math.min(1,Math.max(0,(f-r)/(u-r)));return y*y*(3-2*y)};function d(r,u,f,y=0){let b=c(-.02,.52,u),w=c(.37,.84,u),z=c(.52,.97,u);s.value=y,X(t.material.uniforms.breeze.value,y),o(u,f,c(.116,.47,u)),t.material.uniforms.rack.value=c(.898,.944,u);let k=59-(f?14:22)*b-3*z,P=2*Math.tan(k*Math.PI/360),Z=3.62,j=f?Math.max(.93,.615/(P*r.aspect)):Math.max(.715,1.016/(P*r.aspect)),F=Math.min(.177,.286/r.aspect)/P;t.material.uniforms.fit.value.set(1/(F*P*r.aspect),1/(F*P*.97228),c(.705,.902,u));let $=Math.exp(Math.log(Z)*(1-b)+Math.log(j)*b+(Math.log(F)-Math.log(j))*z),q=(-.096-.37*Math.sin(Math.PI*c(.02,.84,u)))*(1-w),C=.113+.26*b-.137*w;v.set(Math.sin(q)*Math.cos(C),Math.sin(C),Math.cos(q)*Math.cos(C)),i.set((.043+.14*(1-b))*(1-w),.1+.244*(1-b)+.01865*w,-.134*(1-b)-.12685*w),r.position.copy(i).addScaledVector(v,$),r.lookAt(i),r.fov=k,r.updateProjectionMatrix(),a.visible=u<.83}return{scene:e,pose:d}}export{ne as kissaten};
+     if(K>30.){
+       float neck=smoothstep(.381,.484,P.y);
+       float tilt=neck*(.14*sin(time*1.28)+.055*sin(time*.45));
+       mat2 turn=mat2(cos(tilt),sin(tilt),-sin(tilt),cos(tilt));
+       P.xz=turn*(P.xz-vec2(.407,-.663))+vec2(.407,-.663);
+       N.xz=turn*N.xz;
+       P.z+=.008*sin(time*1.68)*smoothstep(.15,.43,P.y);
+       if(K==34.){
+         float lift=smoothstep(.02,.31,P.y)*.007*(1.+sin(time*2.7));
+         P.y+=lift;
+       }
+     }
+     gl_Position=projectionMatrix*modelViewMatrix*vec4(P,1.);
+   }`,fragmentShader:re})),s=ce(t,a,f,v,P,g),n=fe(e,h);t.add(a,n);let l=new E,p=new E,d=(w,o,z)=>{let i=Math.min(1,Math.max(0,(z-w)/(o-w)));return i*i*(3-2*i)},x=matchMedia("(pointer:coarse)");function y(w,o,z,i=0){let m=d(-.02,.52,o),k=d(.37,.84,o),M=d(.52,.97,o);h.value=i,ee(a.material.uniforms.breeze.value,i);let T=w.aspect,S=z||T<1||x.matches;s(o,z,d(.116,.47,o),S),a.material.uniforms.rack.value=d(.845,.951,o);let j=S?Math.min(.124,.063/T):Math.min(.177,.286/T),te=Math.min(34,360/Math.PI*Math.atan(j/.23)),K=S?46:37,W=59+(K-59)*m+(te-K)*M,q=2*Math.tan(W*Math.PI/360),ae=3.62,_=S?Math.max(.69,.493/(q*T)):Math.max(.715,1.016/(q*T)),oe=j/q,se=Math.exp(Math.log(ae)*(1-m)+Math.log(_)*m+(Math.log(oe)-Math.log(_))*M),N=(-.096-.37*Math.sin(Math.PI*d(.02,.84,o)))*(1-k),L=.113+.26*m-(S?.117:.137)*k;p.set(Math.sin(N)*Math.cos(L),Math.sin(L),Math.cos(N)*Math.cos(L)),l.set((.043+.14*(1-m))*(1-k),.1+.244*(1-m)+(S?.004:.01865)*k,-.134*(1-m)-(S?.019:.12685)*k),w.position.copy(l).addScaledVector(p,se),w.lookAt(l),w.fov=W,w.updateProjectionMatrix(),n.visible=o<.83}return{scene:t,pose:y}}export{de as kissaten};

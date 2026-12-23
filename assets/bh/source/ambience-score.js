@@ -1,5 +1,7 @@
+import { bedLoop } from "./shizuku";
 import { createFoley } from "./foley";
-// Beyond Hours • three original arrangements for the Tokyo walk.
+// The first record is the studio nocturne. The original street arrangement
+// remains available during a network failure.
 // A performance uses the audio clock, independent of the WebGL frame rate.
 // Bass note followed by a four-note voicing (Dmaj9 to E9sus in A major).
 const harmony = [
@@ -85,6 +87,8 @@ export function createScore(ctx, locate, camera) {
   filter.connect(guard);
   const mix = bus(filter, 0.67);
   const voices = records.map((_, i) => bus(mix, i === 0 ? 1 : 0));
+  const shizuku = bedLoop(ctx,guard,"shizuku");
+  let recorded = false;
   // Two damped, offset echoes give the plucks a small stereo room.
   const space = bus(filter, 0.12);
   for (const [pan, seconds] of [
@@ -176,6 +180,15 @@ export function createScore(ctx, locate, camera) {
     const record = records[track];
     const scene = locate();
     const [pulse, volume, lead, air, brightness] = layers[scene] || layers.gate;
+    const nativeTrack = track === 0;
+    const gain = scene === "vinyl" ? .86 : scene === "lane" ? .63 : scene === "gate" ? .77 : .49;
+    const speed = 1 + .014 * velocity * Math.exp(-(ctx.currentTime - sensitivity)*1.45);
+    const active = shizuku(nativeTrack ? gain * (foley.speaking() ? .35 : 1) : 0,
+                            foley.speaking() ? .08 : .35, speed) && nativeTrack;
+    if (active !== recorded) {
+      recorded = active;
+      voices[0].gain.setTargetAtTime(0,ctx.currentTime,.13);
+    }
     if (scene !== previous) {
       filter.frequency.setTargetAtTime(brightness, at, 0.33);
       mix.gain.setTargetAtTime(0.704 - air * 3.1, at, 0.33);
@@ -186,6 +199,7 @@ export function createScore(ctx, locate, camera) {
     const chord = harmony[record.changes[bar]];
     const key = record.key;
     const level = volume * (track === 1 ? 0.92 : 1);
+    if (!recorded && (track !== 0 || ctx.currentTime > .72)) {
     if (step === 0 || (step === 5 && track !== 1 && scene !== "footer")) {
       const strong = step === 0;
       const duration = strong ? 3.12 : 1.04;
@@ -225,6 +239,7 @@ export function createScore(ctx, locate, camera) {
         0.005,
         7,
       );
+    }
     }
     // Drift smoothly towards a brisker walk. Play the odd eighth slightly late.
     const impulse =

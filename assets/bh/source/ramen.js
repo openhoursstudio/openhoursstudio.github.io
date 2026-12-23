@@ -1,3 +1,4 @@
+import { brothChoice } from "./omakase";
 import * as T from "three/src/Three.js";
 
 // One batch for the entire dish. Positions in 1/127 mm relative to the foot,
@@ -66,7 +67,7 @@ export async function makeRamen(noise) {
     geo,
     new T.ShaderMaterial({
       side: T.DoubleSide,
-      uniforms: { grainMap: { value: noise }, paper: { value: labels() } },
+      uniforms: { brothChoice, grainMap: { value: noise }, paper: { value: labels() } },
       vertexShader: `
       attribute vec4 ingredient;
       varying vec3 P, V, N;
@@ -80,6 +81,7 @@ export async function makeRamen(noise) {
       }`,
       fragmentShader: `
       uniform sampler2D grainMap,paper;
+      uniform float brothChoice;
       varying vec3 P,V,N;
       varying vec4 info;
       float grain(vec2 x){return texture2D(grainMap,x/256.).r;}
@@ -154,7 +156,14 @@ export async function makeRamen(noise) {
             fat*=1.-smoothstep(.48,1.6,scale);
           }
           base=mix(vec3(.149,.025,.002),vec3(.559,.143,.009),.54*y+.31*a+.15*pool);
-          base*=.85+.22*b+.11*c;
+          if(brothChoice==0. || brothChoice==2.){
+              base=mix(vec3(.34,.131,.026),vec3(.84,.515,.126),.73*y+.27*pool);
+              if(brothChoice==2.) base+=vec3(.115,.076,.031)*fat;
+            }else if(brothChoice==3.){
+              float chilli=smoothstep(.37,.91,pool*.7+y*.69);
+              base=mix(base,vec3(.744,.041,.002),chilli);
+            }
+            base*=.85+.22*b+.11*c;
           base+=vec3(.82,.425,.046)*fat;
           float wall=length(uv);
           float meniscus=smoothstep(83.1,87.6,wall);

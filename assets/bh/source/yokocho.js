@@ -784,11 +784,21 @@ const sources = [
   [1.24, -14],
   [-1.22, -21.4],
 ];
+// Acquire the two expensive wall plates during the character reveal. Pass
+// the same decoded objects to Three to avoid a second request or decode.
+let walls;
+export function primeWalls() {
+  if (walls) return walls;
+  const loader = new T.TextureLoader();
+  const task = Promise.all(["shop-atlas", "stone"].map(name =>
+    loader.loadAsync("assets/bh/" + name + ".webp")));
+  task.catch(() => { if (walls === task) walls = undefined; });
+  return walls = task;
+}
 export async function district(scene, renderer) {
   const loader = new T.TextureLoader();
-  const [windows, stone, relief, roji, spill] = await Promise.all([
-    loader.loadAsync("assets/bh/shop-atlas.webp"),
-    loader.loadAsync("assets/bh/stone.webp"),
+  const [[windows, stone], relief, roji, spill] = await Promise.all([
+    primeWalls(),
     plate("sumi"),
     plate("roji"),
     plate("spill"),
@@ -862,10 +872,14 @@ export async function district(scene, renderer) {
   scene.add(vents(noise, shadow.uniforms.travel));
   for (const [name, add, loading] of extras) {
     loading
-      .then((raw) => {
+      .then(async (raw) => {
+        // A decoded plate can arrive at any point in the first draw. Keep
+        // it out of the street and its reflection until its shader is ready.
+        const group = new T.Group();
         const ready = name==='amagasa'
-          ? add(scene, raw[0], shadow.uniforms, haze, raw[1], raw[2])
-          : add(scene, raw, shadow.uniforms, haze);
+          ? add(group, raw[0], shadow.uniforms, haze, raw[1], raw[2])
+          : add(group, raw, shadow.uniforms, haze);
+        if (ready) await world.install(group);
         renderer.domElement.dataset[name] = ready ? "ready" : "base";
         if (ready && (name === "uwakai" || name === "nokiba"))
           shadow.invalidate();
@@ -880,6 +894,7 @@ export async function district(scene, renderer) {
     shadow.uniforms,
     haze,
     renderer.domElement,
+    world.install,
   );
   return world;
 }

@@ -1,3 +1,4 @@
+import { dishes, yen, foodChoice } from "./omakase";
 import { kitchenReturn } from "./shop-light";
 import { bowlShade } from "./shop-shadow";
 import { dress, grain } from "./machiya";
@@ -20,30 +21,8 @@ function tickets() {
     g.font = "900 " + px + "px 'Yu Mincho','Hiragino Mincho ProN',serif";
     g.fillText(s, x, y);
   };
-  const names = [
-    "塩らーめん",
-    "醤油らーめん",
-    "特製塩らーめん",
-    "辛煮干し",
-    "味玉",
-    "替え玉",
-    "餃子",
-    "生ビール",
-    "チャーシュー丼",
-    "日本酒（冷）",
-  ];
-  const prices = [
-    "950",
-    "950",
-    "1,300",
-    "1,050",
-    "150",
-    "150",
-    "450",
-    "550",
-    "400",
-    "600",
-  ];
+  const names = dishes.map(([name]) => name);
+  const prices = dishes.map(d => d[2].toLocaleString("ja-JP"));
   for (let i = 0; i < 8; i++) {
     const x = i * 128 + 64;
     g.fillStyle = "#ffedc5";
@@ -56,12 +35,33 @@ function tickets() {
   print("麺 屋　ほ た る", 512, 631, 140, "#fff4d6");
   g.fillStyle = "#fff6da";
   g.fillRect(0, 768, 1024, 256);
-  print("食 券 を お 求 め く だ さ い", 512, 810, 50);
-  for (let i = 0; i < 10; i++) {
-    const x = (i % 2) * 512,
-      y = 865 + Math.floor(i / 2) * 35;
-    print(names[i], x + 172, y, 31);
-    print("¥" + prices[i], x + 421, y, 31);
+  // A 512 × 35 atlas lane projects onto a 272 × 66 mm key. Widen
+  // the type in print space so that the characters stay square in 3D.
+  g.fillStyle="#771b13"; g.fillRect(130,768,764,83);
+  g.fillStyle="#e9b65c";
+  for(const y of [774,842])g.fillRect(130,y,764,2);
+  print("食 券 を お 求 め く だ さ い",512,808,47,"#fff1c8");
+  for (let i = 0; i < dishes.length; i++) {
+    const x=(i % 2)*512, y=865+Math.floor(i/2)*35;
+    const accent=i<4?"#99240e":i<7?"#514c23":"#154d55";
+    g.save();
+    g.translate(x, y);
+    g.fillStyle=i<2?"#ffe09c":i<7?"#fff1cd":"#def1ed";
+    g.fillRect(0,-17,512,35);
+    g.fillStyle=accent;
+    g.fillRect(0,-17,56,35);
+    g.fillRect(345,-11,2,22);
+    g.font="bold 20px sans-serif";
+    g.fillStyle="#fff6e2";
+    g.fillText(String(i+1).padStart(2,"0"),28,0);
+    g.fillStyle="#210d08";
+    g.font="bold 22px 'Yu Gothic',sans-serif";
+    g.translate(200,0); g.scale(2.2,1);
+    g.fillText(names[i],0,0,124);
+    g.fillStyle=accent;
+    g.font="bold 21px Arial,sans-serif";
+    g.fillText(yen(dishes[i][2]),103,0,68);
+    g.restore();
   }
   // Reserve the unused edge of the ticket art for spice jar lettering.
   g.fillStyle = "#fff6da";
@@ -78,11 +78,13 @@ function tickets() {
 }
 const material = (noise, vessel, pendant) =>
   new T.ShaderMaterial({
-    uniforms: { noiseMap: { value: noise }, paper: { value: tickets() }, vessel, pendant },
+    uniforms: { foodChoice, noiseMap: { value: noise }, paper: { value: tickets() }, vessel, pendant },
     vertexColors: true,
     side: T.DoubleSide,
     vertexShader: `
     attribute float kind;
+    uniform float foodChoice;
+    varying float lit;
     uniform vec2 pendant;
     varying vec3 p,n,albedo;
     varying float finish;
@@ -93,6 +95,13 @@ const material = (noise, vessel, pendant) =>
       st=uv;
       albedo=color;
       finish=kind;
+      lit=0.;
+      if(p.z>1.675 && p.x<-.75 && p.x>-1.367 && p.y>1.045 && p.y<1.606){
+        float row=floor((1.558-p.y)/.113+.5);
+        float key=row*2.+step(-1.06,p.x);
+        lit=mod(floor(foodChoice/exp2(key)),2.);
+        p.z-=lit*.0036;
+      }
       if(kind>=20.){
         // The cord and shade share one pivot at the ceiling. The other
         // two lamps stay still, as do the plates directly below them.
@@ -109,6 +118,7 @@ const material = (noise, vessel, pendant) =>
     varying float finish;
     varying vec2 st;
     uniform sampler2D noiseMap,paper;
+    varying float lit;
     uniform vec2 pendant;
     ${bowlShade}
     ${passContact}
@@ -366,6 +376,24 @@ const material = (noise, vessel, pendant) =>
           c*=.39+.61*smoothstep(.025,.056,min(egg,pork));
         }
         c=c/(1.+c*.44);
+      }
+      // Each illuminated key has a translucent bezel, embossed edge and
+      // mirrored ceiling strip. The active LED reflects onto its surround.
+      if(p.z>1.65 && p.x<-.75 && p.x>-1.367 && p.y>1.045 && p.y<1.606) {
+        vec2 key=vec2(p.x-(p.x<-1.06?-1.213:-.907), mod(1.558-p.y+.0565,.113)-.0565);
+        float bezel=1.-smoothstep(.0,.006,min(.137-abs(key.x),.041-abs(key.y)));
+        float glimmer=1.-smoothstep(.0,.022,abs(key.x+.46*key.y-.04-.14*v.x));
+        if(k==4){
+          c=base*(.74+.30*sat(.5-8.*key.y))*(.96+.08*grain);
+          c+=lit*vec3(.039,.145,.066)+glimmer*.063;
+        }else if(k==3){
+          bool strip=key.y>.034 && abs(key.x)<.027;
+          vec3 warm=vec3(.98,.56,.18);
+          vec3 mint=vec3(.13,1.,.51);
+          c=mix(warm,mint,lit)*(strip?1.38:.75-.49*bezel);
+          c+=vec3(.98,.95,.87)*(.22*glimmer+.49*smoothstep(.037,.041,-key.y));
+          c*=.81+.19*N.z;
+        }
       }
       gl_FragColor=vec4(c,1.);
       #include <colorspace_fragment>
@@ -724,6 +752,21 @@ function kitchen({ box, cyl, wheel, sign }, dish, dressed) {
     ]);
   }
   if (!dressed) sign(0.23, 1.528, -1.27, 1.52, 0.38, [0.01, 0.26, 0.98, 0.239]);
+  // Pickles and small jars of tare by the noodle pass. Their metal bands
+  // share the kitchen's warm reflections and lettering from the salt labels.
+  for(let tier=0;tier<2;tier++){
+    const y=1.058+tier*.318;
+    box(1.76,y,-1.152,[.958,.036,.246],cedar,1);
+    box(1.76,y+.022,-1.031,[.958,.011,.014],straw,2);
+    for(let i=0;i<5;i++){
+      const x=1.402+i*.179;
+      const h=.143+.032*((i+tier)%3),r=.064;
+      const dye=[0x4f270f,0x954020,0x305041,0xc18932,night][(i+2*tier)%5];
+      wheel(x,y+.018,-1.151,[[r,0],[r,h-.019],[r-.009,h],[r-.009,h+.013]],dye,5,10);
+      cyl(x,y+h+.036,-1.151,[.122,.023,.122],steel,2);
+      sign(x,y+.094,-1.084,.055,.091,[(1+(i%3)*40)/1024,.172,.037,.075],clay);
+    }
+  }
   // Steel rail, suspended ladles and stacks arranged for the different stations.
   cyl(0, 1.713, -0.53, [0.017, 4.52, 0.017], steel, 2, [0, 0, Math.PI * 0.5]);
   for (let i = 0; i < 6; i++) {
@@ -876,12 +919,24 @@ function kitchen({ box, cyl, wheel, sign }, dish, dressed) {
         y,
         1.691,
         0.272,
-        0.047,
-        [i * 0.5, (1024 - 865 - j * 35 - 17) / 1024, 0.5, 0.033],
-        j < 1 ? 0xff6929 : j === 4 ? 0x8be4f3 : clay,
+        0.066,
+        [i * 0.5 + .003, (1024 - 865 - j * 35 - 16) / 1024, .494, 32/1024],
+        0xffffff,
       );
       box(x, y - 0.041, 1.69, [0.05, 0.006, 0.003], 0xffb03f, 3);
     }
+  // Anodised perimeter rails, lock screws and metal cash return.
+  for(const side of [-1,1]){
+    box(-1.06+side*.336,1.317,1.661,[.008,1.01,.028],steel,2);
+    box(-1.06+side*.324,1.327,1.664,[.003,.586,.005],0xc59961,2);
+    for(const y of [.84,1.647,1.809]){
+      const x=-1.06+side*.309;
+      cyl(x,y,1.655,[.013,.009,.013],steel,2,[Math.PI/2,0,0]);
+      box(x,y,1.660,[.008,.0018,.001],iron);
+    }
+  }
+  for(const y of [1.672,1.8])box(-1.06,y,1.663,[.638,.005,.009],0xbd9149,2);
+  for(let i=0;i<13;i++)box(-1.35+.013*i,.985,1.659,[.006,.025,.009],0x383633,2);
   box(-1.144, 0.899, 1.668, [0.237, 0.023, 0.02], steel, 2);
   box(-1.144, 0.882, 1.668, [0.184, 0.011, 0.02], 0x73dd4a, 3);
   cyl(-0.809, 0.898, 1.676, [0.095, 0.035, 0.095], steel, 2, [

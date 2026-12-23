@@ -1,4 +1,9 @@
-export { primeStreet } from "./roji";
+import { primeStreet as plates } from "./roji";
+import { primeWalls } from "./yokocho";
+export function primeStreet() {
+  primeWalls();
+  return plates();
+}
 import { encounters } from "./encounters";
 import { filmCamera } from "./dolly";
 import { shopTaps } from "./taps";
@@ -485,6 +490,7 @@ export async function enterAlley(stage) {
     schedule();
   }
   document.addEventListener("vinyl-state", refreshMusic);
+  document.addEventListener("bh-merchandise", refreshMusic);
   function draw(now, preparing = false) {
     clearTimeout(ambientTimer);
     frame = 0;
@@ -651,6 +657,13 @@ export async function enterAlley(stage) {
   await world.warm(camera);
   programsReady = true;
   camera.layers.disable(1);
+  // Present the warmed base street before queuing the much more complex
+  // optional character and room programs on the same GPU.
+  if (!Number(stage.dataset.travel)) {
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    draw(performance.now(), true);
+    lastTime = 0;
+  } else draw(performance.now());
   world
     .prepareBar(camera)
     .then(() => {
@@ -665,13 +678,6 @@ export async function enterAlley(stage) {
       ); /* Keep the plate on devices without the model decoder. */
     });
 
-  // Finish allocation while approaching the skyline. A deep link uses the
-  // current pose immediately instead of drawing an unrelated entry frame.
-  if (!Number(stage.dataset.travel)) {
-    await new Promise((resolve) => requestAnimationFrame(resolve));
-    draw(performance.now(), true);
-    lastTime = 0;
-  }
   stage.addEventListener("travel", () => {
     if (!frame) draw(performance.now());
   });

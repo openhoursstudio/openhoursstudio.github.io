@@ -150,7 +150,12 @@ void main(){
     shade=fract(shade*(shade+shade))-.5;
     vec2 pair=mix(shade.xz,shade.yw,blend.x);
     float slope=mix(pair.x,pair.y,blend.y);
-    lit+=fine*(.071*slope*lit+.011*vec3(.69,.78,.9)*broad);
+    // The pore field controls both diffuse relief and the size of the
+    // returned practical. A broad warm edge remains on the shadow side.
+    float soft=1.-smoothstep(.03,.54,abs(dot(N,key)));
+    float oil=broad*broad;
+    lit+=fine*(slope*lit*vec3(.065,.092,.116)+.011*vec3(.69,.78,.9)*broad
+      +fabric*vec3(.073,.021,.012)*soft+.028*oil*oil*(.78+slope));
   }
   lit*=1.-flesh*vec3(.144,.065,.028);
   lit+=flesh*(.013+.071*grazing)*vec3(.32,.43,.53);
@@ -204,14 +209,14 @@ void main(){
   #include <colorspace_fragment>
 }`;
 
-export function streetVisitors(scene, shared, haze, target) {
+export function streetVisitors(scene, shared, haze, target, install) {
   const maps = new T.TextureLoader();
   function load(i) {
     const [name, x, z, angle] = marks[i];
     const state = target.dataset;
     state[name] = "loading";
     plate(name)
-      .then((raw) => {
+      .then(async (raw) => {
         const scan = decodeVisitor(raw);
         if (!scan) {
           state[name] = "base";
@@ -298,7 +303,8 @@ export function streetVisitors(scene, shared, haze, target) {
                   : payload.near,
           );
         };
-        scene.add(figure);
+        if (install) await install(new T.Group().add(figure));
+        else scene.add(figure);
         shared.bystanders.value.setComponent(i, 1);
         state[name] = "tinted";
         maps.load(

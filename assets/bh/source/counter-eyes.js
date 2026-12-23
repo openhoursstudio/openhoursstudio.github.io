@@ -96,7 +96,22 @@ vec3 eyeSurface(inout vec3 pigment,vec3 world,vec3 N,vec3 V,vec3 L,vec2 tile,flo
   vec2 centre=eye-gaze;
   float press=.91*blink*(1.-smoothstep(.007,.055,abs(eye.x)));
   centre.y+=.0011-(eye.y-.0055)*press;
-  vec2 r=centre*vec2(45.,49.);
+  // Resolve the iris roughly 3 mm behind the curved cornea. Restrict
+  // parallax to the visible aperture so the adjacent brow and lash never
+  // inherit the pupil's displacement. The sign handles both mirrored rigs.
+  float jac=sign(sx.x*sy.y-sy.x*sx.y);
+  vec3 uAxis=jac*(dx*sy.y-dy*sx.y);
+  vec3 vAxis=jac*(dy*sx.x-dx*sy.x);
+  uAxis*=inversesqrt(max(1e-23,dot(uAxis,uAxis)));
+  vAxis*=inversesqrt(max(1e-23,dot(vAxis,vAxis)));
+  vec2 slope=vec2(dot(V,uAxis),dot(V,vAxis));
+  vec2 incidence=vec2(dot(L,uAxis),dot(L,vAxis));
+  float nv=clamp(dot(N,V),0.,1.);
+  vec2 bend=.749*slope*inversesqrt(max(.43,1.-.561*dot(slope,slope)));
+  vec2 r=(centre-.0035*bend*arc)*vec2(45.,49.);
+  // Keep the pupil elliptical along a receding gaze, without distorting
+  // either the caruncle or the wet film fixed over the lower eyelid.
+  r+=.19*dot(slope,r)*slope;
   float radial=length(r);
   float aa=clamp(22.*length(pixel),.047,.44);
   float size=.48-.081*clamp(dot(N,L),0.,1.);
@@ -156,8 +171,13 @@ vec3 eyeSurface(inout vec3 pigment,vec3 world,vec3 N,vec3 V,vec3 L,vec2 tile,flo
       fibres+=(.077*sin(32.*phi+radial*3.)+.059*cos(47.*phi-radial*6.))*
               (1.-smoothstep(.064,.26,aa));
     }
-    vec3 stroma=crypt*(.83+.32*shade)*fibres;
-    stroma+=vec3(.036,.018,.005)*(1.-smoothstep(.44,.67,radial));
+    // The upper lid shades the iris. The opposite crescent picks up
+    // transmitted light, broken into sectors by the radial fibres.
+    float crescent=clamp(-dot(r,incidence)+.16,0.,1.);
+    float collar=1.-smoothstep(.015,.09+aa,abs(radial-size-.135));
+    float light=clamp(.24+.78*dot(N,L),0.,1.);
+    vec3 stroma=crypt*(.77+.32*shade+.52*crescent*light)*fibres;
+    stroma+=vec3(.052,.031,.011)*(.78*collar+1.-smoothstep(.44,.67,radial));
     stroma=mix(stroma,vec3(.086,.068,.058),limbus);
     vec3 globe=mix(sclera,mix(stroma,vec3(.043,.032,.027),pupil),cornea);
     globe*=(.55+.45*shade)*(1.-.136*duct);
@@ -181,27 +201,30 @@ vec3 eyeSurface(inout vec3 pigment,vec3 world,vec3 N,vec3 V,vec3 L,vec2 tile,flo
   float ledge=1.-smoothstep(.0,.0031+.51*pixel.y,abs(lower+.00185));
   float strength=(.229+.201*spread+(id==3.?.196:.0))*(1.-.35*smoothstep(.007,.013,pixel.y));
   pigment*=1.+weight*(.062*ridge-strength*lash-.105*ledge*(1.-blink));
-  float jac=sign(sx.x*sy.y-sy.x*sx.y);
-  vec3 uAxis=jac*(dx*sy.y-dy*sx.y);
-  vec3 vAxis=jac*(dy*sx.x-dx*sy.x);
-  uAxis*=inversesqrt(max(1e-23,dot(uAxis,uAxis)));
-  vAxis*=inversesqrt(max(1e-23,dot(vAxis,vAxis)));
-  vec3 H=normalize(V+L);
+  vec3 H=normalize(V+L+N*.0001);
   vec2 pin=vec2(dot(H,uAxis),dot(H,vAxis));
   pin=vec2(-.003,-.0035)+clamp(pin,-.72,.72)*vec2(.009,.005);
   vec2 delta=centre-pin;
   vec2 radius=vec2(.00372,.00266)+.34*pixel;
   vec2 point=delta/radius;
   float shine=exp(-dot(point,point));
-  vec2 second=(delta+vec2(.0054,-.00125))/radius*vec2(1.81,1.63);
+  // A cool, tall reflection from the window moves with the viewer.
+  // Keep its direction independent of the warm key in the other bay.
+  vec2 second=(centre+vec2(.008,.003)-slope*.006)/radius*vec2(1.12,.54);
   float windowBand=exp(-dot(second,second));
+  float fresnel=1.-nv;
+  fresnel*=fresnel;
+  fresnel*=fresnel;
   float coverage=.000009895/(radius.x*radius.y);
   float facing=smoothstep(.03,.55,abs(dot(V,N)));
-  vec3 reflection=vec3(1.,.904,.716)*(.489*shine+.191*windowBand)*coverage;
+  vec3 reflection=(vec3(1.,.921,.764)*.71*shine+
+                   vec3(.644,.842,1.)*.176*windowBand)*coverage;
+  reflection+=vec3(.044,.075,.103)*(.28+fresnel)*cornea*(1.-pupil);
   // A meniscus collects a thin reflection below the pupil. The strip
   // follows the lower lid, so it doesn't slide with the iris.
   float water=1.-smoothstep(.0008,.0036+.36*pixel.y,abs(eye.y-bottom+.0017));
-  vec3 strip=vec3(.113,.126,.15)*water*arc*(1.-blink);
+  float pool=1.-smoothstep(.001,.018,abs(eye.x-pin.x));
+  vec3 strip=(vec3(.069,.096,.124)+pool*vec3(.17,.13,.087))*water*arc*(1.-blink);
   return (reflection+strip+.029*vec3(.72,.85,1.))*wet*facing;
 }
 `;

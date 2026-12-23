@@ -59,8 +59,13 @@ for (const mobile of [false, true]) {
   }
 
   filmCamera(eye, .501, mobile);
-  assert(eye.position.y >= .25 && eye.position.y <= .35);
-  const plane = new Vector3(.075, 0, .84);
+  for(let i=0;i<=1000;i++){
+    filmCamera(eye, .955999*i/1000, mobile);
+    assert(Math.abs(eye.position.y-1.49) < 1e-8, "level approach");
+    assert(Math.abs(eye.rotation.x) < .117, "gentle tilt");
+  }
+  filmCamera(eye,.501,mobile);
+  const plane = new Vector3(.075, 0, -1.58);
   eye.updateMatrixWorld();
   plane.project(eye);
   assert(Math.abs(plane.x) < .72 && Math.abs(plane.y) < .87);
@@ -78,7 +83,11 @@ for (const mobile of [false, true]) {
 }
 for (let i = 0; i < 5; i++) {
   const keys = lanes[i];
-  const [, turn] = peaks(t => follow(keys, laneTime(t), eye));
+  const [, turn] = peaks(t => {
+    follow(keys,laneTime(t),eye);
+    assert(Math.abs(eye.position.y-1.49)<1e-8, "level between shops");
+    assert(Math.abs(eye.rotation.x)<1e-8,"no bob or pitch between shops");
+  });
   assert(turn < .8 * before.lanes[i]);
   for (const t of [0, 1]) {
     follow(keys, laneTime(t), eye);

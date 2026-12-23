@@ -92,8 +92,13 @@ vec3 gazeDetail(vec3 lit,vec3 local,bool caller,vec3 N,vec3 V,vec3 key,float d){
   vec3 eye=mix(sclera,vec3(.012,.006,.006)+pigment*(caller?
        vec3(.066,.049,.025):vec3(.046,.021,.009)),iris);
   eye*=(.4+.51*smoothstep(.0,4.1,-u))*(.62+.38*arc);
-  vec2 glint=(r-vec2(-1.41+1.36*V.x,1.27+.31*V.y))*vec2(.8,1.18);
-  eye+=vec3(.67,.57,.459)*exp(-dot(glint,glint)/(.564+.52*aa*aa))/(1.+aa*aa);
+  // Reflect the local lantern and the cooler strip above the street in
+  // the exposed film. Keep reflections behind the animated lash margin.
+  vec3 h=normalize(key+V+N*.0001);
+  vec2 glint=(r-vec2(-1.32+1.61*h.x,1.01+.74*h.y))*vec2(.85,1.11);
+  vec2 shop=(r+vec2(2.5-.73*V.x,-.18))*vec2(1.03,.54);
+  vec2 energy=exp(-vec2(dot(glint,glint),dot(shop,shop))/(.53+.47*aa*aa));
+  eye+=(vec3(.71,.59,.454)*energy.x+vec3(.103,.163,.226)*energy.y)/(1.+aa*aa);
   result=mix(result,eye,aperture);
   float lash=1.-smoothstep(.25,.92+aa*.41,abs(u));
   result*=1.-lash*.61*mask;

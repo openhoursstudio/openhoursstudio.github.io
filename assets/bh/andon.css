@@ -577,6 +577,50 @@ html[data-dusk="lit"] {
     bottom: 10px;
   }
 }
+
+/* Sumida at dusk. The skyline & its reflection share one horizon. */
+.andon-sumida,.andon-river {
+  position:absolute; left:0; width:100%; pointer-events:none;
+}
+.andon-sumida {
+  inset-block-start:0; height:100%; opacity:.92;
+  mask-image:linear-gradient(transparent 6%,#000 46%);
+}
+.andon-river {
+  top:68.5%; height:31.5%;
+  mask-image:linear-gradient(black, #0009 40%,transparent 86%);
+}
+.andon-water {top:77%;opacity:.73}
+#andon .andon-air {
+  background:radial-gradient(ellipse at 50% 108%,#0b354a,#02101c77 63%,#01090dcc);
+  transform-origin:50% 67%;
+  transition:transform 930ms var(--exit),opacity .54s ease-in .22s;
+}
+#andon .andon-halo {mix-blend-mode:screen;transition:opacity .55s ease,transform .93s var(--exit)}
+#andon .andon-poem {text-shadow:0 2px 6px #03080f,0 1px 14px #000}
+#andon .andon-hook {transform-origin:50% var(--lift);animation:and-rise 990ms cubic-bezier(.15,.65,.24,1) backwards}
+#andon .andon-line:before {
+  content:""; position:absolute; top:var(--lift); left:0; width:100%; aspect-ratio:1;
+  background:radial-gradient(closest-side,#fe4b224f,transparent);transform:translateY(-50%) scale(1.7)
+}
+#andon .andon-poem span {animation:and-letters 940ms cubic-bezier(.16,.76,.29,1) .18s backwards}
+#andon .andon-poem span+span {animation-delay:.31s}
+#andon .andon-line .andon-flame {z-index:1;mix-blend-mode:screen;animation:and-flicker 2.85s ease-in-out infinite alternate}
+@keyframes and-flicker {0%,48%,68%{opacity:.15}45%,55%,100%{opacity:.7}}
+@keyframes and-letters {from{opacity:0;transform:translateY(12px)}}
+@keyframes and-rise {from{opacity:.3;transform:translateY(-4%) scale(1.17)}}
+#andon.opening .andon-hook {
+  animation:none;
+  transition:transform .79s cubic-bezier(.5,0,.4,1), opacity .32s ease .21s;
+  transform:translate3d(0,-5%,0) scale(2.26);
+}
+#andon.opening .andon-air {transform:scale(1.23)}
+#andon.opening .andon-halo {transform:scale(2.05)}
+#andon .noren i {transition:transform 730ms var(--exit) 210ms}
+#andon[lang=en] .andon-poem {top:80%}
+@media (max-width:740px) {#andon .andon-water {top:75%}#andon[lang=en] .andon-poem{top:78%}}
+@media (max-height:520px) {#andon[lang=en] .andon-poem{top:75%}}
+
 @media (prefers-reduced-motion: reduce) {
   #andon *,
   #andon *:before {

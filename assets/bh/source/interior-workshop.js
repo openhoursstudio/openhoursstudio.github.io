@@ -1,3 +1,4 @@
+import { seasonChoice } from "./omakase";
 import * as T from "three/src/Three.js";
 
 // R holds diffuse fibres and mineral flecks. G holds broken hairline scores
@@ -240,6 +241,7 @@ export function workshop(seed) {
       vertexColors: true,
       defines: florist ? { FLORIST: 1 } : {},
       uniforms: {
+        seasonChoice,
         time,
         playback,
         grain: { value: grain },
@@ -377,7 +379,7 @@ const vertexShader = `
  }`;
 const fragmentShader = `
  uniform sampler2D shadows,grain,sheet,reflected;
- uniform float time;
+ uniform float time,seasonChoice;
  uniform vec2 playback;
  #ifdef FLORIST
  uniform vec2 bucketDepths[4];
@@ -595,6 +597,13 @@ const fragmentShader = `
         fill+=vec3(.258,.114,.083)*U.y+vec3(.17,.18,.22)*silk;
         key+=vec3(1.45,.64,.31)*translucent*shadow;
         key+=vec3(.56,.36,.24)*(lip+.35*fres)*(.26+.74*shadow);
+        // A seasonal selection replaces the coral roses with lilac petals
+        // and cream accents. Leave distant stock and foliage unchanged.
+        if(seasonChoice>.5 && dot(P.xz,P.xz)<.116) {
+          float tint=smoothstep(.03,.61,paint.r-paint.b);
+          paint=mix(paint,vec3(.69*paint.r+.14*paint.g,.52*paint.g+.156,.58*paint.r+.25*paint.b),tint);
+          key*=vec3(1.,.98,1.15);
+        }
         // The soft red bounce of adjacent petals is strongest in the
         // folds. The thin lip and backlit veins carry a paler tint.
         fill+=vec3(.24,.073,.038)*U.y*(1.-shadow)*paint.r;

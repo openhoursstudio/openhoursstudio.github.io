@@ -292,6 +292,25 @@ function counter(random, dressed) {
           s * 0.086,
         );
   }
+  // Two-tier retail rack on the dry end of the bar. Keep its silhouette
+  // outside the barista's work area and the macro view of the maple.
+  for(let tier=0;tier<2;tier++){
+    const y=.019+.094*tier, z=-.105-.178*tier;
+    box(1.206,y*.5,z,.752,y,.176,0x673e28,2);
+    box(1.206,y,z+.089,.754,.009,.006,brass,4);
+    for(let i=0;i<5;i++){
+      const x=.924+i*.141;
+      const h=.172+((i+tier)%3)*.008;
+      const bag=[cream,jade,0xb77942,0x252229,0x843d23][(i+2*tier)%5];
+      // Flat gusset, folded seal, foil origin stamp and paper belly band.
+      box(x,y+h/2,z,.124,h,.075,bag,7);
+      box(x,y+h,z,.124,.026,.043,bag,7);
+      box(x,y+h+.018,z,.126,.012,.014,brass,4);
+      box(x,y+.086,z+.038,.121,.064,.003,i%2?cream:0x263839,7);
+      box(x,y+.1,z+.041,.032,.021,.002,brass,4);
+      box(x,y+.069,z+.041,.069,.004,.002,i%2?iron:cream,7);
+    }
+  }
   // Copper gooseneck kettle, flower vase and a maple branch.
   const kx = -0.31,
     kz = -0.21;

@@ -181,6 +181,17 @@ export async function vinyl(idle = () => Promise.resolve()) {
   }
   sign(0, 1.076, -1.148, 0.985, 0.985, 12);
   await idle();
+  // Pull the featured reissues forward on two shallow brass gallery rails.
+  for (let j = 0;j<2;j++){
+    const y=.108+j*.836;
+    box(0,y,-1.112,3.8,.019,.221,walnut,1);
+    box(0,y+.021,-1.01,3.8,.024,.009,brass,2);
+    for(let i=-3;i<=3;i++){
+      const x=i*.523;
+      box(x,y+.18,-1.096,.338,.336,.014,iron,0,-.165);
+      sign(x,y+.18,-1.086,.329,.329,((i+j)%2?12:13)+.043*(i+3),-.165);
+    }
+  }
   // Phono preamp and two original record jackets.
   for (const s of [-1, 1]) {
     const x = s * 0.48;

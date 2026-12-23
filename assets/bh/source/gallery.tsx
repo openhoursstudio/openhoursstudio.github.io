@@ -1,3 +1,4 @@
+import { morningReel } from "./asagiri";
 import { createRoot } from "react-dom/client";
 import { useEffect, useState } from "react";
 import { Card, CardContent } from "./lib/affect-card";
@@ -149,3 +150,6 @@ function Gallery() {
 }
 const target = document.getElementById("cases");
 if (target) createRoot(target).render(<Gallery />);
+
+const reel = document.querySelector(".asagiri");
+if (reel) morningReel(reel);

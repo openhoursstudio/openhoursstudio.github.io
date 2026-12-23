@@ -111,17 +111,21 @@ async function run(browser, width, height) {
   await p.goto(origin + (touch ? "?lang=ja" : "?lang=en"));
   await p.waitForSelector(".dot span");
   await p.waitForTimeout(300);
-  assert.equal(
-    await p.evaluate(() =>
-      performance
-        .getEntriesByType("resource")
-        .some((r) => r.name.endsWith("shop-atlas.webp")),
-    ),
-    false,
-  );
+  // The entrance deliberately prepares the wall texture while the lantern
+  // is visible. It should never require a second decode/network request.
+  const entrance = await p.evaluate(() => ({
+    lantern: document.documentElement.dataset.dusk,
+    painted: !!document.querySelector(".paper-lights.painted"),
+    requests: performance.getEntriesByType("resource")
+      .filter((r) => r.name.endsWith("shop-atlas.webp")).length,
+  }));
+  if (entrance.lantern) assert.equal(entrance.painted, false);
+  assert(entrance.requests <= 1);
   await p.evaluate(() => scrollTo({ top: 74, behavior: "instant" }));
   await p.waitForSelector(".paper-lights.painted", { state: "attached" });
   assert.equal(await p.locator(".passage").getAttribute("data-travel"), "0");
+  assert.equal(await p.evaluate(() => performance.getEntriesByType("resource")
+    .filter((r) => r.name.endsWith("shop-atlas.webp")).length), 1);
   await p.evaluate(async () => {
     await document.fonts.ready;
     const s = document.querySelector(".flight");
@@ -404,6 +408,26 @@ async function run(browser, width, height) {
   assert.deepEqual(errors, []);
   await p.close();
 }
+async function reducedEntrance(browser) {
+  const p = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+    reducedMotion: "reduce",
+  });
+  const requests = [];
+  p.on("request", r => {
+    if (new URL(r.url()).pathname.endsWith("/shop-atlas.webp")) requests.push(r.url());
+  });
+  try {
+    await p.goto(origin + "?lang=ja");
+    await p.waitForLoadState("networkidle", { timeout: loadTimeout });
+    assert.equal(requests.length, 0, "Reduced motion should skip wall prefetch");
+    console.log("Reduced entrance passed");
+  } finally {
+    await p.close();
+  }
+}
 async function withoutDecoder(browser) {
   const p = await browser.newPage({
     viewport: { width: 375, height: 812 },
@@ -449,6 +473,7 @@ async function withoutDecoder(browser) {
     args: ["--enable-unsafe-swiftshader"],
   });
   try {
+    await reducedEntrance(b);
     await run(b, 390, 844);
     await run(b, 1280, 800);
     await withoutDecoder(b);

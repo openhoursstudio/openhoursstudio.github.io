@@ -47,6 +47,7 @@ async function checkAtlas({ lidMotion, wetEye, data }) {
     in vec4 eyes;
     uniform vec4 pose;
     uniform bool houseReady;
+    uniform float viewpoint;
     uniform sampler2D houseMap;
     out vec4 pixel;
     ${wetEye}
@@ -56,7 +57,8 @@ async function checkAtlas({ lidMotion, wetEye, data }) {
       vec3 pigment=texture(houseMap,(tile+palette.xy)/vec2(3.,2.)).rgb;
       vec3 n=vec3(0.,0.,1.);
       vec3 light=normalize(vec3(pose.w,-.42,1.));
-      vec3 r=eyeSurface(pigment,vec3(palette.xy,0.),n,n,light,tile,id);
+      vec3 view=normalize(vec3(viewpoint,0.,1.));
+      vec3 r=eyeSurface(pigment,vec3(palette.xy,0.),n,view,light,tile,id);
       pixel=vec4(pigment,r.r);
     }`,
   );
@@ -77,7 +79,8 @@ async function checkAtlas({ lidMotion, wetEye, data }) {
   const results = [];
   for (let id = 0; id < 5; id++)
     for (const u of [0.375, 0.625]) {
-      function read(blink, gaze, lamp) {
+      function read(blink, gaze, lamp, view = 0) {
+        gl.uniform1f(gl.getUniformLocation(program, "viewpoint"), view);
         gl.uniform4f(pose, u, id, blink, lamp);
         gl.uniform1f(look, gaze);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -140,7 +143,19 @@ async function checkAtlas({ lidMotion, wetEye, data }) {
             const at = (y * 129 + x) * 4 + k;
             skinLeak = Math.max(skinLeak, Math.abs(a[at] - b[at]));
           }
-      results.push({ id, u, track, leak, drift, detail, aperture, skinLeak });
+      // Move only the observer. The refracted iris must be visible as
+      // pigment displacement inside the aperture, never outside the lid.
+      const west = read(0, 0, -.1, -.62);
+      const east = read(0, 0, -.1, .62);
+      let refraction = 0;
+      for (let i = 0; i < west.length; i += 4) {
+        const col = i / 4 % 129;
+        if (Math.abs(col-64) < 22) refraction += Math.abs(west[i] - east[i]);
+      }
+      const shutWest = read(1, 0, -.1, -.62);
+      const shutEast = read(1, 0, -.1, .62);
+      if (shutWest.some((v, i) => v !== shutEast[i])) throw Error("Light on closed eye");
+      results.push({ id, u, track, leak, drift, detail, aperture, skinLeak, refraction });
     }
   return results;
 }
@@ -171,6 +186,7 @@ async function checkAtlas({ lidMotion, wetEye, data }) {
           e.track > 4 && e.track < 10,
           "lamp reflection must travel across the globe",
         );
+        assert(e.refraction > 1700, "iris must move beneath the corneal return");
         assert.equal(e.leak, 0, "no gaze or reflection under closed lids");
         assert.equal(e.skinLeak, 0, "lamp and iris must stay behind a moving lid");
         const r = e.aperture;

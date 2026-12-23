@@ -1,3 +1,15 @@
+import { Regular } from "./regulars";
+import {
+  drinks,
+  dishes,
+  yen,
+  toggleDish,
+  printDrink,
+  foodChoice,
+  canChoice,
+  brothChoice,
+  seasonChoice,
+} from "./omakase";
 import { createRoot } from "react-dom/client";
 import { useState, useRef, useEffect } from "react";
 import { ActionIcon, PhoneStatus } from "./phone-chrome";
@@ -80,44 +92,57 @@ function useTap(kind: string, fn: (index: number) => void) {
     return () => document.removeEventListener("shop-" + kind, act);
   }, [fn, kind]);
 }
+function Tin({ id }: { id: number }) {
+  const front = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const g = front.current.getContext("2d");
+    g.clearRect(0, 0, 256, 256);
+    printDrink(g, id);
+  }, [id]);
+  return (
+    <i className="tin">
+      <canvas width="256" height="256" ref={front} />
+    </i>
+  );
+}
 function Vend() {
   const l = useText();
   const [item, select] = useState(0);
   useTap("drink", select);
+  useEffect(() => {
+    if (canChoice.value === item) return;
+    canChoice.value = item;
+    document.dispatchEvent(new Event("bh-merchandise"));
+  }, [item]);
   return (
     <div className="vend-machine">
       <small aria-live="polite">
-        {
-          [
-            l("缶をタップして選ぶ", "Tap a can to try it"),
-            l("ホット珈琲", "Hot coffee") + " · ¥140",
-            l("夜", "Yoru") + " · ¥130",
-            l("ラムネ", "Ramune") + " · ¥160",
-            l("冷茶", "Iced tea") + " · ¥150",
-          ][item]
-        }
+        {item
+          ? l(drinks[item - 1][0], drinks[item - 1][1]) +
+            " · " +
+            yen(drinks[item - 1][2])
+          : l("缶をタップして選ぶ", "Tap a can to try it")}
       </small>
-      <div>
-        {[
-          l("珈琲", "Coffee"),
-          l("夜", "Yoru"),
-          l("ラムネ", "Ramune"),
-          l("冷茶", "Tea"),
-        ].map((s, i) => (
+      <div className="flavours">
+        {drinks.map(([ja, en, price], i) => (
           <button
             type="button"
             key={i}
             aria-pressed={item === i + 1}
+            aria-label={l(ja, en) + " · " + yen(price)}
             onClick={() => select(item === i + 1 ? 0 : i + 1)}
           >
-            <i />
-            {s}
+            <Tin id={i} />
+            <span>
+              {l(ja, en)}
+              <em>{yen(price)}</em>
+            </span>
           </button>
         ))}
       </div>
       {item > 0 && (
         <div className="drink" key={item} data-drink={item} aria-hidden="true">
-          <b>{["", "珈琲", "夜", "ラムネ", "お茶"][item]}</b>
+          <Tin id={item - 1} />
         </div>
       )}
     </div>
@@ -130,6 +155,7 @@ const palettes = [
 ];
 function Mini() {
   const l = useText();
+  const [beer, addBeer] = useState(false);
   const [name, rename] = useState("PROPAGANDA"),
     [color, pick] = useState(0),
     [slot, choose] = useState("19:30"),
@@ -230,6 +256,14 @@ function Mini() {
           ))}
         </div>
       </div>
+      <Regular
+        shop="bar"
+        l={l}
+        apply={() => {
+          addBeer(true);
+          book(false);
+        }}
+      />
       <div className="demo-handset">
         <div className="mini-screen">
           <PhoneStatus at="00:15" />
@@ -273,16 +307,29 @@ function Mini() {
             </span>
           </button>
           <div className="mini-choices" data-reserved={reserved}>
-            <small className="mini-info">
-              <span>
-                <ActionIcon name="calendar" />
-                {l("明日", "Tomorrow")}
-              </span>
-              <span>
-                <ActionIcon name="seats" />
-                {l("カウンター 2名", "Counter · 2")}
-              </span>
-            </small>
+            {beer ? (
+              <button
+                type="button"
+                className="first-round"
+                onClick={() => {
+                  addBeer(false);
+                  book(false);
+                }}
+              >
+                {l("生ビール 2杯 ・ 外す", "2 draft beers · Remove")} ×
+              </button>
+            ) : (
+              <small className="mini-info">
+                <span>
+                  <ActionIcon name="calendar" />
+                  {l("明日", "Tomorrow")}
+                </span>
+                <span>
+                  <ActionIcon name="seats" />
+                  {l("カウンター 2名", "Counter · 2")}
+                </span>
+              </small>
+            )}
             <div
               className="times"
               role="group"
@@ -414,35 +461,45 @@ function Mini() {
     </article>
   );
 }
-const dishes = [
-  ["塩らーめん", "Salt ramen", "950"],
-  ["醤油らーめん", "Soy ramen", "950"],
-  ["特製塩らーめん", "Special ramen", "1,300"],
-  ["辛煮干し", "Spicy niboshi", "1,050"],
-  ["味玉", "Egg", "150"],
-  ["替え玉", "Noodles", "150"],
-  ["餃子", "Gyoza", "450"],
-  ["生ビール", "Draft beer", "550"],
-  ["チャーシュー丼", "Pork rice", "400"],
-  ["日本酒（冷）", "Cold sake", "600"],
-];
 function Noodles() {
   const l = useText();
-  const [joined, set] = useState(false);
-  const [idx, dish] = useState(-1);
+  const [joined, set] = useState(false),
+    [mask, choose] = useState(0);
+  const menu = useRef<HTMLDialogElement>(null);
   useTap("queue", () => set(true));
-  useTap("dish", dish);
+  useTap("dish", (i) => choose((m) => toggleDish(m, i)));
+  const selected = dishes.filter((_, i) => mask & (1 << i));
+  const price = yen(selected.reduce((n, d) => n + d[2], 0));
+  const main = selected.length ? l(selected[0][0], selected[0][1]) : "";
   const ticket =
-    idx >= 0 ? l(dishes[idx][0], dishes[idx][1]) + " · ¥" + dishes[idx][2] : "";
+    main + (selected.length > 1 ? " +" + (selected.length - 1) : "");
+  useEffect(() => {
+    if (foodChoice.value === mask) return;
+    foodChoice.value = mask;
+    brothChoice.value = dishes.slice(0, 4).findIndex((_, i) => mask & (1 << i));
+    document.dispatchEvent(new Event("bh-merchandise"));
+  }, [mask]);
   return (
     <>
       <div id="menu-slip" aria-live="polite">
-        <button onClick={() => dish((idx + 1) % 10)}>
-          {ticket || l("食券をタップ ・ デモ", "Tap a ticket · Demo")}{" "}
-          <span>↻</span>
+        <button
+          type="button"
+          onClick={() => {
+            go(1);
+          }}
+        >
+          {mask
+            ? ticket + " · " + price
+            : l("食券をタップ ・ デモ", "Tap a ticket · Demo")}
+          <span>→</span>
         </button>
       </div>
       <article data-example="hotaru">
+        <Regular
+          shop="hotaru"
+          l={l}
+          apply={() => choose((m) => (m & ~15) | 17)}
+        />
         <div className="shop-copy">
           <small>
             02　/　{l("麺屋ほたる　·　デモ", "MENYA HOTARU　·　DEMO")}
@@ -454,10 +511,22 @@ function Noodles() {
           </h2>
           <p>
             {l(
-              "ウェブでメニューを見て、LINEで順番待ち。お客さまは到着前に受付できます。",
-              "Browse the menu online and join the LINE queue before you reach the counter.",
+              "食券を選んで、LINEで順番待ち。",
+              "Pick your meal and join the queue in LINE.",
             )}
           </p>
+          <button
+            className="show-dishes"
+            type="button"
+            aria-haspopup="dialog"
+            onClick={() => menu.current.showModal()}
+          >
+            <span>{mask ? ticket : l("お品書き", "Choose your meal")}</span>
+            <b>
+              {mask ? price : l("全10品", "10 items")}
+              <ActionIcon name="go" />
+            </b>
+          </button>
           <div className="stub" data-joined={joined}>
             <div aria-live="polite">
               <small>
@@ -468,7 +537,7 @@ function Noodles() {
               <strong key={String(joined)}>{joined ? "042" : "039"}</strong>
             </div>
             <div>
-              <b>{ticket || l("あと2組", "2 parties ahead")}</b>
+              <b>{l("あと2組", "2 parties ahead")}</b>
               <button type="button" onClick={() => set(!joined)}>
                 {joined
                   ? l("受付を取り消す", "Leave queue")
@@ -481,6 +550,77 @@ function Noodles() {
             {l("お店のサイトを見る", "Visit the ramen website")} ↗
           </a>
         </div>
+        <dialog
+          ref={menu}
+          className="kippu"
+          aria-labelledby="ramen-name"
+          onClick={(e) => {
+            if (e.target === menu.current) menu.current.close();
+          }}
+        >
+          <div>
+            <div className="menu-head">
+              <span>
+                <small>
+                  {l("麺屋ほたる　／　デモ", "MENYA HOTARU　／　DEMO")}
+                </small>
+                <b id="ramen-name">{l("お品書き", "Build your meal")}</b>
+              </span>
+              <button
+                className="close-pick"
+                type="button"
+                aria-label={l("閉じる", "Close")}
+                onClick={() => menu.current.close()}
+              >
+                ×
+              </button>
+            </div>
+            <div className="meal-list">
+              {[0, 4].map((begin) => (
+                <fieldset key={begin}>
+                  <legend>
+                    {begin
+                      ? l("お好みで追加", "Add sides & drinks")
+                      : l("らーめんを1つ選べます", "Choose one ramen")}
+                  </legend>
+                  <div>
+                    {dishes
+                      .slice(begin, begin ? 10 : 4)
+                      .map(([ja, en, y], offset) => {
+                        const i = begin + offset;
+                        return (
+                          <button
+                            type="button"
+                            key={i}
+                            aria-pressed={!!(mask & (1 << i))}
+                            onClick={() => choose((m) => toggleDish(m, i))}
+                          >
+                            <span>{l(ja, en)}</span>
+                            <b>
+                              {yen(y)}
+                              <i aria-hidden="true">
+                                {mask & (1 << i) ? "✓" : "＋"}
+                              </i>
+                            </b>
+                          </button>
+                        );
+                      })}
+                  </div>
+                </fieldset>
+              ))}
+            </div>
+            <button
+              type="button"
+              className="meal-total"
+              onClick={() => menu.current.close()}
+            >
+              <span aria-live="polite">
+                {selected.length + l("品", " selected")}　{price}
+              </span>
+              <b>{l("席に戻る", "Back to counter")} →</b>
+            </button>
+          </div>
+        </dialog>
       </article>
     </>
   );
@@ -491,6 +631,11 @@ function Cafe() {
   useTap("stamp", () => set((c) => Math.min(5, c + 1)));
   return (
     <article data-example="kaede">
+      <Regular
+        shop="kaede"
+        l={l}
+        apply={() => set((c) => Math.min(5, c + 1))}
+      />
       <div className="shop-copy">
         <small>03　/　KAEDE &amp; KETTLE　·　{l("デモ", "DEMO")}</small>
         <h2>
@@ -545,6 +690,12 @@ function Cafe() {
 }
 function Bloom() {
   const l = useText();
+  const [season, suggest] = useState(false);
+  useEffect(() => {
+    if (!!seasonChoice.value === season) return;
+    seasonChoice.value = season ? 1 : 0;
+    document.dispatchEvent(new Event("bh-merchandise"));
+  }, [season]);
   const [slot, pick] = useState(0),
     [held, hold] = useState(false);
   const times = ["11:30", "15:00", "18:00"];
@@ -553,6 +704,13 @@ function Bloom() {
   });
   return (
     <article data-example="bloom">
+      <Regular
+        shop="bloom"
+        l={l}
+        apply={() => {
+          if (!held) suggest(true);
+        }}
+      />
       <div className="shop-copy">
         <small>04　/　HANABIYORI　·　{l("デモ", "DEMO")}</small>
         <h2>
@@ -580,12 +738,27 @@ function Bloom() {
               </button>
             ))}
           </div>
+          <button
+            className="bouquet-ink"
+            type="button"
+            disabled={held}
+            onClick={() => suggest(!season)}
+            aria-pressed={season}
+          >
+            <span>
+              <i aria-hidden="true" />
+              {season ? l("ライラック色", "Lilac") : l("珊瑚色", "Coral")}
+            </span>
+            <b>{l("色を変える", "Change hue")} ↻</b>
+          </button>
           <button type="button" className="hold" onClick={() => hold(!held)}>
             <span aria-live="polite">
               <ActionIcon name={held ? "check" : "flower"} />
               {held
                 ? "№ 08　/　" + times[slot]
-                : l("季節の花束", "Seasonal bouquet")}
+                : season
+                  ? l("季節の花束 ✓", "Seasonal bouquet ✓")
+                  : l("花束", "Bouquet")}
             </span>
             <b>
               {held
@@ -614,6 +787,13 @@ function Vinyl() {
   }, []);
   return (
     <article data-example="vinyl">
+      <Regular
+        shop="vinyl"
+        l={l}
+        apply={() =>
+          document.dispatchEvent(new CustomEvent("vinyl-track", { detail: 0 }))
+        }
+      />
       <div className="shop-copy">
         <small>05　/　ONKEI RECORDS　·　{l("デモ", "DEMO")}</small>
         <h2>

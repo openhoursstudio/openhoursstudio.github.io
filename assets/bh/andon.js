@@ -13,6 +13,142 @@
     dialog?.remove();
     return;
   }
+  // Three planes of the city on rice paper. Draw the skyline once, then
+  // refract that same plate in a narrow, low resolution strip of water.
+  // Stop painting as soon as the curtains move, even on a stalled request.
+  function river(air, lamp) {
+    const make = (cls) => {
+      const c = document.createElement("canvas");
+      c.className = cls;
+      air.prepend(c);
+      return c;
+    };
+    const pool = make("andon-river"), sky = make("andon-sumida");
+    const wash=pool.getContext("2d"), pen=sky.getContext("2d");
+    if (!wash || !pen) return;
+    let seed, height, W, H, horizon, span, budget, last=0, frame;
+    function light(){
+      seed = (Math.imul(seed,1664525)+1013904223)>>>0;
+      return seed/4294967296;
+    }
+    function line(x,y,x1,y1,color,weight=1) {
+      pen.strokeStyle=color; pen.lineWidth=weight;
+      pen.beginPath();pen.moveTo(x,y);pen.lineTo(x1,y1);pen.stroke();
+    }
+    function ember(x,y,r,col,a){
+      const g = pen.createRadialGradient(x,y,0,x,y,r);
+      g.addColorStop(0,col);g.addColorStop(.22,col+"bb");g.addColorStop(1,col+"00");
+      pen.globalAlpha=a;pen.fillStyle=g;pen.fillRect(x-r,y-r,r*2,r*2);
+      pen.globalAlpha=1;
+    }
+    function skyline() {
+      const displayWidth=air.clientWidth, displayHeight=air.clientHeight;
+      if(!displayWidth || !displayHeight) return;
+      seed = 9842;
+      W=sky.width=Math.min(1680,Math.round(displayWidth*Math.min(devicePixelRatio,1.7)));
+      H=sky.height=Math.min(1250,Math.round(W*displayHeight/displayWidth));
+      budget=displayWidth<741 ? 72 : 98;
+      pool.width=Math.min(900,W);pool.height=budget;
+      horizon=H*.685; height=H-horizon;
+      span=Math.min(W*.75,H*.84);
+      const moonY=H*(displayWidth>740?.41:.42), r=span*.365;
+      // Indigo lake, copper haze, a rim of gold crossing the cloud tops.
+      const grad=pen.createRadialGradient(W/2,horizon,0,W/2,horizon,span*.92);
+      grad.addColorStop(0,"#ec7453");grad.addColorStop(.28,"#834341");
+      grad.addColorStop(.6,"#174454");grad.addColorStop(1,"#01131f00");
+      pen.fillStyle=grad;pen.fillRect(0,0,W,horizon);
+      pen.save();
+      pen.translate(W/2,moonY);
+      for (let i=0;i<3;i++){
+        pen.beginPath();
+        pen.arc(0,0,r*(1+.032*i),i===2?3.88:.22*i,Math.PI*(i===2?1.88:2));
+        pen.strokeStyle=["#ffdb975e","#ffd79836","#ffd08e87"][i];
+        pen.lineWidth=i===2?1.25:.72;pen.stroke();
+      }
+      pen.beginPath();pen.arc(0,0,r,0,Math.PI*2);pen.clip();
+      const moon=pen.createLinearGradient(0,-r,0,r);
+      moon.addColorStop(0,"#dc68465e");moon.addColorStop(.88,"#ef472a13");
+      pen.fillStyle=moon;pen.fillRect(-r,-r,2*r,2*r);
+      for(let i=0;i<220;i++){
+        const y=(light()*2-1)*r;
+        line(-r,y,r,y,light()>.45?"#f2945d0c":"#27121a0a",.9);
+      }
+      pen.restore();
+      for(let layer=0;layer<3;layer++){
+        const unit=span*(.016+layer*.008);
+        for(let x=-unit; x<W;){
+          const width=Math.ceil(unit*(light()*1.34+.42));
+          const edge=Math.abs(x/W-.5);
+          const roof=horizon-Math.floor(unit*(.75+light()*3.8)*(.65+edge*2.7)+(2-layer)*.038*H);
+          pen.fillStyle=["#184152","#0c2734","#051723"][layer];
+          pen.globalAlpha=[.53,.81,1][layer];
+          pen.fillRect(x,roof,width+1,horizon-roof+2);
+          pen.fillRect(x+width*.24,roof-unit*.32,width*.4,unit*.34);
+          if(light()<.37){
+            line(x+width*.43,roof-unit*.31,x+width*.43,roof-unit*1.14,"#0d2530",1);
+            ember(x+width*.43,roof-unit*1.14,1.8,"#ff6a44",.94);
+          }
+          for(let dx=2;dx<width-1;dx+=3+layer)
+            for(let y=roof+3;y<horizon-1;y+=5+layer)
+              if(light()>.74){
+                pen.fillStyle=light()<.38?"#92e2ee":"#ffb571";
+                pen.globalAlpha=light()*(.32+.25*layer);
+                pen.fillRect(x+dx,y,1.5+layer*.35,1.55+layer*.4);
+              }
+          pen.globalAlpha=1;
+          x+=width;
+        }
+      }
+      // A tapered lattice tower, its viewing gallery and paired beacon.
+      const X=W*.206, L=Math.min(H*.219,W*.246);
+      for(const sign of [-1,1]){
+        function tr(i){return X+sign*L*(.012+.155*(1-i)**3)}
+        for(let i=0;i<28;i++){
+          const a=i/28,b=(i+1)/28,y=horizon-a*L,v=horizon-b*L;
+          line(tr(a),y,tr(b),v,"#e36942",1.3);
+          line(tr(a),y,2*X-tr(b),v,"#f78a526d",.75);
+        }
+      }
+      for(const [h,w] of [[.47,.07],[.82,.032]]){
+        pen.fillStyle="#ffb57d";
+        pen.fillRect(X-L*w,horizon-h*L,L*w*2,2);
+        line(X,horizon-h*L,X,horizon-L*1.12,"#f29261",1.1);
+      }
+      ember(X,horizon-L*1.12,span*.012,"#ff5434",.98);
+      for(let x=0;x<W;x+=2+light()*9) {
+        const color=light()>.56?"#ffd096":"#93dcf7";
+        ember(x,horizon-2,2+light()*4,color,.4+light()*.57);
+      }
+    }
+    function reflect(t) {
+      if(signal.aborted || dialog.classList.contains("opening"))return;
+      frame=requestAnimationFrame(reflect);
+      if(t-last<60 || !W || document.hidden)return;
+      last=t;
+      const w=pool.width,h=pool.height;
+      wash.clearRect(0,0,w,h);
+      const phase=t*.0022, cx=w*(.5+.018*Math.sin(.53*phase));
+      const canReflect=lamp.complete && lamp.naturalWidth;
+      for(let y=0;y<h;y++){
+        const f=y/h, q=1/(.92+2.7*f);
+        const offset=(Math.sin(y*1.95+phase)*1.6+Math.sin(y*4.29-phase*.8)+Math.sin(y*.78-phase*.71)*1.4)*(1+f*3.1);
+        const src=horizon-height*f*.91+offset*.17;
+        wash.globalAlpha=.68-.42*f;
+        wash.drawImage(sky,0,src,W,2,offset-6,y,w+12,1);
+        if(canReflect){
+          const lw=Math.min(w*.6,w*H/W*.395)*(.76+f*.42);
+          wash.globalAlpha=(.16+.42*q)*(.64+.33*Math.sin(y*4.68+phase));
+          wash.drawImage(lamp,0,(1-f)*.82*lamp.naturalHeight,lamp.naturalWidth,3,cx-lw*.5+offset*2,y,lw,1);
+        }
+      }
+      wash.globalAlpha=1;
+    }
+    skyline();
+    frame=requestAnimationFrame(reflect);
+    window.addEventListener("resize",skyline,{signal});
+    signal.addEventListener("abort",()=>cancelAnimationFrame(frame),{once:true});
+  }
+
   const life = new AbortController();
   const { signal } = life;
   const get = (s) => dialog.querySelector(s);
@@ -33,6 +169,7 @@
     delete page.dataset.dusk;
     dialog.close();
     dialog.remove();
+    document.dispatchEvent(new Event("bh:opened"));
     try {
       sessionStorage.setItem("bh-night", "seen");
     } catch {}
@@ -97,7 +234,6 @@
             dialog.classList.add("opening");
             release = setTimeout(() => {
               dismiss();
-              document.dispatchEvent(new Event("bh:opened"));
             }, 980);
           },
           Math.max(400, 1350 - (performance.now() - begin)),
@@ -135,6 +271,7 @@
         minute: "2-digit",
       }).format(new Date()) + " JST";
 
+    river(air,lamp);
     // Pools of distant light stay out of the central silhouette.
     for (let i = 0; i < (innerWidth < 720 ? 13 : 26); i++) {
       const mote = document.createElement("b");
@@ -260,7 +397,7 @@
     }
     paper.addEventListener("pointerenter", touch, { signal });
     paper.addEventListener("pointerdown", touch, { signal });
-    lamp.src = "assets/bh/chouchin.webp";
+    if (!lamp.hasAttribute("src")) lamp.src = "assets/bh/chouchin.webp";
     lamp.decode().then(() => {
       if (signal.aborted) return;
       lamp.dataset.lit = "true";

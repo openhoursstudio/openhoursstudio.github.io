@@ -7,6 +7,40 @@ import { gunzipSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
 import { Triangle, Vector3 } from "three";
+import { locks } from "./hair-inertia.mjs";
+
+// A 200 ms turn to the counter, then a stop. A physically consistent
+// response agrees at frame boundaries across 30, 60 and 120 Hz.
+function turn(hz) {
+  const follow = locks();
+  const frames = [];
+  for (let i = 0; i <= 2 * hz; i++) {
+    const t = i / hz;
+    const yaw = .63 * Math.min(1, t / .2);
+    follow.pose(t, yaw, -yaw * .5);
+    const v = [...follow.output.value];
+    follow.pose(t, -3, 5); // a mirror is still the same animation instant
+    assert.deepEqual([...follow.output.value], v);
+    if (i % (hz / 30) === 0) frames.push(v);
+  }
+  assert(frames[6][0] < -.25 && frames[6][2] < frames[6][0]);
+  assert(frames[11][0] > 0, "missing inertial return");
+  assert(frames.at(-1).every(v => Math.abs(v) < 1e-5));
+  follow.pose(0, 0, 0);
+  assert(follow.output.value.every(v => v === 0));
+  follow.pose(.02, .87, .31);
+  assert(follow.output.value.some(v => v !== 0));
+  follow.pose(9, .18, .32);
+  assert(follow.output.value.every(v => v === 0));
+  return frames;
+}
+const mobile = turn(30);
+for (const hz of [60, 120]) {
+  const replay = turn(hz);
+  mobile.forEach((v, i) => {
+    v.forEach((k, j) => assert(Math.abs(replay[i][j] - k) < 1e-5));
+  });
+}
 
 const { outputFiles } = buildSync({
   stdin: {
@@ -243,8 +277,26 @@ function measure({ samples, groomPose }) {
       if (t === 0) replay = Math.max(replay, delta);
     }
   }
+  // Drive Nao only. The other four actors share the same draw format,
+  // but no root or tip on an adjacent actor may move in response.
+  gl.uniform4fv(gl.getUniformLocation(program, "combB"), [-.28,.13,-.51,.25]);
+  gl.beginTransformFeedback(gl.POINTS);
+  gl.drawArrays(gl.POINTS, 0, count);
+  gl.endTransformFeedback();
+  gl.getBufferSubData(gl.TRANSFORM_FEEDBACK_BUFFER, 0, data);
+  const responses = new Set();
+  for (let i = 0; i < count; i++) {
+    const amount = samples[11 * i + 7], actor = samples[11 * i + 9];
+    const delta = data[3 * i] - first[3 * i];
+    if (!amount || actor !== 3) {
+      if (delta !== 0) throw Error("Root drift or cross-actor inertia");
+    } else if (amount === 1) {
+      responses.add(Math.round(1e6 * delta));
+    }
+  }
+  if (responses.size < 30) throw Error("Locks moved in unison");
   if (gl.getError() !== gl.NO_ERROR) throw Error("guide transform failed");
-  return { locks: count / 14, drift, peak, wave, replay };
+  return { locks: count / 14, drift, peak, wave, replay, independent: responses.size };
 }
 const browser = await chromium.launch({
   channel: "chrome",

@@ -64,7 +64,7 @@ vec3 roomSkin(vec3 pigment,vec2 uv,float id,vec2 tile,vec3 q,vec3 world,
   float water=lip*softSpot(vec2(u*12.,(v-.714)*135.));
   float pinna=softSpot(vec2((u-.311)*24.,(v-.54)*11.))*float(id<2.5);
   float thin=pinna+.26*lip+.16*pouch;
-  float cavity=0.;
+  float cavity=0.,foldDepth=0.;
   vec3 localN=N;
   if(houseReady && face>.0 && fine>.0){
     const vec2 scale=vec2(1./9.,1./4.);
@@ -88,7 +88,8 @@ vec3 roomSkin(vec3 pigment,vec2 uv,float id,vec2 tile,vec3 q,vec3 world,
       vec3 pores=textureGrad(captured,dermal,ds,dt).rgb-.501961;
       float keep=fine*face*(1.-.86*globe)*(.57+.22*pouch);
       localN=normalize(localN+k*(U*pores.x-D*pores.y)*keep);
-      pigment*=1.+keep*clamp(pores.z,-.117,.106);
+      foldDepth=keep*clamp(pores.z,-.117,.106);
+      pigment*=1.+foldDepth;
     }
   }
   // Skin above the lip and the lip itself break the same reflection in
@@ -152,7 +153,13 @@ vec3 roomSkin(vec3 pigment,vec2 uv,float id,vec2 tile,vec3 q,vec3 world,
   dye*=vec3(1.047,1.02,1.012)+vec3(.019,-.012,-.011)*malar;
   // Reduce flat fill at the lateral cheek without losing the warm edge.
   diffuse*=1.-.13*smoothstep(.092,.23,u)*face*(1.-.69*wrap);
+  // Epidermis reflects the small frequencies. Beneath it the red channel
+  // spreads across fine wrinkles more readily than the blue. Reuse the
+  // resolved scan field, already filtered down at phone scale.
+  float scatter=clamp(dot(N,L)-nl,-.24,.24);
   vec3 c=dye*dye*diffuse*soft*soft;
+  c+=face*vec3(.38,.132,.052)*scatter*direct*dye*dye;
+  c*=1.+vec3(.26,.65,.76)*foldDepth;
   c+=vec3(1.,.245,.11)*dye*(.045*red+.235*through*thin);
   // Wide matte lobe + narrow oil lobe. Integrated source size limits
   // the peak at grazing incidence and when the face is only a few pixels.
@@ -164,7 +171,12 @@ vec3 roomSkin(vec3 pigment,vec2 uv,float id,vec2 tile,vec3 q,vec3 world,
   float exponent=9.+oil*14.;
   vec3 reflected=id==4.?cafeLights(ray,exponent):barLights(interiorNormal(ray,id),exponent);
   c+=reflected*veil*(.052+.102*oil)*(.78+.73*edge);
-  float main=(.006*areaLobe(h,.486)+(.0018+.0026*oil)*areaLobe(h,.318-.149*oil*fine))*(1.-shadeKey);
+  // Vary the width of the specular lobe with the fine pores. The smooth
+  // crest beneath the outer eyelid receives the reflection of the door.
+  float cheekFilm=smoothstep(.02,.13,u)*malar*(1.-trough);
+  float rough=clamp(.321-.139*oil*fine-.39*foldDepth-.033*cavity,.168,.43);
+  float main=(.006*areaLobe(h,.486)+(.0018+.0026*oil)*areaLobe(h,rough))*(1.-shadeKey);
+  c+=cheekFilm*veil*vec3(.006,.007,.009)*areaLobe(f,.263)*fill;
   float side=areaLobe(f,.357)*(.0029+.0016*oil);
   c+=veil*(mix(vec3(1.),key,.56)*main*smoothstep(-.09,.59,nl)
         +vec3(.829,.898,1.)*side*fill);

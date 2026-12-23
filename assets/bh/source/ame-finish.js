@@ -38,7 +38,7 @@ vec3 canopySkin(vec3 N,vec3 V,vec3 L,vec3 lamp,vec3 fill,vec3 rim,float closeUp)
     }
     normal=rainNormal(N,dx,dy,du,dv,detail.xy*(1.29*mask));
   }
-  vec3 c=underCanopy(p,normal,V,L,lamp,fill,rim,part);
+  vec3 c=underCanopy(p,normalize(mix(N,normal,.71)),V,L,lamp,fill,rim,part);
   if(mask<=0.)return c;
   // Soft occlusion under the cheek and at the philtrum. Keep the eyes
   // and wet lip boundary in the original portrait lighting.
@@ -48,9 +48,29 @@ vec3 canopySkin(vec3 N,vec3 V,vec3 L,vec3 lamp,vec3 fill,vec3 rim,float closeUp)
   float hollow=softSpot(vec2((u-.156)*14.,(y-.688)*18.));
   float nl=dot(normal,L);
   float red=1.-smoothstep(.05,.56,abs(nl));
-  float shade=.86*clamp(detail.z,-.21,.13)-.146*mouth-.167*nose-.10*hollow;
-  c*=1.+mask*(shade+.093*nl-.052);
-  c+=mask*malar*vec3(.043,.008,.004)*(.29+.71*red);
+  // Transport the source into the moving head chart. The nose and the
+  // upper cheek occlude the light on the far side, even on a mirrored rig.
+  vec3 tangent=dx*dv.y-dy*du.y;
+  tangent*=sign(du.x*dv.y-du.y*dv.x)*inversesqrt(max(1.e-23,dot(tangent,tangent)));
+  float side=dot(L,tangent);
+  vec2 h=vec2(uv.x-.5,y);
+  vec2 offset=vec2(.03*side,.019*max(0.,L.y));
+  float projectedNose=softSpot((h-vec2(0.,.61)+offset)*vec2(18.,23.))*
+    smoothstep(.1,.66,abs(side))*(1.-smoothstep(-.19,.43,nl));
+  float trough=softSpot(vec2((u-.114)*18.,(y-.55+.24*(u-.108))*58.));
+  float turn=softSpot(vec2((u-.153)*12.,(y-.552+.21*(u-.134))*22.));
+  float shade=.92*clamp(detail.z,-.21,.13)-.146*mouth-.167*nose-.127*hollow-.091*trough;
+  c*=1.+mask*(shade+.142*nl-.106-projectedNose*vec3(.156,.241,.287));
+  c+=mask*malar*vec3(.038,.008,.004)*(.29+.71*red);
+  // A cool shop window reflected in the film on the cheek, interrupted by
+  // the measured pores. Retain the warm terminator under the red canopy.
+  vec3 window=vec3(.61-1.22*afterRain,.23,.758);
+  float sky=max(.0,dot(reflect(-V,normal),window));
+  float sheen=sky*sky;
+  sheen*=sheen; sheen*=sheen;
+  c+=mask*turn*(.33+.67*sheen)*vec3(.026,.034,.049);
+  vec3 hot=max(vec3(.0),c-.549);
+  c-=mask*hot*hot/(.363+hot);
   return c;
 }
 

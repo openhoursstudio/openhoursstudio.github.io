@@ -1,3 +1,4 @@
+import { locks } from "./hair-inertia.mjs";
 import { corrective, tug, nap } from "./crease.mjs";
 import { lanternKey } from "./lantern-key.mjs";
 import { fitCrossing, stridePose, rainRig } from "./aruki.mjs";
@@ -60,6 +61,7 @@ export function pedestrian(scene, raw, shared, haze, registers, staff) {
   g.setAttribute("skin", new T.BufferAttribute(body.skin, 4));
   g.boundingSphere = new T.Sphere(new T.Vector3(0, 1, -1.6), 13.76);
   const afterRain = shared.afterRain ?? { value: 0 };
+  const nightHair = locks(), dayHair = locks();
   const gait = createGait(),
     layers = createStreetFabric();
   const chest = new T.Vector3(), joints = new T.Vector4(), fit = new T.Vector2();
@@ -67,6 +69,8 @@ export function pedestrian(scene, raw, shared, haze, registers, staff) {
     uniforms: {
       ...shared,
       ...gait.uniforms,
+      combA: dayHair.output,
+      combB: nightHair.output,
       porch: { value: new T.Vector4() },
       aruki: { value: joints },
       stature: { value: fit },
@@ -86,6 +90,7 @@ export function pedestrian(scene, raw, shared, haze, registers, staff) {
       ${facial}
       ${makeup}
       ${micro}
+      #define STREET_HAIR
       ${counterPose}
       ${streetFabric}
       ${commuterFit}
@@ -484,7 +489,13 @@ export function pedestrian(scene, raw, shared, haze, registers, staff) {
                   vec3 dye=textureLod(houseMap,(tile+vec2(.36,.6))/vec2(3.,2.),3.).rgb;
                   vec3 bounce=vec3(.16,.131,.115)+.32*fill+.15*amber*edge;
                   vec3 neck=dye*dye*bounce*(.87-.42*shade);
-                  c=mix(c,neck,closeUp*.81);
+                  float band=smoothstep(1.397,1.437,local.y);
+                  float tangent=abs(q.x)-.017-.34*(local.y-1.431);
+                  float tendon=1.-smoothstep(.002,.016,abs(tangent));
+                  float underJaw=smoothstep(1.423,1.453,local.y+.009*nod-.17*abs(q.x));
+                  neck*=.59+.33*band-.38*underJaw+.13*tendon;
+                  neck+=dye*(1.-underJaw)*vec3(.012,.006,.003)*band;
+                  c=mix(c,neck,closeUp*.97);
                 }
               }else if(part==15.||part==16.){
                 float x=(abs(q.x)-.031)*62.5;
@@ -665,6 +676,18 @@ export function pedestrian(scene, raw, shared, haze, registers, staff) {
       );
       gait.pose(t, afterRain.value, material.uniforms.greet.value);
       stridePose(afterRain.value, gait.uniforms.sleeve.value.z, joints, fit);
+      // A repeated reflection pass reads the same state. Keep the two
+      // clocks separate when the same mesh is reused for the return walk.
+      const morning = afterRain.value > .5;
+      const { x, y, z } = gait.uniforms.torso.value;
+      const when = material.uniforms.greet.value;
+      const ease = T.MathUtils.smoothstep;
+      const nod = morning ? ease(when,.17,.53) - ease(when,.68,1.19)
+                          : ease(when,.48,.909) - ease(when,1.01,1.49);
+      const listen = ease(when,.061,.407) - ease(when,1.78,2.26);
+      (morning ? dayHair : nightHair).pose(t,
+        z + x * 4 + material.uniforms.laneYaw.value + listen * .44,
+        3 * y + .33 * nod + .096 * listen);
       layers.pose(
         t,
         afterRain.value,

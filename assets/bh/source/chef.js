@@ -1,3 +1,4 @@
+import { staffLocks } from "./hair-inertia.mjs";
 import { shoulderBlade } from "./tsugi";
 import { headProjection } from "./portrait-key";
 import { traffic } from "./night-air";
@@ -357,6 +358,7 @@ export function attendant(scene, time, grain, cafe) {
   const body = serviceMotion(cafe ? speaking.kaede : speaking.hotaru);
   const lungs = createRespiration(cafe ? speaking.kaede : speaking.hotaru);
   Object.assign(body.uniforms, lungs.uniforms);
+  const hair = staffLocks(body);
   const since = { value: -1 },
     motion = { value: new T.Vector4() };
   let start;
@@ -412,6 +414,7 @@ export function attendant(scene, time, grain, cafe) {
     sampleBow(since.value, motion.value);
     body.pose(time.value, since.value, cafe);
     lungs.pose(time.value);
+    hair(time.value, motion.value);
     layers.pose(time.value, since.value, motion.value, false, cafe, body.uniforms);
   };
 }
@@ -423,6 +426,7 @@ export function bartender(scene, props, canvas) {
   const body = serviceMotion(speaking.bar, true);
   const lungs = createRespiration(speaking.bar);
   Object.assign(body.uniforms, lungs.uniforms);
+  const hair = staffLocks(body);
   const since = { value: -1 },
     clock = { value: 0 },
     motion = { value: new T.Vector4() };
@@ -486,6 +490,7 @@ export function bartender(scene, props, canvas) {
     const leave = T.MathUtils.smoothstep(t, 1.421, 1.611);
     body.pose(clock.value, since.value, false, leave);
     lungs.pose(clock.value);
+    hair(clock.value, motion.value);
     layers.pose(clock.value, since.value, motion.value, true, false, body.uniforms);
     body.place(cast, leave);
     geo.userData.hostClose=t>=1.28 && t<=1.49;

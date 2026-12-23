@@ -287,6 +287,11 @@ export function shafts(sources, grain, time, dawn) {
       if(dir.y<-.0001)start=max(start,delta.y/dir.y);
       if(dir.y>.0001)start=max(start,(delta.y-3.54)/dir.y);
       float sum=0.;
+      // Anisotropic forward scatter. Integrate thin moving bands through
+      // the cone, leaving the foreground clear of a full-screen haze pass.
+      float sun=clamp(dot(dir,normalize(delta)),0.,1.);
+      float lobe=.78+.62*sun*sun*sun;
+      vec2 drift=vec2(time*.013,-time*.028);
       float jitter=.38+.24*fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
       float stepLen=max(0.,d-start)/(compact?5.:9.);
       for(int i=0;i<9;i++){
@@ -296,7 +301,12 @@ export function shafts(sources, grain, time, dawn) {
        float width=dot(p.xz,p.xz)/max(.0001,h*h*.224);
        float cone=max(0.,1.-width);
        float beam=smoothstep(.0,.23,h)*cone*cone/(.20+h*h*.41);
-       sum+=beam;
+       float strand = .95;
+       if (!compact || i==2) {
+         vec2 sheet=p.xz*vec2(.114,.205)+p.y*vec2(.061,.098)+drift;
+         strand=.51+.92*texture2D(grain,sheet).r;
+       }
+       sum+=beam*strand;
       }
       float core=length(cross(delta,dir));
       float bloom=.033/(.07+core*core);
@@ -307,7 +317,10 @@ export function shafts(sources, grain, time, dawn) {
       float density=.69+.67*texture2D(grain,fogPoint.xy*.174+fogPoint.zy*.092+wind).r;
       float scatter=(sum*stepLen*.215+bloom*.61*smoothstep(.0,.75,d-start))*
         density*(1.-.58*dawn)*smoothstep(.012,.19,3.58-endPoint.y)*smoothstep(.14,1.92,d);
-      gl_FragColor=vec4(vec3(.34,.87,1.)*scatter,1.);
+      vec3 tint=mix(vec3(.32,.75,.98),vec3(.99,.52,.245),
+                   clamp(.13+smoothstep(-15.,-4.,source.z)*.30+dawn*.43,0.,.9));
+      float shafts=.81+.19*smoothstep(.12,.87,sin(fogPoint.x*11.+fogPoint.y*3.+wind.x));
+      gl_FragColor=vec4(tint*lobe*scatter*shafts*1.16,1.);
     }`,
     });
     const beam = new T.Mesh(cone, material);
@@ -558,37 +571,52 @@ export function wetStreet(
   floor.rotation.x = -Math.PI * 0.5;
   floor.position.z = -10;
   scene.add(floor);
+  // Three builds each program for the active colour space. The street
+  // and wet mirror both use linear targets. Restore the current target
+  // synchronously, including when a compile throws.
+  let startStreaming;
+  const firstFrame = new Promise((resolve) => { startStreaming = resolve; });
+  function light(object, camera) {
+    const previous = renderer.getRenderTarget();
+    try {
+      renderer.setRenderTarget(target);
+      return renderer.compileAsync(object, camera, scene);
+    } finally {
+      renderer.setRenderTarget(previous);
+    }
+  }
+  async function install(group) {
+    const camera = await firstFrame;
+    await light(group, camera);
+    scene.add(...group.children);
+  }
+  let bar;
+  function fitBar() {
+    // Decode the room while the street shaders compile. Link the programs
+    // sequentially on the shared renderer and keep the fallback on failure.
+    if (!bar) {
+      bar = makeRoom(renderer, noise, shadow.uniforms.sumi, optics.film);
+      bar.catch(() => {});
+    }
+    return bar;
+  }
   return {
     optics,
     cedar: shadow.uniforms.sumi.value,
     pine: shadow.uniforms.pine,
-    // The street and wet mirror both render into linear targets. Compiling
-    // against the default sRGB framebuffer creates a different program key
-    // and defers the real shader compilation to the first scroll gesture.
-    warmStreet(camera) {
-      const previous=renderer.getRenderTarget();
-      try {
-        renderer.setRenderTarget(target);
-        return renderer.compileAsync(scene,camera);
-      } finally {
-        renderer.setRenderTarget(previous);
-      }
-    },
+    install,
     warm(camera) {
-      return Promise.all([this.warmStreet(camera), curtain.warm(camera), optics.warm(camera)]);
+      fitBar();
+      return Promise.all([light(scene, camera), curtain.warm(camera), optics.warm(camera)]);
     },
     async prepareBar(camera) {
-      const built = await makeRoom(
-        renderer,
-        noise,
-        shadow.uniforms.sumi,
-        optics.film,
-      );
-      await built.warm(camera.clone());
+      startStreaming(camera.clone());
+      const built = await fitBar();
+      await Promise.all([
+        built.warm(camera.clone()),
+        install(new T.Group().add(built.vending, priceTags)),
+      ]);
       if (dimensions) built.resize(...dimensions);
-      scene.add(built.vending, priceTags);
-      // Include streamed character meshes that arrived during the first pass.
-      await this.warmStreet(camera);
       shadow.invalidate();
       if(!seenStreet && !renderer.getContext().isContextLost()){
         // Deep links can land directly inside a shop. Some ANGLE drivers

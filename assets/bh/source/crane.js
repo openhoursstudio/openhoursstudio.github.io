@@ -24,7 +24,7 @@ for (let y of [0, 12, 24, 36, 48])
     }
   }
 
-function facets(t) {
+function facets(t, rise) {
   const list = [];
   const poly = (a, b, c, color, pattern = false) =>
     list.push({ points: [a, b, c], color, pattern });
@@ -57,13 +57,14 @@ function facets(t) {
     poly(head, joint, beak, 0xff7150);
     poly(beak, joint, chin, 0xac0921);
     // Rotate each wing around its shoulder, preserving the paper edge lengths.
+    // Lift from a pleated charm. Rotate the two stiff paper wings
+    // about their creases rather than stretching an image of the bird.
     const flap =
-      -side *
-      (0.21 +
+      -side * ((1-rise)*1.555 + rise*(0.21 +
         0.53 * Math.cos(t * 7.9 + 0.3) +
         0.54 * (1 - t) +
         0.23 * Math.exp(-9 * t) +
-        0.14 * Math.sin(t * 17) * Math.sin(t * 3.14159));
+        0.14 * Math.sin(t * 17) * Math.sin(t * 3.14159)) + .29*Math.sin(rise*6.283)*Math.sin(rise*3.14159));
     const wing = (x, y, z) =>
       V(x, y, z * side)
         .applyAxisAngle(V(1, 0, 0), flap)
@@ -79,7 +80,7 @@ function facets(t) {
   return list;
 }
 const light = V(-0.34, 0.62, 0.7).normalize();
-export function renderCrane(ctx, t, scale, bank) {
+export function renderCrane(ctx, t, scale, bank, rise=1) {
   const width = ctx.canvas.width;
   ctx.clearRect(0, 0, width, width);
   if (scale < 0.015) return;
@@ -91,7 +92,7 @@ export function renderCrane(ctx, t, scale, bank) {
       "YXZ",
     ),
   );
-  const panels = facets(t);
+  const panels = facets(t,rise);
   for (const face of panels) {
     const [a, b, c] = face.points.map((p) =>
       p.clone().applyQuaternion(orientation),

@@ -1,3 +1,4 @@
+import { canChoice } from "./omakase";
 import { barReturn, candleReturn } from "./shop-light";
 import { shojiHem, shojiRail } from "./shop-shadow";
 import { patrons } from "./kanpai";
@@ -194,7 +195,7 @@ varying vec2 st;
 flat varying float kind;
 uniform sampler2D noise,printMap,sumi;
 varying vec3 ambient;
-uniform float time;
+uniform float time,canChoice;
 uniform bool mirror,outside;
 ${upholstery}
 ${barReturn}
@@ -463,6 +464,12 @@ void main(){
    float width=dot(side,d);
    float slot=mod(width+.0545,.109)-.0545;
    float row=mod(d.y-1.008+.082,.291)-.082;
+   // Compartments line up with the nine touch targets on each shelf.
+   float bay=floor((width+.0545)/.109)+4.;
+   float rack=floor((d.y-1.008+.082)/.291);
+   float variety=mod(rack*3.+floor(.5*bay),4.)+1.;
+   float picked=1.-step(.4,abs(variety-canChoice));
+   vec3 tint=variety<1.5 ? vec3(1.,.28,.074) : vec3(.12,.75,1.);
    if(kind>=24. && kind<28.){
      float limb=smoothstep(.3,.99,abs(slot)*25.64);
      float top=smoothstep(.02,.183,row);
@@ -472,6 +479,11 @@ void main(){
      c+=vec3(.48,.72,.85)*limb*.28+vec3(.9,.98,1.)*foil*(.08+.22*top);
      c+=vec3(.84,1.,1.)*strip(row-.177,.0015)*.45;
      c*=.69+.31*smoothstep(.019,.038,row);
+     // Aluminium shoulder and a soft reflection of the illuminated rail.
+     float rim=strip(row-.027,.0017)+strip(row-.174,.0019);
+     c+=vec3(.86,.85,.77)*rim*(.25+.39*foil);
+     c+=picked*tint*(.08+.54*limb+.28*strip(row-.039,.008));
+     if(canChoice>.5) c*=.72+.28*picked;
    }
    if(kind==10. && dot(front,d)>.36 && d.y>.91 && abs(width)<.509){
      if(dot(front,d)<.39){
@@ -479,10 +491,19 @@ void main(){
        float shadow=(1.-smoothstep(.01,.085,abs(slot)))*smoothstep(-.04,.09,row);
        c=mix(vec3(.148,.3,.37),vec3(.76,1.16,1.19),smoothstep(-.045,.179,row));
        c*=1.-.31*shadow-.071*grille;
+       c+=picked*tint*.20;
        c*=.48+.52*smoothstep(.0,.085,.513-abs(width));
      } else if(row>-.047 && row<.002){
-       c=mix(vec3(.91,.34,.029),vec3(1.41,1.12,.57),strip(row+.019,.004));
+       float lens=strip(row+.019,.003);
+       c=mix(tint*.55,tint*1.14+.26,lens)*(.91+.76*picked);
+       if(canChoice>.5)c*=.46+.54*picked;
      }
+   }
+   if(rack>=0. && rack<3. && bay>=0. && bay<9. && abs(row+.021)<.036 &&
+      dot(front,d)>.471 && kind!=10.){
+     float bevel=length(vec2(max(0.,abs(slot)-.021),row+.021));
+     c+=tint*(.25+.64*picked)*strip(bevel-.010,.0017);
+     c+=tint*(.15+.46*picked)*disk(vec2(slot*.53,row+.021),2400.);
    }
    if(abs(pane.x)<.505 && abs(pane.y)<.446 && dot(V,front)>.05 && dot(front,d)>.3){
      vec2 ray=vec2(dot(V,side),V.y);
@@ -672,6 +693,7 @@ export async function makeRoom(renderer, noise, sumi, plate) {
     compact: { value: false },
     noise: { value: noise },
     printMap: { value: labels() },
+    canChoice,
     car: { value: new T.Vector3(0, 0, 1) },
     time: { value: 0 },
     mirror: { value: false },
@@ -782,10 +804,17 @@ export async function makeRoom(renderer, noise, sumi, plate) {
   return {
     vending,
     warm(camera) {
-      return Promise.all([
-        renderer.compileAsync(room, camera),
-        renderer.compileAsync(lens, camera),
-      ]);
+      // Room and reflection go to a linear film. Only the lens writes to
+      // the sRGB canvas. Match both keys before the first door opens.
+      const previous = renderer.getRenderTarget();
+      let lit;
+      try {
+        renderer.setRenderTarget(plate);
+        lit = renderer.compileAsync(room, camera);
+      } finally {
+        renderer.setRenderTarget(previous);
+      }
+      return Promise.all([lit, renderer.compileAsync(lens, camera)]);
     },
     resize(w, h, compact) {
       const scale = compact ? 0.29 : 0.42;

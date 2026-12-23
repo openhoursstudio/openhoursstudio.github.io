@@ -1,0 +1,307 @@
+/* A clock inside the last shop display. Reuse its first plate in the
+   document so the last optical zoom and the first scroll have one horizon. */
+.studio #work .work:has(.asagiri) {
+  padding-top: 0;
+}
+@media (orientation: portrait), (pointer: coarse) {
+  .walk[data-view="kissaten"] {
+    --plate: url(kissaten-mobile.jpg);
+  }
+}
+.asagiri {
+  margin: 0 calc(-1 * var(--pad)) clamp(58px, 8vw, 128px);
+  position: relative;
+  font-variant-numeric: tabular-nums;
+}
+.studio.play .asagiri {
+  height: 245svh;
+}
+.asagiri-stage {
+  position: sticky;
+  top: 0;
+  display: grid;
+  min-height: max(540px, 100svh);
+  overflow: clip;
+  isolation: isolate;
+  background: #070e11;
+  color: #fff8ec;
+}
+.asagiri-shot {
+  position: relative;
+  grid-area: 1 / 1;
+  display: flex;
+  align-items: flex-end;
+  padding: clamp(110px, 20svh, 225px) var(--pad) max(16svh, 96px);
+}
+.asagiri-dawn,
+.asagiri-rim {
+  position: absolute;
+  inset: -15% 0 0;
+  z-index: 1;
+  border-radius: 50% 50% 0 0 / 11% 11% 0 0;
+}
+.asagiri-dawn {
+  overflow: clip;
+  background: #28120d;
+}
+.asagiri-dawn .asagiri-shot {
+  position: absolute;
+  inset: 13.04347826% 0 0;
+  background: #170a04;
+}
+.asagiri-rim {
+  pointer-events: none;
+  border-top: 1px solid #ffe6aa;
+  box-shadow:
+    inset 0 22px 40px -22px #ff572788,
+    0 -12px 45px -18px #ff532299;
+}
+.asagiri-rim::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  translate: -50% -50%;
+  width: clamp(32px, 5vw, 82px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: linear-gradient(175deg, #fff5cc, #ffa14a 53%, #ff5634);
+  box-shadow:
+    0 0 28px #ff8037b8,
+    0 0 100px 34px #ff51145e;
+}
+.asagiri-shot::before,
+.asagiri-image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.asagiri-image {
+  object-fit: cover;
+  object-position: 53% 50%;
+}
+.asagiri-shot::before {
+  content: "";
+  z-index: 1;
+  background:
+    linear-gradient(13deg, #030c11 1%, #030c11cc 15%, transparent 58%),
+    linear-gradient(90deg, #080a0cdc, #070a0d85 38%, transparent 80%);
+}
+.asagiri-copy {
+  position: relative;
+  z-index: 2;
+  max-width: min(41em, 60%);
+  color: #fff6ea;
+}
+.asagiri-copy small {
+  font:
+    500 clamp(11px, 0.94vw, 17px)/1.4 Space,
+    "Yu Gothic",
+    sans-serif;
+  letter-spacing: 0.08em;
+  color: #fff2d6;
+}
+.asagiri-copy small::before {
+  content: "";
+  display: inline-block;
+  vertical-align: 0.13em;
+  width: 0.56em;
+  height: 0.56em;
+  border-radius: 50%;
+  margin-right: 0.9em;
+  background: #ff5549;
+  box-shadow: 0 0 15px #fd611e;
+}
+.asagiri-dawn small::before {
+  background: #ffd889;
+}
+.studio #work .asagiri h2 {
+  margin: clamp(14px, 2svh, 36px) 0;
+  max-width: 13em;
+  font:
+    500 clamp(46px, 6.4vw, 133px)/1.02 Georgia,
+    "Yu Mincho",
+    "Hiragino Mincho ProN",
+    serif;
+  letter-spacing: -0.05em;
+  text-wrap: pretty;
+}
+:lang(ja) .asagiri-shot:first-child h2 span {
+  letter-spacing: 0.04em;
+}
+.asagiri-copy p {
+  max-width: 25em;
+  font-size: clamp(15px, 1.3vw, 24px);
+  line-height: 1.72;
+  text-wrap: pretty;
+  color: #fff8f1;
+}
+.asagiri-copy a {
+  display: inline-flex;
+  gap: 1em;
+  align-items: center;
+  min-height: 46px;
+  margin-top: clamp(12px, 2svh, 32px);
+  font-weight: 600;
+  font-size: clamp(14px, 1.05vw, 18px);
+  border-bottom: 1px solid #ffc89c99;
+}
+.asagiri-copy b {
+  color: #ffce90;
+  font-size: 1.25em;
+}
+.asagiri-clock {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  z-index: 2;
+  right: var(--pad);
+  top: max(16svh, 88px);
+  width: clamp(110px, 11vw, 218px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, #0d0906e8 0%, #0c0a08a6 59%, #14090738);
+  font:
+    500 clamp(15px, 1.55vw, 32px)/1 Code,
+    monospace;
+  color: #ffe5be;
+  pointer-events: none;
+}
+.asagiri-clock svg {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+}
+.asagiri-clock svg g {
+  color: #ff7347;
+  transform-origin: center;
+}
+.asagiri-clock span {
+  padding-bottom: 0.48em;
+}
+.asagiri-clock small {
+  position: absolute;
+  top: 58%;
+  font-size: 0.6em;
+  letter-spacing: 0.25em;
+  padding-left: 0.25em;
+}
+.asagiri-index {
+  position: absolute;
+  z-index: 3;
+  inset: auto var(--pad) max(3svh, 12px, env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.asagiri-index button {
+  min-height: 46px;
+  min-width: 46px;
+  display: flex;
+  gap: 0.75em;
+  align-items: center;
+  color: #c1bdba;
+  font-size: clamp(13px, 1.05vw, 18px);
+}
+.asagiri-index small {
+  font:
+    500 0.9em Code,
+    monospace;
+}
+.asagiri-index button[aria-pressed="true"] {
+  color: #fff1d2;
+}
+.asagiri-index button[aria-pressed="true"] small {
+  color: #ffb774;
+}
+.asagiri-index div {
+  height: 1px;
+  background: #fff3d850;
+  flex: 1;
+}
+.asagiri-index i {
+  display: block;
+  background: linear-gradient(90deg, #fc5b44, #ffdb9a);
+  transform-origin: left center;
+  height: 2px;
+  box-shadow: 0 0 14px #ff875063;
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .play .asagiri-copy a b {
+    transition: transform 230ms var(--ease);
+  }
+  .play .asagiri-copy a:hover b {
+    transform: translate(3px, -3px);
+  }
+  .play .asagiri-index button:hover,
+  .play .asagiri-copy a:hover {
+    color: #ffcb98;
+  }
+}
+@media (max-width: 760px), (max-aspect-ratio: 9/10) {
+  .asagiri-stage {
+    min-height: max(525px, 100svh);
+  }
+  .asagiri-shot {
+    padding-bottom: max(13svh, 84px);
+  }
+  .asagiri-shot::before {
+    background: linear-gradient(
+      0deg,
+      #030c11 1%,
+      #030c11dc 27%,
+      #06080575 48%,
+      transparent 80%
+    );
+  }
+  .asagiri-copy {
+    max-width: 100%;
+  }
+  .studio #work .asagiri h2 {
+    font-size: clamp(36px, 11.6vw, 82px);
+  }
+  .asagiri-copy a {
+    margin-top: 7px;
+  }
+  .asagiri-copy p {
+    font-size: clamp(14px, 3.8vw, 19px);
+  }
+  .asagiri-clock {
+    width: clamp(82px, 23vw, 138px);
+    top: max(76px, 10svh);
+  }
+  .asagiri-index {
+    gap: 10px;
+  }
+}
+@media (max-height: 570px) and (orientation: landscape) {
+  .asagiri-stage {
+    min-height: max(330px, 100svh);
+  }
+  .asagiri-shot {
+    padding-block: 70px 60px;
+  }
+  .studio #work .asagiri h2 {
+    font-size: 33px;
+    margin-block: 4px;
+  }
+  .asagiri-copy {
+    max-width: 75%;
+  }
+  .asagiri-copy a {
+    margin: 0;
+  }
+  .asagiri-copy p {
+    font-size: 13px;
+    line-height: 1.4;
+    max-width: 32em;
+  }
+  .asagiri-clock {
+    width: 84px;
+    top: 25%;
+  }
+  .asagiri-index {
+    bottom: 1%;
+  }
+}

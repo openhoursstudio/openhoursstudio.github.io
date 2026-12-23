@@ -56,7 +56,7 @@ if (cases) {
     },
     { rootMargin: "1400px 0px" },
   );
-  preload.observe(cases);
+  preload.observe(document.querySelector(".asagiri") || cases);
 }
 
 const street = document.querySelector(".passage");
@@ -101,19 +101,23 @@ if (street) {
     },
     { rootMargin: "320px 0px" },
   );
-  if (document.documentElement.dataset.dusk === "lit") {
-    // Start the first street data while the lantern is on screen. Load
-    // GPU resources only after the hero hand-off or an actual scroll.
+  if (performance.getEntriesByName("bh:arrival", "mark").length) {
+    // Fetch during the entrance. A skip, timeout or an unusually late UI
+    // module must not strand the first street render until the next scroll.
     const ready = () => document.dispatchEvent(new Event("bh:foyer"));
     if (innerHeight > 660 && window.DecompressionStream) {
       import("./lanterns")
         .then(({ primeStreet }) => loaded ? undefined : primeStreet())
         .then(ready, ready);
-      document.addEventListener("bh:opened", () => {
-        if (loaded || document.hidden) return;
+      const reveal = () => {
+        if (loaded || document.hidden || location.hash || scrollY > innerHeight ||
+            matchMedia("(prefers-reduced-motion: reduce)").matches) return;
         nearby = true;
         prepare();
-      }, { once: true });
+      };
+      if (document.documentElement.dataset.dusk)
+        document.addEventListener("bh:opened", reveal, { once: true });
+      else requestAnimationFrame(reveal);
     } else ready();
   }
   incoming.observe(street);

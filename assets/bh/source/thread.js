@@ -259,7 +259,7 @@ export function follow() {
     const blend = pinned ? ease(phase(second, last - 0.272, last - 0.025)) : 1;
     const inset = pinned ? Math.max(-extent, Math.min(0, y - g)) : 0;
     const transform = inset
-      ? "translateY(" + inset + "px) scale(" + (1 - 0.032 * (1 - blend)) + ")"
+      ? "translateY(" + inset + "px)"
       : "";
     if (pane.style.transform !== transform) pane.style.transform = transform;
     if (pane.dataset.takeover !== String(blend)) {
@@ -350,12 +350,13 @@ export function follow() {
         : glide
       : 0.56;
     const zoom = pinned ? (handoff ? 1 : ease(rise)) * (1 - exit) : 1;
-    const pose = [t, zoom, +!!handoff].map((n) => n.toFixed(4)).join(":");
+    const fan = handoff ? ease(phase(y,s-1.54*h,s-.51*h)) : 1;
+    const pose = [t, zoom, +!!handoff,fan].map((n) => n.toFixed(4)).join(":");
     if (lastPose !== pose) {
       const yaw = pinned
         ? (0.62 - ease(rise)) * 0.48 + Math.sin(t * 5) * 0.24 - exit * 1.25
         : 0;
-      renderCrane(paper, t, zoom, yaw);
+      renderCrane(paper,t,zoom,yaw - .58*(1-fan) + .38*Math.sin(fan*Math.PI),fan);
       ring.style.transform =
         "scale(" +
         (motion ? 0.68 + 0.32 * zoom : 1) +
@@ -483,7 +484,7 @@ export function follow() {
     const pull = ease(phase(1.54 - progress, 0, 0.28));
     const launchW = Math.min(w * 1.72, h * 1.53) * 1.12 * 0.233;
     const width = bird.clientWidth;
-    const size = lerp(lerp(link.size, launchW, release), width, sail);
+    const size = lerp(lerp(link.size, launchW, release), width, sail)*(1+.23*Math.sin(Math.PI*sail));
     const arc = Math.sin(sail * Math.PI);
     const x =
       lerp(lerp(link.x + link.dx, w * 0.5, release), craneX, settle) -
@@ -495,6 +496,45 @@ export function follow() {
         settle,
       ) -
       arc * 0.115 * h;
+    // After leaving the cord the bird crosses the reflection of the moon.
+    // The lines remember positions along the spiral, even on reverse scrub.
+    if (sail>0 && sail<1) {
+      ctx.save();
+      const radius = Math.min(w*.395,h*.273);
+      const ox=w*.5, oy=h*.51;
+      const exposure=Math.sin(Math.PI*sail)**1.4;
+      const disk=ctx.createRadialGradient(ox,oy+radius*.12,radius*.14,ox,oy,radius*1.12);
+      disk.addColorStop(0,"#a12222");disk.addColorStop(.71,"#6e1221");
+      disk.addColorStop(.78,"#ed785628");disk.addColorStop(1,"#e74f2100");
+      ctx.globalAlpha=exposure*.8;
+      ctx.fillStyle=disk;ctx.fillRect(ox-radius*1.2,oy-radius*1.2,2.4*radius,2.4*radius);
+      // A broken gilt ring traces the circle of the umbrella canopy.
+      for(let j=0;j<4;j++) {
+        const angle=sail*2+j*.061;
+        const r=radius*(.785+.022*j);
+        ctx.beginPath();ctx.arc(ox,oy,r,angle-3.36,angle+1.41);
+        ctx.strokeStyle=j?"#ff8b5555":"#ffcb84de";ctx.lineWidth=j?.68:1.55;ctx.stroke();
+      }
+      // A twist of mizuhiki catches the final brass crimp.
+      const sweep = sail*Math.PI*1.64;
+      for(let j=-1;j<2;j++){
+        ctx.beginPath();
+        for(let i=0;i<64;i++){
+          const p=i/63, a=sweep-p*4.85;
+          const rw=radius*(.74+.11*Math.cos(4*a)+.014*j);
+          const cx=ox+rw*Math.cos(a),py=oy+rw*Math.sin(a)*.67;
+          if(!i)ctx.moveTo(cx,py);else ctx.lineTo(cx,py);
+          if(!j&&i%3===0) {
+            ctx.globalAlpha=exposure*(1-p);
+            glow(ctx,cx+Math.sin(i*17)*p*radius*.31,py+Math.cos(i*13)*p*radius*.24,
+              3+3*Math.cos(.47*i),"#ff9e4e93");
+          }
+        }
+        ctx.globalAlpha=exposure*.76;
+        ctx.strokeStyle=j?"#fb653e99":"#ffda91";ctx.lineWidth=j?.85:1.35;ctx.stroke();
+      }
+      ctx.restore();
+    }
     // Tension, a brass crimp, then a freely trailing thread.
     if (pull < 1) {
       ctx.save();

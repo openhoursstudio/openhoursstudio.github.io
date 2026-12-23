@@ -1,3 +1,4 @@
+import { locks } from "./hair-inertia.mjs";
 import { readWeights, shoulderBlade } from "./tsugi";
 import { headProjection } from "./portrait-key";
 import { createReactions } from "./aizuchi";
@@ -482,6 +483,7 @@ export function patrons(room, raw, props) {
   const reactions = createReactions(), balance = createBalance();
   const lungs = createRespiration(speaking.regularA, speaking.regularB);
   Object.assign(body.uniforms, lungs.uniforms, balance.uniforms, reactions.uniforms);
+  const kei = locks(), nao = locks();
   const guestA = { value: new T.Vector4() },
     guestB = { value: new T.Vector4() };
   const pair = new T.Mesh(
@@ -496,6 +498,8 @@ export function patrons(room, raw, props) {
         ...body.uniforms,
         guestA,
         guestB,
+        combA: kei.output,
+        combB: nao.output,
         speechA: speaking.regularA,
         speechB: speaking.regularB,
       },
@@ -510,6 +514,14 @@ export function patrons(room, raw, props) {
     lungs.pose(t);
     reactions.pose(t, cheers, body.uniforms);
     balance.pose(t, cheers, body.uniforms, reactions.uniforms);
+    const { listenA, listenB, dish } = reactions.uniforms;
+    const food = dish.value;
+    const toast = T.MathUtils.smoothstep(cheers, .076, .584) -
+      T.MathUtils.smoothstep(cheers, 1.53, 2.357);
+    kei.pose(t, toast * .86 - guestA.value.z - 1.11 * food[2],
+      listenA.value[0] + guestA.value.y + .46 * food[2]);
+    nao.pose(t, toast * .69 + guestB.value.z - .65 * food[3],
+      listenB.value[0] + guestB.value.y + .34 * food[3]);
     layers.pose(
       props.guestTime.value,
       props.cheers.value,

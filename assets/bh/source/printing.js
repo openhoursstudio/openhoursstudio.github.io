@@ -1,3 +1,4 @@
+import { printDrink } from "./omakase";
 export function lettering() {
   const c = document.createElement("canvas");
   c.width = c.height = 1024;
@@ -45,66 +46,7 @@ export function lettering() {
     // Each drink has its own printed band, seal and descriptive lettering.
     // The label curls around the can, so keep the title in the central lane.
     if (i >= 4 && i < 8) {
-      const k = i - 4,
-        name = ["KISSATEN", "MIDNIGHT", "RAMUNE", "SENCHA"][k];
-      const accent = ["#301810", "#bc4831", "#187590", "#398052"][k];
-      const shade = g.createLinearGradient(0, 0, 0, 245);
-      shade.addColorStop(0, "#fff4cf33");
-      shade.addColorStop(0.52, "#fff4cf00");
-      shade.addColorStop(1, "#000d273f");
-      g.fillStyle = shade;
-      g.fillRect(0, 0, 256, 256);
-      g.save();
-      g.globalAlpha = 0.37;
-      g.lineWidth = 2;
-      g.strokeStyle = accent;
-      for (let y = 0; y < 252; y += 24)
-        for (let x = 0; x < 300; x += 48) {
-          for (let r = 5; r <= 23; r += 6) {
-            g.beginPath();
-            g.arc(x + (y % 48 ? 24 : 0), y, r, Math.PI, 2 * Math.PI);
-            g.stroke();
-          }
-        }
-      g.restore();
-      g.fillStyle = accent;
-      g.fillRect(0, 10, 256, 24);
-      g.fillStyle = "#fff6e3";
-      g.font = "bold 17px Georgia";
-      g.fillText(name, 128, 22);
-      g.fillStyle = palette[i];
-      g.fillRect(82, 39, 92, 155);
-      g.strokeStyle = color;
-      g.lineWidth = 1.5;
-      g.strokeRect(82, 39, 92, 155);
-      g.fillStyle = color;
-      g.font =
-        "900 " +
-        Math.min(82, Math.floor(128 / s.length)) +
-        'px "Yu Mincho",serif';
-      Array.from(s).forEach((ch, j) =>
-        g.fillText(
-          ch,
-          128,
-          115 + (j - (s.length - 1) * 0.5) * (130 / s.length),
-        ),
-      );
-      g.fillStyle = accent;
-      g.beginPath();
-      g.arc(180, 177, 20, 0, 2 * Math.PI);
-      g.fill();
-      g.fillStyle = "#fff0de";
-      g.font = "bold 22px serif";
-      g.fillText("宵", 180, 176);
-      g.fillStyle = accent;
-      g.fillRect(0, 207, 256, 31);
-      g.fillStyle = "#ffecc6";
-      g.font = "bold 17px serif";
-      g.fillText(
-        "東京  •  " + ["深煎り", "無糖", "炭酸", "国産茶葉"][k],
-        128,
-        223,
-      );
+      printDrink(g, i - 4);
     } else if (i >= 12) {
       g.font = i === 12 ? "bold 25px serif" : "bold 22px sans-serif";
       g.scale(1, i === 12 ? 2.1 : 5);

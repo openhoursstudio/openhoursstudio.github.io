@@ -154,7 +154,6 @@ if (hero && document.querySelector(".walk")) {
     event.preventDefault();
     cancel();
     const from = scrollY,
-      begin = performance.now(),
       duration = motion()
         ? Math.min(2550, 650 + 335 * Math.log1p(from / innerHeight))
         : 0;
@@ -164,11 +163,16 @@ if (hero && document.querySelector(".walk")) {
         passive: true,
         signal: task.signal,
       });
+    // Cross the GPU-heavy street without teleporting over a doorway
+    // when a frame is missed. At 30 Hz or higher the original timing
+    // is unchanged. Resume from the same point after a tab switch.
+    let elapsed = 0, previous = performance.now();
     function fly(now) {
       if (task.signal.aborted) return;
-      const t = duration
-        ? Math.min(1, Math.max(0, (now - begin) / duration))
-        : 1;
+      const delta = Math.max(0, now - previous);
+      previous = now;
+      elapsed += Math.min(delta, 35);
+      const t = duration ? Math.min(1, elapsed / duration) : 1;
       scrollTo({ top: from * (1 - t) ** 3.65, behavior: "instant" });
       if (t < 1) requestAnimationFrame(fly);
       else {

@@ -2,15 +2,30 @@
 // Tiny, phase-delayed displacements at the loose ends follow a head turn.
 export const groomPose = `
 attribute vec3 guide;
+uniform vec4 combA,combB;
 void settleHair(inout vec3 q,inout vec3 N,float role,float clockSec,vec4 mood){
   if(guide.z<=0.)return;
   float t=guide.y, phase=guide.z*6.2831853;
   float bob=step(2.5,role);
   float longEnd=bob*smoothstep(.39,.65,palette.y);
-  float flex=t*t*(.0012+.00255*longEnd);
-  float gust=sin(1.74*clockSec+.67*role-.72*t);
-  float fine=sin(2.48*clockSec+phase-.51*t);
-  vec3 fall=vec3(.46*gust+.12*fine,-.14+.12*fine,.39*mood.z-.22*gust);
+  float flex=t*t*(.00113+.00234*longEnd);
+  // Phase and compliance are shared by both edges of a ribbon. The
+  // exposed locks lag the part with a delay increasing down the shaft.
+  float seed=fract(guide.z*91.73);
+  float offset=phase+.37*role;
+  float gust=.71*sin(1.74*clockSec+.67*role-.72*t)
+    +.29*sin(3.21*clockSec+offset-.86*t);
+  float fine=sin((2.32+.94*seed)*clockSec+phase-1.11*t);
+  vec4 load=role==3.?combB:combA;
+  vec2 inertia=mix(load.xy,load.zw,min(.98,.33*seed+.5*longEnd+.16*t));
+  float exposed=.7+.3*smoothstep(.037,.072,abs(q.x));
+  #ifdef STREET_HAIR
+    gust*=1.24;
+  #endif
+  vec3 fall=vec3(.59*gust+.183*fine,-.12+.071*fine,.24*mood.z-.28*gust);
+  fall.xz+=inertia*vec2(1.22,1.07)*exposed;
+  // Ease the response limit instead of hard clipping it against the hood.
+  fall*=inversesqrt(1.+.38*dot(fall,fall));
   // Pull the airborne tufts down into the bed at the crown. A touch of
   // lift towards the tips keeps dark fibres visible against dark roots.
   float arch=4.*t*(1.-t);
@@ -189,6 +204,14 @@ vec3 styleHair(vec3 c,vec3 pigment,vec2 uv,float id,vec3 world,vec3 N,
   // entire guide. Merge the glint into the photographed underlayer
   // instead of leaving a sequence of bright dots along the silhouette.
   float cover=guided?mix(.91,.51,smoothstep(.29,1.18,width)):.86;
+  // Soften the line where broad hair ribbons intersect the photographic
+  // scalp. A broad highlight should continue across adjacent guides.
+  if(guided && bob && !fringe){
+    float side=1.-abs(2.*card.x-1.);
+    float lift=smoothstep(.064,.41,card.y)*(1.-smoothstep(.78,1.,card.y));
+    cover*=.62+.23*smoothstep(.06,.69,side)+.11*lift;
+    sheen*=.74+.14*lift;
+  }
   if(fringe){
     // Integrate the two edges against a pixel. Sample the same patch of
     // the resting scan as the strand crosses the forehead. This softens

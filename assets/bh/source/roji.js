@@ -1,3 +1,4 @@
+import { fetchModel } from "./model-transfer.mjs";
 import { streetWindow } from "./street-window.mjs";
 import * as T from "three/src/Three.js";
 
@@ -30,12 +31,7 @@ export function plate(name) {
 async function loadPlate(name) {
   if (!window.DecompressionStream) return null;
   try {
-    const req = await fetch("assets/bh/" + name + ".bin", {
-      signal:
-        typeof AbortSignal !== "undefined" && AbortSignal.timeout
-          ? AbortSignal.timeout(6800)
-          : undefined,
-    });
+    const req = await fetchModel("assets/bh/" + name + ".bin");
     if (!req.ok) throw Error(req.status);
     return await new Response(
       req.body.pipeThrough(new DecompressionStream("gzip")),

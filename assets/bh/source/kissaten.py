@@ -175,6 +175,9 @@ for x,y,z,w,h,d,c,k,b in [
     block(x,.018+y*cos(theta)-z*sin(theta),-.105+y*sin(theta)+z*cos(theta),w,h,d,c,k,b,0,theta,3)
 finish(True)
 
+laptopCount=len(batch)//13
+laptopCasts=len(casts)
+
 init("04 • Arita coffee duo",True)
 x=.243;z=.036
 # Braided base and embroidered outer edge under the porcelain.
@@ -313,7 +316,7 @@ for i,x in enumerate([-1.61,-.85,.13,1.04,1.74]):
         pot(at,.207,-1.23,.0356,.031,0xf5dfb1,26,12)
         pot(at,.298,-1.23,.0178,.012,brass,3,12)
 for i in range(3):
-    x=.75+i*.227
+    x=1.338+i*.227
     pot(x,.167,-1,.087,.022,0x353332,3)
     pot(x-.066,.181,-1,.008,.328,brass,3)
     pot(x,.209,-1,.043,.049,brass,3)
@@ -336,6 +339,123 @@ for x in [2.4,-2.4]:
     for i in range(7):
         block(x*.98,-.14+.3*i,.052+1,.04,.031,5.73,0x431f15,2)
 finish()
+
+# The regular from the bar, stopping by for a cold brew on the way home.
+# Reuse the registered HSRD-100 seated capture in kanpai.bin. The model
+# sits with its back to the camera. Preserve the hairline and garment
+# silhouette at this distance, dropping hidden facial and digit detail.
+def reader():
+    master=Path(__file__).resolve().parents[1]/"kanpai.bin"
+    raw=gzip.decompress(master.read_bytes())
+    assert raw[:4]==b'SCN1' and raw[8:12]==b'KNP2'
+    n,m=struct.unpack_from('<HH',raw,12)
+    parts=[]
+    x0,z0=.383,-.59
+    for i in range(n):
+        x,y,z,_,_,_,j,k,r,g,b,ao,fine=struct.unpack_from('<hhhbbb7B',raw,16+i*16)
+        j-=16
+        x,y,z=x/12000-2.255,y/12000-.886,z/12000-.975
+        # The café bar is higher than the izakaya side table.
+        if j==6:y+=.044*max(0.,min(1.,(-z-.29)/.14))
+        if j==5:y-=.017*max(0.,min(1.,(-x-.15)/.167))
+        # A cropped jacket over the mock neck, and a smoked glass.
+        c,id=0x1e2630,31
+        if k==5:c=0x652627 if r>139 else 0x4c1a1e
+        if k in (1,10,12) or k>=32:c=0xd6a082
+        if k==13 or (j==2 and k==10 and x>-.134):c=0x241815
+        if k==4:c,id=(0x583119 if y>.22 else 0x453526),34
+        if k==3:c=brass
+        if j==2:id=32 if k==13 else 33
+        if j in (4,5):id=34
+        parts.append((j,(x0-z,y,z0+x),c,id))
+    triangles=[]
+    for i in range(m):
+        tri=struct.unpack_from('<3H',raw,16+n*16+i*6)
+        if parts[tri[0]][0]>=0:triangles.append(tri)
+    init("09b • First light · returning regular")
+    index={}
+    for tri in triangles:
+        mapped=[]
+        for i in tri:
+            if i not in index:
+                index[i]=len(pts)
+                x,y,z=parts[i][1]
+                pts.append((x,-z,y))
+            mapped.append(index[i])
+        faces.append(mapped)
+        slots.append(parts[tri[0]][2:])
+        smooth.append(True)
+    # Collapse in Blender, keeping the capture out of the web payload.
+    material=list(dict.fromkeys(slots))
+    geo=bpy.data.meshes.new("Regular · café silhouette")
+    geo.from_pydata(pts,[],faces)
+    for pair in material:
+        geo.materials.append(bpy.data.materials.new("Patron "+str(pair)))
+    for f,slot in zip(geo.polygons,slots):
+        f.material_index=material.index(slot)
+    ob=bpy.data.objects.new("Registration",geo)
+    scope.collection.objects.link(ob)
+    ob.modifiers.new("Far","DECIMATE").ratio=.31
+    bpy.context.view_layer.update()
+    compact=ob.evaluated_get(bpy.context.evaluated_depsgraph_get()).data
+    pts[:]=[tuple(v.co) for v in compact.vertices]
+    faces[:]=[tuple(p.vertices) for p in compact.polygons]
+    slots[:]=[material[p.material_index] for p in compact.polygons]
+    smooth[:]=[True]*len(faces)
+    bpy.data.objects.remove(ob,do_unlink=True)
+    bpy.data.meshes.remove(geo)
+    finish()
+    scope.objects[group]["Attribution"]="HSRD-100, Digital Reality Lab (2025), HSR0015-Body-023, CC BY 4.0. See CAST.txt"
+    init("09d • Walnut bob · nape and overlapping locks")
+    # Crown and layered locks fitted over the scan. Angular offset across
+    # each ring follows the parting, then rolls below the nape.
+    rings=[(.704,.001,.001,-.025),(.700,.041,.044,-.016),(.686,.075,.081,-.012),
+           (.654,.100,.106,-.006),(.613,.113,.119,-.002),(.557,.120,.131,0),
+           (.496,.123,.131,.003),(.431,.124,.135,.006),(.386,.117,.137,.011),
+           (.357,.112,.127,.016),(.353,.094,.103,.015)]
+    def lock(i,a,r):
+        y,rx,rz,x=rings[i]
+        t=i/10
+        delta=(.095*sin(t*4.4+a*1.35)-.035)*t
+        neck=max(.0,min(1.,(i-5)/4))
+        y+=neck*(.009*sin(a*5)+.003*sin(a*11))
+        return (x0+.025+x+(rx+r)*sin(a+delta),y,z0-.088+(rz+r)*cos(a+delta)+.014*neck)
+    for j in range(50):
+        a=-1.98+3.96*j/50
+        b=a+3.96/50
+        add([lock(i,m,.0) for i in range(len(rings)) for m in (a,b)],
+            [(2*i,2*i+1,2*i+3,2*i+2) for i in range(10)],0x241611,32,True)
+    for j in range(38):
+        a=-1.93+3.86*j/38
+        w=.144+.026*sin(j*4.5)
+        vs=[]
+        for i in range(1,11):
+            for side in (-1,0,1):
+                p=lock(i,a+w*.5*side,.0005 if side else .0035+.001*sin(j*2.7))
+                vs.append((p[0],p[1]-.011*max(0.,(i-7)/3)*(.5+.5*sin(j*3.65)),p[2]))
+        add(vs,[(3*i+s,3*i+s+1,3*i+s+4,3*i+s+3) for i in range(9) for s in (0,1)],
+            [0x281814,0x211916,0x291e15,0x2d1f15,0x231914][j%5],32,True)
+    # A small folded enamel barrette held by a brass clasp.
+    block(x0+.036,.540,z0+.044,.071,.016,.011,0x9e3430,33,.0022,0,.0,2)
+    for i in [-1,1]:
+        block(x0+.036,.540+i*.006,z0+.05,.067,.001,.001,0xecc675,33)
+    for i in range(5):
+        block(x0+.012+i*.012,.540,z0+.051,.004,.004,.001,0xecc675,33)
+    # Wide ribbed lower band covers the waist all the way around the seat.
+    axial(x0+.004,-.061,z0,[(0,.173),(.016,.175),(.05,.166),(.099,.139),(.117,.126)],0x501d22,31,34)
+    finish()
+    init("09c • Walnut stool, porcelain saucer and the morning paper")
+    pot(x0,-.725,z0,.042,.55,brass,3)
+    pot(x0,-.73,z0,.18,.036,0x352316,3)
+    pot(x0,-.218,z0,.159,.079,0x114237,19)
+    pot(x0,-.449,z0,.136,.021,brass,3)
+    pot(.206,.167,-.968,.074,.003,0xe1cfb1,7)
+    block(.824,.171,-.974,.354,.005,.264,0xd4bf9e,0,.001)
+    for i in range(15):
+        block(.675+i*.021,.1737,-.99,.008,.0003,.167,0x907461,0)
+    block(.821,.174,-.889,.319,.0003,.014,0x612613,0)
+    finish()
+reader()
 backgroundEnd=len(batch)//13
 init("10 • Washi, brass and garden leaves")
 x=-.507;z=-.206
@@ -387,23 +507,99 @@ for i in range(20):
             add(vs,fs,rnd.choice([0x60872e,0x183f23,0x4e641b,0x8e9b33]),11,True)
 finish(True)
 
+phoneStart=len(batch)//13
+phoneCast=len(casts)
+init("12 • Walnut MagSafe cradle",True)
+slab(.0001,.111,.095,.008,.024,0x542713,2,-.024)
+slab(.0076,.108,.092,.0025,.0225,0xbf8841,3,-.024)
+slab(.0095,.106,.091,.0046,.022,0x5d321d,2,-.024)
+block(0,.058,-.043,.038,.098,.005,0xa37032,3,.0012,0,-.116,3)
+block(0,.06,-.044,.034,.101,.006,0x542910,2,.002,0,-.116,3)
+# Brass type inset into the front face.
+block(0,.006,.0235,.026,.0044,.00032,0xc59865,3,.00015)
+for i in [-1,0,1]:
+    block(i*.005,.006,.02385,.003,.00065,.00042,0x351e13,0,.0001)
+# Padded brass toes meet the ceramic lip, keeping the support visible
+# in the almost head-on framing as the lens passes the tabletop.
+for x in [-.023,.023]:
+    block(x,.0218,-.003,.009,.017,.024,0xad6e36,3,.0014,0,0,3)
+    block(x,.03,-.0006,.0096,.0015,.019,0x23160e,0,.00063,0,0,3)
+    block(x,.0297,.0088,.009,.0068,.0023,0xba8645,3,.00086,0,0,3)
+def display(z,w,h,r,c,k,dx=0,dy=0):
+    # The origin is at the centre of the emitting OLED panel.
+    p=.256
+    v=[]
+    for i in range(4):
+        for j in range(13):
+            a=(i+j/12)*pi/2
+            x=dx+(w*.5-r)*(1 if i in (0,3) else -1)+r*cos(a)
+            y=dy+(h*.5-r)*(1 if i<2 else -1)+r*sin(a)
+            v.append((x,.104+y*cos(p)+z*sin(p),-.019-y*sin(p)+z*cos(p)))
+    add(v,[tuple(range(52))],c,k)
+def casing(loops,w,h,r,c,k,dx=0,dy=0):
+    # Polished milled rim with a small bevel at each end.
+    p=.256
+    v=[]
+    for z,b in loops:
+        for i in range(4):
+            for j in range(13):
+                a=(i+j/12)*pi/2
+                x=dx+(w*.5-r)*(1 if i in (0,3) else -1)+(r-b)*cos(a)
+                y=dy+(h*.5-r)*(1 if i<2 else -1)+(r-b)*sin(a)
+                v.append((x,.104+y*cos(p)+z*sin(p),-.019-y*sin(p)+z*cos(p)))
+    fs=[]
+    for l in range(len(loops)-1):
+        for j in range(52):
+            a=52*l+j;b=52*l+(j+1)%52
+            fs.append((a,b,b+52,a+52))
+    add(v,fs,c,k)
+casing([(-.033,.001),(-.032,0),(-.010,0),(-.009,.0005)],.052,.052,.025,brass,3)
+display(-.033,.050,.050,.024,0x714124,2)
+finish(True)
+init("13 • Pocket · titanium, ceramic and glass",True)
+casing([(-.009,.001),(-.00884,.00044),(-.0085,.00014),(-.0082,0),
+        (-.00164,0),(-.00126,.00012),(-.001,.00039),(-.00087,.0007)],.075,.154,.012,0xbfb1a2,3)
+display(-.009,.073,.152,.011,0x27221d,18)
+casing([(-.00088,0),(-.0005,.00012),(-.00011,.00047)],.0736,.1526,.0113,0x141519,18)
+display(-.00011,.07266,.15166,.01083,0x07080b,0)
+display(0,.069,.147,.0094,0x242428,29)
+# Opaque island and rings are modelled over the display.
+display(.000075,.020,.0056,.0028,0x060607,30,dy=.0684)
+display(.000097,.0042,.0042,.00207,0x232836,30,.00693,.0684)
+display(.000128,.00315,.00315,.00155,0x0b111c,30,.00693,.0684)
+display(.000150,.0011,.0011,.00052,0x526387,30,.00737,.06886)
+display(.00006,.023,.0007,.00033,0xeedcd1,30,dy=-.0711)
+display(.00001,.010,.00058,.00028,0x252326,30,dy=.075)
+for x,y,h in [(-.0376,.044,.0063),(-.0376,.023,.012),(-.0376,.005,.012),(.0376,.016,.018)]:
+    block(x,.104+y*cos(.256)-.0047*sin(.256),-.019-y*sin(.256)-.0047*cos(.256),
+          .00094,h,.003,0x888280,3,.00044,0,-.256,2)
+finish(True)
 # Dominant daylight from the right, baked once at the worktop in Blender.
-vertices=[pt for tri in casts for pt in tri]
-bvh=BVHTree.FromPolygons(vertices,[(i,i+1,i+2) for i in range(0,len(vertices),3)],all_triangles=True)
-size=512
-key=Vector((.847,.424,1)).normalized()
-# Seven distributed taps per texel and source, sampled offline. The
-# coordinates baked into the two channels are in [0, +Z] web convention.
-shadow=bytearray()
-source=Vector((-.507,.206,.117))
-sun=[key+Vector((.058*cos(i*2.39),.063*sin(i*2.39),0)) for i in range(7)]
-lamp=[source+Vector((.068*cos(i*2.39),.071*sin(i*2.39),.027*cos(i*4.11))) for i in range(7)]
-for j in range(size):
-    for i in range(size):
-        p=Vector((((i+.5)/size-.5)*1.44,.407-(j+.5)/size*.814,.00002))
-        a=sum(bvh.ray_cast(p,u,.76)[0] is None for u in sun)
-        b=sum(bvh.ray_cast(p,u-p,.82*(u-p).length)[0] is None for u in lamp)
-        shadow.extend((round(255*a/7),round(255*b/7)))
+def shadowPlate(shape):
+    vertices=[pt for tri in shape for pt in tri]
+    bvh=BVHTree.FromPolygons(vertices,[(i,i+1,i+2) for i in range(0,len(vertices),3)],all_triangles=True)
+    size=512
+    key=Vector((.847,.424,1)).normalized()
+    # Seven distributed taps per texel and source, sampled offline. The
+    # coordinates baked into the two channels are in [0, +Z] web convention.
+    shadow=bytearray()
+    source=Vector((-.507,.206,.117))
+    sun=[key+Vector((.058*cos(i*2.39),.063*sin(i*2.39),0)) for i in range(7)]
+    lamp=[source+Vector((.068*cos(i*2.39),.071*sin(i*2.39),.027*cos(i*4.11))) for i in range(7)]
+    for j in range(size):
+        for i in range(size):
+            p=Vector((((i+.5)/size-.5)*1.44,.407-(j+.5)/size*.814,.00002))
+            a=sum(bvh.ray_cast(p,u,.76)[0] is None for u in sun)
+            b=sum(bvh.ray_cast(p,u-p,.82*(u-p).length)[0] is None for u in lamp)
+            shadow.extend((round(255*a/7),round(255*b/7)))
+    return shadow
+desktop=shadowPlate(casts[:phoneCast])
+phone=shadowPlate(casts[laptopCasts:])
+shadow=bytearray(len(desktop)*2)
+shadow[0::4],shadow[1::4],shadow[2::4],shadow[3::4]=desktop[0::2],desktop[1::2],phone[0::2],phone[1::2]
+for ob in scope.objects:
+    if ob.name.startswith(("01 ","02 ","03 ")):
+        ob.hide_viewport=ob.hide_render=True
 for name,where,colour,power,diameter in [
     ('Window',(1.44,.55,2.1),(1,.71,.44),145,2),
     ('Pendant',(-.5,.206,.253),(1,.51,.19),6,.22),
@@ -425,6 +621,22 @@ scope.camera.location=(-.36,-.7,.382)
 scope.camera.rotation_euler=(Vector((.017,0,.1))-scope.camera.location).to_track_quat('-Z','Y').to_euler()
 bpy.ops.wm.save_as_mainfile(filepath=str(out/"Kissaten.blend"))
 assert len(batch)%39==0
-result=gzip.compress(struct.pack('<II',backgroundStart,backgroundEnd)+batch+shadow,compresslevel=7,mtime=0)
+# Most adjacent triangles repeat corners. Encode a byte for each vertex
+# with the distance to the last occurrence in a 255-corner window. Only
+# misses carry a 13-byte delta against the previous literal.
+seen={}
+refs=bytearray()
+literal=bytearray()
+last=bytes(13)
+for i in range(len(batch)//13):
+    p=bytes(batch[i*13:i*13+13])
+    d=i-seen.get(p,-256)
+    seen[p]=i
+    refs.append(d if d<256 else 0)
+    if d>=256:
+        literal.extend((x-y)&255 for x,y in zip(p,last))
+        last=p
+header=struct.pack('<IIIII4s',backgroundStart,backgroundEnd,laptopCount,phoneStart,len(refs),b'KSA1')
+result=gzip.compress(header+refs+literal+shadow,compresslevel=8,mtime=0)
 (out/'kissaten.bin').write_bytes(result)
 print('triangles',len(batch)//39,'gzipped bytes',len(result))

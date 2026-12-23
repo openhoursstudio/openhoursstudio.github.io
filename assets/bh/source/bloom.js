@@ -257,6 +257,22 @@ export async function bloom(idle = () => Promise.resolve()) {
   box(0, -0.028, -1.59, 4.68, 0.083, 0.46, oak, 1);
   box(0, -0.48, -1.67, 4.5, 0.83, 0.26, 0x5d714a, 1);
   await idle();
+  // Gift-wrapping rail, stacked ribbon spools and two rows of folded cards.
+  for(let j=0;j<2;j++){
+    const y=.122+j*.162;
+    box(-2.047,y,-.235,.132,.022,1.56,oak,1);
+    for(let i=0;i<9;i++){
+      const z=-.894+i*.164;
+      const colour=[0xdb9d65,0xa43728,0x2a7857,tile,0xe6aab0][(i+2*j)%5];
+      if(j===0){
+        cyl(-2.047,y+.063,z,.051,.098,colour,5,10);
+        for(const a of [.019,.107])cyl(-2.047,y+a,z,.058,.012,oak,1,10);
+      }else{
+        box(-2.047,y+.066,z,.063,.112,.101,colour,5);
+        box(-2.011,y+.055,z,.011,.023,.099,bronze,2);
+      }
+    }
+  }
   // Pair the four positions on either side of the bouquet for a local
   // occlusion footprint. Store actual depths after jitter, in metres.
   const bucketDepths = new Float32Array(8);

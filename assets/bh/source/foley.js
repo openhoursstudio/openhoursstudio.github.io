@@ -1,6 +1,7 @@
 import lines from "./speech-cues.json";
+import { bedLoop, recording, picks } from "./shizuku";
 import { voiceStart, voiceStop } from "./performance";
-// The rain bed, droplets and contact sounds are generated locally. A single
+// Stereo rain under the eaves with localized contact sounds. A single
 // Web Audio clock feeds this layer and the music. No camera-frame timers.
 const random = (a, b) => a + (b - a) * Math.random();
 const clamp = (x) => Math.min(1, Math.max(0, x));
@@ -224,7 +225,10 @@ export function createFoley(ctx, destination, noise) {
       old = value;
     };
   }
-  const wet = bed("bandpass", 2950, 0.56, 0.882),
+  const eaves = bedLoop(ctx, destination, "amadare");
+  const regular = recording(ctx, "okyaku");
+  let requestNo = 0, priorityUntil = 0;
+  const wet = bed("bandpass", 1580, 0.41, 0.81),
     city = bed("lowpass", 503, 0.64, 0.53);
   const kettle = bed("bandpass", 4770, 1.32, 1.08),
     rail = bed("bandpass", 617, 1.61, 0.71);
@@ -320,9 +324,9 @@ export function createFoley(ctx, destination, noise) {
   let voiceRoom = "",
     lastVoice = -10,
     activeSpeech = [];
-  function say(id, level, pan, delay = 0) {
-    if (!voices || document.hidden || ctx.state !== "running") return;
-    voiceRoom =
+  function say(id, level, pan, delay = 0, recording = voices, pick) {
+    if (!recording || (!pick && now()<priorityUntil) || document.hidden || ctx.state !== "running") return;
+    if (!pick) voiceRoom =
       id === 0 || id === 11
         ? "lane"
         : id === 9
@@ -330,14 +334,14 @@ export function createFoley(ctx, destination, noise) {
           : id === 10
             ? "kaede"
             : "bar";
-    const [at, duration] = lines[id],
+    const [at, duration] = pick || lines[id],
       t = now() + delay;
     const src = ctx.createBufferSource(),
       amp = gain(),
       side = ctx.createStereoPanner();
     const room = shape("lowpass", id >= 3 && id <= 6 ? 3840 : 6800, 0.56);
     side.pan.value = pan;
-    src.buffer = voices;
+    src.buffer = recording;
     src.connect(room).connect(amp).connect(side).connect(field);
     amp.gain.setValueAtTime(0, t);
     amp.gain.linearRampToValueAtTime(level, t + 0.036);
@@ -354,9 +358,10 @@ export function createFoley(ctx, destination, noise) {
       room.disconnect();
     };
     src.start(t, Math.max(0, at - 0.05), duration + 0.13);
-    voiceStart(ctx, id, t);
+    if (!pick) voiceStart(ctx, id, t);
   }
   function hush() {
+    requestNo++;
     voiceRoom = "";
     voiceStop(ctx);
     const t = now();
@@ -369,6 +374,24 @@ export function createFoley(ctx, destination, noise) {
   }
   function cue(kind) {
     const t = now();
+    if (kind.startsWith("regular-")) {
+      const room = kind.slice(8), bounds = picks[room];
+      if (!bounds || (voiceRoom === room && t < priorityUntil)) return;
+      hush();
+      voiceRoom = room;
+      const number = requestNo;
+      priorityUntil = t + 2;
+      regular.then(buffer => {
+        if (number !== requestNo) return;
+        priorityUntil = 0;
+        if (!buffer || document.hidden || ctx.state !== "running" || now()-t > 2) return;
+        priorityUntil = now() + bounds[1];
+        lastVoice = priorityUntil;
+        say(-1, .7, room === "hotaru" ? -.18 : .18, 0, buffer, bounds);
+      });
+      return;
+    }
+    if (t < priorityUntil && /^(host|welcome|coffee|greet|morning|talk|cheers)/.test(kind)) return;
     if (t - lastCue < 0.068 && kind !== "host") return;
     lastCue = t;
     if (kind === "greet" || kind === "morning") {
@@ -449,11 +472,11 @@ export function createFoley(ctx, destination, noise) {
   let lastStrike = -1;
   function canopy(pan) {
     const t = now();
-    if (t - lastStrike < 0.052) return;
+    if (t - lastStrike < 0.146) return;
     lastStrike = t;
-    hit("canopy", random(0.042, 0.114), pan * 0.74, random(0.81, 1.66));
+    hit("canopy", random(0.009, 0.029), pan * 0.74, random(0.81, 1.66));
     if (Math.random() < 0.66)
-      hit("drop", 0.03, pan * 0.59, random(1.37, 2.38), 0.019);
+      hit("drop", 0.009, pan * 0.59, random(1.37, 2.38), 0.019);
   }
   function tick(scene, { travel, position, hero, y, cinema }) {
     const t = now(),
@@ -477,16 +500,17 @@ export function createFoley(ctx, destination, noise) {
             ? 0.65
             : 0;
     const outside = gate || lane;
-    wet(0.061 * exposure * gust, 0.114);
-    city(outside ? 0.149 * gust : 0.025);
-    kettle(0.047 * flame + 0.013 * exposure);
-    engine(outside ? 0.19 : scene === "bar" ? 0.118 : 0.071);
+    const recorded = eaves((.036 + .35 * exposure) * gust, .34);
+    wet((recorded ? .0016 : .009) * exposure * gust, .28);
+    city(outside ? 0.038 * gust : 0.011);
+    kettle(0.022 * flame + 0.0015 * exposure);
+    engine(outside ? 0.066 : scene === "bar" ? 0.048 : 0.022);
     rail(friction * (1 - smooth(t - slideTime, 0.042, 0.154)), 0.025);
     if (arrived) {
       // Rendering can start the next welcome before this slower audio
       // tick observes a direct jump between two counters. Fade only the
       // voice that belongs to the room we are actually leaving.
-      if (voiceRoom && lastScene === voiceRoom) hush();
+      if (voiceRoom && lastScene === voiceRoom) { hush(); priorityUntil=0; }
       nextDetail = t + random(0.46, 1.52);
       walked = 0;
     }
@@ -514,7 +538,7 @@ export function createFoley(ctx, destination, noise) {
       const pan = random(-0.91, 0.91);
       hit(
         fabric ? "canopy" : "drop",
-        random(0.016, 0.09) *
+        random(0.004, 0.018) *
           exposure *
           (1 + 0.65 * near) *
           (t - lastStrike > 0.38 ? 1 : 0.49),
@@ -524,12 +548,12 @@ export function createFoley(ctx, destination, noise) {
       if (Math.random() < 0.44)
         hit(
           "drop",
-          0.034 * exposure,
+          0.009 * exposure,
           pan * 0.89,
           random(1.03, 2.52),
           random(0.012, 0.076),
         );
-      nextDrop = t + random(0.013, 0.126) / (1 + 0.63 * near);
+      nextDrop = t + random(0.13, 0.51) / (1 + 0.63 * near);
     }
     if (
       cinema &&
@@ -575,7 +599,9 @@ export function createFoley(ctx, destination, noise) {
     traffic,
     cue,
     tick,
+    speaking: () => activeSpeech.length > 0 || now() < priorityUntil,
     pause() {
+      requestNo++; priorityUntil = 0;
       voiceRoom = "";
       voiceStop(ctx);
       lastScene = "";

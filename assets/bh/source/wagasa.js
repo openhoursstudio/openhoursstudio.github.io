@@ -56,12 +56,27 @@ function silk(reflected = false) {
    // The hem, loose sleeves and tied ribbon respond at different frequencies.
    if(k<6.5){
      float lift=smoothstep(.08,1.72,pos.y);
-     float breath=.62*sin(1.32*t)+.38*sin(1.81*t+.45);
+     float breath=.66*sin(1.21*t+.11*sin(.59*t))+.34*sin(1.49*t+.45);
+     float shift=sin(.61*t-.52+.29*sin(.38*t));
+     float sash=smoothstep(.04,.94,P.y)*(1.-smoothstep(1.05,1.66,P.y));
+     // Keep the sandals planted. The free hip accepts weight before
+     // the shoulder follows. The opposite sleeve lags the shoulder.
+     pos.x+=.014*sash*shift;
+     pos.z+=sash*.055*P.x*sin(.61*t-.89);
+     pos.y+=sash*(.003*breath-.016*P.x*shift);
+     float collar=smoothstep(1.29,1.46,P.y)*(1.-smoothstep(1.62,1.7,P.y));
+     if(k>1.5 && k<5.5) {
+       float turn=collar*(.073*sin(.54*t-.83)+.025*breath);
+       pos.xz=mat2(cos(turn),sin(turn),-sin(turn),cos(turn))*pos.xz;
+     }
      pos.x+=lift*drift.x;
      pos.y+=lift*(drift.y+.0032*breath*(1.-smoothstep(1.34,1.7,pos.y)));
      if(k>1.5 && k<5.5){
        float hem=(1.-smoothstep(.32,.88,pos.y))*smoothstep(.12,.29,pos.y);
-       float sleeve=smoothstep(.18,.27,abs(P.x))*(1.-smoothstep(.79,1.31,P.y));
+       float sleeve=smoothstep(.18,.27,abs(P.x))*(1.-smoothstep(.79,1.31,P.y))*smoothstep(.6,.76,P.y);
+       float flutter=sin(1.27*t-3.*P.y+P.x*3.2);
+       pos.y+=.004*sleeve*flutter;
+       pos.x+=.007*sleeve*flutter;
        float wave=.71*sin(t*2.31+24.*P.x-5.*P.y)+.29*sin(3.1*t+P.z*21.);
        pos.z+=.013*wave*hem + sleeve*(.017*sin(t*1.28+P.x*9.)+.012*breath);
        pos.x+=.012*hem*sin(t*1.63-P.y*7.)+sleeve*.008*breath;
@@ -69,8 +84,8 @@ function silk(reflected = false) {
      if(k>5.5){
        float f=clamp((-P.x-.07)*1.48,0.,1.);
        float flutter=t*3.45-6.*f+.48*sin(t*1.4);
-       pos.y+=f*(.074*sin(flutter)+.029*cos(t*2.7-12.*f));
-       pos.z+=f*(.095*sin(2.19*t-f*7.)+.042*cos(4.1*t-f*9.));
+       pos.y+=f*(.034*sin(flutter)+.017*cos(t*2.7-12.*f));
+       pos.z+=f*(.049*sin(1.74*t-f*7.)+.023*cos(2.88*t-f*9.));
        pos.x+=f*.04*sin(t*1.11-f*2.);
      }
    }
@@ -342,11 +357,11 @@ export async function crossing() {
     if (!seen || document.hidden || !document.body.classList.contains("play"))
       return;
     const t = span > 40 ? clamp(scrollY / span) : 0;
-    const aim = fade(t, 0.022, 0.69),
+    const aim = fade(t, 0.045, 0.68),
       shift = fade(t, 0.11, 0.55);
-    const dock = fade(t, 0.21, 0.62),
+    const dock = fade(t, 0.255, 0.582),
       lift = fade(t, 0.61, 0.895);
-    if (now - last < 30 && start === t) {
+    if (now - last < 30 && Math.abs(start-t) < .00001) {
       wake();
       return;
     }
@@ -359,7 +374,7 @@ export async function crossing() {
     const wind =
       0.63 * Math.sin(clock * 1.14) + 0.37 * Math.sin(clock * 2.08 + 0.46);
     const drift = uniforms.drift.value.set(
-      0.018 * Math.sin(clock * 0.86) + 0.007 * wind,
+      0.018 * Math.sin(clock * 0.61 - 1.03) + 0.006 * wind,
       0.005 * Math.cos(clock * 1.44) + 0.003 * Math.sin(clock * 2.13),
     );
     const x = (X - w * 0.5) * (1 - shift),
@@ -369,13 +384,13 @@ export async function crossing() {
       px *
       1.12 *
       Math.pow(maxSize / px, aim) *
-      (1 + 0.33 * (1 - fade(t, 0, 0.31)));
+      (1 + 0.33 * (1 - fade(t, 0.06, 0.31)));
     rig.scale.setScalar(scale);
-    const tilt = fade(t, 0.125, 0.562);
+    const tilt = fade(t, 0.155, 0.593);
     pivot.rotation.set(
-      0.247 + 0.77 * tilt + 0.012 * Math.sin(clock * 1.26 - 0.46),
+      0.237 + 0.806 * tilt + 0.006 * Math.sin(clock * 1.26 - 0.46),
       0.026 * wind - 0.215 * tilt,
-      0.005 * Math.cos(clock * 0.89) + 0.005 * wind - 0.046 * tilt,
+      0.002 * Math.cos(clock * 0.89) + 0.002 * wind - 0.037 * tilt,
       "ZXY",
     );
     // Follow the second brass rib. Its little paper crane, already present
@@ -386,7 +401,7 @@ export async function crossing() {
       .applyQuaternion(pivot.quaternion)
       .multiplyScalar(scale);
     const tether = scale * 0.154;
-    const lean = -0.14 + 0.089 * Math.sin(clock * 2.57 - 0.31) + 0.056 * wind;
+    const lean = -.085 + .069 * Math.sin(clock*1.92-.31) + .043*wind;
     const swing = tether * lean,
       fall = tether * Math.sqrt(1 - lean * lean);
     rig.position.set(

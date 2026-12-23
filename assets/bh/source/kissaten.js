@@ -11,41 +11,74 @@ async function geometry(idle) {
     response.body.pipeThrough(new DecompressionStream("gzip")),
   ).arrayBuffer();
   const view = new DataView(bytes),
-    n = (view.byteLength - 8 - 512 * 512 * 2) / 13;
+    n = view.getUint32(16, true),
+    mapOffset = bytes.byteLength - 512 * 512 * 4;
   const start = view.getUint32(0, true),
-    end = view.getUint32(4, true);
-  if (n <= 0 || n % 3 !== 0 || start >= end || end > n || start % 3 || end % 3)
+    end = view.getUint32(4, true),
+    laptop = view.getUint32(8, true),
+    phone = view.getUint32(12, true);
+  if (
+    view.getUint32(20) !== 0x4b534131 ||
+    n <= 0 ||
+    n > 300000 ||
+    24 + n > mapOffset ||
+    n % 3 !== 0 ||
+    start >= end ||
+    end > phone ||
+    phone >= n ||
+    laptop >= start ||
+    laptop % 3 ||
+    phone % 3 ||
+    start % 3 ||
+    end % 3
+  )
     throw Error("Damaged café mesh");
   const pos = new Float32Array(n * 3),
     normal = new Int8Array(n * 3),
     finish = new Uint8Array(n * 4);
+  const literals = new Uint8Array(13);
+  const pair = new DataView(literals.buffer);
+  let cursor = 24 + n;
   for (let i = 0; i < n; i++) {
-    const j = 8 + i * 13,
-      k = view.getUint8(j + 9),
+    const ref = view.getUint8(24 + i);
+    if (ref) {
+      if (ref > i) throw Error("Invalid café corner");
+      const source = i - ref;
+      for (let a = 0; a < 3; a++) {
+        pos[3 * i + a] = pos[3 * source + a];
+        normal[3 * i + a] = normal[3 * source + a];
+      }
+      for (let a = 0; a < 4; a++) finish[4 * i + a] = finish[4 * source + a];
+      continue;
+    }
+    if (cursor + 13 > mapOffset) throw Error("Truncated café mesh");
+    for (let a = 0; a < 13; a++) literals[a] += view.getUint8(cursor++);
+    const k = literals[9],
       units = k >= 128 ? 0.00001 : 0.0002;
     for (let a = 0; a < 3; a++) {
-      pos[3 * i + a] = view.getInt16(j + a * 2, true) * units;
-      normal[3 * i + a] = view.getInt8(j + 6 + a);
-      finish[4 * i + a] = view.getUint8(j + 10 + a);
+      pos[3 * i + a] = pair.getInt16(a * 2, true) * units;
+      normal[3 * i + a] = pair.getInt8(6 + a);
+      finish[4 * i + a] = literals[10 + a];
     }
     finish[4 * i + 3] = k & 127;
   }
+  if (cursor !== mapOffset) throw Error("Invalid café byte count");
   const mesh = new T.BufferGeometry();
   mesh.setAttribute("position", new T.BufferAttribute(pos, 3));
   mesh.setAttribute("normal", new T.BufferAttribute(normal, 3, true));
   mesh.setAttribute("finish", new T.BufferAttribute(finish, 4, false));
   const shadows = new T.DataTexture(
-    new Uint8Array(bytes, 8 + n * 13),
+    new Uint8Array(bytes, mapOffset),
     512,
     512,
-    T.RGFormat,
+    T.RGBAFormat,
   );
   shadows.magFilter = T.LinearFilter;
   shadows.minFilter = T.LinearMipmapLinearFilter;
   shadows.generateMipmaps = true;
   shadows.needsUpdate = true;
   await idle();
-  return { mesh, shadows, start, end };
+  return { mesh, shadows, start, end, laptop, phone };
 }
 async function typography() {
   const sheet = document.createElement("canvas");
@@ -53,22 +86,15 @@ async function typography() {
   const g = sheet.getContext("2d");
   const tex = new T.CanvasTexture(sheet);
   tex.anisotropy = 4;
-  const portrait = document.createElement("canvas");
-  portrait.width = 768;
-  portrait.height = 1536;
-  const mobile = new T.CanvasTexture(portrait);
-  const photos = await Promise.all(
-    ["ramen", "coffee"].map(async (n) => {
-      const img = new Image();
-      img.src = "assets/bh/" + n + ".webp";
-      try {
-        await img.decode();
-        return img;
-      } catch {
-        return null;
-      }
-    }),
-  );
+  const plate = document.createElement("canvas");
+  plate.width = 1296;
+  plate.height = 864;
+  const artwork = new T.CanvasTexture(plate);
+  const photo = new Image();
+  photo.src = "assets/bh/ramen.webp";
+  await photo.decode().catch(() => {});
+  if (photo.naturalWidth)
+    plate.getContext("2d").drawImage(photo, 0, 0, plate.width, plate.height);
   g.textAlign = "center";
   g.textBaseline = "middle";
   g.fillStyle = "#202328";
@@ -114,89 +140,60 @@ async function typography() {
   g.font = "500 27px Code, monospace";
   g.fillText("A S A G I R I", 268, 2014);
   function update() {
+    // One photograph, two real panel sizes. Keep the shot in sensor space
+    // all the way through the dolly. The CSS plate completes the transition.
     const jp = document.documentElement.lang !== "en";
-    g.fillStyle = "#030c11";
-    g.fillRect(0, 0, 2048, 1332);
-    g.textAlign = "left";
-    g.fillStyle = "#74faf3";
-    g.font = "500 27px Code, monospace";
-    g.fillText("03　/　SELECTED WORK", 180, 159);
-    g.fillStyle = "#ff344e";
-    for (let i = 0; i < 4; i++) {
-      g.beginPath();
-      g.moveTo(98 + i * 17, 147);
-      g.lineTo(107 + i * 17, 147);
-      g.lineTo(96 + i * 17, 171);
-      g.lineTo(87 + i * 17, 171);
-      g.fill();
+    const ctx = g;
+    ctx.clearRect(0, 0, 2048, 1332);
+    for (const [w, h] of [
+      [2048, 1332],
+      [768, 1536],
+    ]) {
+      const small = w < h;
+      ctx.save();
+      if (small) ctx.translate(1376, 0);
+      const ratio = small ? 664 / 768 : 1360 / 2048;
+      ctx.scale(ratio, ratio);
+      ctx.beginPath();
+      ctx.rect(0, 0, w, h);
+      ctx.clip();
+      const shade = ctx.createLinearGradient(
+        0,
+        h,
+        small ? 0 : w * 0.84,
+        small ? h * 0.21 : h * 0.48,
+      );
+      shade.addColorStop(0, "rgba(3,10,14,.98)");
+      shade.addColorStop(0.42, "rgba(3,10,14,.76)");
+      shade.addColorStop(1, "rgba(3,10,14,0)");
+      ctx.fillStyle = shade;
+      ctx.fillRect(0, 0, w, h);
+      ctx.textAlign = "left";
+      ctx.textBaseline = "alphabetic";
+      const x = w * 0.065,
+        y = h * (small ? 0.78 : 0.695);
+      ctx.fillStyle = "#f9624a";
+      ctx.beginPath();
+      ctx.arc(x + 10, y - 138, 10, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#fff8ec";
+      ctx.font = "500 28px Code, monospace";
+      ctx.fillText("00:00   /   OSAKA", x + 36, y - 129);
+      ctx.font = jp ? "700 88px 'Yu Mincho',serif" : "800 87px BH,Arial";
+      ctx.fillText(jp ? "麺屋ほたる" : "Menya Hotaru", x, y, w * 0.87);
+      ctx.font = "500 24px Code, monospace";
+      ctx.fillText("BEYOND HOURS    /    CONCEPT", x, h * 0.13);
+      ctx.fillRect(x, h * 0.92, w * 0.87, 2);
+      ctx.fillStyle = "#f9624a";
+      ctx.fillRect(x, h * 0.92 - 3, 80, 8);
+      ctx.restore();
     }
-    g.font = jp ? "700 92px 'Yu Gothic',sans-serif" : "800 91px BH,Arial";
-    g.fillStyle = "#fff6e9";
-    g.fillText(
-      jp ? "夜のラーメン屋と、朝の喫茶店。" : "Midnight ramen. Morning coffee.",
-      94,
-      287,
-      1860,
-    );
-    photos.forEach((photo, i) => {
-      const x = 94 + i * 944;
-      if (photo) g.drawImage(photo, x, 405, 911, 607);
-      g.font = "500 25px Code,monospace";
-      g.fillStyle = "#8ca7a9";
-      g.fillText(
-        (i
-          ? jp
-            ? "ハンドドリップ珈琲店"
-            : "Hand-drip café"
-          : jp
-            ? "深夜ラーメン店"
-            : "Late-night ramen") +
-          "　/　" +
-          (jp ? "コンセプト" : "CONCEPT"),
-        x,
-        1073,
-      );
-      g.fillStyle = "#fff6e9";
-      g.font = "700 60px BH,'Yu Gothic',sans-serif";
-      g.fillText(
-        i ? "Kaede & Kettle" : jp ? "麺屋ほたる" : "Menya Hotaru",
-        x,
-        1147,
-      );
-      g.fillStyle = "#ff344e";
-      g.fillText("↗", x + 827, 1147);
-    });
-    const m = portrait.getContext("2d");
-    m.fillStyle = "#030c11";
-    m.fillRect(0, 0, 768, 1536);
-    m.fillStyle = "#74faf3";
-    m.font = "500 23px Code, monospace";
-    m.fillText("03　/　SELECTED WORK", 46, 134);
-    m.fillStyle = "#fff6e9";
-    m.font = jp ? "700 59px 'Yu Gothic',sans-serif" : "800 67px BH,Arial";
-    m.fillText(jp ? "夜のラーメン屋と、" : "Midnight ramen.", 45, 243, 690);
-    m.fillText(jp ? "朝の喫茶店。" : "Morning coffee.", 45, 332, 690);
-    photos.forEach((photo, i) => {
-      if (photo) m.drawImage(photo, 45, 401 + 672 * i, 678, 452);
-    });
-    m.font = "500 24px Code,'Yu Gothic',sans-serif";
-    m.fillStyle = "#8ca7a9";
-    m.fillText(
-      jp ? "深夜ラーメン店　/　コンセプト" : "Late-night ramen　/　CONCEPT",
-      45,
-      917,
-    );
-    m.fillStyle = "#fff6e9";
-    m.font = "700 51px BH,'Yu Gothic',sans-serif";
-    m.fillText(jp ? "麺屋ほたる" : "Menya Hotaru", 45, 998);
-    m.fillStyle = "#ff344e";
-    m.fillText("↗", 656, 998);
-    mobile.needsUpdate = true;
+
     tex.needsUpdate = true;
   }
   update();
   document.addEventListener("langchange", update);
-  return { tex, mobile };
+  return { tex, artwork };
 }
 
 // Reuse the steam field and mip chain. The other three linear channels
@@ -241,8 +238,8 @@ function surfaces() {
 const fragment = `
 ${deskReturn}
 ${garden}
-uniform sampler2D ink,grain,depth,portrait;
-uniform vec3 fit;
+uniform sampler2D ink,grain,depth,plate;
+uniform bool handset;
 uniform float rack;
 uniform float time;
 varying vec3 P,C,N;
@@ -254,7 +251,8 @@ float noiseAt(vec2 uv){return texture2D(grain,uv/256.).r;}
 // Prefiltered penumbrae, no shadow camera and no per-frame sample loop.
 vec2 shadow(){
  vec2 uv=P.xz/vec2(1.44,.814)+.5;
- return textureLod(depth,uv,1.08).rg;
+ vec4 v=textureLod(depth,uv,1.08);
+ return handset?v.ba:v.rg;
 }
 vec2 rotateXZ(vec2 p,float a){
  return mat2(cos(a),sin(a),-sin(a),cos(a))*p;
@@ -285,16 +283,18 @@ float weld(float dist,float width){
 // and lacquer. A coarse mip models the roughness of each reflector.
 // Occlusion of the opposite face is implicit in the plane intersection.
 vec3 displayLight(vec3 ray,float rough){
- const vec3 center=vec3(0.,.118686,-.12685);
- const vec3 axis=vec3(0.,.2338,.97228);
+ vec3 center=handset?vec3(0.,.104,-.019):vec3(0.,.118686,-.12685);
+ vec3 axis=handset?vec3(0.,.25321,.96741):vec3(0.,.2338,.97228);
  float denominator=max(.15,-dot(ray,axis));
  float hit=dot(P-center,axis)/denominator;
  vec3 spot=P-center+ray*hit;
- vec2 st=vec2(spot.x/.303,spot.y/.1862);
+ vec2 st=spot.xy/(handset?vec2(.069,.142215):vec2(.303,.191548));
  vec2 panel=1.-smoothstep(vec2(.38),vec2(.54),abs(st));
  float visibility=panel.x*panel.y*smoothstep(.15,.43,-dot(ray,axis))*step(0.,hit);
- vec2 uv=vec2(.5,.6748)+vec2(1.,.65)*clamp(st,vec2(-.478),vec2(.478));
- return textureLod(ink,uv,rough).rgb*visibility;
+ vec2 uv=clamp(st,vec2(-.478),vec2(.478))+.5;
+ if(handset)uv.x=.358+.313*uv.x;
+ vec3 sky=textureLod(plate,uv,rough).rgb;
+ return sky*visibility;
 }
 // A faint water mark where an earlier guest left a glass.
 float cupMark(vec2 delta,float radius,float flow){
@@ -326,34 +326,31 @@ void main(){
  vec2 pick=P.xz+vec2(.314,.006);
  float rim=strip(r.x-.59,.115)+strip(r.x-.87,.052)+strip(r.x+.6,.08);
  float lamp=pow(max(0.,dot(r,normalize(vec3(-.72,.59,-.34)))),24.);
- if(k==5){
-    vec2 uv=vec2(.5+P.x/.303,1.-(1332./2048.)*(.5-(P.y-.118686)/.191548));
-    vec2 glass=vec2(P.x,P.y-.118686);
-    if(glass.y>.078&&boxSDF(glass,vec2(.15144,.09579),.005)>.0){
+ if(k==30){
+    gl_FragColor=vec4(C+.017*glassLight(r,.032),1.);
+    return;
+ }
+ if(k==5||k==29){
+    vec2 glass=vec2(P.x,P.y-(handset?.104:.118686));
+    vec2 st=glass/(handset?vec2(.069,.142215):vec2(.303,.191548));
+    if(!handset&&glass.y>.078&&boxSDF(glass,vec2(.15144,.09579),.005)>.0){
       gl_FragColor=vec4(.036,.039,.043,1.);return;
     }
-    vec3 screen=texture2D(ink,uv).rgb;
-    if(fit.z>0.){
-      // A responsive layout takes over as the camera becomes parallel
-      // to the panel. Keep both lines in frame on a narrow phone.
-      vec2 crop=vec2(P.x,P.y-.118686)*fit.xy+.5;
-      if(fit.x<6.){
-        vec2 st=mix(uv,vec2(crop.x,.353+.645*clamp(crop.y,0.,1.)),fit.z);
-        screen=texture2D(ink,st,6.1*rack).rgb;
-      }else{
-        // A narrow dawn reflection travels across the glass. The visible
-        // layout changes behind that edge, never double-exposing text.
-        float edge=fit.z*1.25-.125-(1.-uv.y)/.65-.09*(uv.x-.5);
-        vec3 next=texture2D(portrait,crop,5.6*rack).rgb;
-        screen=mix(screen,next,smoothstep(-.009,.009,edge));
-        screen+=vec3(.39,.219,.124)*strip(edge,.06);
-      }
-    }
-    // Rack focus onto the real page as the last window reflection passes.
-    float sheen=strip(P.x*fit.x-.32*(P.y-.119)*fit.y+1.05-rack*1.25,.5);
-    screen+=vec3(.27,.161,.078)*rack*sheen;
-    float reflection=(.09*lamp+.044*rim)*smoothstep(.24,.62,length(P-cameraPosition));
-    float paneLight=smoothstep(.32,.85,distance(P,cameraPosition));
+    // Two labels share the keyboard atlas. Dissolve only the lettering
+    // and its shade so the photograph itself stays optically continuous.
+    vec2 scale=handset?vec2(664.,1328.):vec2(1360.,884.53);
+    vec2 uv=(st+.5)*scale+vec2(handset?1376.:0.,2048.-scale.y);
+    vec4 printInk=texture2D(ink,uv/2048.);
+    vec2 shot=st+.5;
+    if(handset)shot.x=.36415+.31293*shot.x;
+    else shot.y=.015+.97*shot.y;
+    vec3 screen=texture2D(plate,shot,.65*rack).rgb;
+    screen=mix(screen,printInk.rgb,printInk.a*(1.-smoothstep(.15,.55,rack)));
+    float sheen=strip(st.x-.29*st.y+1.05-rack*1.98,.49);
+    screen+=vec3(.26,.152,.067)*rack*sheen;
+    float distanceToGlass=distance(P,cameraPosition)*(handset?1.77:1.);
+    float reflection=(.09*lamp+.044*rim)*smoothstep(.24,.62,distanceToGlass);
+    float paneLight=smoothstep(.22,.85,distanceToGlass);
     screen+=glassLight(r,.045)*.069*paneLight;
     // Smears only catch the shoji at a grazing angle, never over the
     // project artwork as the camera comes level with the display.
@@ -631,7 +628,7 @@ void main(){
  vec2 visibility=vec2(1.);
  if(desk){
    visibility=shadow();
-   occ*=1.-.61*strip(length(max(abs(P.xz)-vec2(.156,.109),vec2(0.))),.015);
+   occ*=1.-.61*strip(max(0.,handset?boxSDF(P.xz+vec2(0.,.024),vec2(.0555,.0475),.024):boxSDF(P.xz,vec2(.156,.109),.013)),.015);
    occ*=1.-.77*strip(length(P.xz-vec2(.243,.036)),.107);
    occ*=1.-.67*strip(length(P.xz-vec2(.517,-.206)),.083);
    occ*=1.-.72*strip(length(P.xz-vec2(-.507,-.206)),.098);
@@ -652,7 +649,7 @@ void main(){
     float gx=P.x< -1.23?-1.61:P.x< -.36?-.85:P.x<.585?.13:P.x<1.39?1.04:1.74;
     float bottle=gx-.025+.082*clamp(floor((P.x-gx+.025)/.082+.5),-1.,1.);
     float stack=-.82+.139*clamp(floor((P.x+.82)/.139+.5),0.,3.);
-    float siphon=.75+.227*clamp(floor((P.x-.75)/.227+.5),0.,2.);
+    float siphon=1.338+.227*clamp(floor((P.x-1.338)/.227+.5),0.,2.);
     float jars=length(vec2(P.x-bottle,P.z+1.23));
     float cups=length(vec2(P.x-stack,P.z+1.));
     float stand=length(vec2(P.x-siphon,P.z+1.));
@@ -660,6 +657,8 @@ void main(){
     occ*=.26+.74*smoothstep(.021,.061,jars);
     occ*=.2+.8*smoothstep(.017,.088,cups);
     occ*=.2+.8*smoothstep(.065,.142,stand);
+    occ*=.4+.6*smoothstep(.04,.18,length(P.xz-vec2(.206,-.968)));
+    occ*=.69+.31*smoothstep(.16,.33,length(P.xz-vec2(.383,-.746)));
     visibility.r*=.43+.57*smoothstep(.016,.061,length(vec2(P.x+.061-bottle,P.z+1.20)));
  }
  vec3 lampVector=vec3(-.507,.251,-.206)-P;
@@ -687,28 +686,57 @@ void main(){
    float grazing=strip(P.y,.018)*facing*tabletop;
    light+=vec3(.29,.156,.061)*grazing;
    if(P.y>=-.001&&P.z>-.104&&P.y<.108&&abs(P.x)<.35){
-     vec3 toScreen=vec3(0.,.118686,-.12685)-P;
+     vec3 toScreen=(handset?vec3(0.,.104,-.019):vec3(0.,.118686,-.12685))-P;
      float falloff=1./(1.+36.*dot(toScreen,toScreen));
-     float panelFill=falloff*sat(dot(n,normalize(toScreen)));
+     float panelFill=(handset?.21:1.)*falloff*sat(dot(n,normalize(toScreen)));
      light+=vec3(.304,.224,.183)*panelFill*(1.-smoothstep(.22,.35,abs(P.x)));
      // Keep projections soft on the anodized enclosure. The display is
      // reflected more clearly by the polished keycaps and the dark coffee.
      float strength=k==6?.264:k==20?.225:k==15?.53:.222;
      float smoothness=k==6?5.84:k==20?6.39:k==15?4.1:6.4;
      reflection=displayLight(r,smoothness)*strength;
-     if(k==1)reflection*=smoothstep(.0,.09,boxSDF(P.xz,vec2(.157,.112),.012));
+     if(k==1&&!handset)reflection*=smoothstep(.0,.09,boxSDF(P.xz,vec2(.157,.112),.012));
    }
    if(k==1){
      // Proxy reflection of the dark laptop and saucer in French polish.
      // Each is projected back to its own height. Roughness blurs the edge.
      vec2 hit=P.xz+r.xz*.011/max(.096,r.y);
-     float metalEdge=1.-smoothstep(-.016,.031,boxSDF(hit,vec2(.155,.109),.013));
+     float metalEdge=1.-smoothstep(-.016,.031,(handset?boxSDF(hit+vec2(0.,.024),vec2(.0555,.0475),.024):boxSDF(hit,vec2(.155,.109),.013)));
      float ceramic=1.-smoothstep(.024,.087,length(hit-vec2(.243,.036)));
      light*=1.-.29*metalEdge-.12*ceramic;
      reflection+=vec3(.137,.11,.08)*ceramic;
    }
  }
  vec3 c=base*light*occ;
+ if(k>30) {
+   vec3 cloth=base;
+   vec3 q=P-vec3(.408,.586,-.678);
+   if(k==32) {
+     vec3 axis=normalize(vec3(q.x,max(.0,q.y-.01)*1.58,q.z));
+     n=normalize(mix(n,axis,.81));
+   }
+   float back=pow(1.-sat(dot(n,v)),2.);
+   float edge=sat(dot(n,normalize(vec3(.44,.8,-.4))));
+   float crown=smoothstep(.31,.67,P.y);
+   float collar=1.-.39*strip(P.y-.44,.055);
+   float bounce=sat(dot(n,normalize(vec3(-.72,.51,.22))));
+   if(k==32){
+     float streak=atan(q.x,q.z)+.68*q.y+.025*sin(23.*q.y+12.*q.x);
+     float hairs=noiseAt(vec2(streak*186.,q.y*42.));
+     cloth*=.83+.39*hairs;
+     cloth+=vec3(.187,.121,.078)*pow(sat(dot(n,normalize(vec3(-.27,.42,.807)))),8.)*(.65+.54*hairs);
+   }
+   if((k==31||k==34)&&base.g<.21){
+     float fold=sin(P.y*68.+sin(P.x*32.)+4.*n.y);
+     float rumple=sin(P.y*111.+.93*fold+P.x*16.);
+     cloth*=.79+.18*noiseAt(P.xy*vec2(898.,635.))+.082*fold+.038*rumple;
+     cloth*=.79+.21*smoothstep(.266,.381,P.y);
+   }
+   c=cloth*(vec3(.48,.475,.47)+vec3(.93,.664,.41)*edge+.48*bounce)*collar;
+   c+=vec3(.637,.38,.22)*edge*back*(.32+.81*crown);
+   c+=vec3(.11,.161,.181)*bounce*back;
+   c*=.47+.53*smoothstep(-.25,.04,P.y);
+ }
  vec3 env=glassLight(r,.092);
  float bounceSpec=pow(sat(dot(r,normalize(lampVector))),16.);
  float broad=fresnel*(.45+.61*fr)+metal*.49+patina*.57;
@@ -749,7 +777,7 @@ void main(){
 // Separate the optical planes instead of blurring the typography and
 // metal edge of the display. The counter, pendants and shoji use the same
 // geometry buffers as the table. On phones the single pass stays intact.
-function focusPlane(scene, room, start, end) {
+function focusPlane(scene, room, start, end, laptop, phone) {
   const mirror = () => {
     const geo = new T.BufferGeometry();
     for (const [name, attr] of Object.entries(room.geometry.attributes))
@@ -851,8 +879,15 @@ function focusPlane(scene, room, start, end) {
   function forget() {
     cache = null;
   }
-  return (t, mobile, opening) => {
-    key = t;
+  return (t, mobile, opening, handset) => {
+    // Device-specific index spans share the room and GPU material. Switching
+    // from a narrow window to a wide window never fetches a second interior.
+    const first = handset ? laptop : 0;
+    const last = handset ? main.attributes.position.count : phone;
+    main.setDrawRange(first, last - first);
+    near.setDrawRange(first, last - first - (end - start));
+    room.material.uniforms.handset.value = handset;
+    key = t < 0.45 ? t - 1 - Math.floor(room.material.uniforms.time.value * 15) : t;
     active = !mobile && !coarse.matches;
     paper.material.uniforms.opening.value = opening;
   };
@@ -898,10 +933,9 @@ function wisps(grain, clock) {
 
 export async function kissaten(idle = () => Promise.resolve()) {
   const scene = new T.Scene();
-  const [{ mesh, shadows, start, end }, ink] = await Promise.all([
-    geometry(idle),
-    typography(),
-  ]);
+  const [{ mesh, shadows, start, end, laptop, phone }, ink] = await Promise.all(
+    [geometry(idle), typography()],
+  );
   const grain = surfaces(),
     clock = { value: 0 };
   const room = new T.Mesh(
@@ -910,8 +944,8 @@ export async function kissaten(idle = () => Promise.resolve()) {
       side: T.DoubleSide,
       uniforms: {
         ink: { value: ink.tex },
-        portrait: { value: ink.mobile },
-        fit: { value: new T.Vector3() },
+        plate: { value: ink.artwork },
+        handset: { value: false },
         rack: { value: 0 },
         grain: { value: grain },
         depth: { value: shadows },
@@ -921,15 +955,28 @@ export async function kissaten(idle = () => Promise.resolve()) {
       },
       vertexShader: `attribute vec4 finish;
    varying vec3 P,C,N;
+   uniform float time;
    varying float K;
    void main(){
      P=position;N=normal;C=finish.rgb/255.;K=finish.a;
-     gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+     if(K>30.){
+       float neck=smoothstep(.381,.484,P.y);
+       float tilt=neck*(.14*sin(time*1.28)+.055*sin(time*.45));
+       mat2 turn=mat2(cos(tilt),sin(tilt),-sin(tilt),cos(tilt));
+       P.xz=turn*(P.xz-vec2(.407,-.663))+vec2(.407,-.663);
+       N.xz=turn*N.xz;
+       P.z+=.008*sin(time*1.68)*smoothstep(.15,.43,P.y);
+       if(K==34.){
+         float lift=smoothstep(.02,.31,P.y)*.007*(1.+sin(time*2.7));
+         P.y+=lift;
+       }
+     }
+     gl_Position=projectionMatrix*modelViewMatrix*vec4(P,1.);
    }`,
       fragmentShader: fragment,
     }),
   );
-  const rackWindow = focusPlane(scene, room, start, end);
+  const rackWindow = focusPlane(scene, room, start, end, laptop, phone);
   const steam = wisps(grain, clock);
   scene.add(room, steam);
   const subject = new T.Vector3(),
@@ -938,26 +985,31 @@ export async function kissaten(idle = () => Promise.resolve()) {
     const s = Math.min(1, Math.max(0, (t - a) / (b - a)));
     return s * s * (3 - 2 * s);
   };
+  const touch = matchMedia("(pointer:coarse)");
   function pose(camera, t, mobile, elapsed = 0) {
     const arrival = ease(-0.02, 0.52, t),
       reframe = ease(0.37, 0.84, t),
       push = ease(0.52, 0.97, t);
     clock.value = elapsed;
     branchWind(room.material.uniforms.breeze.value, elapsed);
-    rackWindow(t, mobile, ease(0.116, 0.47, t));
-    room.material.uniforms.rack.value = ease(0.898, 0.944, t);
-    const fov = 59 - (mobile ? 14 : 22) * arrival - 3 * push;
+    const aspect = camera.aspect;
+    const handset = mobile || aspect < 1 || touch.matches;
+    rackWindow(t, mobile, ease(0.116, 0.47, t), handset);
+    room.material.uniforms.rack.value = ease(0.845, 0.951, t);
+    // A longer lens on a landscape phone keeps the front glass beyond the
+    // common 60 mm clipping plane. Neither lens changes the panel aspect.
+    const aperture = handset
+      ? Math.min(0.124, 0.063 / aspect)
+      : Math.min(0.177, 0.286 / aspect);
+    const finalFov = Math.min(34, (360 / Math.PI) * Math.atan(aperture / 0.23));
+    const boothFov = handset ? 46 : 37;
+    const fov = 59 + (boothFov - 59) * arrival + (finalFov - boothFov) * push;
     const meridian = 2 * Math.tan((fov * Math.PI) / 360);
     const start = 3.62;
-    const booth = mobile
-      ? Math.max(0.93, 0.615 / (meridian * camera.aspect))
-      : Math.max(0.715, 1.016 / (meridian * camera.aspect));
-    const fill = Math.min(0.177, 0.286 / camera.aspect) / meridian;
-    room.material.uniforms.fit.value.set(
-      1 / (fill * meridian * camera.aspect),
-      1 / (fill * meridian * 0.97228),
-      ease(0.705, 0.902, t),
-    );
+    const booth = handset
+      ? Math.max(0.69, 0.493 / (meridian * aspect))
+      : Math.max(0.715, 1.016 / (meridian * aspect));
+    const fill = aperture / meridian;
     const depth = Math.exp(
       Math.log(start) * (1 - arrival) +
         Math.log(booth) * arrival +
@@ -965,7 +1017,7 @@ export async function kissaten(idle = () => Promise.resolve()) {
     );
     const yaw =
       (-0.096 - 0.37 * Math.sin(Math.PI * ease(0.02, 0.84, t))) * (1 - reframe);
-    const pitch = 0.113 + 0.26 * arrival - 0.137 * reframe;
+    const pitch = 0.113 + 0.26 * arrival - (handset ? 0.117 : 0.137) * reframe;
     forward.set(
       Math.sin(yaw) * Math.cos(pitch),
       Math.sin(pitch),
@@ -973,8 +1025,8 @@ export async function kissaten(idle = () => Promise.resolve()) {
     );
     subject.set(
       (0.043 + 0.14 * (1 - arrival)) * (1 - reframe),
-      0.1 + 0.244 * (1 - arrival) + 0.01865 * reframe,
-      -0.134 * (1 - arrival) - 0.12685 * reframe,
+      0.1 + 0.244 * (1 - arrival) + (handset ? 0.004 : 0.01865) * reframe,
+      -0.134 * (1 - arrival) - (handset ? 0.019 : 0.12685) * reframe,
     );
     camera.position.copy(subject).addScaledVector(forward, depth);
     camera.lookAt(subject);

@@ -140,7 +140,8 @@ async function inspect(b, touch) {
     assert.equal((await get()).events.filter((v) => v === "greet").length, 1);
     await seek(-2.8);
     await action("pet");
-    await hit(touch ? 0.26 : 0.387, 0.53);
+    // The cat projects lower in frame since the lens stays at eye level.
+    await hit(touch ? .291 : .406, .686);
     await expect("pet");
     await seek(-3.39);
     const water = await action("splash");

@@ -21,7 +21,7 @@
        (nav !== "reload" && sessionStorage.getItem("bh-night"))) return;
   } catch {}
   page.dataset.dusk = "waiting";
-  setTimeout(() => { if (page.dataset.dusk === "waiting") delete page.dataset.dusk; }, 5400);
+  performance.mark("bh:arrival");
   const bypass = (e) => {
     if (page.dataset.dusk !== "waiting") return;
     if (e.target.closest?.(".andon-pass") || e.key === "Escape") {
@@ -30,12 +30,24 @@
   };
   document.addEventListener("click", bypass, {once:true});
   document.addEventListener("keydown", bypass, {once:true});
-  const lamp = document.createElement("link");
-  lamp.rel = "preload";
-  lamp.as = "image";
+  const lamp = new Image();
   lamp.fetchPriority = "high";
-  lamp.href = "assets/bh/chouchin.webp";
-  document.head.append(lamp);
+  lamp.src = "assets/bh/chouchin.webp";
+  // Start the tiny pilot and the first fold while parsing the page.
+  const ticket = (name, image, priority) => {
+    const l = document.createElement("link");
+    l.rel = "preload";
+    l.as = image ? "image" : "fetch";
+    if (!image) l.crossOrigin = "anonymous";
+    l.fetchPriority = priority;
+    l.href = "assets/bh/" + name;
+    document.head.append(l);
+  };
+  ticket("chouchin-small.webp", true, "high");
+  if (window.DecompressionStream) {
+    ticket(innerWidth <= 720 ? "plaza-mobile.webp" : "plaza.webp",true,"auto");
+    ticket("wagasa.bin",false,"auto");
+  }
 })();
 </script>
 <style>html[data-dusk="waiting"]{background:#030c11}</style>
@@ -43,6 +55,21 @@
 <script defer src="assets/bh/andon.js"></script>
 <link rel="icon" href="assets/bh/torii.svg">
 <link rel="preload" href="assets/bh/gate.webp" media="(min-width:721px)" as="image" fetchpriority="high">
+<!-- first-frame modules -->
+<link rel="modulepreload" href="assets/bh/runtime/scene.js">
+<link rel="modulepreload" href="assets/bh/runtime/shared-K2MT5EZJ.js">
+<link rel="modulepreload" href="assets/bh/runtime/shared-ZYLOECWV.js">
+<link rel="modulepreload" href="assets/bh/runtime/shared-4WGKZ4YV.js">
+<link rel="modulepreload" href="assets/bh/runtime/shared-UMM5QLAE.js">
+<link rel="modulepreload" href="assets/bh/runtime/shared-6F4U3Y4Q.js">
+<link rel="modulepreload" href="assets/bh/runtime/shared-ZMV54YL2.js">
+<link rel="modulepreload" href="assets/bh/runtime/shared-IYJCGE7K.js">
+<link rel="modulepreload" href="assets/bh/runtime/shared-EECBECA3.js">
+<link rel="modulepreload" href="assets/bh/runtime/shared-6CDQB77H.js">
+<link rel="modulepreload" href="assets/bh/runtime/shared-C6GLQ7LS.js">
+<link rel="modulepreload" href="assets/bh/runtime/shared-C3IYSLBJ.js">
+<link rel="modulepreload" href="assets/bh/runtime/shared-3OPQS63N.js">
+<!-- /first-frame modules -->
 <script type="module" src="assets/bh/runtime/ui.js"></script>
 <link rel="preload" href="assets/bh/gate-mobile.webp" media="(max-width:720px)" as="image" fetchpriority="high">
 </head>
@@ -79,7 +106,14 @@
 <script>
 /* This layout can paint before the shop styles or React arrive. */
 if (document.documentElement.dataset.dusk) {
+  // Start the escape timer only once this layout can paint. It should
+  // not expire while a slow link is still delivering the first stylesheet.
+  setTimeout(() => {
+    const page = document.documentElement;
+    if (page.dataset.dusk === "waiting") delete page.dataset.dusk;
+  }, 5400);
   const panel = document.getElementById("andon");
+  panel.querySelector("img").src = "assets/bh/chouchin.webp";
   let lang = new URLSearchParams(location.search).get("lang");
   try { lang ||= localStorage.getItem("ohs-ja-lang"); } catch {}
   panel.lang = lang === "en" ? "en" : "ja";
@@ -97,6 +131,7 @@ if (document.documentElement.dataset.dusk) {
 <link rel="stylesheet" href="assets/bh/runtime/ui.css">
 <link rel="stylesheet" href="assets/bh/encore.css">
 <link rel="stylesheet" href="assets/bh/crossing.css">
+<link rel="stylesheet" href="assets/bh/asagiri.css">
 <a href="#main" class="skip"><span data-en="Skip to content">本文へ移動</span></a>
 <header>
  <a class="brand" href="index.html"><img src="assets/bh/torii.svg" alt="" width="45" height="42"><b>BEYOND HOURS<small>STUDIO</small></b></a>
@@ -189,6 +224,42 @@ if (document.documentElement.dataset.dusk) {
    <a class="desk-contact" href="#contact"><span data-en="Enquire">相談する</span> ↗</a>
  </nav>
  <div class="work">
+ <div class="asagiri">
+  <div class="asagiri-stage">
+   <div class="asagiri-shot">
+    <img class="asagiri-image" src="assets/bh/ramen.webp" width="1536" height="1024" loading="lazy" decoding="async" alt="">
+    <div class="asagiri-copy">
+     <small><span data-en="Concept website　/　Osaka">ウェブサイト制作例　/　大阪</span></small>
+     <h2><span data-en="Menya Hotaru">麺屋ほたる</span></h2>
+     <p><span data-en="After the last train, check the quiet hours and pick your bowl from a bilingual ticket machine.">終電のあと、空いている時間を確認。券売機と同じ並びの日英メニューで、今夜の一杯を選べます。</span></p>
+     <a href="works/hotaru/index.html"><span data-en="Explore the ticket menu">券売機メニューを見る</span> <b aria-hidden="true">↗</b></a>
+    </div>
+   </div>
+   <div class="asagiri-shot" hidden>
+    <img class="asagiri-image" src="assets/bh/coffee.webp" width="1536" height="1024" loading="lazy" decoding="async" alt="">
+    <div class="asagiri-copy">
+     <small><span data-en="Concept website　/　Kyoto">ウェブサイト制作例　/　京都</span></small>
+     <h2>Kaede &amp; Kettle</h2>
+     <p><span data-en="Choose your morning coffee, then follow a hand-drawn map to the café by the Philosopher’s Path.">朝の一杯をメニューで決めたら、手描きの地図をたどって哲学の道のそばにある喫茶店へ。</span></p>
+     <a href="works/kaede-kettle/index.html"><span data-en="Walk the café route">喫茶店への道を見る</span> <b aria-hidden="true">↗</b></a>
+    </div>
+   </div>
+   <div class="asagiri-clock" aria-hidden="true">
+    <svg viewBox="-80 -80 160 160" fill="none" stroke="currentColor">
+     <circle r="77" opacity=".38"/><circle r="68" stroke-dasharray=".68 6.441"/>
+     <circle r="64" stroke-width="8" stroke-dasharray=".92 32.59"/>
+     <circle r="54" opacity=".5"/>
+     <g><path d="M0 -79V-47"/><circle cy="-73" r="4" fill="currentColor" stroke="none"/></g>
+    </svg>
+    <span>00:00</span><small>JST</small>
+   </div>
+   <div class="asagiri-index" hidden>
+    <button type="button" aria-pressed="true"><span data-en="Midnight">真夜中</span> <small>00:00</small></button>
+    <div aria-hidden="true"><i></i></div>
+    <button type="button" aria-pressed="false"><small>07:00</small> <span data-en="Morning">朝</span></button>
+   </div>
+  </div>
+ </div>
  <p class="label">03　/　SELECTED WORK</p>
  <h2><span data-en="Midnight ramen. Morning coffee.">夜のラーメン屋と、朝の喫茶店。</span></h2>
  <div class="pair" id="cases"><a class="project" href="work/hotaru/index.html"><div><img loading="lazy" src="assets/shots/hotaru-desk.webp" width="1200" height="750" alt=""></div><h3><span data-en="Menya Hotaru">麺屋ほたる</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 19 19 5M5 5h14v14"/></svg></h3><span data-en="Website · Concept">ウェブサイト・コンセプト</span></a><a class="project" href="work/kaede-kettle/index.html"><div><img loading="lazy" src="assets/shots/kaede-kettle-desk.webp" width="1200" height="750" alt=""></div><h3><span data-en="Kaede & Kettle">Kaede & Kettle</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 19 19 5M5 5h14v14"/></svg></h3><span data-en="Website · Concept">ウェブサイト・コンセプト</span></a></div>

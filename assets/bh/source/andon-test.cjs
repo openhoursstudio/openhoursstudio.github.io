@@ -48,6 +48,31 @@ async function earlyPaint(b) {
     await p.close();
   }
 }
+// The studio entry script and UI can arrive after a user has already
+// skipped the static lantern. Street rendering must start without a scroll.
+async function lateCode(b) {
+  const page = await b.newPage({
+    viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true,
+  });
+  let release;
+  const gate = new Promise((ok) => { release = ok; });
+  try {
+    await page.route(/\/(?:andon|runtime\/ui)\.js$/, async (route) => {
+      await gate;
+      await route.continue().catch(() => {});
+    });
+    await page.goto(origin + "?lang=ja", {waitUntil:"commit"});
+    await page.locator(".andon-pass").tap();
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.dusk), undefined);
+    release();
+    await page.waitForSelector(".paper-lights.painted", { state: "attached", timeout: 80000 });
+    assert.equal(await page.evaluate(() => scrollY), 0);
+    console.log("Street prepared after early skip with deferred UI and no scrolling");
+  } finally {
+    release();
+    await page.close();
+  }
+}
 async function run(b, width, height, mode, lang = "ja") {
   const mobile = width < 741;
   const p = await b.newPage({
@@ -198,6 +223,7 @@ async function run(b, width, height, mode, lang = "ja") {
       [390, 844, "timeout"],
     ])
       await run(b, ...settings);
+    await lateCode(b);
   } finally {
     await b.close();
   }
