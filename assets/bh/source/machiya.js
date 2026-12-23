@@ -1,3 +1,4 @@
+import { decodeMesh } from "./kumiko.mjs";
 import * as T from "three/src/Three.js";
 
 // One print sheet for each shop. All the panels share the top strip.
@@ -92,9 +93,7 @@ export async function dress(night, time, grainMap) {
     night ? "assets/bh/hotaru-set.bin" : "assets/bh/kaede-set.bin",
   );
   if (!blob.ok) throw Error("Shop fittings unavailable");
-  const data = await new Response(
-    blob.body.pipeThrough(new DecompressionStream("gzip")),
-  ).arrayBuffer();
+  const data = await decodeMesh(blob);
   const v = new DataView(data);
   const n = v.getUint32(0, true),
     faces = v.getUint32(4, true);

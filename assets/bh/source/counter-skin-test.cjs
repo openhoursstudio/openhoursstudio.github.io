@@ -35,6 +35,7 @@ async function sample({ source, projection, pixels }) {
     uniform bool houseReady, scanned;
     uniform float id, side, rotated;
     uniform bool blockers;
+    uniform float grainScale;
     mat2 turn(float a){return mat2(cos(a),sin(a),-sin(a),cos(a));}
     ${projection}
     float softSpot(vec2 d){return exp(-dot(d,d));}
@@ -44,6 +45,14 @@ async function sample({ source, projection, pixels }) {
       vec3 p=vec3(uv.x,-uv.y,0.);
       vec3 n=normalize(vec3(uv.x-.5,.55-uv.y,.48));
       vec3 l=normalize(vec3(side,.56,.68));
+      // Measure the additional film separately from relief and albedo.
+      // Keep the lamp and UV sample fixed as the encounter recedes.
+      if(grainScale>0.){
+        vec3 base=vec3(.39,.27,.15);
+        vec3 result=livingSkin(base,uv,id,grainScale,n,vec3(0.,0.,1.),l,1.,.0);
+        outputColor=vec4(8.*abs(result-base),1.);
+        return;
+      }
       if(blockers){
         // Sweep a 106 mm strip of cheek just below each nose. Rotate
         // the frame with the key. Head-relative shadows must stay put.
@@ -86,6 +95,21 @@ async function sample({ source, projection, pixels }) {
   }
   const results = [];
   for (let i = 0; i < 5; ++i) {
+    gl.uniform1f(loc("grainScale"),.000004);
+    const portrait=draw(i,.74,true,size);
+    const repeat=draw(i,.74,true,size);
+    gl.uniform1f(loc("grainScale"),.0004);
+    const distance=draw(i,.74,true,size);
+    let responsive=0;
+    for(let j=0;j<portrait.length;j+=4){
+      if(portrait[j]>5) responsive++;
+      for(let k=0;k<3;k++){
+        if(portrait[j+k]!==repeat[j+k])throw Error("Unstable skin film");
+        if(distance[j+k])throw Error("Unresolved grain on distant skin");
+      }
+    }
+    if(responsive<500)throw Error("Missing skin film in close-up");
+    gl.uniform1f(loc("grainScale"),0);
     gl.uniform1i(loc("blockers"),1);
     gl.uniform1f(loc("rotated"),0);
     const left = draw(i, .74, false, size);
@@ -113,7 +137,7 @@ async function sample({ source, projection, pixels }) {
     }
     const far = draw(i, .74, true, 12);
     const flat = draw(i, .74, false, 12);
-    results.push({ changed, lamps, hot, quiet: far.every((v,j) => v === flat[j]) });
+    results.push({ responsive, changed, lamps, hot, quiet: far.every((v,j) => v === flat[j]) });
   }
   return results;
 }

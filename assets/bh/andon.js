@@ -232,6 +232,9 @@
           () => {
             display(100);
             dialog.classList.add("opening");
+            // Start the GL work underneath the composited curtain. No GPU
+            // work blocks the percentage or the decision to open.
+            document.dispatchEvent(new Event("bh:reveal"));
             release = setTimeout(() => {
               dismiss();
             }, 980);
@@ -409,8 +412,7 @@
         "assets/bh/" + name + (innerWidth <= 720 ? "-mobile" : "") + ".webp";
       asset.decode().then(() => advance(weight), dismiss);
     };
-    image("gate", 16);
-    image("plaza", 21);
+    image(page.hasAttribute("data-plaza") || document.querySelector(".live-plaza") ? "plaza" : "gate", 37);
     Promise.all([
       document.fonts.load("800 16px BH"),
       document.fonts.load("12px Code"),

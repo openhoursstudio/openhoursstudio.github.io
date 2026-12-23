@@ -8,7 +8,8 @@ from math import sin, cos, pi, tau
 from mathutils import Vector, Matrix
 from mathutils.bvhtree import BVHTree
 
-out=Path(sys.argv[sys.argv.index("--")+1])
+args=sys.argv[sys.argv.index("--")+1:]
+out=Path(args[0])
 out.mkdir(exist_ok=True,parents=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 rnd=random.Random(44)
@@ -345,7 +346,8 @@ finish()
 # sits with its back to the camera. Preserve the hairline and garment
 # silhouette at this distance, dropping hidden facial and digit detail.
 def reader():
-    master=Path(__file__).resolve().parents[1]/"kanpai.bin"
+    # Optional second argument pins the seated guest source for reproduction.
+    master=Path(args[1]) if len(args)>1 else Path(__file__).resolve().parents[1]/"kanpai.bin"
     raw=gzip.decompress(master.read_bytes())
     assert raw[:4]==b'SCN1' and raw[8:12]==b'KNP2'
     n,m=struct.unpack_from('<HH',raw,12)
@@ -636,7 +638,10 @@ for i in range(len(batch)//13):
     if d>=256:
         literal.extend((x-y)&255 for x,y in zip(p,last))
         last=p
-header=struct.pack('<IIIII4s',backgroundStart,backgroundEnd,laptopCount,phoneStart,len(refs),b'KSA1')
-result=gzip.compress(header+refs+literal+shadow,compresslevel=8,mtime=0)
+header=struct.pack('<IIIII4s',backgroundStart,backgroundEnd,laptopCount,phoneStart,len(refs),b'KSA2')
+# Preserve every original delta while grouping similar byte fields for gzip.
+assert len(literal)==refs.count(0)*13
+lanes=b''.join(literal[k::13] for k in range(13))
+result=gzip.compress(header+refs+lanes+shadow,compresslevel=9,mtime=0)
 (out/'kissaten.bin').write_bytes(result)
 print('triangles',len(batch)//39,'gzipped bytes',len(result))

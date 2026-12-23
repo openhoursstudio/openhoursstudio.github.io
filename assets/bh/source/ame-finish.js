@@ -1,7 +1,9 @@
+import { dermis } from "./dermis";
 // The street reuses the registered details of the indoor cast. Keep the
 // illumination in world space, but transport the surface gradients through
 // the *posed* triangles, including the mirrored return crossing.
 export const rainFinish = `
+${dermis}
 vec3 rainNormal(vec3 N,vec3 dx,vec3 dy,vec2 du,vec2 dv,vec2 slope){
   vec3 a=cross(dy,N),b=cross(N,dx);
   vec3 U=a*du.x+b*dv.x,D=a*du.y+b*dv.y;
@@ -69,6 +71,7 @@ vec3 canopySkin(vec3 N,vec3 V,vec3 L,vec3 lamp,vec3 fill,vec3 rim,float closeUp)
   float sheen=sky*sky;
   sheen*=sheen; sheen*=sheen;
   c+=mask*turn*(.33+.67*sheen)*vec3(.026,.034,.049);
+  c=livingSkin(c,uv,3.+afterRain,scale,normal,V,L,face*globe,detail.z);
   vec3 hot=max(vec3(.0),c-.549);
   c-=mask*hot*hot/(.363+hot);
   return c;

@@ -188,6 +188,20 @@ vec3 throatLight(vec3 base,vec3 N,vec3 V,vec3 L,vec3 rim,vec3 q,float grain){
   float spine=1.-smoothstep(.006,.026,abs(abs(q.x)-.022-.46*lean));
   c+=base*vec3(.076,.048,.036)*hollow*rimWrap;
   c*=1.+.069*spine*front*rimWrap-.166*chinCover*(.31+.69*front);
-  return c*(.817+.184*collar+ridge+fold-.074*under)*(.907+.182*grain);
+  // Material-space strip running obliquely from each mastoid process
+  // towards the clavicle. Keep the centre beneath the chin in penumbra
+  // while either side receives the cooler return from the doorway.
+  float arc=abs(q.x)-.026-.46*lean;
+  float muscleLine=1.-smoothstep(.002,.021,abs(arc+.005*throat.x));
+  float furrow=1.-smoothstep(.0,.016,abs(arc+.011));
+  float projection=smoothstep(.014,.056,abs(q.x));
+  float openSide=projection*(.51+.49*wrap);
+  float bounce=smoothstep(-.044,.004,lean+.48*abs(q.x))*
+               (1.-smoothstep(.008,.05,lean-.47*abs(q.x)));
+  float collarContact=1.-smoothstep(-.04,-.017,lean+.16*abs(q.x));
+  c*=1.-.117*collarContact+.098*openSide+.076*muscleLine-.068*furrow;
+  c+=base*vec3(.128,.156,.186)*openSide*bounce;
+  c+=base*vec3(.085,.041,.039)*bounce*(.74+.26*muscleLine);
+  return c*(.817+.184*collar+ridge+.6*fold-.074*under)*(.907+.182*grain);
 }
 `;

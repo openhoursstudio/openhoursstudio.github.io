@@ -20,6 +20,9 @@ The two umbrella crossings reuse the registered heads of Nao and Kaede.
 Beyond Hours fitted those heads to the walking rig, transferred the curves
 for speech and gaze and lit the faces under the paper canopies. The five
 indoor close views use additional relief extracted from the same scans.
+In the Omote pass Beyond Hours adjusted the brow, nose, cheeks, chin and
+exposed ear profiles in Blender while retaining the original vertex indices.
+The Akari look uses new skin, iris, eyelid and hair shading on those heads.
 傘を差して通りを歩く二人にも、ナオとカエデの頭部を使用しています。
 歩行用の骨格に合わせ、会話や視線に応じた表情と傘の下の照明を加えました。
 店内のクローズアップには、同じスキャンから抽出した顔の凹凸を使っています。

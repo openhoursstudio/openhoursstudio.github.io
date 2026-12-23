@@ -1,4 +1,5 @@
 import { primeStreet as plates } from "./roji";
+import { primeRoom } from "./izakaya";
 import { primeWalls } from "./yokocho";
 export function primeStreet() {
   primeWalls();
@@ -241,6 +242,7 @@ export async function enterAlley(stage) {
   warm.position.set(3, 5, 3);
   scene.add(cold, warm, new T.AmbientLight(0xffc7a6, 0.5));
   scene.fog = new T.FogExp2(0x081a1e, 0.054);
+  if (window.DecompressionStream) primeRoom();
   const world = await district(scene, renderer);
   // Don't build the washi texture and both shop batches in one main-thread task.
   await new Promise((resolve) => setTimeout(resolve, 0));

@@ -1,3 +1,4 @@
+import { decodeMesh } from "./kumiko.mjs";
 import { brothChoice } from "./omakase";
 import * as T from "three/src/Three.js";
 
@@ -37,9 +38,7 @@ function labels() {
 export async function makeRamen(noise) {
   const blob = await fetch("assets/bh/ramen.bin");
   if (!blob.ok) throw Error("Ramen unavailable");
-  const data = await new Response(
-    blob.body.pipeThrough(new DecompressionStream("gzip")),
-  ).arrayBuffer();
+  const data = await decodeMesh(blob);
   const v = new DataView(data);
   const n = v.getUint32(0, true),
     faces = v.getUint32(4, true);

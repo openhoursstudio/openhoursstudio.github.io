@@ -3,13 +3,15 @@ blender -b --factory-startup --python-exit-code 1 --python assets/bh/source/mach
 """
 import sys
 import struct
-import gzip
 import random
 from math import tau, cos, sin, sqrt
 from pathlib import Path
 import bpy
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import kumiko
 
 out = Path(sys.argv[sys.argv.index("--") + 1])
 out.mkdir(exist_ok=True, parents=True)
@@ -341,7 +343,7 @@ def export(name):
             *(round(x*126) for x in (n.x,n.z,-n.y)),F[i],round(ao*255),*(round(x*255) for x in UV[i])))
     for tri in T:data.extend(struct.pack('<HHH',*tri))
     bpy.ops.wm.save_as_mainfile(filepath=str(out/(name+'.blend')))
-    payload=gzip.compress(data,compresslevel=9,mtime=0)
+    payload=kumiko.pack(data)
     (out/(name+'.bin')).write_bytes(payload)
     print(name,len(P),len(T),len(payload))
 

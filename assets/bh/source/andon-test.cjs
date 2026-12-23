@@ -7,7 +7,7 @@ async function earlyPaint(b) {
   const p = await b.newPage({ viewport: { width: 375, height: 812 } });
   let resume;
   const paused = new Promise((r) => (resume = r));
-  await p.route("**/site.css", async (route) => {
+  await p.route("**/studio-entry.css", async (route) => {
     await paused;
     await route.continue().catch(() => {});
   });
@@ -20,9 +20,7 @@ async function earlyPaint(b) {
           node &&
           node.getBoundingClientRect().height > 0 &&
           performance.getEntriesByName("first-contentful-paint").length &&
-          performance
-            .getEntriesByType("resource")
-            .some((r) => r.name.endsWith("chouchin-small.webp"))
+          getComputedStyle(node).backgroundImage.includes("data:image/webp;base64,")
         );
       },
       null,

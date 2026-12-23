@@ -1,16 +1,39 @@
 .studio.play .journey {
   height: 300svh;
 }
+html[data-plaza] .studio .hero .city,
 .studio .hero.live-plaza .city {
   background-image:
     linear-gradient(0deg, #020b10a6, transparent 16%),
     linear-gradient(90deg, #01090ec9, transparent 65%), url(plaza.webp);
 }
 @media (max-width: 720px) {
+  html[data-plaza] .studio .hero .city,
   .studio .hero.live-plaza .city {
     background-image:
       linear-gradient(0deg, #030c1170, transparent 22%), url(plaza-mobile.webp);
   }
+}
+/* The curtain is blurred. Use the same decoded plate as the hero.
+   Park the deep posters at the top until the visitor starts moving. */
+html[data-plaza] .noren i:before,
+html[data-dusk] .noren i:before {
+  background-image: url(plaza.webp);
+}
+@media (max-width: 720px) {
+  html[data-plaza] .noren i:before,
+  html[data-dusk] .noren i:before {
+    background-image: url(plaza-mobile.webp);
+  }
+}
+html[data-foyer] .studio :is(.alley,.lightwell,.horizon,.pin .city,.thumb),
+html[data-foyer] .studio .room:before,
+html[data-foyer] .studio .walk .demo-handset .mini-cover,
+html[data-foyer] .studio .walk .mini-cover,
+html[data-foyer] .studio .walk [data-example],
+html[data-foyer] .studio #walk .walk-frame,
+html[data-foyer] .studio #next .paper-lights {
+  background-image: none;
 }
 .studio .walk.running {
   margin-bottom: -100svh;

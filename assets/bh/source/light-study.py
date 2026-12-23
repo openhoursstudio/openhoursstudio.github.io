@@ -6,9 +6,12 @@ from pathlib import Path
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import kumiko
+
 out=Path(sys.argv[sys.argv.index("--")+1])
 out.mkdir(exist_ok=True,parents=True)
-raw=gzip.decompress((Path(__file__).resolve().parents[1]/'yoi.bin').read_bytes())
+raw=kumiko.unpack((Path(__file__).resolve().parents[1]/'yoi.bin').read_bytes())
 assert raw[:4]==b'YOI1'
 cursor=4
 sets=[]

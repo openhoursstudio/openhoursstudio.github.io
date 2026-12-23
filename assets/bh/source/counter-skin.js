@@ -1,3 +1,4 @@
+import { dermis } from "./dermis";
 import { barCapture, cafeCapture } from "./radiance";
 import { profileLight } from "./portrait-key";
 // The rightmost lower panel of the wardrobe atlas is divided into six
@@ -5,6 +6,7 @@ import { profileLight } from "./portrait-key";
 // before simplifying each scan. A neutral gutter protects the mip chain.
 export const skinResponse = `
 ${profileLight}
+${dermis}
 ${barCapture}
 ${cafeCapture}
 // Partially occlude the dome with the key-side divider. Kitchen faces its
@@ -186,6 +188,9 @@ vec3 roomSkin(vec3 pigment,vec2 uv,float id,vec2 tile,vec3 q,vec3 world,
   float nearRim=max(.0,dot(shelf,n));
   c+=vec3(.193,.086,.038)*nearRim*edge*(.5+.5*veil);
   c+=rim*.043*edge*edge*smoothstep(-.47,.71,n.x)*(.7+.3*veil);
+  vec2 medial=vec2(u-.125,v-.5)*vec2(16.7,44.);
+  float tissueMask=face*smoothstep(.73,1.44,dot(medial,medial));
+  c=livingSkin(c,uv,id,area,localN,V,L,tissueMask,cavity);
   // Compress only highlights. Retain the measured shadows on dark skin.
   vec3 hot=max(vec3(0.),c-.47);
   c-=hot*hot/(.467+hot);

@@ -4,11 +4,13 @@ blender --background --factory-startup --python-exit-code 1 --python assets/bh/s
 """
 from pathlib import Path
 import bpy
-import gzip
 import math
 import struct
 import sys
 from mathutils import Vector
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import kumiko
 
 destination = Path(sys.argv[sys.argv.index("--") + 1])
 destination.mkdir(exist_ok=True, parents=True)
@@ -157,7 +159,6 @@ vertices=len(positions)//10
 assert vertices < 65536
 raw=struct.pack('<4sII',b'BHP1',vertices,len(triangles)//2)+positions+triangles
 bpy.ops.wm.save_as_mainfile(filepath=str(destination/'Handset.blend'))
-packed=gzip.compress(raw,compresslevel=9,mtime=0)
-assert gzip.decompress(packed)==raw
+packed=kumiko.pack(raw)
 (destination/'handset.bin').write_bytes(packed)
 print('Handset study',len(scene.objects),'parts',vertices,'vertices',len(triangles)//6,'triangles',len(packed),'bytes')

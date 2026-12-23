@@ -421,7 +421,7 @@ export function attendant(scene, time, grain, cafe) {
 
 // Own the clock only after the turn from the regulars. The reflected
 // camera uses layer 1, never this optional actor.
-export function bartender(scene, props, canvas) {
+export function bartender(scene, props, canvas, mount) {
   const layers = createServiceFabric();
   const body = serviceMotion(speaking.bar, true);
   const lungs = createRespiration(speaking.bar);
@@ -432,7 +432,7 @@ export function bartender(scene, props, canvas) {
     motion = { value: new T.Vector4() };
   let cast, start;
   plate("bartender")
-    .then((raw) => {
+    .then(async (raw) => {
       const geo = characterMesh(raw,0);
       if (!geo) {
         canvas.dataset.bartender = "base";
@@ -467,7 +467,8 @@ export function bartender(scene, props, canvas) {
       };
       cast.position.set(0.38, 0.103, -1.02);
       cast.rotation.y = -0.19;
-      scene.add(cast);
+      if (mount) await mount(cast);
+      else scene.add(cast);
       canvas.dataset.bartender = "ready";
     })
     .catch(() => {

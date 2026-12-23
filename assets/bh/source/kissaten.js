@@ -1,3 +1,4 @@
+import { decodeKissaten } from "./kissaten-codec.mjs";
 import { deskReturn } from "./shop-light";
 import { garden, maple, branchWind } from "./shop-shadow";
 import * as T from "three/src/Three.js";
@@ -10,59 +11,8 @@ async function geometry(idle) {
   const bytes = await new Response(
     response.body.pipeThrough(new DecompressionStream("gzip")),
   ).arrayBuffer();
-  const view = new DataView(bytes),
-    n = view.getUint32(16, true),
-    mapOffset = bytes.byteLength - 512 * 512 * 4;
-  const start = view.getUint32(0, true),
-    end = view.getUint32(4, true),
-    laptop = view.getUint32(8, true),
-    phone = view.getUint32(12, true);
-  if (
-    view.getUint32(20) !== 0x4b534131 ||
-    n <= 0 ||
-    n > 300000 ||
-    24 + n > mapOffset ||
-    n % 3 !== 0 ||
-    start >= end ||
-    end > phone ||
-    phone >= n ||
-    laptop >= start ||
-    laptop % 3 ||
-    phone % 3 ||
-    start % 3 ||
-    end % 3
-  )
-    throw Error("Damaged café mesh");
-  const pos = new Float32Array(n * 3),
-    normal = new Int8Array(n * 3),
-    finish = new Uint8Array(n * 4);
-  const literals = new Uint8Array(13);
-  const pair = new DataView(literals.buffer);
-  let cursor = 24 + n;
-  for (let i = 0; i < n; i++) {
-    const ref = view.getUint8(24 + i);
-    if (ref) {
-      if (ref > i) throw Error("Invalid café corner");
-      const source = i - ref;
-      for (let a = 0; a < 3; a++) {
-        pos[3 * i + a] = pos[3 * source + a];
-        normal[3 * i + a] = normal[3 * source + a];
-      }
-      for (let a = 0; a < 4; a++) finish[4 * i + a] = finish[4 * source + a];
-      continue;
-    }
-    if (cursor + 13 > mapOffset) throw Error("Truncated café mesh");
-    for (let a = 0; a < 13; a++) literals[a] += view.getUint8(cursor++);
-    const k = literals[9],
-      units = k >= 128 ? 0.00001 : 0.0002;
-    for (let a = 0; a < 3; a++) {
-      pos[3 * i + a] = pair.getInt16(a * 2, true) * units;
-      normal[3 * i + a] = pair.getInt8(6 + a);
-      finish[4 * i + a] = literals[10 + a];
-    }
-    finish[4 * i + 3] = k & 127;
-  }
-  if (cursor !== mapOffset) throw Error("Invalid café byte count");
+  const { pos, normal, finish, start, end, laptop, phone, mapOffset } =
+    decodeKissaten(bytes);
   const mesh = new T.BufferGeometry();
   mesh.setAttribute("position", new T.BufferAttribute(pos, 3));
   mesh.setAttribute("normal", new T.BufferAttribute(normal, 3, true));

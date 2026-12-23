@@ -181,9 +181,19 @@ vec3 headLight(vec3 q, vec3 world, vec3 N, vec3 V, vec3 L, vec3 gold, vec3 rim, 
     if(id==2.){
       // The pale eyebrows need to survive the warm light above the stove.
       float x=abs(uv.x-.5)-.126;
-      float arc=uv.y-.441+.016*cos(x*27.);
-      float brow=(1.-smoothstep(.041,.09,abs(x)))*(1.-smoothstep(.002,.021,abs(arc)));
-      c*=1.-brow*.142;
+      float arc=uv.y-.441+.009*cos((x-.012)*32.);
+      float height=.016-.007*smoothstep(.011,.078,x);
+      float root=1.-smoothstep(.047,.089,abs(x));
+      float brow=root*(1.-smoothstep(.002,height,abs(arc)));
+      // Sparse, pale fibres at the brow turn outward towards the temple.
+      float sweep=smoothstep(-.072,.055,x);
+      float axis=x+arc*(.26+1.5*sweep);
+      float pitch=length(vec2(du.x,dv.x));
+      float fine=1.-smoothstep(.0012,.004,pitch);
+      float grain=sin(776.*axis+1.63*sin(263.*axis)+1.55*sin(352.*x));
+      grain+=.47*sin(1126.*axis+2.35*sin(86.*x));
+      c*=1.-brow*(.201+.056*fine*grain);
+      c+=vec3(.014,.012,.009)*brow*fine*max(0.,-grain);
     }
     c+=reflection;
     c+=vec3(.026,.008,.004)*eyes.w*face;

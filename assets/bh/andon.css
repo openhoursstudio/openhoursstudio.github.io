@@ -88,7 +88,7 @@ html[data-dusk="lit"] {
   right: 0;
 }
 .noren i:before {
-  background: url(alley.webp) 50% 54% / cover;
+  background: #04141b 50% 54% / cover;
   opacity: 0.46;
   transform: scale(1.05);
   filter: blur(7px);

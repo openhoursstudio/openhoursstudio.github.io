@@ -1,3 +1,4 @@
+import { decodeMesh } from "./kumiko.mjs";
 import { canChoice } from "./omakase";
 import { barReturn, candleReturn } from "./shop-light";
 import { shojiHem, shojiRail } from "./shop-shadow";
@@ -61,9 +62,7 @@ async function geometry() {
   const baked = lightPlate("bounce");
   const response = await fetch("assets/bh/yoi.bin");
   if (!response.ok) throw Error("Bar model unavailable");
-  const bytes = await new Response(
-    response.body.pipeThrough(new DecompressionStream("gzip")),
-  ).arrayBuffer();
+  const bytes = await decodeMesh(response);
   const view = new DataView(bytes);
   if (view.getUint32(0) !== 0x594f4931) throw Error("Invalid model");
   let cursor = 4;
@@ -678,14 +677,27 @@ void main(){
  gl_FragColor=vec4(c,1.);
 }`;
 
-export async function makeRoom(renderer, noise, sumi, plate) {
-  const group = lightPlate("kanpai");
-  const [[machine, board, opaque, reflectStart], light, shadow] =
-    await Promise.all([
+// Decode the room while the alley textures and paper lantern are
+// prepared. Only the first live room owns these mutable resources.
+let pending;
+export function primeRoom() {
+  if (!pending) {
+    pending = Promise.all([
       geometry(),
       new T.TextureLoader().loadAsync("assets/bh/counter-light.webp"),
       new T.TextureLoader().loadAsync("assets/bh/counter-shadow.webp"),
     ]);
+    // makeRoom handles failure. Never strand a rejected prefetch if the
+    // renderer is abandoned, e.g. after a failed wall texture.
+    pending.catch(() => {});
+  }
+  return pending;
+}
+export async function makeRoom(renderer, noise, sumi, plate) {
+  const group = lightPlate("kanpai");
+  const resources = primeRoom();
+  pending = undefined;
+  const [[machine, board, opaque, reflectStart], light, shadow] = await resources;
   light.wrapS = T.RepeatWrapping;
   const props = {
     panorama: { value: light },
@@ -761,14 +773,34 @@ export async function makeRoom(renderer, noise, sumi, plate) {
     })
     .catch(() => {});
   room.add(upper, bar, air);
-  const service = bartender(room, props, renderer.domElement);
+  // Geometry can now arrive before or after either performer. Compile on
+  // the linear target off stage, so the first encounter never synchronously
+  // links a face program in the middle of a camera move.
+  let startCast;
+  const firstView = new Promise((resolve) => { startCast = resolve; });
+  async function mount(actor) {
+    const camera = await firstView;
+    const previous = renderer.getRenderTarget();
+    let linked;
+    try {
+      renderer.setRenderTarget(plate);
+      linked = renderer.compileAsync(actor, camera, room);
+    } finally {
+      renderer.setRenderTarget(previous);
+    }
+    await linked;
+    room.add(actor);
+  }
+  const service = bartender(room, props, renderer.domElement, mount);
   // Never block the door or the base bar if the optional cast is late.
   let guests;
   group
-    .then((raw) => {
-      const n = room.children.length;
-      if (patrons(room, raw, props)) {
-        guests = room.children[n];
+    .then(async (raw) => {
+      const waiting = new T.Group();
+      if (patrons(waiting, raw, props)) {
+        const pair = waiting.children[0];
+        await mount(pair);
+        guests = pair;
         // Same sampled load for the cushion and the actors, even on a seek.
         props.seatTiltA.value = guests.material.uniforms.loadA.value;
         props.seatTiltB.value = guests.material.uniforms.loadB.value;
@@ -814,7 +846,9 @@ export async function makeRoom(renderer, noise, sumi, plate) {
       } finally {
         renderer.setRenderTarget(previous);
       }
-      return Promise.all([lit, renderer.compileAsync(lens, camera)]);
+      const lensReady = renderer.compileAsync(lens, camera);
+      startCast(camera);
+      return Promise.all([lit, lensReady]);
     },
     resize(w, h, compact) {
       const scale = compact ? 0.29 : 0.42;

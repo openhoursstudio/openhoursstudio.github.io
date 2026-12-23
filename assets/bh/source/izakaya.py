@@ -4,11 +4,13 @@ import bpy
 import bmesh
 import random
 import struct
-import gzip
 import sys
 from pathlib import Path
 from math import sin, cos, pi, tau
 from mathutils import Vector
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import kumiko
 
 assert bpy.app.background and not bpy.data.filepath, "Use a fresh background session"
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -918,7 +920,7 @@ def export_web():
         data += struct.pack("<2I", len(vertices), len(indices))
         data += b"".join(vertices)
         data += struct.pack("<%dI" % len(indices), *indices)
-    (asset / "yoi.bin").write_bytes(gzip.compress(data, compresslevel=8, mtime=0))
+    (asset / "yoi.bin").write_bytes(kumiko.pack(data))
 
 
 export_web()

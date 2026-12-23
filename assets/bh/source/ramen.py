@@ -2,7 +2,6 @@
 blender -b --factory-startup --python-exit-code 1 --python assets/bh/source/ramen.py -- ../beyond-temp/ramen
 """
 import bpy
-import gzip
 import random
 import struct
 import sys
@@ -10,6 +9,9 @@ from pathlib import Path
 from math import cos, sin, tau, pi, sqrt
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import kumiko
 
 out = Path(sys.argv[sys.argv.index("--") + 1])
 out.mkdir(exist_ok=True, parents=True)
@@ -283,5 +285,5 @@ for i,p in enumerate(pos):
 for tri in tris:
     data.extend(struct.pack('<HHH',*tri))
 bpy.ops.wm.save_as_mainfile(filepath=str(out/"Ramen.blend"))
-(out/"ramen.bin").write_bytes(gzip.compress(data,compresslevel=9,mtime=0))
+(out/"ramen.bin").write_bytes(kumiko.pack(data))
 print("Ramen:",len(pos),"verts,",len(tris),"triangles,", (out/"ramen.bin").stat().st_size,"bytes")

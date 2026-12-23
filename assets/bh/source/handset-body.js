@@ -1,3 +1,4 @@
+import { decodeMesh } from "./kumiko.mjs";
 import * as T from "three/src/Three.js";
 
 // Millimetres. Nominal size of the iPhone 15 Pro enclosure. All rolled
@@ -300,8 +301,7 @@ async function study() {
   if (typeof DecompressionStream === "undefined") return;
   const response = await fetch("assets/bh/handset.bin");
   if (!response.ok || !response.body) return;
-  const unpacked = response.body.pipeThrough(new DecompressionStream("gzip"));
-  const v = new DataView(await new Response(unpacked).arrayBuffer());
+  const v = new DataView(await decodeMesh(response));
   if (v.byteLength < 12 || v.getUint32(0) !== 0x42485031) return;
   const count = v.getUint32(4, true),
     n = v.getUint32(8, true);
