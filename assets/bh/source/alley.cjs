@@ -127,16 +127,17 @@ async function run(browser, width, height) {
   const entrance = await p.evaluate(() => ({
     lantern: document.documentElement.dataset.dusk,
     painted: !!document.querySelector(".paper-lights.painted"),
+    counterReady: document.querySelector(".andon-meter")?.ariaValueNow === "100",
     requests: performance.getEntriesByType("resource")
-      .filter((r) => r.name.endsWith("shop-atlas.webp")).length,
+      .filter((r) => /\/shop-atlas\.(avif|webp)$/.test(r.name)).length,
   }));
-  if (entrance.lantern) assert.equal(entrance.painted, false);
+  if (entrance.lantern && entrance.painted) assert(entrance.counterReady);
   assert(entrance.requests <= 1);
   await p.evaluate(() => scrollTo({ top: 74, behavior: "instant" }));
   await p.waitForSelector(".paper-lights.painted", { state: "attached" });
   assert.equal(await p.locator(".passage").getAttribute("data-travel"), "0");
   assert.equal(await p.evaluate(() => performance.getEntriesByType("resource")
-    .filter((r) => r.name.endsWith("shop-atlas.webp")).length), 1);
+    .filter((r) => /\/shop-atlas\.(avif|webp)$/.test(r.name)).length), 1);
   await p.evaluate(async () => {
     await document.fonts.ready;
     const s = document.querySelector(".flight");
@@ -430,7 +431,7 @@ async function reducedEntrance(browser) {
   });
   const requests = [];
   p.on("request", r => {
-    if (new URL(r.url()).pathname.endsWith("/shop-atlas.webp")) requests.push(r.url());
+    if (/\/shop-atlas\.(avif|webp)$/.test(new URL(r.url()).pathname)) requests.push(r.url());
   });
   try {
     await p.goto(origin + "?lang=ja");

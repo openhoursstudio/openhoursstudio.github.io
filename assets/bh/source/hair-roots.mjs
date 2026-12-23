@@ -276,15 +276,41 @@ function collect(geo, base, count) {
   return { set, comb };
 }
 
+// The capture ends in a square ledge behind each jaw. Roll the underside
+// up into the nape, leaving the chin in front and the centre seam alone.
+// Fit the source cage before subdividing so every level of detail uses
+// the same edge midpoints and the roots stay on the new cut.
+export function roundNape(position, rig, count, cards) {
+  if (cards !== 56 && cards !== 104) return;
+  const seated = cards === 104;
+  const ramp = (t) => {
+    t = Math.max(0, Math.min(1, t));
+    return t * t * (3 - 2 * t);
+  };
+  for (let i = 0; i < count; i++) {
+    const part = rig[2*i+1];
+    if ((part !== 10 && part !== 13) || (seated && rig[2*i] < 16)) continue;
+    const h = position[3*i+1];
+    const drop = seated ? .744 - (h - .764) / .93 : 1.508 - h;
+    if (drop <= .068) continue;
+    const z = seated ? 2.156 - position[3*i] : position[3*i+2] - .099;
+    const x = seated ? position[3*i+2] - .95 : position[3*i];
+    const span = Math.abs(x);
+    if (z > .04) continue;
+    const turn = ramp((drop - .068) / .067) * ramp((.04 - z) / .047) *
+      ramp(span / .023);
+    const tuck = ramp((.074 - span) / .043);
+    const ripple = .00135 * Math.sin(213 * x + 37 * z) + .00093 * Math.sin(314 * z - 92 * x);
+    position[3*i+1] = h + turn * (.0026 + .012 * tuck + ripple);
+  }
+}
+
 // Append the flyaways to each existing accessory range. Make the first
 // six a prefix of the compact bob. Distant cutdowns and cloth islands
 // keep the original indices. No additional GPU draw or texture.
-export function fitRoots(geo, base) {
+export function fitRoots(geo, base, cards) {
   const attr = geo.attributes,
     meta = geo.userData;
-  let cards = 0;
-  for (let i = 0; i < base; i++) if (attr.rig.getY(i) === 13) cards++;
-  cards /= 14;
   if (![48, 56, 104].includes(cards)) return;
   const study = collect(geo, base, cards);
   if (!study) return;

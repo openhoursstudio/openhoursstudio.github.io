@@ -156,7 +156,7 @@ vec3 eyeSurface(inout vec3 pigment,vec3 world,vec3 N,vec3 V,vec3 L,vec2 tile,flo
     // a rose tint beside the tear duct and a dark, irregular limbal rim.
     float shade=smoothstep(-.002,.013,upper);
     float duct=smoothstep(.48,.95,end);
-    vec3 sclera=mix(vec3(.608,.597,.579),vec3(.508,.339,.313),duct);
+    vec3 sclera=mix(vec3(.663,.659,.653),vec3(.527,.368,.335),duct);
     // The nasal fold reddens the medial crescent. At the opposite edge
     // the sclera turns away and picks up shadow from the outer canthus.
     float fold=smoothstep(.38,.92,-x);
@@ -195,7 +195,7 @@ vec3 eyeSurface(inout vec3 pigment,vec3 world,vec3 N,vec3 V,vec3 L,vec2 tile,flo
     stroma+=vec3(.073,.046,.017)*shade*max(.0,r.y)*fibres;
     stroma=mix(stroma,vec3(.067,.043,.033),limbus);
     vec3 globe=mix(sclera,mix(stroma,vec3(.025,.018,.022),pupil),cornea);
-    globe*=(.58+.42*shade)*(1.-.136*duct);
+    globe*=(.51+.49*shade)*(1.-.144*duct);
     // In the last part of a blink the projected opening is narrower
     // than a pixel. Shadow from the lid falls on the white of the
     // eye before occlusion, removing the bright line between lashes.
@@ -230,7 +230,9 @@ vec3 eyeSurface(inout vec3 pigment,vec3 world,vec3 N,vec3 V,vec3 L,vec2 tile,flo
   vec2 pin=vec2(dot(H,uAxis),dot(H,vAxis));
   pin=vec2(-.0032,-.0031)+clamp(pin,-.72,.72)*vec2(.009,.004);
   vec2 delta=centre-pin;
-  vec2 radius=vec2(.0035,.00245)+.355*pixel;
+  // A vertically elongated practical above the eyes reads even on a
+  // dark iris. Preserve the illuminated area across pixel footprints.
+  vec2 radius=vec2(.0031,.00306)+.329*pixel;
   vec2 point=delta/radius;
   // Elliptical hot centre surrounded by a broader paper-lantern reflection.
   float radius2=dot(point,point);
@@ -246,7 +248,7 @@ vec3 eyeSurface(inout vec3 pigment,vec3 world,vec3 N,vec3 V,vec3 L,vec2 tile,flo
   float fresnel=1.-nv;
   fresnel*=fresnel;
   fresnel*=fresnel;
-  float coverage=.0000097/(radius.x*radius.y);
+  float coverage=.0000108/(radius.x*radius.y);
   float facing=smoothstep(.03,.55,abs(dot(V,N)));
   vec3 reflection=(vec3(1.,.934,.797)*.81*shine+
                    vec3(.644,.842,1.)*.193*windowBand)*coverage;
@@ -257,12 +259,12 @@ vec3 eyeSurface(inout vec3 pigment,vec3 world,vec3 N,vec3 V,vec3 L,vec2 tile,flo
   float pane=(1.-smoothstep(.009,.022,abs(sky.x)))*(1.-smoothstep(.003,.011,abs(sky.y)));
   // A darker divider cuts the shoji image across the upper cornea.
   float frame=smoothstep(.0006,.0023+pixel.x,abs(sky.x+.007));
-  reflection+=vec3(.051,.074,.107)*pane*cornea*(.31+.69*frame)*(1.-.46*end);
+  reflection+=vec3(.063,.093,.141)*pane*cornea*(.29+.71*frame)*(1.-.46*end);
   // A meniscus collects a thin reflection below the pupil. The strip
   // follows the lower lid, so it doesn't slide with the iris.
   float water=1.-smoothstep(.0008,.0036+.36*pixel.y,abs(eye.y-bottom+.0017));
   float pool=1.-smoothstep(.001,.015,abs(eye.x-pin.x));
-  vec3 strip=(vec3(.068,.086,.117)+pool*vec3(.167,.129,.082))*water*arc*(1.-blink);
+  vec3 strip=(vec3(.071,.104,.137)+pool*vec3(.185,.147,.106))*water*arc*(1.-blink);
   return (reflection+strip+.011*vec3(.72,.85,1.))*wet*facing;
 }
 `;

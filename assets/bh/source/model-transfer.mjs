@@ -10,7 +10,8 @@ export function budget(timings) {
 }
 
 export async function fetchModel(url) {
-  const traces = ["wagasa.bin", "plaza-mobile.webp", "plaza.webp", "stone.webp", "shop-atlas.webp"]
+  const traces = ["wagasa.bin", "plaza-mobile.webp", "plaza.webp", "stone.webp", "shop-atlas.webp",
+    "plaza-mobile.avif", "plaza.avif", "shop-atlas.avif"]
     .flatMap(file => performance.getEntriesByName(
       new URL("assets/bh/" + file, document.baseURI).href, "resource"));
   const signal = globalThis.AbortSignal?.timeout?.(budget(traces));

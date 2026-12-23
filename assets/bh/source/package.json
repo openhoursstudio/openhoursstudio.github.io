@@ -14,6 +14,7 @@
     "test:visitors": "node visitors-test.mjs && node street-curves-test.mjs && node street-eyes-test.cjs && node crossing-test.mjs && node passing-test.mjs && node raglan-test.cjs && node sleeve-motion-test.cjs && node street-hands-test.mjs --gpu && node phone-rig-test.mjs && node ame-finish-test.cjs && node aruki-test.mjs && node matsuri-test.mjs && node crease-test.cjs",
     "test:asagiri": "node asagiri-test.cjs",
     "test:omakase": "node omakase-test.cjs",
+    "test:plates": "node plates-test.cjs",
     "test:andon": "node model-transfer-test.mjs && node andon-test.cjs",
     "test:visibility": "node street-window-test.mjs",
     "test:drape": "node drape-test.cjs && node tailoring-test.cjs && node silk-test.cjs && node timber-scan-test.cjs && node collar-contact-test.cjs",

@@ -791,8 +791,11 @@ let walls;
 export function primeWalls() {
   if (walls) return walls;
   const loader = new T.TextureLoader();
-  const task = Promise.all(["shop-atlas", "stone"].map(name =>
-    loader.loadAsync("assets/bh/" + name + ".webp")));
+  const webp = () => loader.loadAsync("assets/bh/shop-atlas.webp");
+  const windows = document.documentElement.dataset.film === "avif"
+    ? loader.loadAsync("assets/bh/shop-atlas.avif").catch(webp)
+    : webp();
+  const task = Promise.all([windows, loader.loadAsync("assets/bh/stone.webp")]);
   task.catch(() => { if (walls === task) walls = undefined; });
   return walls = task;
 }

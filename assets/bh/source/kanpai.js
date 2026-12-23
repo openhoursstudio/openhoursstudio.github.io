@@ -416,7 +416,7 @@ void main(){
 }`;
 
 import { combGuides } from "./guide-charts.mjs";
-import { fitRoots } from "./hair-roots.mjs";
+import { fitRoots, roundNape } from "./hair-roots.mjs";
 import { openContour, refine } from "./contours.mjs";
 
 import { mapPortrait, detailedIndex, inFocus } from "./close-focus.mjs";
@@ -434,7 +434,7 @@ export function characterMesh(bytes,role) {
   // All current bar & kitchen heads use registered UVs. Keep the older
   // separate eye, cheek and jaw paths for legacy exports only. Each
   // unnecessary dynamic branch adds work to mobile shader compilers.
-  let legacyFace = false;
+  let legacyFace = false, hairVertices = 0;
   let pos = new Float32Array(size * 3),
     normal = new Int8Array(size * 3),
     tint = new Uint8Array(size * 4),
@@ -447,12 +447,15 @@ export function characterMesh(bytes,role) {
     rig[i * 2] = d.getUint8(k + 9);
     rig[i * 2 + 1] = d.getUint8(k + 10);
     const joint = rig[i * 2] & 15, tag = rig[i * 2 + 1];
+    if (tag === 13) hairVertices++;
     if (tag === 8 || tag === 9 || joint === 3 || joint >= 7 ||
         (joint === 2 && tag < 10) ||
         (tag === 1 && joint !== 1 && pos[i * 3 + 1] > 1.35)) legacyFace = true;
     for (let j = 0; j < 4; j++) tint[i * 4 + j] = d.getUint8(k + 11 + j);
   }
   shapeHighballs(pos, normal, rig, count);
+  const cards = hairVertices / 14;
+  roundNape(pos, rig, count, cards);
   const geo = new T.BufferGeometry();
   // Tiny accessories are the final index range, never another draw.
   geo.userData.headDefines = legacyFace ? { LEGACY_HEAD: 1 } : {};
@@ -483,7 +486,7 @@ export function characterMesh(bytes,role) {
 
   geo.setAttribute("bindMix", new T.BufferAttribute(readWeights(d, plate, count, pos.length / 3), 1, true));
   geo.setIndex(new T.BufferAttribute(curved, 1));
-  fitRoots(geo, count);
+  fitRoots(geo, count, cards);
   geo.computeBoundingSphere();
   geo.boundingSphere.radius += 0.16;
   frameActor(geo, false, false);

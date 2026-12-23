@@ -117,10 +117,12 @@ if (street) {
       };
       if (document.documentElement.dataset.dusk) {
         const join = () => {
+          document.removeEventListener("bh:prepared", join);
           document.removeEventListener("bh:reveal", join);
           document.removeEventListener("bh:opened", join);
           requestAnimationFrame(reveal);
         };
+        document.addEventListener("bh:prepared", join);
         document.addEventListener("bh:reveal", join);
         document.addEventListener("bh:opened", join);
       } else requestAnimationFrame(reveal);

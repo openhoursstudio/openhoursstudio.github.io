@@ -1,3 +1,8 @@
+html[data-film="pending"] { --bh-plate: none; }
+html[data-film="avif"] { --bh-plate: url(plaza.avif); }
+@media (max-width: 720px) {
+  html[data-film="avif"] { --bh-plate: url(plaza-mobile.avif); }
+}
 .studio.play .journey {
   height: 300svh;
 }
@@ -5,26 +10,37 @@ html[data-plaza] .studio .hero .city,
 .studio .hero.live-plaza .city {
   background-image:
     linear-gradient(0deg, #020b10a6, transparent 16%),
-    linear-gradient(90deg, #01090ec9, transparent 65%), url(plaza.webp);
+    linear-gradient(90deg, #01090ec9, transparent 65%), var(--bh-plate, url(plaza.webp));
 }
 @media (max-width: 720px) {
   html[data-plaza] .studio .hero .city,
   .studio .hero.live-plaza .city {
     background-image:
-      linear-gradient(0deg, #030c1170, transparent 22%), url(plaza-mobile.webp);
+      linear-gradient(0deg, #030c1170, transparent 22%), var(--bh-plate, url(plaza-mobile.webp));
   }
 }
 /* The curtain is blurred. Use the same decoded plate as the hero.
    Park the deep posters at the top until the visitor starts moving. */
 html[data-plaza] .noren i:before,
 html[data-dusk] .noren i:before {
-  background-image: url(plaza.webp);
+  background-image: var(--bh-plate, url(plaza.webp));
 }
 @media (max-width: 720px) {
   html[data-plaza] .noren i:before,
   html[data-dusk] .noren i:before {
-    background-image: url(plaza-mobile.webp);
+    background-image: var(--bh-plate, url(plaza-mobile.webp));
   }
+}
+/* A short pre-animation layout can put the portfolio inside the native
+   lazy-load distance. Keep its boxes in place without fetching images
+   until the first scroll. The gallery and archive already size their frames. */
+html[data-foyer] .studio :is(.asagiri-shot,.project,.proof) img[loading="lazy"] {
+  display: none;
+}
+html[data-foyer] .studio .project div::before {
+  content: "";
+  display: block;
+  aspect-ratio: 1200 / 750;
 }
 html[data-foyer] .studio :is(.alley,.lightwell,.horizon,.pin .city,.thumb),
 html[data-foyer] .studio .room:before,

@@ -120,13 +120,13 @@ vec3 roomSkin(vec3 pigment,vec2 uv,float id,vec2 tile,vec3 q,vec3 world,
   vec3 panel=seated?vec3(1.82,1.97,2.84):id==2.?vec3(-1.3,1.28,1.94):
              id==4.?vec3(-1.41,1.16,1.033):vec3(3.62,1.91,1.27);
   vec3 F=normalize(panel-world);
-  float fill=clamp(.13+.87*dot(n,F),0.,1.);
+  float fill=clamp(.08+.92*dot(n,F),0.,1.);
   // A tall softbox is bright only on the wall facing the service hatch.
   // Model the broad turnover onto the far cheek without a view-locked
   // vignette. The head moves through this light, the camera does not.
   float door=clamp(.5+.5*dot(n,vec3(-.84,.522,.142)),0.,1.);
   float crown=clamp(.4+.6*n.y,0.,1.);
-  vec3 key=mix(vec3(1.,.855,.74),gold,id==4.?.08:.24);
+  vec3 key=mix(vec3(1.,.875,.768),gold,id==4.?.06:.16);
   float shadeKey=portraitShade(q,normalize(source),id,socket);
   vec3 direct=key*tissueKey(shadeKey);
   // A cream reflector under the cheek is the top of the counter. Vary
@@ -141,7 +141,9 @@ vec3 roomSkin(vec3 pigment,vec2 uv,float id,vec2 tile,vec3 q,vec3 world,
   vec3 diffuse=vec3(.08,.095,.132)+vec3(.038,.044,.046)*crown
     +vec3(.81,.928,1.11)*fill*(seated?.496:id==0.?.264:.169)
     +direct*wrap*(1.09*warm)+returned*gold*(.27+.63*under);
-  diffuse+=vec3(.198,.246,.32)*door*door*(1.-.77*socket);
+  // Light through the shoji falls off quickly over the nose and lip.
+  // Keep the fill in the penumbra, where reflected skin tone survives.
+  diffuse+=vec3(.214,.304,.431)*door*door*(1.-.76*socket);
   // Skin receives a broad backlight from the shelves and shoji. This is
   // diffuse contour, so it stays still as the camera moves past.
   float back=max(.0,dot(n,vec3(-.54,.393,-.742)));
@@ -164,22 +166,30 @@ vec3 roomSkin(vec3 pigment,vec2 uv,float id,vec2 tile,vec3 q,vec3 world,
   // The inframalar hollow turns away from both the window and the key.
   // Keep the lip margin and the cheek ridge distinct even on a small face.
   float hollow=softSpot(vec2((u-.151)*13.,(v-.673-.29*(.133-u))*20.));
-  soft*=1.-.103*philtrum-.054*crease-.059*trough-.146*jawLine*under;
-  soft+=.062*malar*max(0.,nl)-.088*hollow*(1.-.53*fill);
+  // The lower lip overhangs the chin. Shade its crease with the same
+  // lamp as the lip film and keep the corners clear of the moving seam.
+  float labial=softSpot(vec2(u*19.,(v-.74+.73*u*u)*98.));
+  soft*=1.-.072*philtrum-.076*crease-.055*trough-.115*jawLine*under;
+  soft+=.072*malar*max(0.,nl)-.123*hollow*(1.-.53*fill)-.122*labial;
+  // A rim of cartilage around the ear catches the opposite practical.
+  // The deep bowl stays in shadow even when the head turns.
+  float bowl=softSpot(vec2((u-.34)*57.,(v-.555)*21.))*pinna;
+  soft-=.128*bowl;
   vec3 dye=pigment*vec3(1.,1.-.036*pouch-.067*lip,1.-.045*pouch-.034*lip);
   dye*=vec3(1.047,1.02,1.012)+vec3(.019,-.012,-.011)*malar;
   // Reduce flat fill at the lateral cheek without losing the warm edge.
   diffuse*=1.-.209*smoothstep(.092,.23,u)*face*(1.-.69*wrap);
   // The key-side door acts as a stripbox, the opposite cheek falls
   // towards the wall. Preserve natural scan detail in that penumbra.
-  diffuse*=vec3(.846,.837,.858)+vec3(.234,.217,.196)*fill;
+  diffuse*=vec3(.779,.798,.861)+vec3(.317,.291,.263)*fill;
   // Epidermis reflects the small frequencies. Beneath it the red channel
   // spreads across fine wrinkles more readily than the blue. Reuse the
   // resolved scan field, already filtered down at phone scale.
   float scatter=clamp(dot(N,L)-nl,-.24,.24);
   vec3 c=dye*dye*(diffuse*soft*soft+face*vec3(.47,.154,.059)*scatter*direct);
-  c*=1.+vec3(.26,.65,.76)*foldDepth;
-  c+=vec3(1.,.245,.11)*dye*(.045*red+.235*through*thin);
+  c*=1.+vec3(.42,.81,.87)*foldDepth;
+  c+=vec3(1.,.249,.134)*dye*(.027*red+.215*through*thin);
+  c+=vec3(.033,.014,.007)*pinna*(1.-bowl)*edge;
   // Wide matte lobe + narrow oil lobe. Integrated source size limits
   // the peak at grazing incidence and when the face is only a few pixels.
   float oil=clamp(.74*bridge+.37*forehead+.29*pouch+.98*water-.59*socket,0.,1.);
@@ -193,24 +203,26 @@ vec3 roomSkin(vec3 pigment,vec2 uv,float id,vec2 tile,vec3 q,vec3 world,
   // Vary the width of the specular lobe with the fine pores. The smooth
   // crest beneath the outer eyelid receives the reflection of the door.
   float cheekFilm=smoothstep(.02,.13,u)*malar*(1.-trough);
-  float rough=clamp(.321-.139*oil*fine-.39*foldDepth-.033*cavity,.168,.43);
-  float main=(.006*areaLobe(h,.486)+(.0018+.0026*oil)*areaLobe(h,rough))*(1.-shadeKey);
+  float rough=clamp(.327-.146*oil*fine-.59*foldDepth-.115*cavity,.171,.46);
+  float main=(.004*areaLobe(h,.486)+(.0018+.0037*oil)*areaLobe(h,rough))*(1.-shadeKey);
   // Merge the broad doorway and damp cheek lobe at the cheekbone.
-  float side=areaLobe(f,.357-.091*cheekFilm)*(.0026+.0018*oil+.0082*cheekFilm);
+  float side=areaLobe(f,.337-.089*cheekFilm)*(.0026+.0034*oil+.0112*cheekFilm);
   c+=veil*(mix(vec3(1.),key,.56)*main*smoothstep(-.09,.59,nl)
         +vec3(.829,.898,1.)*side*fill);
   // The bar shelf is a line source above the far cheek. Preserve its
   // narrow amber edge where the contour leaves the field of the doorway.
   vec3 shelf=normalize(vec3(0.,id==4.?1.16:2.04,-1.86)-world);
   float nearRim=max(.0,dot(shelf,n));
-  c+=vec3(.276,.153,.083)*nearRim*edge*(.5+.5*veil);
+  c+=vec3(.29,.169,.108)*nearRim*edge*(.48+.52*veil);
   c+=rim*.043*edge*edge*smoothstep(-.47,.71,n.x)*(.7+.3*veil);
   vec2 medial=vec2(u-.125,v-.5)*vec2(16.7,44.);
   float tissueMask=face*smoothstep(.73,1.44,dot(medial,medial));
   c=livingSkin(c,uv,id,area,localN,V,L,tissueMask,cavity);
   // Compress only highlights. Retain the measured shadows on dark skin.
-  vec3 hot=max(vec3(0.),c-.481);
-  c-=hot*hot/(.475+hot);
+  // A soft shoulder on the practical keeps the colour of the key.
+  // Leave the lower two thirds open to the scanned tonal variation.
+  vec3 hot=max(vec3(0.),c-vec3(.513,.541,.569));
+  c-=hot*hot/(vec3(.45,.414,.395)+hot);
   return sqrt(max(c,vec3(0.)));
 }
 `;

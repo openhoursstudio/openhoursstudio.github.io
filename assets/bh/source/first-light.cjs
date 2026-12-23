@@ -26,7 +26,7 @@ async function measure(browser, i) {
     const marks = window.shots = {};
     performance.setResourceTimingBufferSize(600);
     const stamp = id => { if (!marks[id]) marks[id] = Math.round(performance.now()); };
-    for (const id of ["tether","bh:foyer","bh:opened","bh:still"])
+    for (const id of ["tether","bh:foyer","bh:prepared","bh:reveal","bh:opened","bh:still"])
       window.addEventListener(id, () => stamp(id), { capture:true, once:true });
     let sought = false;
     const seek = () => {

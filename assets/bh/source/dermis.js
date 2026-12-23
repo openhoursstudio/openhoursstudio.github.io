@@ -39,7 +39,7 @@ vec3 livingSkin(vec3 c,vec2 uv,float id,float footprint,vec3 n,vec3 v,vec3 l,
   float speckle=clamp(7.5*cavity-.32*rough,-1.,1.);
   float blush=cheek+.38*nose;
   colour+=vec3(.034,.012,.008)*speckle*blush;
-  vec3 base=c*(1.+colour-.172*rough-.097*brow);
+  vec3 base=c*(1.+colour-.22*rough-.079*brow);
   // Velvet at the cheek edge. The red terminator travels with the key
   // on the far plane of the face without lightening the shadowed nostril.
   float nv=clamp(dot(n,v),.0,1.);
@@ -59,7 +59,7 @@ vec3 livingSkin(vec3 c,vec2 uv,float id,float footprint,vec3 n,vec3 v,vec3 l,
   float gloss=lobe*lobe;
   float film=.26+.94*cheek+.76*nose;
   float ridges=clamp(1.+fine*(cavity*5.2-rough),.51,1.31);
-  float glimmer=(1.-.67*rough)*(.014*lobe+.067*gloss)*film;
+  float glimmer=clamp(.97+2.17*cavity-.88*rough,.39,1.24)*(.014*lobe+.078*gloss)*film;
   base+=vec3(1.,.945,.858)*glimmer*(.26+.74*cosine);
   base+=vec3(.089,.062,.047)*lower*ridges*(.22+.78*cosine);
   return mix(c,base,resolve*visibility);

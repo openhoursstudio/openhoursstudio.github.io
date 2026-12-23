@@ -272,27 +272,28 @@
       const start = performance.now();
       cancelAnimationFrame(counter);
       const count = (now) => {
-        const d = Math.min(1, Math.max(0, (now - start) / 390));
+        const d = Math.min(1, Math.max(0, (now - start) / (target === 100 ? 230 : 390)));
         display(Math.round(old + (target - old) * (1 - (1 - d) ** 3)));
         if (d < 1) counter = requestAnimationFrame(count);
       };
       counter = requestAnimationFrame(count);
       if (target === 100) {
         end = true;
-        // A single short lantern entrance on first visits. No fixed wait
-        // after slower loads apart from the counter settling and opening.
+        // The umbrella has painted and the street files are ready. Share
+        // the end of the count with shader warm-up, without holding the
+        // curtain for the renderer (GL may be unavailable).
+        document.dispatchEvent(new Event("bh:prepared"));
         fade = setTimeout(
           () => {
             display(100);
             dialog.classList.add("opening");
-            // Start the GL work underneath the composited curtain. No GPU
-            // work blocks the percentage or the decision to open.
+            // Keep the reveal cue for a late controller or cached UI.
             document.dispatchEvent(new Event("bh:reveal"));
             release = setTimeout(() => {
               dismiss();
             }, 980);
           },
-          Math.max(400, 1350 - (performance.now() - begin)),
+          Math.max(245, 1350 - (performance.now() - begin)),
         );
       }
     }
@@ -461,9 +462,15 @@
     }, dismiss);
     const image = (name, weight) => {
       const asset = new Image();
-      asset.src =
-        "assets/bh/" + name + (innerWidth <= 720 ? "-mobile" : "") + ".webp";
-      asset.decode().then(() => advance(weight), dismiss);
+      const file = "assets/bh/" + name + (innerWidth <= 720 ? "-mobile" : "");
+      const avif = name === "plaza" && page.dataset.film === "avif";
+      asset.src = file + (avif ? ".avif" : ".webp");
+      asset.decode().catch((error) => {
+        if (!avif || signal.aborted) throw error;
+        page.dataset.film = "webp";
+        asset.src = file + ".webp";
+        return asset.decode();
+      }).then(() => advance(weight), dismiss);
     };
     image(page.hasAttribute("data-plaza") || document.querySelector(".live-plaza") ? "plaza" : "gate", 37);
     Promise.all([

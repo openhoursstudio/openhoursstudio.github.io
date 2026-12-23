@@ -55,7 +55,8 @@ const origin = process.env.BH_TEST_ORIGIN || "http://127.0.0.1:8117/";
             .locator(".city")
             .first()
             .evaluate((n) => getComputedStyle(n).backgroundImage)
-        ).includes(width <= 720 ? "plaza-mobile.webp" : "plaza.webp"),
+        ).includes((width <= 720 ? "plaza-mobile." : "plaza.") +
+          (await p.evaluate(() => document.documentElement.dataset.film === "avif") ? "avif" : "webp")),
       );
       if (width < 941) {
         const menu = p.locator(".burger");

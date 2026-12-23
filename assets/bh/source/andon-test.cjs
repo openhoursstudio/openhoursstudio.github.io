@@ -88,7 +88,7 @@ async function run(b, width, height, mode, lang = "ja") {
     if (mode === "disabled") localStorage.setItem("bh-motion", "off");
     if (mode === "still") window.DecompressionStream = undefined;
     window.firstLight = { events: [], milestones: [] };
-    for (const name of ["tether", "bh:foyer", "bh:still"]) {
+    for (const name of ["tether", "bh:foyer", "bh:prepared", "bh:reveal", "bh:opened", "bh:still"]) {
       document.addEventListener(name, () => firstLight.events.push(name), {
         once: true,
         capture: true,
@@ -171,9 +171,12 @@ async function run(b, width, height, mode, lang = "ja") {
       flag: document.documentElement.dataset.dusk,
     }));
     assert.equal(r.flag, undefined);
+    if (hold && mode !== "complete") assert(!r.events.includes("bh:prepared"));
     assert(r.milestones.every((n, i, a) => n <= 100 && (!i || n >= a[i - 1])));
     if (mode === "complete") {
       assert(r.events.includes("tether") && r.events.includes("bh:foyer"));
+      // Only start the 3D street when both independent entry jobs finished.
+      assert.deepEqual(r.events.slice(-3), ["bh:prepared", "bh:reveal", "bh:opened"]);
       assert.equal(r.milestones.at(-1), 100);
       assert.equal(
         requests.filter((s) => s.endsWith("/chouchin.webp")).length,

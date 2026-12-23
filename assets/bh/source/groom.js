@@ -44,7 +44,14 @@ void settleHair(inout vec3 q,inout vec3 N,float role,float clockSec,vec4 mood){
   // Pull the airborne tufts down into the bed at the crown. A touch of
   // lift towards the tips keeps dark fibres visible against dark roots.
   float arch=4.*t*(1.-t);
-  q+=flex*fall+radial*(.00042*t*t-arch*(.0017+.00067*cos(phase)));
+  // Fine flyaways follow the outside of the cut. Seat their arches closer
+  // to the crown, then break the outline in groups near the free ends.
+  float tipLift=loose*(seed-.41)*t*t*(.00136+.00063*longEnd);
+  // The wide, short guides sit several millimetres above the scanned
+  // temples. Draw those arches in more than the finer overlying strands.
+  float shortLock=1.-max(bob,loose);
+  float bed=arch*(.00213+.00119*shortLock+(.00067-.00043*shortLock)*cos(phase));
+  q+=flex*fall+radial*((.00042-.00193*shortLock)*t*t+tipLift-bed);
   N=normalize(mix(N,radial,.25)+t*(.056*fall+.037*arc));
 }
 `;
@@ -101,13 +108,13 @@ vec3 styleHair(vec3 c,vec3 pigment,vec2 uv,float id,vec3 world,vec3 N,
   float bend=front*sweep;
   vec2 turns=vec2(37.*u+v*13.+id,71.*u-v*19.);
   float wave=dot(sin(turns),vec2(1.,.43));
-  float curl=id<.5?.009:grey?.006:.002;
+  float curl=id<.5?.009:grey?.0027:.002;
   // The photographed bobs turn underneath at the collar. Curve the
   // tangent along the same arc, including where the UV chart contracts.
   float neck=bob?max(0.,v-.46):0.;
   float tuck=sign(u)*smoothstep(.155,.263,x)*neck;
-  float s=u-bend*(v-.175)+curl*wave+.51*tuck*neck;
-  vec2 comb=vec2(1.,-bend+1.02*tuck)+curl*(cos(turns.x)*vec2(37.,13.)+cos(turns.y)*vec2(30.53,-8.17));
+  float s=u-bend*(v-.175)+curl*wave+.86*tuck*neck;
+  vec2 comb=vec2(1.,-bend+1.72*tuck)+curl*(cos(turns.x)*vec2(37.,13.)+cos(turns.y)*vec2(30.53,-8.17));
   float dx=dot(comb,sx),dy=dot(comb,sy);
   float footprint=length(vec2(dx,dy));
   vec3 textureTone=combTexture(s,footprint,wave,id*5.2);
@@ -117,10 +124,10 @@ vec3 styleHair(vec3 c,vec3 pigment,vec2 uv,float id,vec3 world,vec3 N,
   if(id<.5){
     float pitch=max(footprint,length(vec2(sx.y,sy.y)));
     float keep=1.-smoothstep(.003,.012,pitch);
-    vec2 loop=vec2(u*385.,v*311.)+wave*2.8;
+    vec2 loop=vec2(u*385.,v*311.)+wave*2.8+1.79*textureTone.xy;
     float coil=sin(loop.x+2.03*sin(loop.y))*.6+.4*cos(loop.y+.97*sin(loop.x));
-    group=mix(group,.41*textureTone.x+.81*coil,keep);
-    textureTone.yz+=vec2(.67,.36)*coil*keep;
+    group=mix(group,.53*textureTone.x+.62*coil,keep);
+    textureTone.yz+=vec2(.48,.27)*coil*keep;
   }
   // Root-to-tip card coordinates are independent of the scanned atlas.
   // Use them for the fibre direction, not the direction of a paint seam.
@@ -193,7 +200,19 @@ vec3 styleHair(vec3 c,vec3 pigment,vec2 uv,float id,vec3 world,vec3 N,
   if(bob){
     vec3 shaft=id==4.?vec3(.187,.114,.08):vec3(.079,.067,.068);
     dye=mix(dye,shaft,protective*(lock?.91:.35*veil));
-    dye=mix(dye,max(dye,shaft),.67*hem);
+    // At the cut edge the capture runs sideways onto the collar. Carry
+    // the comb down across that seam and round the tips under the jaw.
+    float thread=clamp(.88+.47*group+.49*strand,.27,1.58);
+    vec3 nape=shaft*thread*(.87+.34*edge)+rim*(.014+.031*edge)*thread;
+    dye=mix(dye,nape,.86*hem);
+    c=mix(c,nape,.76*hem);
+  }else if(grey){
+    // Preserve the photographed roots, ease the compressed highlights at
+    // the crown into the finer swept comb instead of repeating a wave.
+    float parting=front*(1.-smoothstep(.094,.213,v));
+    vec3 ash=vec3(.321,.307,.297)*(1.+.23*strand+.12*group);
+    dye=mix(dye,ash,.36*parting);
+    c=mix(c,ash,.38*parting);
   }
   vec3 base=dye*(vec3(.36,.375,.426)+(.156+.54*key)*gold+rim*.17*crown);
   float polish=id==3.?.86:id==4.?.93:grey?.66:.51;
@@ -249,8 +268,12 @@ vec3 styleHair(vec3 c,vec3 pigment,vec2 uv,float id,vec3 world,vec3 N,
       vec3 fibre=silver*lamp*(.93+.26*strand+.12*group);
       // Attenuate the exposed edge of frontal cards. The matte bed is
       // continuous at the scalp, the highlight belongs to the centre.
-      c=mix(c,fibre,.39*front);
-      base=mix(base,fibre,.37*front);
+      float temple=smoothstep(.096,.264,x)*(1.-smoothstep(.31,.44,v));
+      float bed=max(front,temple);
+      // The short cuts show pale scalp texels along a turning card.
+      // Compress those bright seams towards the local root shade.
+      c=mix(c,min(c,fibre),.81*bed);
+      base=mix(base,fibre,.51*bed);
       cover*=.43+.46*body;
       sheen*=.81+.19*body;
     }
@@ -281,6 +304,10 @@ vec3 styleHair(vec3 c,vec3 pigment,vec2 uv,float id,vec3 world,vec3 N,
       float collar=smoothstep(.58,.68,v)*smoothstep(.231,.303,x);
       c=mix(c,min(c,shaft+.025),collar);
     }
+    if(grey){
+      c=mix(c,min(c,shaft+.04),.69);
+      sheen*=.49+.32*mass;
+    }
     cover=mass*(.56+.14*strand);
   }
   // A soft warm reflection from the counter catches the returning tips.
@@ -291,12 +318,20 @@ vec3 styleHair(vec3 c,vec3 pigment,vec2 uv,float id,vec3 world,vec3 N,
   // A single broad anisotropic highlight from the shoji. The tangent
   // varies along the hair, but the falloff spans neighbouring guides.
   float fall=dot(N,V);
-  float sweepLight=dot(N,normalize(V+vec3(-.64,.76,.22)));
-  float band=smoothstep(.54,.986,sweepLight+.122*hairGrain);
+  vec3 windowHalf=normalize(V+vec3(-.64,.76,.22));
+  float sweepLight=dot(N,windowHalf);
+  // An elongated shoji reflection is brightest when the half vector
+  // crosses the fibres. The offset varies with the direction of each
+  // clump and broadens to a soft sheen at phone-sized footprints.
+  float crossFibre=dot(T,windowHalf)+.106*sweepLight+.082*group+.036*strand;
+  float roll=1.-smoothstep(.035,.43+.19*(1.-close),abs(crossFibre));
+  float band=smoothstep(.39,.92,sweepLight+.058*hairGrain);
+  band*=mix(.53,1.98,roll);
   float breakUp=clamp(.53+.33*hairGrain+.41*strand+.17*group,.0,1.32);
   float energy=(id==0.?.069:grey?.066:.157)*(.49+.51*key);
   vec3 shine=mix(vec3(.615,.784,1.),gold,.187);
-  result+=shine*energy*density*band*breakUp*(.69+.31*body);
+  float cuticle=guided?(.38+.62*body)*smoothstep(.0,.23,card.y):1.;
+  result+=shine*energy*density*band*breakUp*cuticle;
   // Tint light leaking through the curled ends, keeping the skin clear.
   float flank=smoothstep(.14,.37,x)*(1.-smoothstep(.76,.91,v));
   result+=gold*.067*flank*breakUp*edge*density*(.48+.52*abs(fall));

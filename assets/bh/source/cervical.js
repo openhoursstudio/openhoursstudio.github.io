@@ -211,10 +211,14 @@ vec3 throatLight(vec3 base,vec3 N,vec3 V,vec3 L,vec3 rim,vec3 q,float grain){
   float bend=lean+.44*(q.z-.106)-1.78*q.x*q.x;
   float jaw=smoothstep(-.014,.045,bend);
   float tissueEdge=front*(1.-smoothstep(.007,.032,abs(bend-.011)));
-  float bandLight=(.15*muscleLine-.121*furrow)*bounce;
-  c*=1.+bandLight-.147*jaw+.048*tissueEdge;
+  float bandLight=(.122*muscleLine-.090*furrow)*bounce;
+  // The cut behind the ear faces away from the practical. Carry a
+  // narrow, cool return down to the trapezius with no rim on the chin.
+  float mastoid=smoothstep(.018,.056,abs(q.x))*(1.-smoothstep(.064,.12,q.z));
+  c*=1.+bandLight-.169*jaw+.047*tissueEdge-.163*mastoid*under;
+  c+=vec3(.018,.026,.031)*mastoid*edge;
   c+=base*vec3(.092,.127,.179)*turn*(.21+.79*openSide);
   c+=base*vec3(.082,.036,.027)*tissueEdge;
-  return c*(.781+.189*collar+ridge+.87*fold-.081*under)*(.907+.182*grain);
+  return c*(.768+.189*collar+ridge+.65*fold-.083*under)*(.87+.26*grain);
 }
 `;

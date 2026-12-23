@@ -27,26 +27,54 @@ void articulate(inout vec3 q,inout vec3 normal0,vec4 say,vec4 mood,float part,ve
       // a planar edge beneath the chin. Ease those *existing* rings into
       // the adjacent contour in skull coordinates, before jaw motion.
       float chinLine=smoothstep(.745,.826,palette.y)*(1.-smoothstep(.85,.928,palette.y));
-      float jaw=chinLine*(1.-smoothstep(.034,.058,abs(q.x)));
-      float curve=clamp(3.41*q.x*q.x-.0015,-.0015,.0009);
-      q.y+=curve*jaw;
-      normal0.x+=8.*q.x*jaw*max(.0,-normal0.y);
+      // Round the menton into the sides of the lower jaw with a
+      // continuous first derivative. Fade to zero before the neck cut.
+      float hx=abs(q.x);
+      // Fit an arc to the short, straight underside of each compressed
+      // scan. Only vertices near the lower envelope participate, so a
+      // spoken vowel cannot pull the lip banks off their registration.
+      float baseY=palette.z==0.?-.098:palette.z==1.?-.112:
+                  palette.z==2.?-.108:palette.z==3.?-.108:-.116;
+      float radius=palette.z<.5?4.7:palette.z==4.?4.4:6.14;
+      float yFit=baseY+radius*hx*hx;
+      float jaw=chinLine*(1.-smoothstep(.042,.063,hx));
+      float side=smoothstep(.012,.036,hx);
+      float reach=jaw*(1.-smoothstep(.004,.016,abs(yFit-q.y)));
+      q.y+=reach*clamp(yFit-q.y,-.004,.003)*.78;
+      normal0.x+=q.x*reach*(1.-.52*side)*9.1*max(.0,-normal0.y);
+      // The cheek pad lifts into the zygoma then recedes under it.
+      // Carry that contour into the lower face, keeping all motion
+      // strictly outside the eye and the paired rows of the speech seam.
+      float buccal=smoothstep(.13,.21,abs(palette.x-.5))*
+                   (1.-smoothstep(.24,.316,abs(palette.x-.5)));
+      float volume=smoothstep(.54,.62,palette.y)*(1.-smoothstep(.62,.705,palette.y));
+      float angle=smoothstep(.605,.7,palette.y)*(1.-smoothstep(.712,.826,palette.y));
+      q.x+=sign(q.x)*buccal*(.0013*volume-.0031*angle);
+      normal0.y+=buccal*(.072*volume-.092*angle);
       if(palette.z<2.5){
-        float hx=abs(q.x);
-        float ear=smoothstep(.066,.082,hx)*smoothstep(-.068,-.041,q.y)*
-                  (1.-smoothstep(.014,.047,q.y));
-        float base=palette.z==2.?.088:.092;
-        float radius=base-.006*smoothstep(-.026,.018,-q.y);
+        float ear=smoothstep(.068,.084,hx)*smoothstep(-.064,-.037,q.y)*
+                  (1.-smoothstep(.013,.039,q.y));
+        float base=palette.z==2.?.087:.091;
+        float cap=base-.004*smoothstep(-.015,.026,-q.y);
         // The helix describes a soft oval. Preserve the rim of the ear
         // while taking the angular tip back towards the lobe.
-        float limit=radius-4.1*(q.y+.012)*(q.y+.012);
-        float falloff=smoothstep(-.008,.009,hx-limit);
-        float relief=.54*max(.0,hx-limit+.001)*falloff;
-        q.x-=sign(q.x)*ear*relief;
-        normal0.y+=ear*5.*(q.y+.014);
+        float limit=cap-6.1*(q.y+.013)*(q.y+.013);
+        // Keep the superior helix over the cheek instead of collapsing
+        // it into the side of the cranium in face-on views.
+        float helix=smoothstep(-.051,-.017,q.y)*(1.-smoothstep(-.013,.018,q.y));
+        float fit=clamp(limit+.0021*helix-hx,-.0056,.0031);
+        q.x+=sign(q.x)*ear*.72*fit;
+        normal0.y+=ear*6.2*(q.y+.014);
       }
     }
-    if(palette.z==0.){
+    if(palette.z==1.){
+      // Curve the silver crop and its cards together. The slope is
+      // continuous at both ends, including the mirrored UV boundary.
+      float high=smoothstep(.056,.136,q.y);
+      float temple=smoothstep(.028,.081,abs(q.x));
+      q.x*=1.-.081*high*temple;
+      normal0.y+=.087*high*temple;
+    }else if(palette.z==0.){
       float crown=smoothstep(.041,.132,q.y);
       q.y-=.024*crown;
       // Fit the sides to the parietal contour instead of stretching

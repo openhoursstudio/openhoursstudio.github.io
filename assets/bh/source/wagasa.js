@@ -11,18 +11,26 @@ async function meshes() {
       req.body.pipeThrough(new DecompressionStream("gzip")),
     ).arrayBuffer(),
   );
-  const attr = [[], [], []];
+  // Allocate each interleaved buffer at its final size. Avoid growing three
+  // JS number arrays and copying them again while the first frame compiles.
+  if (data.byteLength % 10) throw Error("Truncated umbrella geometry");
+  const layer = (type) => type < 7 ? 0 : type < 9 ? 1 : 2;
+  const cursor = [0, 0, 0];
+  for (let i = 9; i < data.byteLength; i += 10) cursor[layer(data.getUint8(i))] += 7;
+  const attr = cursor.map(length => new Float32Array(length));
+  cursor.fill(0);
   for (let i = 0; i < data.byteLength; i += 10) {
-    const type = data.getUint8(i + 9),
-      buf = attr[type < 7 ? 0 : type < 9 ? 1 : 2];
+    const type = data.getUint8(i + 9), k = layer(type), buf = attr[k];
+    let j = cursor[k];
     for (let n = 0; n < 3; n++)
-      buf.push(data.getInt16(i + 2 * n, true) / 10000);
-    for (let n = 0; n < 3; n++) buf.push(data.getInt8(i + 6 + n) / 125);
-    buf.push(type);
+      buf[j++] = data.getInt16(i + 2 * n, true) / 10000;
+    for (let n = 0; n < 3; n++) buf[j++] = data.getInt8(i + 6 + n) / 125;
+    buf[j++] = type;
+    cursor[k] = j;
   }
   return attr.map((buf) => {
     const geo = new T.BufferGeometry(),
-      a = new T.InterleavedBuffer(new Float32Array(buf), 7);
+      a = new T.InterleavedBuffer(buf, 7);
     geo.setAttribute("position", new T.InterleavedBufferAttribute(a, 3, 0));
     geo.setAttribute("normal", new T.InterleavedBufferAttribute(a, 3, 3));
     geo.setAttribute("kind", new T.InterleavedBufferAttribute(a, 1, 6));
@@ -392,10 +400,21 @@ export async function crossing() {
     camera.updateProjectionMatrix();
     wake();
   }
+  // Paint the umbrella once to signal real readiness. While the full
+  // lantern is opaque, leave the GPU free to prepare the alley.
+  let curtain = document.querySelector("#andon[open]:not(.opening)");
+  let veiled = false;
+  const unveil = () => {
+    curtain = null;
+    veiled = false;
+    wake();
+  };
+  document.addEventListener("bh:reveal", unveil, { once: true });
+  document.addEventListener("bh:opened", unveil, { once: true });
   const chime = new Event("tether");
   function paint(now) {
     frame = 0;
-    if (!seen || document.hidden || !document.body.classList.contains("play"))
+    if (veiled || !seen || document.hidden || !document.body.classList.contains("play"))
       return;
     const t = span > 40 ? clamp(scrollY / span) : 0;
     const aim = fade(t, 0.045, 0.68),
@@ -565,12 +584,15 @@ export async function crossing() {
     splash.visible = t < 0.73;
     if (t < 1) {
       renderer.render(scene, camera);
-      if (t < 0.805) el.dispatchEvent(chime);
+      if (t < 0.805) {
+        veiled = !!curtain?.open;
+        el.dispatchEvent(chime);
+      }
       wake();
     }
   }
   function wake() {
-    if (!frame) frame = requestAnimationFrame(paint);
+    if (!veiled && !frame) frame = requestAnimationFrame(paint);
   }
   const show = () => {
     const active =
@@ -582,6 +604,10 @@ export async function crossing() {
       city.style.transform = city.style.opacity = "";
     } else wake();
   };
+  // Give the browser a chance to paint the loader while the mobile GPU
+  // links these variants. Older drivers retain the synchronous draw.
+  if (renderer.extensions.has("KHR_parallel_shader_compile"))
+    await renderer.compileAsync(scene, camera);
   el.addEventListener("webglcontextlost", show);
   el.addEventListener("webglcontextrestored", show);
   window.addEventListener(
