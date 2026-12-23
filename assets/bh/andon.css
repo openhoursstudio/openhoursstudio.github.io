@@ -224,15 +224,15 @@ html[data-dusk="lit"] {
   top: 0;
   left: calc(50% - var(--pendant) * 0.5);
   transform-origin: 50% 0;
-  animation: andon-sway 5.4s ease-in-out infinite;
+  animation: andon-sway 6.8s ease-in-out infinite;
 }
 @keyframes andon-sway {
   0%,
   100% {
-    transform: rotate(2.6deg);
+    transform: rotate(1.7deg);
   }
   50% {
-    transform: rotate(-2.6deg);
+    transform: rotate(-1.7deg);
   }
 }
 .andon-paper {
@@ -248,10 +248,10 @@ html[data-dusk="lit"] {
 .andon-paper:before {
   content: "";
   position: absolute;
-  width: 3.26%;
+  width: 1.32%;
   height: 100vh;
   bottom: 99%;
-  left: 48.37%;
+  left: 49.34%;
   background: repeating-linear-gradient(
     35deg,
     #261710,
@@ -584,7 +584,7 @@ html[data-dusk="lit"] {
 }
 .andon-sumida {
   inset-block-start:0; height:100%; opacity:.92;
-  mask-image:linear-gradient(transparent 6%,#000 46%);
+  mask-image:linear-gradient(transparent 2%, #000 29%);
 }
 .andon-river {
   top:68.5%; height:31.5%;
@@ -621,9 +621,91 @@ html[data-dusk="lit"] {
 @media (max-width:740px) {#andon .andon-water {top:75%}#andon[lang=en] .andon-poem{top:78%}}
 @media (max-height:520px) {#andon[lang=en] .andon-poem{top:75%}}
 
+/* The last train crosses the Sumida. The consist and its reflection share
+   one compositor transform. Mask the endpoints at opposite abutments. */
+.andon-rail {
+  --run: 34vw;
+  position: absolute;
+  top: 64.34%;
+  left: calc(100% - var(--run));
+  width: var(--run);
+  height: 12%;
+  overflow: hidden;
+  mask-image: linear-gradient(90deg, transparent, black 7%, black 97%);
+}
+.andon-rail::before, .andon-rail::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 52%;
+  height: 11%;
+  border-radius: 0 7px 0 0;
+  background:
+    linear-gradient(#1b222a 16%, transparent 16% 61%, #7a3928 62% 74%, #09121a 75%),
+    repeating-linear-gradient(90deg,#ffdf94 0 1.65%, #fa7545 1.7% 2.6%, #0c202a 2.6% 3.64%);
+  box-shadow: 4px 1px 5px -1px #ffc87e;
+  animation: last-train 6.7s linear -1.6s infinite both;
+}
+.andon-rail::after {
+  top: 57%;
+  opacity: .43;
+  scale: 1 -2;
+  filter: blur(2px);
+}
+@keyframes last-train {
+  from { transform: translateX(-105%); }
+  to { transform: translateX(205%); }
+}
+/* Warm rim light along the lacquered paper. */
+#andon .andon-line::before {
+  background: radial-gradient(closest-side, #ff6c223f, #f4451e20 64%, transparent);
+}
+#andon .andon-air b {
+  opacity: .6;
+  scale: .58;
+}
+#andon .andon-poem {
+  width: min(calc(var(--pendant) + 22vw), 86vw);
+  font-weight: 500;
+  letter-spacing: .38em;
+}
+#andon[lang=en] .andon-poem {
+  width: 100%;
+  font-family: Georgia, "Noto Serif JP", serif;
+  font-weight: 400;
+  font-size: clamp(18px, 2.15vw, 36px);
+  letter-spacing: -.025em;
+}
+#andon[lang=en] .andon-poem span:last-child {
+  font-style: italic;
+}
+#andon .andon-paper::after {
+  position: absolute;
+  content: "";
+  inset: 12% 18% 15%;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 29% 42%, #ffeece47, #ffbc4800 56%);
+  mix-blend-mode: screen;
+  animation: lacquer-glint 3.4s ease-in-out alternate infinite;
+}
+@keyframes lacquer-glint {
+  to { opacity:.28; transform:translateX(6%); }
+}
+@media (max-width:740px) {
+  .andon-rail { --run: 44vw; }
+  #andon .andon-poem { width: min(81vw,68svh); }
+  #andon[lang=en] .andon-poem { width: 100%; }
+}
+@media (max-height:520px) {
+  #andon[lang=en] .andon-poem {font-size: 15px}
+}
+
 @media (prefers-reduced-motion: reduce) {
   #andon *,
-  #andon *:before {
+  #andon *:before,
+  #andon *:after {
     animation: none !important;
     transition: none !important;
   }

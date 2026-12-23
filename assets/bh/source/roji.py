@@ -2,10 +2,13 @@
 The bicycle, umbrella bucket, copper pipes, ceramics and leaves share a batch.
 """
 from pathlib import Path
-import math, gzip, struct, random, bpy, sys
+import math, struct, random, bpy, sys
 from math import cos,sin,pi,tau
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import kumiko
+
 out=Path(sys.argv[sys.argv.index("--")+1])
 out.mkdir(exist_ok=True,parents=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -269,8 +272,9 @@ for p,w,tint in zip(points,normals,cols):
 # Sort by depth for a contiguous visibility range, and for a cheaper mirror.
 faces.sort(key=lambda t: -points[t[0]].z)
 for tri in faces:data.extend(struct.pack('<3H',*tri))
-(out/'roji.bin').write_bytes(gzip.compress(data,9,mtime=0))
-print("Roji",len(points),len(faces),len(data),len(gzip.compress(data)))
+packed=kumiko.pack(data)
+(out/'roji.bin').write_bytes(packed)
+print("Roji",len(points),len(faces),len(data),len(packed))
 # Light rig for the master. Browser lighting in roji.js uses the same sources.
 for x,z,c in [(1.24,2.3,(.21,.67,1)),(-1.28,-7.3,(.21,.67,1)),(2.4,-3.75,(1,.24,.05)),(-2.2,-1.25,(1,.35,.08)),(2.3,-10.8,(1,.33,.13))]:
     l=bpy.data.lights.new('Spill','AREA')

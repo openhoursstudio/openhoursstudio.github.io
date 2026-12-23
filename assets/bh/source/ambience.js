@@ -151,6 +151,28 @@ function soundtrack() {
     y: scrollY / Math.max(1, innerHeight),
     cinema: walk.classList.contains("running"),
   });
+  // Match the guide's JP line at the umbrella, the window table and the
+  // farewell. Clear on the audio end event, never on a blind wall timer.
+  const captions = {
+    gate: ["雨宿り、していきませんか。", "Come in out of the rain."],
+    kissaten: ["雨、上がりましたね。よかったら、窓際のお席へどうぞ。",
+      "The rain’s cleared. There’s a seat by the window if you’d like."],
+    footer: ["また、ここでお会いしましょう。", "See you here again."],
+  };
+  const sub = element("div", "local-voice");
+  sub.setAttribute("role", "status");
+  const avatar = element("i", "neighbour kissaten-portrait", sub);
+  avatar.setAttribute("aria-hidden", "true");
+  const phrase = element("span", "", sub);
+  function translate() {
+    const key = sub.dataset.scene;
+    phrase.textContent = captions[key]?.[en() ? 1 : 0] || "";
+  }
+  document.addEventListener("bh-local-voice", e => {
+    sub.dataset.scene = e.detail;
+    translate();
+  });
+  document.addEventListener("langchange", translate);
   const toggle = element("button", "bh-score");
   toggle.type = "button";
   document.querySelector("header").after(toggle);

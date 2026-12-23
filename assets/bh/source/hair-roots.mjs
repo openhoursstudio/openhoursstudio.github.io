@@ -182,7 +182,7 @@ function trace(sample, path, width, height, offset, seed, hem) {
     if (span.dot(across) < 0) span.negate();
     across.copy(span);
     rings[i].half = span.multiplyScalar(
-      0.0005 * width * [0.18, 0.68, 1, 0.93, 0.71, 0.42, 0.088][i],
+      0.0005 * width * [0.18, 0.64, 1, 0.88, 0.58, 0.28, 0.058][i],
     );
   }
   return rings;
@@ -206,8 +206,11 @@ function collect(geo, base, count) {
         for (let j = 0; j < 12; j++) {
           const f = j / 11,
             seed = sign * 1.1 + 2.8 * j;
-          const width = j % 3 === 0 ? 1.54 : 3.6 + 1.4 * Math.sin(seed);
-          const cheek = role === 3 ? (sign < 0 ? 236 : 213) : 264;
+          // The first three curves lie directly over the cheek. Keep them
+          // fine, then broaden the grouped wisps going into the bob.
+          const width = j < 3 ? .78 + .13 * j
+            : j % 3 === 0 ? 1.04 : 1.85 + .48 * Math.sin(seed);
+          const cheek = role === 3 ? (sign < 0 ? 251 : 222) : 269;
           const path =
             role === 4 && sign === 1
               ? [
@@ -223,9 +226,9 @@ function collect(geo, base, count) {
               : [
                   sign * (185 + 114 * f),
                   224 + 32 * f,
-                  sign * (cheek - 25 + 134 * f),
+                  sign * (cheek - 13 + 115 * f + 5 * Math.sin(seed)),
                   359 + 37 * f,
-                  sign * (cheek + 109 * f),
+                  sign * (cheek + 101 * f - 5 * Math.cos(seed)),
                   562 + 19 * f,
                   sign * (cheek + 32 + 104 * f),
                   676 + 48 * f + 32 * Math.sin(seed),
@@ -238,7 +241,7 @@ function collect(geo, base, count) {
             sample,
             path,
             width,
-            (hem ? 5.34 : 3.24) + 0.45 * Math.cos(seed),
+            (hem ? 4.93 : 3.29) + 0.63 * Math.cos(seed),
             0,
             seed,
             hem,
@@ -252,14 +255,14 @@ function collect(geo, base, count) {
       for (let j = 0; j < paths.length; j++) {
         const seed = (j + role * 0.71) * 2.97 + pass;
         const width = pass
-          ? 1.07 + 0.34 * Math.cos(seed)
-          : 2.64 + 0.78 * Math.sin(seed);
+          ? .91 + .19 * Math.cos(seed)
+          : (role < 3 ? 1.51 : 1.26) + .39 * Math.sin(seed);
         const curve = trace(
           sample,
           paths[j],
           width,
           pass ? 4.78 : 3.63,
-          pass ? (j % 2 === 0 ? -5.4 : 5.4) : 0,
+          pass ? (j % 2 === 0 ? -6.8 : 6.8) : 0,
           seed,
           role >= 3 && paths[j][7] > 655
             ? { sign: Math.sign(paths[j][6]), seated: role === 3, f: Math.max(0, (Math.abs(paths[j][6])-246)/109) }

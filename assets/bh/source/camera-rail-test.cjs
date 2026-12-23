@@ -62,7 +62,7 @@ for (const mobile of [false, true]) {
   for(let i=0;i<=1000;i++){
     filmCamera(eye, .955999*i/1000, mobile);
     assert(Math.abs(eye.position.y-1.49) < 1e-8, "level approach");
-    assert(Math.abs(eye.rotation.x) < .117, "gentle tilt");
+    assert(Math.abs(eye.rotation.x) <= .054, "keep a steady horizon");
   }
   filmCamera(eye,.501,mobile);
   const plane = new Vector3(.075, 0, -1.58);

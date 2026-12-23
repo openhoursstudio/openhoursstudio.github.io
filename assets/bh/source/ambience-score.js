@@ -88,6 +88,7 @@ export function createScore(ctx, locate, camera) {
   const mix = bus(filter, 0.67);
   const voices = records.map((_, i) => bus(mix, i === 0 ? 1 : 0));
   const shizuku = bedLoop(ctx,guard,"shizuku");
+  let openingTime;
   let recorded = false;
   // Two damped, offset echoes give the plucks a small stereo room.
   const space = bus(filter, 0.12);
@@ -183,8 +184,16 @@ export function createScore(ctx, locate, camera) {
     const nativeTrack = track === 0;
     const gain = scene === "vinyl" ? .86 : scene === "lane" ? .63 : scene === "gate" ? .77 : .49;
     const speed = 1 + .014 * velocity * Math.exp(-(ctx.currentTime - sensitivity)*1.45);
-    const active = shizuku(nativeTrack ? gain * (foley.speaking() ? .35 : 1) : 0,
-                            foley.speaking() ? .08 : .35, speed) && nativeTrack;
+    // Prepare the acoustic reprise after the shops, away from first paint.
+    // Once decoded, let the two recordings meet on a long release.
+    const morning = ["kissaten", "gallery", "dawn", "footer"].includes(scene);
+    if (!openingTime && (scene === "vinyl" || morning))
+      openingTime = bedLoop(ctx, guard, "asane");
+    const invited = foley.speaking();
+    const levelNow = nativeTrack ? gain * (invited ? .29 : 1) : 0;
+    const day = openingTime?.(morning ? levelNow : 0, invited ? .065 : .82, 1) && morning;
+    const night = shizuku(day ? 0 : levelNow, invited ? .065 : .54, speed);
+    const active = !!(day || night) && nativeTrack;
     if (active !== recorded) {
       recorded = active;
       voices[0].gain.setTargetAtTime(0,ctx.currentTime,.13);

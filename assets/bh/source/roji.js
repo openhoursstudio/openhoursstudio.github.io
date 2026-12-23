@@ -1,3 +1,4 @@
+import { unfilterMesh, sumiTexels } from "./kumiko.mjs";
 import { fetchModel } from "./model-transfer.mjs";
 import { streetWindow } from "./street-window.mjs";
 import * as T from "three/src/Three.js";
@@ -33,9 +34,10 @@ async function loadPlate(name) {
   try {
     const req = await fetchModel("assets/bh/" + name + ".bin");
     if (!req.ok) throw Error(req.status);
-    return await new Response(
+    const raw = await new Response(
       req.body.pipeThrough(new DecompressionStream("gzip")),
     ).arrayBuffer();
+    return name === "roji" ? unfilterMesh(raw) : raw;
   } catch (err) {
     console.warn("Base materials only", name, err);
     return null;
@@ -62,22 +64,10 @@ export function lightVolume(raw) {
 }
 
 export function grainPlate(raw) {
-  const size = 320,
-    n = size * size;
-  const enabled = raw?.byteLength === 3 * n;
-  let texels = new Uint8Array([128, 128, 112, 139]);
-  if (enabled) {
-    const q = new Uint16Array(raw, 0, n),
-      v = new Uint8Array(raw, n * 2);
-    texels = new Uint8Array(4 * n);
-    for (let i = 0; i < n; i++) {
-      texels[4 * i] = (q[i] & 15) * 17;
-      texels[4 * i + 1] = ((q[i] >> 4) & 15) * 17;
-      texels[4 * i + 2] = ((q[i] >> 8) & 15) * 17;
-      texels[4 * i + 3] = v[i] * 8;
-    }
-  }
-  const tex = new T.DataTexture(texels, enabled ? size : 1, enabled ? size : 1);
+  const plate = sumiTexels(raw);
+  const size = plate ? 320 : 1;
+  const texels = plate || new Uint8Array([128, 128, 112, 139]);
+  const tex = new T.DataTexture(texels, size, size);
   tex.wrapS = tex.wrapT = T.RepeatWrapping;
   tex.generateMipmaps = true;
   tex.minFilter = T.LinearMipmapLinearFilter;

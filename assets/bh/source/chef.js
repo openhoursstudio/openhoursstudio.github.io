@@ -421,7 +421,7 @@ export function attendant(scene, time, grain, cafe) {
 
 // Own the clock only after the turn from the regulars. The reflected
 // camera uses layer 1, never this optional actor.
-export function bartender(scene, props, canvas, mount) {
+export function bartender(scene, props, canvas, mount, host = plate("bartender")) {
   const layers = createServiceFabric();
   const body = serviceMotion(speaking.bar, true);
   const lungs = createRespiration(speaking.bar);
@@ -431,7 +431,7 @@ export function bartender(scene, props, canvas, mount) {
     clock = { value: 0 },
     motion = { value: new T.Vector4() };
   let cast, start;
-  plate("bartender")
+  host
     .then(async (raw) => {
       const geo = characterMesh(raw,0);
       if (!geo) {
@@ -482,7 +482,7 @@ export function bartender(scene, props, canvas, mount) {
     const geo = cast.geometry;
     clock.value = life?.time ?? 0;
     if (t < 1.19) start = undefined;
-    if (start === undefined && t >= 1.308 && t < 1.48 && life)
+    if (cast.parent && start === undefined && t >= 1.308 && t < 1.48 && life)
       start = clock.value;
     since.value = start === undefined ? -1 : clock.value - start;
     sampleBow(since.value, motion.value);

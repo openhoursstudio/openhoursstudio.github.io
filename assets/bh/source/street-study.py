@@ -8,6 +8,9 @@ import math, gzip, struct, json, sys
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import kumiko
+
 out = Path(sys.argv[sys.argv.index('--')+1])
 points, faces, surfaces = [], [], []
 windows = [(1.,.34,.104),(.88,.4,.19),(.17,.55,.72),(1.,.26,.081)]
@@ -34,7 +37,7 @@ for xyz, col, kind, uv, indices in json.loads((out/'town.json').read_text()):
             color = Vector((.21,.06,.035))
         surfaces.append((color,emitted))
 base = len(points)
-raw = gzip.decompress((Path(__file__).resolve().parents[1]/'roji.bin').read_bytes())
+raw = kumiko.unpack((Path(__file__).resolve().parents[1]/'roji.bin').read_bytes())
 count,tris = struct.unpack_from('<II',raw)
 tints=[]
 for x,y,z,r,g,b in struct.iter_unpack('<3h3x3Bx',raw[8:8+13*count]):

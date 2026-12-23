@@ -67,3 +67,15 @@ https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.
 Rough Linen by colormass and Rico Cilliers, Poly Haven, CC0.
 https://polyhaven.com/a/rough_linen
 Relief and colour variation packed for cloth shading.
+
+Yoru, December 2026
+Existing cast models with revised eye, skin and hair shading. The bar-host
+and bar-guests stills are rendered from this scene for slow connections.
+The six fictional Japanese portraits in neighbours.webp were generated
+with OpenAI image generation for the recommendation and cafe interfaces.
+They are illustrations of the characters, not their source meshes.
+
+Three Japanese voice cues in amayo.mp3 were synthesized in Google AI
+Studio with the Fola voice. The morning score (asane.mp3) and rain
+ambience (kosame.mp3) were generated with OpenAI Sound and mixed for
+this scene. No audio plays until the visitor chooses sound.

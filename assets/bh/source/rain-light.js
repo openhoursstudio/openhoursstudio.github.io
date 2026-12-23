@@ -270,7 +270,7 @@ export function shafts(sources, grain, time, dawn) {
     varying vec3 endPoint;
     void main(){
       vec3 view=endPoint-cameraPosition;
-      float d=length(view);
+      float d=max(length(view),.0001);
       vec3 dir=view/d;
       vec3 delta=source-cameraPosition;
       // Bound the integration by a sphere through apex and base rim.
@@ -290,7 +290,9 @@ export function shafts(sources, grain, time, dawn) {
       // Anisotropic forward scatter. Integrate thin moving bands through
       // the cone, leaving the foreground clear of a full-screen haze pass.
       float sun=clamp(dot(dir,normalize(delta)),0.,1.);
-      float lobe=.78+.62*sun*sun*sun;
+      // A soft forward lobe in suspended droplets, strongest at grazing
+      // angles to the lamp. Bound the peak for direct views on OLED.
+      float lobe=.66+.15/(1.43-1.22*sun)+.19*sun*sun;
       vec2 drift=vec2(time*.013,-time*.028);
       float jitter=.38+.24*fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
       float stepLen=max(0.,d-start)/(compact?5.:9.);
@@ -306,7 +308,11 @@ export function shafts(sources, grain, time, dawn) {
          vec2 sheet=p.xz*vec2(.114,.205)+p.y*vec2(.061,.098)+drift;
          strand=.51+.92*texture2D(grain,sheet).r;
        }
-       sum+=beam*strand;
+       // An uneven edge cast by the timber awning. Project the ribs
+       // from the lamp instead of drawing bands in screen coordinates.
+       float slit=abs(fract((p.x+.31*p.z)/max(.26,h)*5.1+.3)-.5);
+       float ribs=mix(.59,1.08,smoothstep(.018,.155,slit));
+       sum+=beam*strand*mix(1.,ribs,smoothstep(.13,.74,h));
       }
       float core=length(cross(delta,dir));
       float bloom=.033/(.07+core*core);
@@ -319,7 +325,8 @@ export function shafts(sources, grain, time, dawn) {
         density*(1.-.58*dawn)*smoothstep(.012,.19,3.58-endPoint.y)*smoothstep(.14,1.92,d);
       vec3 tint=mix(vec3(.32,.75,.98),vec3(.99,.52,.245),
                    clamp(.13+smoothstep(-15.,-4.,source.z)*.30+dawn*.43,0.,.9));
-      float shafts=.81+.19*smoothstep(.12,.87,sin(fogPoint.x*11.+fogPoint.y*3.+wind.x));
+      float veil=texture2D(grain, fogPoint.xz*.15 - wind.yx*.87).r;
+      float shafts=(.76+.38*veil)*(1.-.22*smoothstep(1.7,3.54,3.58-fogPoint.y));
       gl_FragColor=vec4(tint*lobe*scatter*shafts*1.16,1.);
     }`,
     });
@@ -606,12 +613,18 @@ export function wetStreet(
     pine: shadow.uniforms.pine,
     install,
     warm(camera) {
-      fitBar();
-      return Promise.all([light(scene, camera), curtain.warm(camera), optics.warm(camera)]);
+      // Submit street programs first. While they link, put the two
+      // performers ahead of optional pavement, commuter and shop detail.
+      const warmup = Promise.all([light(scene, camera), curtain.warm(camera), optics.warm(camera)]);
+      const probe = camera.clone();
+      probe.layers.set(0);
+      fitBar().then((built) => built.warmCast(probe)).catch(() => {});
+      return warmup;
     },
     async prepareBar(camera) {
-      startStreaming(camera.clone());
-      const built = await fitBar();
+      // A broken interior cannot stop optional street batches streaming.
+      const probe = camera.clone();
+      const built = await fitBar().finally(() => startStreaming(probe));
       await Promise.all([
         built.warm(camera.clone()),
         install(new T.Group().add(built.vending, priceTags)),

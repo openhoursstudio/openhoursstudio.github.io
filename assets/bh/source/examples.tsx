@@ -1,3 +1,4 @@
+import { Bowl, Side, Jacket, Firmness, noodleTypes } from "./shokudo";
 import { Regular } from "./regulars";
 import {
   drinks,
@@ -108,6 +109,12 @@ function Tin({ id }: { id: number }) {
 function Vend() {
   const l = useText();
   const [item, select] = useState(0);
+  const tasting = [
+    l("深煎り・ほろ苦い余韻", "Deep roast · Bittersweet"),
+    l("無糖・キレのある後味", "Black coffee · Unsweetened"),
+    l("ラムネ・弾ける炭酸", "Ramune · Sparkling soda"),
+    l("国産煎茶・すっきり", "Japanese sencha · Crisp"),
+  ];
   useTap("drink", select);
   useEffect(() => {
     if (canChoice.value === item) return;
@@ -115,14 +122,22 @@ function Vend() {
     document.dispatchEvent(new Event("bh-merchandise"));
   }, [item]);
   return (
-    <div className="vend-machine">
-      <small aria-live="polite">
-        {item
-          ? l(drinks[item - 1][0], drinks[item - 1][1]) +
-            " · " +
-            yen(drinks[item - 1][2])
-          : l("缶をタップして選ぶ", "Tap a can to try it")}
-      </small>
+    <div className="vend-machine" data-picked={item}>
+      <div className="vend-display">
+        <b aria-hidden="true">
+          宵 <i>YOI</i>
+        </b>
+        <small aria-live="polite">
+          {item
+            ? l(drinks[item - 1][0], drinks[item - 1][1]) +
+              " · " +
+              yen(drinks[item - 1][2])
+            : l("缶をタップして選ぶ", "Tap a can to try it")}
+        </small>
+        <span aria-hidden="true">
+          {item ? (item === 1 ? "HOT" : "COLD") : "24H"}
+        </span>
+      </div>
       <div className="flavours">
         {drinks.map(([ja, en, price], i) => (
           <button
@@ -141,9 +156,19 @@ function Vend() {
         ))}
       </div>
       {item > 0 && (
-        <div className="drink" key={item} data-drink={item} aria-hidden="true">
+        <button
+          type="button"
+          className="drink"
+          key={item}
+          data-drink={item}
+          aria-label={tasting[item - 1] + " · " + l("戻す", "Put back")}
+          onClick={() => select(0)}
+        >
           <Tin id={item - 1} />
-        </div>
+          <span>
+            {tasting[item - 1]} <i aria-hidden="true">×</i>
+          </span>
+        </button>
       )}
     </div>
   );
@@ -465,6 +490,7 @@ function Noodles() {
   const l = useText();
   const [joined, set] = useState(false),
     [mask, choose] = useState(0);
+  const [firmness, setFirmness] = useState(1);
   const menu = useRef<HTMLDialogElement>(null);
   useTap("queue", () => set(true));
   useTap("dish", (i) => choose((m) => toggleDish(m, i)));
@@ -537,7 +563,13 @@ function Noodles() {
               <strong key={String(joined)}>{joined ? "042" : "039"}</strong>
             </div>
             <div>
-              <b>{l("あと2組", "2 parties ahead")}</b>
+              <b>
+                {joined && mask & 15
+                  ? l(noodleTypes[firmness][0], noodleTypes[firmness][1]) +
+                    " · " +
+                    price
+                  : l("あと2組", "2 parties ahead")}
+              </b>
               <button type="button" onClick={() => set(!joined)}>
                 {joined
                   ? l("受付を取り消す", "Leave queue")
@@ -595,6 +627,11 @@ function Noodles() {
                             aria-pressed={!!(mask & (1 << i))}
                             onClick={() => choose((m) => toggleDish(m, i))}
                           >
+                            {i < 4 ? (
+                              <Bowl index={i} l={l} />
+                            ) : (
+                              <Side index={i} />
+                            )}
                             <span>{l(ja, en)}</span>
                             <b>
                               {yen(y)}
@@ -609,6 +646,9 @@ function Noodles() {
                 </fieldset>
               ))}
             </div>
+            {!!(mask & 15) && (
+              <Firmness l={l} choice={firmness} change={setFirmness} />
+            )}
             <button
               type="button"
               className="meal-total"
@@ -820,7 +860,8 @@ function Vinyl() {
                   )
                 }
               >
-                {s}
+                <Jacket index={i} />
+                <span>{s}</span>
               </button>
             ))}
           </div>

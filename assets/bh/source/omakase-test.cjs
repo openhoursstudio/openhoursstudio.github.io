@@ -63,6 +63,9 @@ const origin = process.env.BH_TEST_ORIGIN || "http://127.0.0.1:8117/";
       }
       await q(".vend-machine button").nth(2).click();
       assert.match(await q(".vend-machine small").innerText(), /¥160/);
+      await click(".drink");
+      assert.equal(await q(".drink").count(), 0);
+      assert.equal(await q(".vend-machine").getAttribute("data-picked"), "0");
       const stores = ["bar", "hotaru", "kaede", "bloom", "vinyl"];
       for (const shop of stores) {
         const sel = '[data-example="' + shop + '"] ';
@@ -75,6 +78,12 @@ const origin = process.env.BH_TEST_ORIGIN || "http://127.0.0.1:8117/";
             stores.indexOf(shop) + 1,
           );
         assert(await opens.evaluate((d) => d.scrollWidth <= d.clientWidth));
+        assert.equal(await opens.locator(".guest-print").count(), 1);
+        await opens
+          .locator("img")
+          .evaluateAll((photos) =>
+            Promise.all(photos.map((img) => img.decode())),
+          );
         await click(sel + ".use-pick");
         if (shop === "bar") {
           assert.match(await q(".first-round").innerText(), /2/);
@@ -87,6 +96,12 @@ const origin = process.env.BH_TEST_ORIGIN || "http://127.0.0.1:8117/";
           await click(".show-dishes");
           const items = q(".meal-list button");
           assert.equal(await items.count(), 10);
+          const bowls = q(".shoku-image img");
+          assert.equal(await bowls.count(), 4);
+          await bowls.evaluateAll((images) =>
+            Promise.all(images.map((img) => img.decode())),
+          );
+          await q(".firmness button").nth(2).click();
           await items.nth(2).click();
           await items.nth(6).click();
           assert.equal(await q('.meal-list [aria-pressed="true"]').count(), 3);
@@ -97,6 +112,11 @@ const origin = process.env.BH_TEST_ORIGIN || "http://127.0.0.1:8117/";
           await click(".meal-total");
           await click(".stub button");
           assert.equal(await q(".stub strong").innerText(), "042");
+          assert.match(
+            await q(".stub b").innerText(),
+            lang === "ja" ? /かため/ : /Firm/,
+          );
+          assert.equal(await q(".shop-ticket .jacket").count(), 3);
         }
         if (shop === "kaede") assert.equal(await q(".stamps svg").count(), 4);
         if (shop === "bloom") {

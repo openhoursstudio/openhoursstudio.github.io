@@ -26,6 +26,9 @@
     const pool = make("andon-river"), sky = make("andon-sumida");
     const wash=pool.getContext("2d"), pen=sky.getContext("2d");
     if (!wash || !pen) return;
+    const rail=document.createElement("i");
+    rail.className="andon-rail";
+    air.insertBefore(rail,pool);
     let seed, height, W, H, horizon, span, budget, last=0, frame;
     function light(){
       seed = (Math.imul(seed,1664525)+1013904223)>>>0;
@@ -45,35 +48,62 @@
       const displayWidth=air.clientWidth, displayHeight=air.clientHeight;
       if(!displayWidth || !displayHeight) return;
       seed = 9842;
-      W=sky.width=Math.min(1680,Math.round(displayWidth*Math.min(devicePixelRatio,1.7)));
-      H=sky.height=Math.min(1250,Math.round(W*displayHeight/displayWidth));
+      const scale=Math.min(1680/displayWidth,1380/displayHeight,devicePixelRatio,1.75);
+      W=sky.width=Math.round(displayWidth*scale);
+      H=sky.height=Math.round(displayHeight*scale);
       budget=displayWidth<741 ? 72 : 98;
       pool.width=Math.min(900,W);pool.height=budget;
       horizon=H*.685; height=H-horizon;
       span=Math.min(W*.75,H*.84);
+      // Three washes of sumi over an amber disc. Render these once at the
+      // output pixel ratio. The brush marks are stable across frames.
       const moonY=H*(displayWidth>740?.41:.42), r=span*.365;
-      // Indigo lake, copper haze, a rim of gold crossing the cloud tops.
-      const grad=pen.createRadialGradient(W/2,horizon,0,W/2,horizon,span*.92);
-      grad.addColorStop(0,"#ec7453");grad.addColorStop(.28,"#834341");
-      grad.addColorStop(.6,"#174454");grad.addColorStop(1,"#01131f00");
+      const grad=pen.createRadialGradient(W/2,horizon,0,W/2,horizon,span*1.1);
+      grad.addColorStop(0,"#ce704d");
+      grad.addColorStop(.28,"#863838");
+      grad.addColorStop(.55,"#194151");
+      grad.addColorStop(1,"#04131a00");
       pen.fillStyle=grad;pen.fillRect(0,0,W,horizon);
+      ember(W*.22,horizon-H*.13,span*.29,"#6ea7c1",.18);
+      ember(W*.77,horizon-H*.12,span*.44,"#c27a5e",.18);
       pen.save();
       pen.translate(W/2,moonY);
       for (let i=0;i<3;i++){
         pen.beginPath();
-        pen.arc(0,0,r*(1+.032*i),i===2?3.88:.22*i,Math.PI*(i===2?1.88:2));
-        pen.strokeStyle=["#ffdb975e","#ffd79836","#ffd08e87"][i];
+        pen.arc(0,0,r*(1+.029*i),i===2?3.88:.22*i,Math.PI*(i===2?1.88:2));
+        pen.strokeStyle=["#ffdb9799","#ffd79836","#ffd08e87"][i];
         pen.lineWidth=i===2?1.25:.72;pen.stroke();
       }
       pen.beginPath();pen.arc(0,0,r,0,Math.PI*2);pen.clip();
       const moon=pen.createLinearGradient(0,-r,0,r);
-      moon.addColorStop(0,"#dc68465e");moon.addColorStop(.88,"#ef472a13");
+      moon.addColorStop(0,"#f1a173");moon.addColorStop(.42,"#d54932");
+      moon.addColorStop(.81,"#8a2423");moon.addColorStop(1,"#501423");
       pen.fillStyle=moon;pen.fillRect(-r,-r,2*r,2*r);
-      for(let i=0;i<220;i++){
-        const y=(light()*2-1)*r;
-        line(-r,y,r,y,light()>.45?"#f2945d0c":"#27121a0a",.9);
+      for(let i=0;i<440;i++){
+        const y=(light()*2-1)*r, x=(light()*2-1)*r;
+        line(x,y,x+(.1+light())*r,y,light()>.45?"#ffc87624":"#4e142512",.84);
+      }
+      // Diagonal ridges cut through the sunset like a woodblock print.
+      for(let j=0;j<3;j++){
+        pen.beginPath();pen.moveTo(-r,r);
+        for(let i=0;i<148;i++){
+          const x=(i/147*2-1);
+          const y=.43+.119*j+.13*Math.sin(x*5-j*6.92)+.021*Math.sin(x*21+j)+light()*.022;
+          pen.lineTo(x*r,y*r);
+        }
+        pen.lineTo(r,r);pen.closePath();
+        pen.fillStyle=["#6f1c2a8a","#4a1323a3","#36102585"][j];pen.fill();
       }
       pen.restore();
+      // Narrow bands of mist with a lit lower edge.
+      for(let j=0;j<25;j++){
+        const x=light()*W,y=moonY+r*(light()*1.47-.95);
+        const width=r*(.25+.73*light());
+        const ink=pen.createLinearGradient(x-width,y,x+width,y);
+        ink.addColorStop(0,"#e9855200");ink.addColorStop(.46,"#f1ad722f");
+        ink.addColorStop(1,"#cf675500");
+        line(x-width,y,x+width,y,ink,.5+light()*r*.028);
+      }
       for(let layer=0;layer<3;layer++){
         const unit=span*(.016+layer*.008);
         for(let x=-unit; x<W;){
@@ -100,7 +130,7 @@
         }
       }
       // A tapered lattice tower, its viewing gallery and paired beacon.
-      const X=W*.206, L=Math.min(H*.219,W*.246);
+      const X=W*(displayWidth>740?.206:.176), L=Math.min(H*.292,W*.307);
       for(const sign of [-1,1]){
         function tr(i){return X+sign*L*(.012+.155*(1-i)**3)}
         for(let i=0;i<28;i++){
@@ -115,6 +145,29 @@
         line(X,horizon-h*L,X,horizon-L*1.12,"#f29261",1.1);
       }
       ember(X,horizon-L*1.12,span*.012,"#ff5434",.98);
+      // The waterline runs beneath a steel span and its lamps. Make the
+      // piers and deck part of the same reflected plate as the buildings.
+      const spanW=W*(displayWidth>740?.22:.32);
+      const bridgeX=W*.88, deck=horizon-H*.026;
+      const wave=(x)=>deck-H*.067*(1-(x/spanW)**2);
+      for(let i=-22;i<22;i++){
+        const x=i/22*spanW, x1=(i+1)/22*spanW;
+        line(bridgeX+x,wave(x),bridgeX+x1,wave(x1),"#04131b",4.4);
+        line(bridgeX+x,wave(x)-2,bridgeX+x1,wave(x1)-2,"#f8b970",1.3);
+        if(i%2===0){
+          line(bridgeX+x,wave(x),bridgeX+x,deck,"#030e16",1.3);
+          ember(bridgeX+x,wave(x)-2,span*.008,"#fc9144",.65);
+        }
+        if(i%11===0)line(bridgeX+x,deck,bridgeX+x,horizon,"#030f17",span*.016);
+      }
+      line(bridgeX-spanW-H*.05,deck,W,deck,"#040e19",H*.01);
+      line(bridgeX-spanW-H*.05,deck-H*.004,W,deck-H*.004,"#d78d4b",1);
+      for(let x=bridgeX-spanW;x<W;x+=span*.027){
+        const y=deck-H*.015;
+        line(x,deck,x,y,"#030d17",1.5);
+        ember(x,y,span*.011,"#ff9b4b",.73);
+        line(x-1,y,x+1,y,"#ffe7b0",1.5);
+      }
       for(let x=0;x<W;x+=2+light()*9) {
         const color=light()>.56?"#ffd096":"#93dcf7";
         ember(x,horizon-2,2+light()*4,color,.4+light()*.57);
@@ -127,17 +180,17 @@
       last=t;
       const w=pool.width,h=pool.height;
       wash.clearRect(0,0,w,h);
-      const phase=t*.0022, cx=w*(.5+.018*Math.sin(.53*phase));
+      const phase=t*.0022, cx=w*(.5+.014*H/W*Math.cos((t-begin)*.00116));
       const canReflect=lamp.complete && lamp.naturalWidth;
       for(let y=0;y<h;y++){
         const f=y/h, q=1/(.92+2.7*f);
         const offset=(Math.sin(y*1.95+phase)*1.6+Math.sin(y*4.29-phase*.8)+Math.sin(y*.78-phase*.71)*1.4)*(1+f*3.1);
         const src=horizon-height*f*.91+offset*.17;
-        wash.globalAlpha=.68-.42*f;
+        wash.globalAlpha=.83-.44*f;
         wash.drawImage(sky,0,src,W,2,offset-6,y,w+12,1);
         if(canReflect){
           const lw=Math.min(w*.6,w*H/W*.395)*(.76+f*.42);
-          wash.globalAlpha=(.16+.42*q)*(.64+.33*Math.sin(y*4.68+phase));
+          wash.globalAlpha=(.24+.54*q)*(.64+.33*Math.sin(y*4.68+phase));
           wash.drawImage(lamp,0,(1-f)*.82*lamp.naturalHeight,lamp.naturalWidth,3,cx-lw*.5+offset*2,y,lw,1);
         }
       }

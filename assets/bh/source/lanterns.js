@@ -13,6 +13,7 @@ import { cuts, shot, streetTime, last as routeEnd } from "./route";
 import { district, lanternSites } from "./yokocho";
 import * as T from "three/src/Three.js";
 import { inDialogue } from "./performance";
+import { counterEntry } from "./counter-entry";
 
 // Shaded washi under the bamboo coil. Draw the lettering before wrapping the
 // shade so the ink curves with the ribs as the camera passes the lantern.
@@ -223,6 +224,14 @@ export async function enterAlley(stage) {
     powerPreference: "low-power",
   });
   if (!gl) return;
+  const entry = counterEntry(canvas);
+  // A direct jump can arrive at the counter during street compilation.
+  // Start its exact shot then, without fetching either still for a user
+  // who stays in the opening. The render loop takes over on first paint.
+  const early = () => entry(Number(stage.dataset.travel || 0),
+    Number(stage.dataset.walk ?? -1), canvas.clientWidth <= 720);
+  early();
+  stage.addEventListener("travel", early);
   const renderer = new T.WebGLRenderer({
     canvas,
     context: gl,
@@ -242,8 +251,10 @@ export async function enterAlley(stage) {
   warm.position.set(3, 5, 3);
   scene.add(cold, warm, new T.AmbientLight(0xffc7a6, 0.5));
   scene.fog = new T.FogExp2(0x081a1e, 0.054);
-  if (window.DecompressionStream) primeRoom();
   const world = await district(scene, renderer);
+  // Wall, paving and spill transfers get an uncontested first network
+  // window. Decode the room while the paper, lamps and pipeline warm up.
+  if (window.DecompressionStream) primeRoom();
   // Don't build the washi texture and both shop batches in one main-thread task.
   await new Promise((resolve) => setTimeout(resolve, 0));
   const fine = paper(true),
@@ -600,6 +611,7 @@ export async function enterAlley(stage) {
     const mobile = w <= 720,
       aspect = w / h;
     camera.aspect = aspect;
+    entry(progress, x, mobile);
     if (progress > 1.3) second.prepare(x);
     const weatherTime = x >= 0 ? streetTime(x) : progress;
     if (x >= 0 ? shot(x) % 2 : progress < 0.956) {
@@ -657,6 +669,7 @@ export async function enterAlley(stage) {
   camera.position.set(0, 1.41, 9);
   camera.layers.enable(1);
   await world.warm(camera);
+  stage.removeEventListener("travel", early);
   programsReady = true;
   camera.layers.disable(1);
   // Present the warmed base street before queuing the much more complex

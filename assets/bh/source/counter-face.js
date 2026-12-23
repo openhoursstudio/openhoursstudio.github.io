@@ -39,6 +39,13 @@ void articulate(inout vec3 q,inout vec3 normal0,vec4 say,vec4 mood,float part,ve
       q.z-=root*inner*.011;
       q.x*=1.-root*inner*.116;
       q.y-=.009*smoothstep(.264,.355,x)*ends;
+      // Kaede tucks the right side behind her ear. Round the exposed
+      // tip of the scan under the jaw, well clear of the ear and lips.
+      if(palette.z==4.){
+        float tucked=bottom*smoothstep(.705,.829,palette.x)*smoothstep(.748,.875,palette.y);
+        q.y+=.0133*tucked;
+        q.z-=.006*tucked;
+      }
     }
   }
   if(part==13.){
@@ -137,7 +144,7 @@ vec3 headLight(vec3 q, vec3 world, vec3 N, vec3 V, vec3 L, vec3 gold, vec3 rim, 
   if(id>2.5 && houseReady){
     // Continue the visible part of the bob around its tucked-under tips.
     // Retain the jaw and right ear. No sampled neck/shirt under the hair.
-    float reach=id==3.?.236:uv.x>.5?.38:.285;
+    float reach=id==3.?.236:uv.x>.5?.38-.098*smoothstep(.739,.863,uv.y):.285;
     float cut=smoothstep(reach-.033,reach+.035,abs(uv.x-.5))*smoothstep(.60,.79,uv.y);
     vec2 sx=dFdx(uv),sy=dFdy(uv);
     if(cut>0.){
@@ -181,8 +188,8 @@ vec3 headLight(vec3 q, vec3 world, vec3 N, vec3 V, vec3 L, vec3 gold, vec3 rim, 
     if(id==2.){
       // The pale eyebrows need to survive the warm light above the stove.
       float x=abs(uv.x-.5)-.126;
-      float arc=uv.y-.441+.009*cos((x-.012)*32.);
-      float height=.016-.007*smoothstep(.011,.078,x);
+      float arc=uv.y-.444+.007*cos((x-.017)*29.);
+      float height=.014-.005*smoothstep(.011,.078,x);
       float root=1.-smoothstep(.047,.089,abs(x));
       float brow=root*(1.-smoothstep(.002,height,abs(arc)));
       // Sparse, pale fibres at the brow turn outward towards the temple.
@@ -190,9 +197,9 @@ vec3 headLight(vec3 q, vec3 world, vec3 N, vec3 V, vec3 L, vec3 gold, vec3 rim, 
       float axis=x+arc*(.26+1.5*sweep);
       float pitch=length(vec2(du.x,dv.x));
       float fine=1.-smoothstep(.0012,.004,pitch);
-      float grain=sin(776.*axis+1.63*sin(263.*axis)+1.55*sin(352.*x));
+      float grain=sin(784.*axis+1.74*sin(234.*axis)+2.19*sin(342.*x));
       grain+=.47*sin(1126.*axis+2.35*sin(86.*x));
-      c*=1.-brow*(.201+.056*fine*grain);
+      c*=1.-brow*(.238+.062*fine*grain);
       c+=vec3(.014,.012,.009)*brow*fine*max(0.,-grain);
     }
     c+=reflection;

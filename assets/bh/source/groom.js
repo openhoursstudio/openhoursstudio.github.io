@@ -8,7 +8,7 @@ void settleHair(inout vec3 q,inout vec3 N,float role,float clockSec,vec4 mood){
   float t=guide.y, phase=guide.z*6.2831853;
   float bob=step(2.5,role);
   float longEnd=bob*smoothstep(.39,.65,palette.y);
-  float flex=t*t*(.00113+.00234*longEnd);
+  float flex=t*t*(.00111+.00256*longEnd);
   // Phase and compliance are shared by both edges of a ribbon. The
   // exposed locks lag the part with a delay increasing down the shaft.
   float seed=fract(guide.z*91.73);
@@ -17,21 +17,35 @@ void settleHair(inout vec3 q,inout vec3 N,float role,float clockSec,vec4 mood){
     +.29*sin(3.21*clockSec+offset-.86*t);
   float fine=sin((2.32+.94*seed)*clockSec+phase-1.11*t);
   vec4 load=role==3.?combB:combA;
-  vec2 inertia=mix(load.xy,load.zw,min(.98,.33*seed+.5*longEnd+.16*t));
-  float exposed=.7+.3*smoothstep(.037,.072,abs(q.x));
+  // Both sides of a ribbon share the same lag. Short temple hairs
+  // follow the faster mode. Long ends retain the slower mode after a nod.
+  float loose=step(139.5/255.,guide.z);
+  float sweep=clamp(.06+.29*seed+.384*longEnd+.21*t+.077*loose,0.,1.);
+  vec2 inertia=mix(load.xy,load.zw,sweep);
+  float exposed=.69+.31*smoothstep(.037,.072,abs(q.x));
   #ifdef STREET_HAIR
     gust*=1.24;
   #endif
   vec3 fall=vec3(.59*gust+.183*fine,-.12+.071*fine,.24*mood.z-.28*gust);
-  fall.xz+=inertia*vec2(1.22,1.07)*exposed;
+  // Rotational inertia about the head centre. A turn carries the two
+  // temples in opposite depth directions. Travel on the slower mode
+  // moves towards the tips while the root remains exactly pinned.
+  vec3 radial=normalize(q+vec3(0.,0.,.013));
+  vec3 arc=cross(vec3(-inertia.y,inertia.x,0.),radial);
+  vec2 recoil=(load.zw-load.xy)*seed*(t-.325);
+  float mobility=(.82+.39*seed+.22*loose)*exposed;
+  fall.xz+=mobility*(inertia*vec2(.72,.67)+.94*arc.xz+.66*recoil);
+  fall.y+=.36*mobility*arc.y;
+  // A free tip can lift out of its bed, but a turn toward the head
+  // should let it slide over the scalp rather than disappear inside.
+  fall-=.81*min(.0,dot(radial,fall))*radial;
   // Ease the response limit instead of hard clipping it against the hood.
   fall*=inversesqrt(1.+.38*dot(fall,fall));
   // Pull the airborne tufts down into the bed at the crown. A touch of
   // lift towards the tips keeps dark fibres visible against dark roots.
   float arch=4.*t*(1.-t);
-  vec3 radial=normalize(q+vec3(0.,0.,.013));
   q+=flex*fall+radial*(.00042*t*t-arch*(.0017+.00067*cos(phase)));
-  N=normalize(mix(N,radial,.27)+.04*t*fall);
+  N=normalize(mix(N,radial,.25)+t*(.056*fall+.037*arc));
 }
 `;
 
@@ -65,7 +79,7 @@ vec3 styleHair(vec3 c,vec3 pigment,vec2 uv,float id,vec3 world,vec3 N,
   if(bob){
     float parting=id==3.?-.026:.098;
     float z=abs(u-parting)*(u>parting?1.18:.88);
-    float edge=id==3.?mix(.251,.224,step(0.,u)):
+    float edge=id==3.?mix(.24,.219,step(0.,u)):
                          mix(.271,.312,step(0.,u))+.071*step(0.,u)*smoothstep(.36,.58,v);
     hairline=(id==3.?.218:.172)+.133*smoothstep(.03,.265,z);
     hairline=mix(hairline,.745,smoothstep(edge-.044,edge+.005,x));
@@ -146,7 +160,7 @@ vec3 styleHair(vec3 c,vec3 pigment,vec2 uv,float id,vec3 world,vec3 N,
   // pulling the dark hem across Kaede's uncovered ear.
   float hem=bob?smoothstep(id==4.&&u>0.?.356:.242,.411,x)*
                  smoothstep(.515,.742,v):0.;
-  float tone=.949+(.154*group+.348*strand)*(.54+.46*lengthwise);
+  float tone=.937+(.169*group+.41*strand)*(.58+.42*lengthwise);
   // Align the cuticle shine to the much finer underlying comb, including
   // broad cards whose two sides straddle a lock. Pixel integration fades
   // these broken highlights before a strand becomes a bright speck.
@@ -170,15 +184,19 @@ vec3 styleHair(vec3 c,vec3 pigment,vec2 uv,float id,vec3 world,vec3 N,
   float key=smoothstep(-.37,.92,dot(N,L));
   float edge=clamp(1.-abs(dot(N,V)),0.,1.);
   float crown=smoothstep(-.1,.82,N.y);
-  vec3 dye=pigment*mix(vec3(.87,.873,.896),vec3(1.),float(grey));
+  // Keep the shape of the captured highlights but separate the cool,
+  // inky bob from the roasted chestnut side part and two silver crops.
+  vec3 tint=id==3.?vec3(.59,.646,.693):id==4.?vec3(.747,.704,.69):
+            id==2.?vec3(.79,.759,.771):grey?vec3(.826,.819,.833):vec3(.84,.827,.812);
+  vec3 dye=pigment*tint;
   float protective=bob?smoothstep(.25,.61,pigment.r):0.;
   if(bob){
-    vec3 shaft=id==4.?vec3(.23,.147,.105):vec3(.112,.088,.083);
+    vec3 shaft=id==4.?vec3(.187,.114,.08):vec3(.079,.067,.068);
     dye=mix(dye,shaft,protective*(lock?.91:.35*veil));
     dye=mix(dye,max(dye,shaft),.67*hem);
   }
   vec3 base=dye*(vec3(.36,.375,.426)+(.156+.54*key)*gold+rim*.17*crown);
-  float polish=bob?1.:grey?.76:.47;
+  float polish=id==3.?.86:id==4.?.93:grey?.66:.51;
   vec3 sheen=mix(vec3(1.),gold,.39)*(.01+.144*primary*polish);
   sheen+=gold*(.039+.103*dye)*gloss.y;
   sheen*=.29+.71*key;
@@ -187,14 +205,12 @@ vec3 styleHair(vec3 c,vec3 pigment,vec2 uv,float id,vec3 world,vec3 N,
   // turns. Shift and roughen the strip along combed groups instead of
   // outlining the triangular edges of individual guides.
   float lamp=reflect(-V,N).y+.054*group+.026*strand;
-  float strip=smoothstep(.36,.86,lamp)*(1.-smoothstep(.85,1.11,lamp));
+  float strip=smoothstep(.47,.862,lamp)*(1.-smoothstep(.86,1.036,lamp));
   float breakup=1.+.31*group+.39*strand;
   sheen+=mix(vec3(1.),gold,.46)*breakup*(strip*.097*polish+.03*crown*edge);
-  // A broad silk reflection across the turn of the comb, broken by
-  // groups retaining their phase during a nod. No screen-space noise.
-  float arc=dot(reflect(-V,N),vec3(.248,.761,.6));
-  float broad=smoothstep(.29,.97,arc+.052*group);
-  sheen+=vec3(.046,.042,.038)*broad*polish*(1.+.31*strand+.23*group);
+  // A damp continuous band sits beneath the sharp individual fibres.
+  // Fade the band at the part rather than painting across the forehead.
+  sheen*=.76+.14*key;
   if(lock){
     float back=smoothstep(.05,.76,-dot(L,V));
     float spread=max(0.,1.-abs(dot(T,L)));
@@ -210,7 +226,7 @@ vec3 styleHair(vec3 c,vec3 pigment,vec2 uv,float id,vec3 world,vec3 N,
   // At a grazing angle the footprint can exceed the width of the
   // entire guide. Merge the glint into the photographed underlayer
   // instead of leaving a sequence of bright dots along the silhouette.
-  float cover=guided?mix(.82,.45,smoothstep(.29,1.18,width)):.89;
+  float cover=guided?mix(.82,.45,smoothstep(.29,1.18,width)):.96;
   // Soften the line where broad hair ribbons intersect the photographic
   // scalp. A broad highlight should continue across adjacent guides.
   if(guided && bob && !fringe){
@@ -240,7 +256,12 @@ vec3 styleHair(vec3 c,vec3 pigment,vec2 uv,float id,vec3 world,vec3 N,
     // the resting scan as the strand crosses the forehead. This softens
     // the transition without sorting or a second transparent draw.
     vec2 sides=clamp(.5+vec2(card.x,1.-card.x)/max(.003,width),0.,1.);
-    float mass=(sides.x+sides.y-1.)*(1.-.63*smoothstep(.54,1.,card.y));
+    float overlap=sides.x+sides.y-1.;
+    float mass=overlap*(1.-.56*smoothstep(.47,1.,card.y));
+    // A ribbon is opaque. Reconstruct the photographic bed at each
+    // side, preserving its contrast through a central group of fibres.
+    float splitFibre=smoothstep(.13,.41,min(card.x,1.-card.x)+.146*strand);
+    mass*=.47+.53*splitFibre;
     vec3 root=bob?(id==3.?vec3(.139,.105,.095):vec3(.212,.137,.103)):
                    grey?vec3(.416,.38,.355):vec3(.093,.066,.053);
     vec3 shaft=root*(vec3(.39,.387,.42)+(.24+.61*key)*gold);
@@ -248,7 +269,10 @@ vec3 styleHair(vec3 c,vec3 pigment,vec2 uv,float id,vec3 world,vec3 N,
     // At a curled tip the atlas can show a pale neck texel where the
     // strand has turned over. Keep the line's shadow even at subpixel
     // coverage instead of leaving light pins on the underside.
-    if(bob)c=mix(c,min(c,shaft+.017),smoothstep(.483,.613,v));
+    if(bob){
+      float collar=smoothstep(.58,.68,v)*smoothstep(.231,.303,x);
+      c=mix(c,min(c,shaft+.025),collar);
+    }
     cover=mass*(.56+.14*strand);
   }
   // A soft warm reflection from the counter catches the returning tips.
@@ -260,14 +284,16 @@ vec3 styleHair(vec3 c,vec3 pigment,vec2 uv,float id,vec3 world,vec3 N,
   // varies along the hair, but the falloff spans neighbouring guides.
   float fall=dot(N,V);
   float sweepLight=dot(N,normalize(V+vec3(-.64,.76,.22)));
-  float band=smoothstep(.37,.95,sweepLight+.071*hairGrain);
+  float band=smoothstep(.54,.986,sweepLight+.122*hairGrain);
   float breakUp=clamp(.53+.33*hairGrain+.41*strand+.17*group,.0,1.32);
-  float energy=(id==0.?.044:mix(.053,.102,polish))*(.46+.54*key);
+  float energy=(id==0.?.062:grey?.075:.135)*(.49+.51*key);
   vec3 shine=mix(vec3(.71,.82,1.),gold,.28);
   result+=shine*energy*density*band*breakUp*(.69+.31*body);
   // Tint light leaking through the curled ends, keeping the skin clear.
   float flank=smoothstep(.14,.37,x)*(1.-smoothstep(.76,.91,v));
   result+=gold*.084*flank*breakUp*edge*density*(.48+.52*abs(fall));
-  return result*(1.-wisp*(grey?.069:.18));
+  // The finest hairs blend over warm skin at the temple. Fade their
+  // footprint smoothly as the counter moves away from the visitor.
+  return result*(1.-wisp*(grey?.083:.237));
 }
 `;

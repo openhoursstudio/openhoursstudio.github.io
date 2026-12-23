@@ -29,10 +29,25 @@ vec3 livingSkin(vec3 c,vec2 uv,float id,float footprint,vec3 n,vec3 v,vec3 l,
   // Extinction and pigment vary by region. Preserve highlights and avoid
   // lighting the sclera, inner lip and loose hair as if they were skin.
   float cosine=clamp(dot(n,l),0.,1.);
-  vec3 colour=vec3(.022,-.033,-.048)*cheek+vec3(.0,-.008,-.012)*nose;
+  vec3 colour=vec3(.037,-.047,-.054)*cheek+vec3(.013,-.012,-.022)*nose;
   colour-=vec3(.082,.097,.106)*contour;
   colour+=vec3(.03,.066,.071)*(min(0.,cavity)*3.);
-  vec3 base=c*(1.+colour-.134*rough-.079*brow);
+  // Broad melanin variation and fine pores move with the scan. Separate
+  // colour from relief so pigment survives when grazed by a side light.
+  float speckle=dot(sin(uv*vec2(178.,196.)+id),vec2(.47,.32));
+  float blush=cheek+.38*nose;
+  colour+=vec3(.034,.012,.008)*speckle*blush;
+  vec3 base=c*(1.+colour-.147*rough-.097*brow);
+  // Velvet at the cheek edge. The red terminator travels with the key
+  // on the far plane of the face without lightening the shadowed nostril.
+  float nv=clamp(dot(n,v),.0,1.);
+  float wrap=(1.-nv)*(1.-nv)*cheek;
+  base+=vec3(.031,.018,.012)*wrap;
+  base*=1.-vec3(.079,.108,.122)*(1.-cosine)*blush;
+  base+=vec3(.021,.004,.002)*cheek*(1.-smoothstep(.0,.47,abs(dot(n,l))));
+  // A satin lip with a glossier centre and subtle vertical furrows.
+  float cupid=mouth*softSpot(vec2(x*15.,(y-.69+.004*sin(66.*x))*112.));
+  base*=1.+vec3(.05,-.109,-.087)*(lower+.75*cupid);
   // A damp compact lobe across the cheek and bridge. Fine furrows interrupt
   // the lower-lip edge. Both respond to the environment, never the clock.
   vec3 h=normalize(v+l+vec3(.0001));
@@ -42,9 +57,9 @@ vec3 livingSkin(vec3 c,vec2 uv,float id,float footprint,vec3 n,vec3 v,vec3 l,
   float gloss=lobe*lobe;
   float film=.26+.94*cheek+.76*nose;
   float ridges=1.+fine*(.29*sin(611.*uv.x+42.*uv.y)+.21*cos(944.*uv.x-113.*uv.y));
-  float glimmer=(1.-.61*rough)*(.007*lobe+.038*gloss)*film;
+  float glimmer=(1.-.67*rough)*(.014*lobe+.067*gloss)*film;
   base+=vec3(1.,.945,.858)*glimmer*(.26+.74*cosine);
-  base+=vec3(.068,.046,.039)*lower*ridges*(.28+.72*cosine);
+  base+=vec3(.098,.071,.051)*lower*ridges*(.27+.73*cosine);
   return mix(c,base,resolve*visibility);
 }
 `;

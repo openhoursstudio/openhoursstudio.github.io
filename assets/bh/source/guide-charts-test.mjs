@@ -102,12 +102,14 @@ for (const [name, raw, expected, perimeter, compact] of [
     const v =
       (tint.array[i * 4 + 1] * 16 + (tint.array[i * 4 + 2] & 15)) / 4095;
     samples.push(
-      pair ? z + 0.025 : x,
-      y - 1.508,
-      (pair ? x : z) - 0.099,
+      // Undo the translated, mirrored seating before evaluating the
+      // angular response around the centre of each actor's own head.
+      pair ? z - (role === 3 ? .95 : .915) : x,
+      role === 3 ? (y - .764) / .93 - .744 : y - 1.508,
+      pair ? (role === 3 ? 2.156 - x : x - 1.452) : z - .099,
       pair ? nz : nx,
       ny,
-      pair ? nx : nz,
+      pair ? (role === 3 ? -nx : nx) : nz,
       guide.getX(i),
       guide.getY(i),
       seed,
@@ -290,13 +292,37 @@ function measure({ samples, groomPose }) {
     const delta = data[3 * i] - first[3 * i];
     if (!amount || actor !== 3) {
       if (delta !== 0) throw Error("Root drift or cross-actor inertia");
-    } else if (amount === 1) {
-      responses.add(Math.round(1e6 * delta));
+    } else if (amount === 1 && i%2===0) {
+      const other = data[3*i+3]-first[3*i+3];
+      responses.add(Math.round(5e5*(delta+other)));
     }
   }
   if (responses.size < 30) throw Error("Locks moved in unison");
+  // At equal yaw lag, hair on opposite temples must sweep in opposing
+  // depth directions. A world-space side translation would fail this.
+  gl.uniform4fv(gl.getUniformLocation(program, "combB"), [.56,0,.56,0]);
+  gl.beginTransformFeedback(gl.POINTS);
+  gl.drawArrays(gl.POINTS, 0, count);
+  gl.endTransformFeedback();
+  gl.getBufferSubData(gl.TRANSFORM_FEEDBACK_BUFFER, 0, data);
+  const temples = [0, 0];
+  let maxSkew = 0;
+  for (let i=0;i<count;i+=2) {
+    const x=samples[11*i], amount=samples[11*i+7], actor=samples[11*i+9];
+    const move=(j) => data[j]-first[j];
+    if (actor!==3 || amount!==1 || Math.abs(x)<.061) continue;
+    const a=3*i;
+    const dz=move(a+2);
+    if (x*dz>=0) throw Error("The tips did not follow head rotation");
+    temples[+(x>0)]++;
+    maxSkew=Math.max(maxSkew,1000*Math.hypot(
+      move(a)-move(a+3), move(a+1)-move(a+4), move(a+2)-move(a+5),
+    ));
+  }
+  if (Math.min(...temples)<5 || maxSkew>.25)
+    throw Error("Separated guide edges or missing temple response");
   if (gl.getError() !== gl.NO_ERROR) throw Error("guide transform failed");
-  return { locks: count / 14, drift, peak, wave, replay, independent: responses.size };
+  return { locks: count / 14, drift, peak, wave, replay, independent: responses.size, temples, maxSkew };
 }
 const browser = await chromium.launch({
   channel: "chrome",

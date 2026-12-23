@@ -6,6 +6,7 @@ import { patrons } from "./kanpai";
 import { upholstery, lacquerContact, passContact, tablePose, serviceContact } from "./contact-set";
 import { bartender } from "./chef";
 import { plate as lightPlate } from "./roji";
+import { standIn } from "./stand-in";
 import { nightAir, traffic } from "./night-air.js";
 import { optics } from "./optics.js";
 import * as T from "three/src/Three.js";
@@ -149,6 +150,50 @@ async function geometry() {
 }
 
 import { lettering } from "./printing.js";
+
+// A beaded tin rolls into the collection bay. Build once, reuse the vending
+// shader and its print atlas. Motion runs only inside the street render pass.
+function dispenser(cabinet) {
+  const shape = [
+    [0, -.085], [.027, -.085], [.031, -.088], [.033, -.087],
+    [.033, -.081], [.038, -.075], [.038, .074], [.033, .081],
+    [.033, .086], [.031, .087], [.030, .085], [0, .085],
+  ].map(([x, y]) => new T.Vector2(x, y));
+  const tin = new T.LatheGeometry(shape, 20, -Math.PI);
+  const count = tin.attributes.position.count;
+  const ink = new Uint8Array(count * 4);
+  for (let i = 0; i < count; i++) {
+    ink.set([34, 235, 231, 220], i * 4);
+    tin.attributes.uv.setY(i, tin.attributes.position.getY(i) / .16 + .5);
+  }
+  tin.setAttribute("ink", new T.BufferAttribute(ink, 4));
+  tin.setAttribute("visibilityField", new T.BufferAttribute(new Float32Array(count * 3).fill(1), 3));
+  const can = new T.Mesh(tin, cabinet.material);
+  can.visible = false;
+  can.layers.mask = cabinet.layers.mask;
+  cabinet.add(can);
+  let picked = 0, release = 0;
+  cabinet.onBeforeRender = () => {
+    const selection = canChoice.value;
+    if (selection !== picked) {
+      picked = selection;
+      can.visible = !!picked;
+      release = document.body.classList.contains("play") ? performance.now() : -1000;
+    }
+  };
+  can.onBeforeRender = () => {
+    const u = Math.min(1, (performance.now() - release) / 440);
+    const settle = 1 - (1 - u) ** 3;
+    const hop = Math.abs(Math.sin(u * 3 * Math.PI)) * (1 - u);
+    const x = .171 - .204 * settle, z = .427 + .011 * settle;
+    can.position.set(-2.39 + .286715 * x + .958016 * z,
+      .477 + .025 * hop, 2.72 - .958016 * x + .286715 * z);
+    can.rotation.set(.18 * (1 - settle), 1.28, Math.PI / 2, "YZX");
+    can.rotateY(-1.39 * (1 - settle));
+    can.updateMatrixWorld();
+  };
+  can.position.set(-1.97, .477, 2.87);
+}
 function labels() {
   const tex = new T.CanvasTexture(lettering());
   tex.anisotropy = 4;
@@ -164,6 +209,10 @@ varying vec2 st;
 flat varying float kind;
 void main(){
  ambient=visibilityField;p=position; n=normal; base=ink.yzw/255.; st=uv; kind=ink.x;
+ if(kind==34.){
+   p=(modelMatrix*vec4(position,1.)).xyz;
+   n=mat3(modelMatrix)*normal;
+ }
  // Hand-cut dashimaki. Each slice leans slightly differently, with a
  // scalloped upper edge. Carry its garnish through the same deformation.
  if(kind==15. || kind==16.){
@@ -239,9 +288,10 @@ void main(){
  vec3 reflection=teal*(ribbon+.12)*max(0.,-R.x)+glow*((ribbon+broad)*max(0.,R.x)+sheen);
  reflection+=vec3(.99,.88,.61)*strip(R.y-.43,.087)*.27*smoothstep(.57,.98,R.x);
  if(kind>=20.){
-   float i=kind-20.;
+   float i=kind==34. ? 3.+canChoice : kind-20.;
    vec2 offset=vec2(mod(i,4.),3.-floor(i/4.));
-   vec3 paper=texture2D(printMap,(offset+mix(vec2(.012),vec2(.988),st))*.25).rgb;
+   vec2 sheet=kind==34. ? vec2(fract(st.x*2.-.5),clamp(st.y,0.,1.)) : st;
+   vec3 paper=texture2D(printMap,(offset+mix(vec2(.012),vec2(.988),sheet))*.25).rgb;
    c=paper*(outside?vec3(.98,1.,1.):(irradiance+vec3(.15,.13,.09)))*(.88+.21*grit);
    if(i>=8. && i<12.)c=paper*vec3(.71,.46,.25)*(.64+.36*sin(st.y*2.6));
    if(i<4.){
@@ -469,6 +519,12 @@ void main(){
    float variety=mod(rack*3.+floor(.5*bay),4.)+1.;
    float picked=1.-step(.4,abs(variety-canChoice));
    vec3 tint=variety<1.5 ? vec3(1.,.28,.074) : vec3(.12,.75,1.);
+   if(kind==34.){
+     float crown=step(.49,abs(st.y-.5));
+     float top=max(0.,N.y);
+     c=mix(c,vec3(.69,.75,.76),crown)*(.49+.7*top);
+     c+=vec3(.56,.93,1.)*strip(N.y-.52,.044)*(.24+.27*crown);
+   }
    if(kind>=24. && kind<28.){
      float limb=smoothstep(.3,.99,abs(slot)*25.64);
      float top=smoothstep(.02,.183,row);
@@ -526,6 +582,15 @@ void main(){
      c+=vec3(1.,.51,.17)*flare*(.33-.19*timber);
      c+=coolGlass*strip(streak+.29,.04)*(.12+.19*rain);
      c+=coolGlass*.59*rain;
+   }
+   // Recessed payment surround, brushed steel and a little pool of
+   // indicator light under the return slot. Cool spill on brushed chrome.
+   if(d.y<.91 && dot(front,d)>.32 && kind!=34.){
+     float pickup=disk(vec2(width+.021,(d.y-.37)*3.),8.);
+     float cash=disk(vec2(width-.30,d.y-.696),32.);
+     c+=vec3(.04,.31,.38)*cash*.4 + vec3(.12,.33,.41)*pickup;
+     c+=vec3(.41,.6,.71)*strip(d.y-.414,.0018)*pickup*1.3;
+     if(canChoice>.5) c+=vec3(.43,.88,.61)*strip(d.y-.471,.003)*pickup;
    }
    // Powder-coat chips accumulate around the cabinet seal. Keep paper
    // labels, price tags and cans behind the pane intact.
@@ -680,8 +745,13 @@ void main(){
 // Decode the room while the alley textures and paper lantern are
 // prepared. Only the first live room owns these mutable resources.
 let pending;
+// Start both performers with the set. In particular the bartender used to
+// wait for the whole counter lighting pack before even sending a request.
+let host;
 export function primeRoom() {
   if (!pending) {
+    host = lightPlate("bartender");
+    lightPlate("kanpai");
     pending = Promise.all([
       geometry(),
       new T.TextureLoader().loadAsync("assets/bh/counter-light.webp"),
@@ -695,7 +765,8 @@ export function primeRoom() {
 }
 export async function makeRoom(renderer, noise, sumi, plate) {
   const group = lightPlate("kanpai");
-  const resources = primeRoom();
+  const resources = primeRoom(), barHost = host;
+  host = undefined;
   pending = undefined;
   const [[machine, board, opaque, reflectStart], light, shadow] = await resources;
   light.wrapS = T.RepeatWrapping;
@@ -726,6 +797,7 @@ export async function makeRoom(renderer, noise, sumi, plate) {
   const vending = new T.Mesh(machine, surface(true));
   vending.layers.enable(1);
   vending.layers.enable(2);
+  dispenser(vending);
   const room = new T.Scene(),
     lens = new T.Scene();
   const reflected = new T.WebGLRenderTarget(1, 1);
@@ -778,20 +850,59 @@ export async function makeRoom(renderer, noise, sumi, plate) {
   // links a face program in the middle of a camera move.
   let startCast;
   const firstView = new Promise((resolve) => { startCast = resolve; });
-  async function mount(actor) {
-    const camera = await firstView;
+  const warming = new Map();
+  const roomSeconds = { value:0 };
+  let firstGuests;
+  function link(actor, camera) {
     const previous = renderer.getRenderTarget();
-    let linked;
     try {
       renderer.setRenderTarget(plate);
-      linked = renderer.compileAsync(actor, camera, room);
+      return renderer.compileAsync(actor, camera, room);
     } finally {
       renderer.setRenderTarget(previous);
     }
-    await linked;
-    room.add(actor);
   }
-  const service = bartender(room, props, renderer.domElement, mount);
+  async function mount(actor) {
+    const camera = await firstView;
+    // Keep an inexpensive, textured copy on the very same geometry while
+    // ANGLE specializes the skin, cloth and facial articulation programs.
+    // Once linked, swap within one task. Only the material is temporary.
+    const preview = standIn(actor, roomSeconds);
+    try {
+      await link(preview, camera);
+      preview.visible = false;
+      warming.set(actor, preview);
+      if (!preview.material.uniforms.host.value) firstGuests = preview;
+      room.add(preview);
+      await link(actor, camera);
+      room.add(actor);
+    } finally {
+      room.remove(preview);
+      warming.delete(actor);
+      if (firstGuests === preview) firstGuests = undefined;
+      preview.material.dispose();
+    }
+  }
+  function previewCast(t) {
+    const data = renderer.domElement.dataset;
+    const final = Number(data.kanpai === "ready") + Number(data.bartender === "ready");
+    if (final === 2) {
+      if (data.company !== "live") data.company = "live";
+      return;
+    }
+    let posed = 0;
+    for (const [actor, mesh] of warming) {
+      // Preserve the host's blocking through the transition to the pour.
+      mesh.position.copy(actor.position);
+      mesh.quaternion.copy(actor.quaternion);
+      const ready = mesh.material.uniforms.houseReady.value;
+      mesh.visible = ready && (t < 1.51 || t > 1.894);
+      if (ready) posed++;
+    }
+    if (final + posed === 2 && data.company !== "posed")
+      data.company = "posed";
+  }
+  const service = bartender(room, props, renderer.domElement, mount, barHost);
   // Never block the door or the base bar if the optional cast is late.
   let guests;
   group
@@ -835,6 +946,7 @@ export async function makeRoom(renderer, noise, sumi, plate) {
   lens.add(screen);
   return {
     vending,
+    warmCast: startCast,
     warm(camera) {
       // Room and reflection go to a linear film. Only the lens writes to
       // the sRGB canvas. Match both keys before the first door opens.
@@ -858,7 +970,9 @@ export async function makeRoom(renderer, noise, sumi, plate) {
     },
     paint(camera, t, focus, life) {
       props.guestTime.value = life?.chat ?? 0;
+      roomSeconds.value = life?.time ?? 0;
       service(t, life);
+      previewCast(t);
       hostContact.pose();
       props.cheers.value = life?.cheers ?? -1;
       props.beerTap.value = life?.beerTap ?? -1;
@@ -886,7 +1000,7 @@ export async function makeRoom(renderer, noise, sumi, plate) {
       const greeting =
         T.MathUtils.smoothstep(t, 1.285, 1.338) *
         (1 - T.MathUtils.smoothstep(t, 1.415, 1.468));
-      if (greeting > 0 && renderer.domElement.dataset.bartender === "ready") {
+      if (greeting > 0 && (renderer.domElement.dataset.bartender === "ready" || renderer.domElement.dataset.company === "posed")) {
         const host =
           (0.38 - camera.position.x) * look.x +
           (1.56 - camera.position.y) * look.y +
@@ -932,6 +1046,9 @@ export async function makeRoom(renderer, noise, sumi, plate) {
       second.updateMatrixWorld();
       vp.multiplyMatrices(second.projectionMatrix, second.matrixWorldInverse);
       if (guests) guests.visible = false;
+      const seated = firstGuests;
+      const seatedVisible = seated?.visible;
+      if (seated) seated.visible = false;
       props.mirror.value = true;
       renderer.setRenderTarget(reflected);
       opaque.setDrawRange(reflectStart, opaque.index.count - reflectStart);
@@ -947,6 +1064,7 @@ export async function makeRoom(renderer, noise, sumi, plate) {
         if (guests.visible) guests.userData.preparePose();
         tablePose(hands.value, guests, props.cheers.value);
       }
+      if (seated) { seated.visible = seatedVisible; props.occupied.value = seatedVisible; }
       props.mirror.value = false;
       renderer.setRenderTarget(plate);
       renderer.render(room, camera);

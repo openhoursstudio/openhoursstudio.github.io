@@ -1,4 +1,5 @@
 import { sampleTravel } from "./travel-filter.mjs";
+import { tsukimi } from "./tsukimi";
 import { renderCrane } from "./crane";
 import { positionInWalk, last } from "./route";
 const clamp = (t) => Math.max(0, Math.min(1, t));
@@ -131,7 +132,7 @@ export function follow() {
     });
     cta.focus({ preventScroll: true });
   });
-  let endPose;
+  let endPose, hitch={x:0,y:0};
   const pane = work.querySelector(".work"),
     panel = work.querySelector(".desk-tools");
   const ring = q(".orbit"),
@@ -350,13 +351,13 @@ export function follow() {
         : glide
       : 0.56;
     const zoom = pinned ? (handoff ? 1 : ease(rise)) * (1 - exit) : 1;
-    const fan = handoff ? ease(phase(y,s-1.54*h,s-.51*h)) : 1;
+    const fan = handoff ? ease(phase(y,s-1.605*h,s-.452*h)) : 1;
     const pose = [t, zoom, +!!handoff,fan].map((n) => n.toFixed(4)).join(":");
     if (lastPose !== pose) {
       const yaw = pinned
         ? (0.62 - ease(rise)) * 0.48 + Math.sin(t * 5) * 0.24 - exit * 1.25
         : 0;
-      renderCrane(paper,t,zoom,yaw - .58*(1-fan) + .38*Math.sin(fan*Math.PI),fan);
+      hitch=renderCrane(paper,t,zoom,yaw-.51*(1-fan)+.32*Math.sin(fan*Math.PI),fan) || hitch;
       ring.style.transform =
         "scale(" +
         (motion ? 0.68 + 0.32 * zoom : 1) +
@@ -478,97 +479,67 @@ export function follow() {
   function carry(link, y, s) {
     if (!link.size) return;
     const progress = (s - y) / h;
-    const release = ease(phase(1.55 - progress, 0, 0.46));
-    const sail = ease(phase(1.48 - progress, 0, 1.48));
-    const settle = ease(phase(0.69 - progress, 0, 0.69));
-    const pull = ease(phase(1.54 - progress, 0, 0.28));
+    const release = ease(phase(1.43-progress,0,.373));
+    const sail = ease(phase(1.465-progress,0,1.465));
+    const settle = ease(phase(.83-progress,0,.83));
     const launchW = Math.min(w * 1.72, h * 1.53) * 1.12 * 0.233;
     const width = bird.clientWidth;
-    const size = lerp(lerp(link.size, launchW, release), width, sail)*(1+.23*Math.sin(Math.PI*sail));
     const arc = Math.sin(sail * Math.PI);
-    const x =
-      lerp(lerp(link.x + link.dx, w * 0.5, release), craneX, settle) -
-      Math.min(w * 0.118, h * 0.125) * arc;
-    const cy =
-      lerp(
-        lerp(link.y + link.drop, 0.545 * h, release),
-        craneY - 0.04 * width,
-        settle,
-      ) -
-      arc * 0.115 * h;
-    // After leaving the cord the bird crosses the reflection of the moon.
-    // The lines remember positions along the spiral, even on reverse scrub.
-    if (sail>0 && sail<1) {
+    const size = lerp(lerp(link.size,launchW,release),width,sail)*(1+.123*arc);
+    const rotation = (1-release)*link.angle*.74 - arc*.205;
+    const tx = (hitch.x*Math.cos(rotation)-hitch.y*Math.sin(rotation))*size;
+    const ty = (hitch.x*Math.sin(rotation)+hitch.y*Math.cos(rotation))*size;
+    // Keep the fold fastened *at* its projected ridge. The reverse fold
+    // opens just as the cord goes slack. After release the arc depends
+    // only on scroll distance, not time or the speed of a wheel gesture.
+    const x = lerp(lerp(link.x+link.dx-tx,w*.51,release),craneX,settle)
+              - Math.min(w*.073,h*.083)*arc;
+    const cy = lerp(lerp(link.y+link.drop-ty,.557*h,release),
+                    craneY-.04*width,settle)-arc*.103*h;
+    tsukimi(ctx,w,h,sail);
+    // Slip knot with two strands of red mizuhiki and a crimped brass eye.
+    const loose = ease(phase(1.43-progress,0,.193));
+    const twist = ease(phase(1.43-progress,0,.39));
+    if (twist<1) {
       ctx.save();
-      const radius = Math.min(w*.395,h*.273);
-      const ox=w*.5, oy=h*.51;
-      const exposure=Math.sin(Math.PI*sail)**1.4;
-      const disk=ctx.createRadialGradient(ox,oy+radius*.12,radius*.14,ox,oy,radius*1.12);
-      disk.addColorStop(0,"#a12222");disk.addColorStop(.71,"#6e1221");
-      disk.addColorStop(.78,"#ed785628");disk.addColorStop(1,"#e74f2100");
-      ctx.globalAlpha=exposure*.8;
-      ctx.fillStyle=disk;ctx.fillRect(ox-radius*1.2,oy-radius*1.2,2.4*radius,2.4*radius);
-      // A broken gilt ring traces the circle of the umbrella canopy.
-      for(let j=0;j<4;j++) {
-        const angle=sail*2+j*.061;
-        const r=radius*(.785+.022*j);
-        ctx.beginPath();ctx.arc(ox,oy,r,angle-3.36,angle+1.41);
-        ctx.strokeStyle=j?"#ff8b5555":"#ffcb84de";ctx.lineWidth=j?.68:1.55;ctx.stroke();
-      }
-      // A twist of mizuhiki catches the final brass crimp.
-      const sweep = sail*Math.PI*1.64;
-      for(let j=-1;j<2;j++){
+      const hx=link.x,hy=link.y;
+      const ex=lerp(x+tx,hx-.136*size,loose);
+      const ey=lerp(cy+ty,hy+size*.22,loose);
+      const curl=loose*.19+.037, r=Math.max(1.08,.017*size);
+      ctx.globalAlpha=1-twist;
+      ctx.lineWidth=Math.max(.56,size*.0048);
+      for(const side of [-1,1]){
+        ctx.strokeStyle=side<0?"#ffe298":"#c95024";
         ctx.beginPath();
-        for(let i=0;i<64;i++){
-          const p=i/63, a=sweep-p*4.85;
-          const rw=radius*(.74+.11*Math.cos(4*a)+.014*j);
-          const cx=ox+rw*Math.cos(a),py=oy+rw*Math.sin(a)*.67;
-          if(!i)ctx.moveTo(cx,py);else ctx.lineTo(cx,py);
-          if(!j&&i%3===0) {
-            ctx.globalAlpha=exposure*(1-p);
-            glow(ctx,cx+Math.sin(i*17)*p*radius*.31,py+Math.cos(i*13)*p*radius*.24,
-              3+3*Math.cos(.47*i),"#ff9e4e93");
-          }
-        }
-        ctx.globalAlpha=exposure*.76;
-        ctx.strokeStyle=j?"#fb653e99":"#ffda91";ctx.lineWidth=j?.85:1.35;ctx.stroke();
+        ctx.moveTo(hx,hy);
+        ctx.quadraticCurveTo((hx+ex)*.5-size*(curl+side*.017),(hy+ey)*.5,ex,ey);
+        ctx.stroke();
+      }
+      for(const [cx,by,f] of [[hx,hy,.74],[ex,ey,1.16]]){
+        const brass=ctx.createRadialGradient(cx-r*.24,by-r*.35,0,cx,by,r*f);
+        brass.addColorStop(0,"#fff9dc");brass.addColorStop(.4,"#e39739");
+        brass.addColorStop(.94,"#853d18");
+        ctx.beginPath();ctx.arc(cx,by,r*f,0,2*Math.PI);
+        ctx.fillStyle=brass;ctx.fill();ctx.strokeStyle="#f2bc64";ctx.stroke();
       }
       ctx.restore();
     }
-    // Tension, a brass crimp, then a freely trailing thread.
-    if (pull < 1) {
+    if(twist>0 && twist<1){
       ctx.save();
-      const hx = link.x,
-        hy = link.y;
-      const endY = lerp(cy - 0.102 * size, hy + 0.06 * size, pull);
-      const endX = lerp(x - 0.042 * size, hx - 0.063 * size, pull);
-      ctx.lineWidth = Math.max(0.72, size * 0.0075);
-      ctx.strokeStyle = "#f8ca78";
-      ctx.globalAlpha = 1 - pull;
-      ctx.beginPath();
-      ctx.moveTo(hx, hy);
-      ctx.quadraticCurveTo(
-        (hx + endX) * 0.5 - 0.025 * size,
-        (hy + endY) * 0.5,
-        endX,
-        endY,
-      );
-      ctx.stroke();
-      for (const [cx, by, r] of [
-        [hx, hy, 0.023],
-        [endX, endY, 0.033],
-      ]) {
+      ctx.globalAlpha=Math.sin(Math.PI*twist);
+      glow(ctx,x+tx,cy+ty,size*.265,"#ffa74577");
+      ctx.fillStyle="#ffddb1";
+      for(let j=0;j<12;j++){
+        const a=j*2.399,dr=twist*size*(.14+.047*(j%5));
         ctx.beginPath();
-        ctx.arc(cx, by, Math.max(1, size * r), 0, Math.PI * 2);
-        ctx.fillStyle = "#b45326";
-        ctx.fill();
-        ctx.stroke();
+        ctx.arc(x+tx+Math.cos(a)*dr,cy+ty+Math.sin(a)*dr+.11*size*twist*twist,
+          Math.max(.61,size*.004),0,Math.PI*2);ctx.fill();
       }
       ctx.restore();
     }
     ctx.save();
     ctx.translate(x, cy);
-    ctx.rotate((1 - release) * link.angle * 0.69 - arc * 0.26);
+    ctx.rotate(rotation);
     ctx.drawImage(bird, -size * 0.5, -size * 0.5, size, size);
     ctx.restore();
   }
@@ -580,7 +551,7 @@ export function follow() {
     if (
       !positions ||
       !sky.classList.contains("night-run") ||
-      scrollY >= positions[1] - 1.07 * h ||
+      scrollY >= positions[1] - 1.03 * h ||
       !link?.size ||
       dirty
     )

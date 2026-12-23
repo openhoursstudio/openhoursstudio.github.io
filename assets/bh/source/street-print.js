@@ -109,7 +109,8 @@ export function streetPrint() {
   g.fillRect(512, 416, 512, 96);
   g.fillStyle = "#8ff9fb";
   g.font = "bold 58px monospace";
-  g.fillText("¥ 0", 572, 467);
+  g.font = "bold 43px monospace";
+  g.fillText("販売中", 572, 467, 106);
   g.fillStyle = "#ffd859";
   g.font = "bold 39px sans-serif";
   g.fillText("取出口", 708, 454);
@@ -264,8 +265,20 @@ export function machinePrint(batch) {
     }
   }
   panel(0.257, 0.727, 0.388, 0.144, 0.052, uv(512, 416, 120, 96));
-  panel(-0.021, 0.319, 0.395, 0.216, 0.063, uv(632, 416, 152, 96));
-  panel(-0.21, 0.583, 0.333, 0.549, 0.237, uv(784, 416, 240, 96));
+  panel(-0.021, 0.482, 0.328, 0.142, 0.056, uv(632, 416, 152, 96));
+  // Aluminium guard bars and a recessed lower tray catch the rolling can.
+  for (const [y, d, r] of [[.285,.459,.011],[.288,.416,.012],[.275,.378,.009]])
+    batch.rod(at(-.391,y,d),at(.349,y,d),r,0x899aa1,10);
+  for (const x of [-.39, .348])
+    batch.rod(at(x,.28,.367),at(x,.288,.459),.012,0x93918d,10);
+  for (const x of [-.534,.534]) {
+    batch.rod(at(x,.936,.5),at(x,1.81,.5),.01,0x444c51,8);
+    for (const y of [.89,1.853]) batch.rod(at(x,y,.344),at(x,y,.359),.008,0xbfb396,8);
+  }
+  for(const x of [-.544,.532]) for (let j=0;j<6;j++){
+    const y=.142+j*.021;
+    batch.face(at(x-.022,y,.324),at(x+.022,y,.324),at(x+.022,y+.006,.324),at(x-.022,y+.006,.324),0x241315);
+  }
   // Coin slot, metal return and cabinet ventilation.
   batch.rod(
     at(0.404, 0.755, 0.378),

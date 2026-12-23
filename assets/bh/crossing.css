@@ -28,6 +28,7 @@ html[data-dusk] .noren i:before {
 }
 html[data-foyer] .studio :is(.alley,.lightwell,.horizon,.pin .city,.thumb),
 html[data-foyer] .studio .room:before,
+html[data-foyer] .studio .walk .neighbour,
 html[data-foyer] .studio .walk .demo-handset .mini-cover,
 html[data-foyer] .studio .walk .mini-cover,
 html[data-foyer] .studio .walk [data-example],

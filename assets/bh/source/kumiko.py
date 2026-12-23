@@ -1,4 +1,4 @@
-"""Lossless mesh prefilter shared by the five Blender exports.
+"""Lossless mesh prefilter shared by the shop and street exports.
 
 Keep the byte count, vertex order, topology and light-study offsets identical.
 The version lives in the existing header. Browser inverse in kumiko.mjs.
@@ -78,3 +78,22 @@ def pack(raw):
     if unpack(blob) != raw:
         raise ValueError('Mesh failed lossless round trip')
     return blob
+
+
+def pack_sumi(data):
+    """Planar paired nibbles for stone, then the delta-coded cedar channel."""
+    n = 320*320
+    if len(data) != 3*n:
+        raise ValueError('Invalid Sumi plate size')
+    lo, hi, grain = data[:2*n:2], data[1:2*n:2], data[2*n:]
+    if max(hi) > 15 or max(grain) > 31:
+        raise ValueError('Invalid Sumi channel depth')
+    fields = bytes(v & 15 for v in lo) + bytes(v >> 4 for v in lo) + hi
+    paired = bytes(a | (b << 4) for a,b in zip(fields[::2], fields[1::2]))
+    change = bytes((t - prev) & 255 for t, prev in zip(grain, b'\0' + grain))
+    body = b'SMI2' + paired + change
+    # Match the baking reference before writing the browser file.
+    plain = bytes(v for p in paired for v in (p & 15, p >> 4))
+    if plain != fields or bytes(v & 255 for v in accumulate(change)) != grain:
+        raise ValueError('Sumi packing mismatch')
+    return gzip.compress(body, compresslevel=9, mtime=0)

@@ -179,6 +179,27 @@ function counter(random, dressed) {
     box(s * 0.65, 0.45, 3.59, 0.18, 3, 0.18, 0x764624, 2);
     box(s * 0.576, 0.4, 3.66, 0.018, 2.2, 0.02, brass, 4);
   }
+  // Folded coffee pouches on a live-edge ledge above the ceramic jars.
+  // Shallow gussets, crimped seals, colour-coded roast bands and date cards.
+  for (const side of [-1,1]) {
+    const center=1.169*side, y=1.278;
+    box(center,y,-1.691,1.534,.029,.281,oak,2);
+    box(center,y-.016,-1.576,1.48,.008,.01,0xfebb81,3);
+    for (let i=0;i<9;i++) {
+      const x=center+(i-4)*.154;
+      const ink=[0x642c1c,0x23504b,0x342f2c][Math.floor(i/3)];
+      const h=.182+.018*Math.sin(i+side);
+      box(x,y+h*.5+.013,-1.645,.122,h,.076,ink);
+      box(x,y+h+.028,-1.645,.119,.039,.037,ink);
+      box(x,y+h+.048,-1.645,.128,.021,.014,0xdec197);
+      box(x,y+.12,-1.605,.09,.079,.004,cream);
+      box(x,y+.136,-1.602,.036,.025,.002,ink);
+      for(const row of [0,1])
+        box(x,y+.099+row*.009,-1.602,.06-.015*row,.003,.001,ink);
+    }
+    for(const dir of [-1,1])
+      box(center+.662*dir,y-.086,-1.718,.021,.183,.022,brass,4);
+  }
   // Small brass lamps, storage jars and porcelain on the open shelves.
   for (let i = -2; i <= 2; i++) {
     const x = i * 0.89;

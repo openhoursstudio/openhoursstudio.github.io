@@ -47,10 +47,51 @@ export function lettering() {
     // The label curls around the can, so keep the title in the central lane.
     if (i >= 4 && i < 8) {
       printDrink(g, i - 4);
-    } else if (i >= 12) {
-      g.font = i === 12 ? "bold 25px serif" : "bold 22px sans-serif";
-      g.scale(1, i === 12 ? 2.1 : 5);
-      g.fillText(s, 128, i === 12 ? 62 : 26);
+    } else if (i === 12) {
+      // Printed vending advertisement. A vermilion sun rises over the
+      // night ridge, surrounded by small crests of the cream paper stock.
+      g.fillStyle = "#f4e3bf";
+      g.fillRect(4, 4, 248, 248);
+      g.fillStyle = "#c12613";
+      g.beginPath();
+      g.ellipse(69, 108, 38, 77, 0, 0, 2 * Math.PI);
+      g.fill();
+      g.fillStyle = "#142a38";
+      g.beginPath();
+      g.moveTo(5,190);
+      g.lineTo(48,137);
+      g.lineTo(83,100);
+      g.lineTo(116,142);
+      g.lineTo(148,185);
+      g.lineTo(251,185);
+      g.lineTo(251,251);
+      g.lineTo(5,251);
+      g.fill();
+      g.fillStyle = "#fff6e2";
+      g.beginPath();
+      g.moveTo(59,127);
+      g.lineTo(83,100);
+      g.lineTo(109,135);
+      g.lineTo(85,123);
+      g.lineTo(79,134);
+      g.lineTo(77,122);
+      g.fill();
+      g.scale(1,2);
+      g.font = 'bold 27px "Yu Mincho", serif';
+      g.fillStyle = "#102933";
+      g.fillText("宵の一服", 182, 38, 112);
+      g.font = "bold 11px sans-serif";
+      g.fillStyle = "#a12913";
+      g.fillText("あたたかい", 157, 71, 54);
+      g.fillStyle = "#245079";
+      g.fillText("つめたい", 214, 71, 49);
+      g.font = "bold 11px Georgia";
+      g.fillStyle = "#f4e3bf";
+      g.fillText("Y O I    •    T O K Y O    D R I N K S", 128, 109);
+    } else if (i === 13) {
+      g.font = "bold 22px sans-serif";
+      g.scale(1, 5);
+      g.fillText(s, 128, 26);
     } else {
       if (i === 0) {
         g.fillStyle = "#be1d14";

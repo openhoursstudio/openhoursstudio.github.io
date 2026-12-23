@@ -192,6 +192,22 @@ export async function vinyl(idle = () => Promise.resolve()) {
       sign(x,y+.18,-1.086,.329,.329,((i+j)%2?12:13)+.043*(i+3),-.165);
     }
   }
+  // Staff picks in small brass clips, with hand-written Japanese obi
+  // bands in the same print atlas as the counter sleeves.
+  for (const side of [-1,1]) {
+    const center=side*1.541;
+    for (let i=0;i<3;i++) {
+      const x=center+.201*(i-1);
+      const y=.635+.016*Math.sin(i*1.72);
+      box(x,y,-1.117,.181,.236,.009,cream,5,0,0,.035*i);
+      box(x,y+.108,-1.109,.071,.029,.018,brass,2);
+      box(x,y+.073,-1.107,.11,.016,.002,i===1?iron:0xa43c20,0);
+      for (let row=0;row<5;row++)
+        box(x-.012*Math.sin(row),y+.033-.021*row,-1.106,.102+.021*Math.sin(row),.007,.002,0x483a31);
+      box(x+.047,y-.079,-1.106,.027,.026,.002,0xb5311a,0);
+    }
+    box(center,.775,-1.129,.671,.016,.015,brass,2);
+  }
   // Phono preamp and two original record jackets.
   for (const s of [-1, 1]) {
     const x = s * 0.48;

@@ -3,7 +3,7 @@
 const { chromium } = require("playwright-core");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
-const [origin, output, size = 390, rate = 10, repeats = 1] = process.argv.slice(2);
+const [origin, output, size = 390, rate = 10, repeats = 1, mode] = process.argv.slice(2);
 const width = Number(size);
 const mobile = width < 721;
 async function measure(browser, i) {
@@ -17,23 +17,41 @@ async function measure(browser, i) {
     if (m.type() === "error") errors.push(m.text().slice(0,200));
     if (m.type() === "warning") warnings.push(m.text().slice(0,200));
   });
-  await page.addInitScript(() => {
+  await page.addInitScript((fast) => {
     const marks = window.shots = {};
     performance.setResourceTimingBufferSize(600);
     const stamp = id => { if (!marks[id]) marks[id] = Math.round(performance.now()); };
     for (const id of ["tether","bh:foyer","bh:opened","bh:still"])
       window.addEventListener(id, () => stamp(id), { capture:true, once:true });
+    let sought = false;
+    const seek = () => {
+      if (!fast || sought || !marks.street || !marks["bh:opened"]) return;
+      sought = true;
+      requestAnimationFrame(() => {
+        const flight = document.querySelector(".flight");
+        stamp("seek");
+        scrollTo({top:flight.offsetTop + ((.583+1.18*5.65)/10.245) *
+          (flight.offsetHeight - flight.querySelector(".vista").offsetHeight), behavior:"instant"});
+      });
+    };
+    document.addEventListener("bh:opened",seek);
     new MutationObserver(list => {
       for (const {target} of list) {
         if (target.matches?.(".paper-lights.painted")) stamp("street");
         if (target.dataset?.bar === "ready") stamp("bar");
+        if (fast) {
+          seek();
+          if (target.matches?.(".bar-entry.waiting")) stamp("still");
+          if (target.matches?.(".paper-lights.inside")) stamp("inside");
+          if (target.dataset?.company === "posed" || target.dataset?.company === "live") stamp("posed");
+        }
         if (target.dataset?.kanpai === "ready" && target.dataset.bartender === "ready") stamp("cast");
       }
-    }).observe(document, { subtree:true, attributes:true, attributeFilter:["class","data-bar","data-kanpai","data-bartender"] });
+    }).observe(document, { subtree:true, attributes:true, attributeFilter:["class","data-bar","data-kanpai","data-bartender","data-company"] });
     const slow = window.longFrames = [];
     if (PerformanceObserver.supportedEntryTypes.includes("longtask"))
       new PerformanceObserver(e => e.getEntries().forEach(x => slow.push([Math.round(x.startTime),Math.round(x.duration)]))).observe({type:"longtask"});
-  });
+  }, mode === "fast");
   const cdp = await page.context().newCDPSession(page);
   if (+rate) {
     await cdp.send("Network.enable");
@@ -45,6 +63,7 @@ async function measure(browser, i) {
   }
   await page.goto(origin + (mobile ? "?lang=ja" : "?lang=en"), {waitUntil:"commit",timeout:90000});
   await page.waitForFunction(() => window.shots.bar && window.shots.cast, null, {timeout:110000}).catch(()=>{});
+  if (mode === "fast") await page.waitForSelector(".paper-lights.inside");
   const result = await page.evaluate(() => {
     const resources = performance.getEntriesByType("resource").map(r => ({
       name:r.name.split("/").pop(), start:Math.round(r.startTime),

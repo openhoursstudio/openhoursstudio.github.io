@@ -2,9 +2,12 @@
 Blender 5.3 procedural material. Export packed web data as non-colour channels.
 """
 from pathlib import Path
-import bpy, sys, gzip, numpy as np
+import bpy, sys, numpy as np
 from mathutils import noise
 from math import sin,cos,tau
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import kumiko
+
 out=Path(sys.argv[sys.argv.index('--')+1])
 out.mkdir(exist_ok=True,parents=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -38,7 +41,7 @@ atlas=np.clip(np.stack([slope(1),slope(0),rough,wood],axis=-1),0.,1.)
 tex=np.rint(atlas[:,:,:3]*15).astype(np.uint16)
 data=(tex[:,:,0]|(tex[:,:,1]<<4)|(tex[:,:,2]<<8)).astype('<u2').tobytes()
 data+=np.rint(atlas[:,:,3]*31).astype(np.uint8).tobytes()
-(out/'sumi.bin').write_bytes(gzip.compress(data,9,mtime=0))
+(out/'sumi.bin').write_bytes(kumiko.pack_sumi(data))
 print('Sumi',len(data),(out/'sumi.bin').stat().st_size)
 # Keep the analytic material signals and a test swatch with a grazing key.
 plate=bpy.data.images.new("Wet stone XY roughness and cedar",width=n,height=n,alpha=True)

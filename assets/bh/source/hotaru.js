@@ -102,7 +102,21 @@ const material = (noise, vessel, pendant) =>
         lit=mod(floor(foodChoice/exp2(key)),2.);
         p.z-=lit*.0036;
       }
-      if(kind>=20.){
+      if(kind>=30.){
+        // The printer cuts one line per ordered item. Align the selected
+        // strips from the top of the ticket, preserving the menu order.
+        float key=kind-30.;
+        float present=mod(floor(foodChoice/exp2(key)),2.);
+        float previous=0.;
+        for(int j=0;j<10;j++) {
+          if(float(j)>=key)break;
+          previous+=mod(floor(foodChoice/exp2(float(j))),2.);
+        }
+        finish=4.;
+        p.y-=previous*.023;
+        p.z+=previous*.005;
+        if(present<.5) p.y=-1.;
+      }else if(kind>=20.){
         // The cord and shade share one pivot at the ceiling. The other
         // two lamps stay still, as do the plates directly below them.
         finish-=20.;
@@ -445,8 +459,8 @@ function counter() {
   const box = (...args) => add(cube, ...args),
     cyl = (...args) => add(round, ...args),
     orb = (...args) => add(sphere, ...args);
-  const sign = (x, y, z, w, h, tile, color = 0xffffff) =>
-    add(plane, x, y, z, [w, h, 1], color, 4, zero, tile);
+  const sign = (x, y, z, w, h, tile, color = 0xffffff, kind = 4) =>
+    add(plane, x, y, z, [w, h, 1], color, kind, zero, tile);
   function wheel(x, y, z, profile, color, k = 0, segments = 56) {
     add(
       new T.LatheGeometry(
@@ -767,6 +781,24 @@ function kitchen({ box, cyl, wheel, sign }, dish, dressed) {
       sign(x,y+.094,-1.084,.055,.091,[(1+(i%3)*40)/1024,.172,.037,.075],clay);
     }
   }
+  // Lacquered jars of preserved vegetables and dried shiitake. The labels
+  // face the counter. Brass rails hold the jars clear of the boiling pots.
+  for(const tier of [0,1]){
+    const y=1.127+tier*.285;
+    box(-1.73,y,-1.167,[1.011,.032,.224],cedar,1);
+    box(-1.73,y-.019,-1.067,[.944,.008,.015],0xffc478,3);
+    box(-1.73,y+.053,-1.055,[1.011,.008,.012],0xdbaa64,2);
+    for(let i=0;i<6;i++){
+      const x=-2.133+i*.16;
+      const h=.159+.018*Math.sin(i+3*tier);
+      const ink=[0x72432d,0x354734,0x472e1c,0xacc4b8][(i+tier)%4];
+      wheel(x,y+.016,-1.17,[[.064,0],[.066,h*.66],[.043,h],[.043,h+.014]],ink,5,10);
+      cyl(x,y+h+.036,-1.17,[.102,.024,.102],straw,1);
+      box(x,y+.091,-1.103,[.051,.077,.003],clay,5);
+      box(x,y+.111,-1.1,[.031,.016,.003],red,5);
+      for(const dx of [-.01,0,.01])box(x+dx,y+.077,-1.1,[.005,.028,.002],night);
+    }
+  }
   // Steel rail, suspended ladles and stacks arranged for the different stations.
   cyl(0, 1.713, -0.53, [0.017, 4.52, 0.017], steel, 2, [0, 0, Math.PI * 0.5]);
   for (let i = 0; i < 6; i++) {
@@ -944,6 +976,17 @@ function kitchen({ box, cyl, wheel, sign }, dish, dressed) {
     0,
     0,
   ]);
+  // One strip per key slides through the lip. The same price atlas and
+  // selection mask also drive a second set of order tabs by the chef.
+  for (let i=0;i<dishes.length;i++) {
+    const row=Math.floor(i/2);
+    const line=[(i%2)*.5+.003,(1024-865-row*35-16)/1024,.494,32/1024];
+    sign(-1.144,.862,1.687,.183,.023,line,0xffffff,30+i);
+    sign(.614,1.642,-.445,.181,.023,line,0xffffff,30+i);
+  }
+  box(.614,1.673,-.463,[.207,.034,.054],steel,2);
+  box(.614,1.689,-.465,[.055,.052,.025],iron,5);
+  box(.614,1.714,-.504,[.04,.018,.063],steel,2);
   box(-1.06, 0.663, 1.638, [0.313, 0.103, 0.015], iron);
   box(-1.06, 0.608, 1.654, [0.354, 0.016, 0.069], red, 5);
 }

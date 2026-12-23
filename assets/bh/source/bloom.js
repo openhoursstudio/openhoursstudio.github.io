@@ -235,6 +235,20 @@ export async function bloom(idle = () => Promise.resolve()) {
     );
     cyl(x, 1.615, -0.64, 0.276, 0.008, 0xffedb2, 8);
   }
+  // Fluted bud vases above the packaging bench, paired with the tint
+  // swatches on the florist’s paper sleeves. Keep it in the existing batch.
+  for(let tier=0;tier<2;tier++){
+    const y=1.325+.321*tier;
+    box(-2.436,y,.079,.301,.025,2.025,oak,1);
+    box(-2.286,y+.034,.079,.011,.013,2.019,bronze,2);
+    for(let j=0;j<10;j++){
+      const z=-.813+j*.198;
+      const tone=[0xc0cba6,0xdcac84,0x516862,0x85a69a,0xac594c][(j+tier)%5];
+      const h=.151+.047*Math.sin(1.63*j+tier);
+      vase(-2.4,y+.013,z,[[.042,0],[.063,.043],[.06,h*.65],[.024,h],[.027,h+.026],[.021,h+.029]],tone,5,10);
+      cyl(-2.4,y+h+.029,z,.027,.008,bronze,2,10);
+    }
+  }
   // Left wall packaging bench and soft paper rolls.
   box(-2.31, 0.026, 0.64, 0.65, 0.082, 4.2, oak, 1);
   box(-2.37, -0.42, 0.64, 0.48, 0.89, 4.17, 0x385544);

@@ -51,48 +51,61 @@ function silk(reflected = false) {
  void main(){
    vec3 pos=position;
    P=pos;k=kind;
+   vec3 n=normal;
    float t=time;
    // A shift travels from the hip through the wrist into the paper.
    // The hem, loose sleeves and tied ribbon respond at different frequencies.
    if(k<6.5){
-     float lift=smoothstep(.08,1.72,pos.y);
-     float breath=.66*sin(1.21*t+.11*sin(.59*t))+.34*sin(1.49*t+.45);
-     float shift=sin(.61*t-.52+.29*sin(.38*t));
-     float sash=smoothstep(.04,.94,P.y)*(1.-smoothstep(1.05,1.66,P.y));
-     // Keep the sandals planted. The free hip accepts weight before
-     // the shoulder follows. The opposite sleeve lags the shoulder.
-     pos.x+=.014*sash*shift;
-     pos.z+=sash*.055*P.x*sin(.61*t-.89);
-     pos.y+=sash*(.003*breath-.016*P.x*shift);
-     float collar=smoothstep(1.29,1.46,P.y)*(1.-smoothstep(1.62,1.7,P.y));
-     if(k>1.5 && k<5.5) {
-       float turn=collar*(.073*sin(.54*t-.83)+.025*breath);
-       pos.xz=mat2(cos(turn),sin(turn),-sin(turn),cos(turn))*pos.xz;
-     }
-     pos.x+=lift*drift.x;
-     pos.y+=lift*(drift.y+.0032*breath*(1.-smoothstep(1.34,1.7,pos.y)));
+     // The sandals and shaft grip stay anchored. Transfer the centre of
+     // mass slowly through the hips; the head follows a half beat later.
+     // Wind catches the sleeves, sash and ribbon at different depths.
+     float breath=sin(t*1.17+.22*sin(t*.4));
+     float release=.55+.45*breath;
+     float settle=sin(.55*t-.48+.34*sin(t*.21));
+     float waist=smoothstep(.08,.89,P.y)*(1.-smoothstep(.97,1.34,P.y));
+     float shoulders=smoothstep(.86,1.23,P.y)*(1.-smoothstep(1.34,1.59,P.y));
+     float head=smoothstep(1.33,1.465,P.y)*(1.-smoothstep(1.66,1.76,P.y));
+     float handle=smoothstep(.10,.19,P.x)*(1.-smoothstep(-.125,-.073,P.z))*
+                  smoothstep(.96,1.12,P.y)*(1.-smoothstep(1.22,1.37,P.y));
+     float above=smoothstep(.12,1.31,P.y);
+     float flex=1.-handle;
+     float swivel=head*(.112*sin(.55*t-.71)+.038*sin(.97*t-.41))
+                  +shoulders*.035*sin(.55*t-.75)*flex;
+     mat2 turn=mat2(cos(swivel),sin(swivel),-sin(swivel),cos(swivel));
+     pos.xz=turn*pos.xz;
+     n.xz=turn*n.xz;
+     pos.x+=flex*(.022*waist*settle-.012*shoulders*settle+.008*head*sin(t*.55-.85));
+     pos.y+=flex*((shoulders+head)*(.005*breath)-.024*P.x*waist*settle);
+     pos.z+=waist*P.x*.1*sin(t*.55-.82)+flex*.008*shoulders*release;
+     // Opening the hand a little lets the wind move the crown. The
+     // canopy, drips, brass tip and thread use exactly the same drift.
+     float shaft=clamp((P.y-1.19)/.59,0.,1.);
+     pos.xy+=drift*above*(.41+.59*shaft);
      if(k>1.5 && k<5.5){
-       float hem=(1.-smoothstep(.32,.88,pos.y))*smoothstep(.12,.29,pos.y);
-       float sleeve=smoothstep(.18,.27,abs(P.x))*(1.-smoothstep(.79,1.31,P.y))*smoothstep(.6,.76,P.y);
+       float hem=(1.-smoothstep(.32,.82,P.y))*smoothstep(.12,.29,P.y);
+       float sleeve=smoothstep(.15,.23,abs(P.x))*(1.-smoothstep(.87,1.29,P.y))*smoothstep(.6,.741,P.y);
+       float arm=smoothstep(.17,.265,-P.x)*smoothstep(.52,.79,P.y)*(1.-smoothstep(.76,1.28,P.y));
        float flutter=sin(1.27*t-3.*P.y+P.x*3.2);
-       pos.y+=.004*sleeve*flutter;
-       pos.x+=.007*sleeve*flutter;
        float wave=.71*sin(t*2.31+24.*P.x-5.*P.y)+.29*sin(3.1*t+P.z*21.);
-       pos.z+=.013*wave*hem + sleeve*(.017*sin(t*1.28+P.x*9.)+.012*breath);
-       pos.x+=.012*hem*sin(t*1.63-P.y*7.)+sleeve*.008*breath;
+       pos.y+=.004*sleeve*flutter+.006*arm*sin(t*1.27-.64);
+       pos.x+=.006*sleeve*flutter+.009*arm*sin(t*.55-.97);
+       pos.z+=.015*wave*hem + sleeve*(.014*sin(t*1.28+P.x*9.)+.012*breath);
+       pos.x+=.014*hem*sin(t*1.63-P.y*7.)+sleeve*.008*breath;
      }
      if(k>5.5){
        float f=clamp((-P.x-.07)*1.48,0.,1.);
-       float flutter=t*3.45-6.*f+.48*sin(t*1.4);
-       pos.y+=f*(.034*sin(flutter)+.017*cos(t*2.7-12.*f));
-       pos.z+=f*(.049*sin(1.74*t-f*7.)+.023*cos(2.88*t-f*9.));
-       pos.x+=f*.04*sin(t*1.11-f*2.);
+       // A broad travelling wave and a delayed curl at the loose end.
+       float ripple=2.53*t-5.8*f+.57*sin(.63*t)-3.6*(P.y-.9);
+       pos.y+=f*(.051*sin(ripple)+.019*f*cos(t*3.27-10.*f));
+       pos.z+=f*(.057*sin(1.74*t-f*7.)+.023*cos(2.88*t-f*9.));
+       pos.x+=f*.031*sin(t*1.11-f*2.);
+       n.y-=.22*f*cos(ripple);
+       n.z+=.17*f*sin(ripple);
      }
    }
    #ifdef REFLECTION
      pos.x+=.021*sin(pos.y*145.+t*7.)+.013*cos(pos.y*69.-t*3.);
    #endif
-   vec3 n=normal;
    #ifdef USE_INSTANCING
      pos=(instanceMatrix*vec4(pos,1.)).xyz;
      // Water contacts the moving ribs, even as the figure shifts weight.
@@ -119,11 +132,11 @@ function silk(reflected = false) {
    vec3 col=vec3(.055,.016,.026)+.08*key+.04*fibre;
    if(k<.5){
       float a=atan(P.z,P.x+.00001),r=length(P.xz);
-      float silk=.79+.08*cos(a*28.)+.13*cos(a*3.);
+      float silk=.76+.111*cos(a*28.)+.118*cos(a*3.);
       float rings=smoothstep(.002,.003,abs(r-.589)) * smoothstep(.0012,.003,abs(r-.572));
       float warp=sin(a*1118.)*sin(r*1321.);
       col=(red*(.84+.24*key)+.025)*silk*(.89+.09*fibre+.035*warp);
-      col+=vec3(.36,.043,.012)*r+.2*edge;
+      col+=vec3(.22,.033,.014)*r+.15*edge;
       col+=vec3(.41,.62,.76)*pow(max(0.,dot(n,normalize(vec3(-.23,.76,.62)))),48.);
       vec2 uv=P.xz*112.;
       vec2 cell=floor(uv);
@@ -155,8 +168,14 @@ function silk(reflected = false) {
       float lace=abs(fract(scallop*123.)-.5);
       float gold=(1.-smoothstep(.045,.13+fwidth(scallop)*85.,lace))*smoothstep(.48,.49,r)*(1.-smoothstep(.55,.561,r));
       col+=vec3(.33,.22,.073)*gold;
-      col*=.90+.08*key+.065*sin(28.*a+.24);
-      col+=vec3(.35,.18,.12)*pow(max(0.,dot(n,normalize(vec3(.49,.19,.85)))),74.)*(.4+fibre);
+      // A soft key rolls over the bamboo pleats; keep hot reflections
+      // out of the diffuse red and let water catch the cool street fill.
+      float rib=abs(panel-.5);
+      float scallopShade=.91+.047*key+.042*sin(28.*a+.24);
+      float tension=smoothstep(.33,.51,rib)*smoothstep(.09,.44,r);
+      col*=scallopShade*(1.-.32*tension);
+      col+=vec3(.22,.53,.74)*(.27*pow(max(0.,dot(n,normalize(vec3(.35,.8,.42)))),14.))*r;
+      col+=vec3(.27,.12,.08)*pow(max(0.,dot(n,normalize(vec3(.49,.19,.85)))),74.)*(.4+fibre);
    } else if(k<1.5)col*=.53;
    else if(k<2.5)col=vec3(.64,.34,.12)*(.63+key)+.23*edge;
    else if(k<5.5){
@@ -168,7 +187,29 @@ function silk(reflected = false) {
       float stitch=1.-smoothstep(.028,.083+fwidth(wave)*3.,abs(fract(wave*5.)-.5));
       float edging=1.-smoothstep(.045,.054,min(abs(P.y-.39),abs(P.y-.788)));
       col+=vec3(.75,.47,.19)*edging*stitch*(.34+.3*key);
-      col+=vec3(.07,.31,.4)*kick+vec3(.55,.14,.08)*edge;
+      // Street glow grazes the sleeve, while warm light is transmitted
+      // from the washi above. Keep the centre under the canopy in shade.
+      float angle=atan(P.z,P.x+.00001);
+      float lantern=pow(max(0.,dot(n,normalize(vec3(-.84,.22,-.44)))),2.);
+      float fold=cos(angle*13.+2.*sin(4.*P.y+1.));
+      float sheen=pow(max(0.,dot(n,normalize(vec3(.74,.09,.63)))),8.);
+      float occlusion=1.-.47*smoothstep(.99,1.36,P.y);
+      col*=occlusion*(.96+.06*fold);
+      col+=vec3(.11,.46,.54)*(kick*.93+.17*sheen)
+           +vec3(.79,.22,.07)*(edge*.76+.36*lantern)
+           +vec3(.19,.035,.02)*smoothstep(1.06,1.52,P.y);
+      if(k>4.5 && P.y>1.39){
+        float strands=.57+.43*cos(angle*85.+P.y*58.);
+        col*=vec3(.46,.51,.69);
+        col+=vec3(.12,.15,.23)*strands*sheen;
+      }
+   }else if(k<6.5){
+      float lengthwise=clamp((-P.x-.1)*1.38,0.,1.);
+      float trim=1.-smoothstep(.003,.008,abs(lengthwise-.88));
+      col=mix(vec3(.34,.003,.018),vec3(.98,.118,.049),
+              clamp(.16+.51*key+.18*edge+.09*fibre+.14*cos(P.x*10.+time*2.7),0.,1.));
+      col+=vec3(.91,.42,.19)*trim*.78;
+      col+=vec3(.13,.25,.31)*kick;
    }else if(k<8.5){
       col=mix(vec3(.5,.015,.021),vec3(1.,.165,.032),.27+.54*key+.15*fibre+.1*P.y);
       if(k>7.5)col=vec3(.95,.33,.13);
@@ -359,8 +400,8 @@ export async function crossing() {
     const t = span > 40 ? clamp(scrollY / span) : 0;
     const aim = fade(t, 0.045, 0.68),
       shift = fade(t, 0.11, 0.55);
-    const dock = fade(t, 0.255, 0.582),
-      lift = fade(t, 0.61, 0.895);
+    const dock = fade(t, 0.34, 0.596),
+      lift = fade(t, 0.63, 0.887);
     if (now - last < 30 && Math.abs(start-t) < .00001) {
       wake();
       return;
@@ -374,7 +415,7 @@ export async function crossing() {
     const wind =
       0.63 * Math.sin(clock * 1.14) + 0.37 * Math.sin(clock * 2.08 + 0.46);
     const drift = uniforms.drift.value.set(
-      0.018 * Math.sin(clock * 0.61 - 1.03) + 0.006 * wind,
+      0.027 * Math.sin(clock * 0.56 - 0.78) + 0.009 * wind,
       0.005 * Math.cos(clock * 1.44) + 0.003 * Math.sin(clock * 2.13),
     );
     const x = (X - w * 0.5) * (1 - shift),
@@ -386,11 +427,13 @@ export async function crossing() {
       Math.pow(maxSize / px, aim) *
       (1 + 0.33 * (1 - fade(t, 0.06, 0.31)));
     rig.scale.setScalar(scale);
-    const tilt = fade(t, 0.155, 0.593);
+    // The lens is stationary at rest. Scroll alone takes us up to the
+    // canopy, after a longer over-the-shoulder view of the comb and obi.
+    const tilt = fade(t, w < 721 ? .29 : .242, .61);
     pivot.rotation.set(
-      0.237 + 0.806 * tilt + 0.006 * Math.sin(clock * 1.26 - 0.46),
-      0.026 * wind - 0.215 * tilt,
-      0.002 * Math.cos(clock * 0.89) + 0.002 * wind - 0.037 * tilt,
+      .128 + .915 * tilt,
+      -.215 * tilt,
+      -.037 * tilt,
       "ZXY",
     );
     // Follow the second brass rib. Its little paper crane, already present
@@ -400,13 +443,13 @@ export async function crossing() {
       .set(0.658 * Math.cos(a) + drift.x, -0.128 + drift.y, 0.658 * Math.sin(a))
       .applyQuaternion(pivot.quaternion)
       .multiplyScalar(scale);
-    const tether = scale * 0.154;
-    const lean = -.085 + .069 * Math.sin(clock*1.92-.31) + .043*wind;
+    const tether = scale * 0.177;
+    const lean = -.072 + .087 * Math.sin(clock*1.79-.38) + .037*wind;
     const swing = tether * lean,
       fall = tether * Math.sqrt(1 - lean * lean);
     rig.position.set(
       x - (knot.x + swing) * dock - 0.05 * w * lift,
-      y - (knot.y - fall) * dock - 0.045 * h * dock + lift * h * 0.84,
+      y - (knot.y - fall) * dock - 0.019 * h * dock + lift * h * 0.84,
       0,
     );
     knot.add(rig.position);
@@ -430,7 +473,7 @@ export async function crossing() {
       "px,0) scale(" +
       Math.min(4.5, Math.pow(maxSize / px, aim)) +
       ")";
-    city.style.opacity = String(1 - 0.96 * fade(t, 0.34, 0.76));
+    city.style.opacity = String(1 - 0.984 * fade(t, 0.385, 0.75));
     el.style.opacity = String(1 - fade(t, 0.712, 0.9));
     el.dataset.fold = lift.toFixed(3);
     for (let i = 0; i < 20; i++) {

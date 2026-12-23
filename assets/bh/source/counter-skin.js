@@ -127,13 +127,13 @@ vec3 roomSkin(vec3 pigment,vec2 uv,float id,vec2 tile,vec3 q,vec3 world,
                (1.-smoothstep(.001,.034,abs(u-.084+.18*(.68-v))));
   vec3 rad=vec3(.39,.242,.178)+vec3(.24,.113,.06)*thin;
   vec3 wrap=clamp((nl+rad)/(1.+rad),0.,1.);
-  vec3 diffuse=vec3(.127,.128,.167)+vec3(.06,.078,.094)*crown
+  vec3 diffuse=vec3(.096,.109,.147)+vec3(.045,.054,.073)*crown
     +vec3(.885,.961,1.09)*fill*(seated?.611:id==0.?.314:.248)
     +direct*wrap*warm+returned*gold*(.32+.86*under);
   // Skin receives a broad backlight from the shelves and shoji. This is
   // diffuse contour, so it stays still as the camera moves past.
   float back=max(.0,dot(n,vec3(-.54,.393,-.742)));
-  diffuse+=vec3(.21,.163,.118)*back*back;
+  diffuse+=vec3(.246,.219,.174)*back*back;
   // Replace part of the constant ambient with indirect light from the
   // measured room. Keep saturation in dark skin and let the jaw shelter
   // the reflected highlight, especially underneath the eye.
@@ -149,12 +149,15 @@ vec3 roomSkin(vec3 pigment,vec2 uv,float id,vec2 tile,vec3 q,vec3 world,
   float trough=softSpot(vec2((u-.102)*21.,(v-.544+.18*(u-.102))*58.));
   float malar=softSpot(vec2((u-.15)*11.,(v-.591+.18*(u-.15))*17.));
   float jawLine=smoothstep(.717,.827,v+.26*(u-.1))*(1.-smoothstep(.146,.24,u));
-  soft*=1.-.069*philtrum-.032*crease-.040*trough-.097*jawLine*under;
-  soft+=.031*malar*max(0.,nl);
+  soft*=1.-.082*philtrum-.043*crease-.032*trough-.111*jawLine*under;
+  soft+=.048*malar*max(0.,nl);
   vec3 dye=pigment*vec3(1.,1.-.036*pouch-.067*lip,1.-.045*pouch-.034*lip);
   dye*=vec3(1.047,1.02,1.012)+vec3(.019,-.012,-.011)*malar;
   // Reduce flat fill at the lateral cheek without losing the warm edge.
-  diffuse*=1.-.13*smoothstep(.092,.23,u)*face*(1.-.69*wrap);
+  diffuse*=1.-.209*smoothstep(.092,.23,u)*face*(1.-.69*wrap);
+  // The key-side door acts as a stripbox, the opposite cheek falls
+  // towards the wall. Preserve natural scan detail in that penumbra.
+  diffuse*=vec3(.917,.921,.956)+vec3(.177,.163,.149)*fill;
   // Epidermis reflects the small frequencies. Beneath it the red channel
   // spreads across fine wrinkles more readily than the blue. Reuse the
   // resolved scan field, already filtered down at phone scale.
@@ -186,7 +189,7 @@ vec3 roomSkin(vec3 pigment,vec2 uv,float id,vec2 tile,vec3 q,vec3 world,
   // narrow amber edge where the contour leaves the field of the doorway.
   vec3 shelf=normalize(vec3(0.,id==4.?1.16:2.04,-1.86)-world);
   float nearRim=max(.0,dot(shelf,n));
-  c+=vec3(.193,.086,.038)*nearRim*edge*(.5+.5*veil);
+  c+=vec3(.235,.119,.067)*nearRim*edge*(.5+.5*veil);
   c+=rim*.043*edge*edge*smoothstep(-.47,.71,n.x)*(.7+.3*veil);
   vec2 medial=vec2(u-.125,v-.5)*vec2(16.7,44.);
   float tissueMask=face*smoothstep(.73,1.44,dot(medial,medial));

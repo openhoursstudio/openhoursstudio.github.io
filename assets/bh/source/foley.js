@@ -225,7 +225,17 @@ export function createFoley(ctx, destination, noise) {
       old = value;
     };
   }
-  const eaves = bedLoop(ctx, destination, "amadare");
+  // The awning masks the high end. Keep the stereo field and move the
+  // cutoff rather than panning a wall of noise through the visitor.
+  const behindGlass = shape("lowpass", 3450, .48);
+  behindGlass.connect(destination);
+  const eaves = bedLoop(ctx, behindGlass, "kosame");
+  let narrator;
+  const spoken = new Set();
+  const invitations = {
+    gate: [.124,2.29], kissaten: [3.47,4.88], footer: [9.51,1.76],
+  };
+  recording(ctx, "amayo").then(buf => { narrator = buf; });
   const regular = recording(ctx, "okyaku");
   let requestNo = 0, priorityUntil = 0;
   const wet = bed("bandpass", 1580, 0.41, 0.81),
@@ -233,7 +243,7 @@ export function createFoley(ctx, destination, noise) {
   const kettle = bed("bandpass", 4770, 1.32, 1.08),
     rail = bed("bandpass", 617, 1.61, 0.71);
   const engine = bed("lowpass", 143, 0.81, 0.39);
-  let lastScene = "",
+  let greetingAt = Infinity, lastScene = "",
     lastPaper = 0,
     nextDrop = 0,
     nextDetail = 0,
@@ -349,7 +359,9 @@ export function createFoley(ctx, destination, noise) {
     amp.gain.linearRampToValueAtTime(0, t + duration + 0.09);
     live.add(src);
     activeSpeech.push([src, amp]);
+    if (id === -2) showLine(src, voiceRoom);
     src.onended = () => {
+      if (id === -2) showLine(src);
       live.delete(src);
       activeSpeech = activeSpeech.filter(([s]) => s !== src);
       src.disconnect();
@@ -360,7 +372,15 @@ export function createFoley(ctx, destination, noise) {
     src.start(t, Math.max(0, at - 0.05), duration + 0.13);
     if (!pick) voiceStart(ctx, id, t);
   }
+  let localVoice;
+  function showLine(source, scene = "") {
+    if (source && !scene && localVoice !== source) return;
+    if (!scene && !localVoice) return;
+    localVoice = scene ? source : undefined;
+    document.dispatchEvent(new CustomEvent("bh-local-voice", { detail: scene }));
+  }
   function hush() {
+    showLine();
     requestNo++;
     voiceRoom = "";
     voiceStop(ctx);
@@ -474,7 +494,7 @@ export function createFoley(ctx, destination, noise) {
     const t = now();
     if (t - lastStrike < 0.146) return;
     lastStrike = t;
-    hit("canopy", random(0.009, 0.029), pan * 0.74, random(0.81, 1.66));
+    hit("canopy", random(0.004, 0.014), pan * 0.74, random(0.81, 1.66));
     if (Math.random() < 0.66)
       hit("drop", 0.009, pan * 0.59, random(1.37, 2.38), 0.019);
   }
@@ -500,11 +520,15 @@ export function createFoley(ctx, destination, noise) {
             ? 0.65
             : 0;
     const outside = gate || lane;
-    const recorded = eaves((.036 + .35 * exposure) * gust, .34);
-    wet((recorded ? .0016 : .009) * exposure * gust, .28);
-    city(outside ? 0.038 * gust : 0.011);
+    if (arrived) behindGlass.frequency.setTargetAtTime(
+      lane ? 5250 : gate ? 3450 : 780, t, .19);
+    const voiceDuck = activeSpeech.length || t < priorityUntil ? .44 : 1;
+    const recorded = eaves((outside ? .023 + .15 * exposure : flame || scene==="bar" ? .012 : 0)
+      * gust * voiceDuck, .32);
+    wet((recorded ? .00045 : .004) * exposure * gust * voiceDuck, .38);
+    city(outside ? 0.018 * gust : 0.004);
     kettle(0.022 * flame + 0.0015 * exposure);
-    engine(outside ? 0.066 : scene === "bar" ? 0.048 : 0.022);
+    engine(outside ? 0.031 : scene === "bar" ? 0.020 : 0.006);
     rail(friction * (1 - smooth(t - slideTime, 0.042, 0.154)), 0.025);
     if (arrived) {
       // Rendering can start the next welcome before this slower audio
@@ -526,6 +550,18 @@ export function createFoley(ctx, destination, noise) {
       air(1960, 0.73, 0.081, 0.082, 0.378, -0.11, 0, 4870);
       air(2740, 1.08, 0.054, 0.026, 0.29, 0.26, 0.115, 1110);
     }
+    // Never queue a welcome behind another line. A reverse scrub or
+    // mute/resume must not repeat a line. Leave room for the first note.
+    if (arrived) greetingAt = t + (gate ? 1.05 : .54);
+    const line = invitations[scene];
+    if (line && narrator && !spoken.has(scene) && !document.hidden &&
+        t >= greetingAt && t <= greetingAt + 3.8 && !activeSpeech.length &&
+        t >= priorityUntil && ctx.state === "running" && (!gate || hero < .64)) {
+      spoken.add(scene);
+      voiceRoom = scene;
+      priorityUntil = t + line[1];
+      say(-2, .52, scene === "kissaten" ? -.15 : .02, 0, narrator, line);
+    }
     lastPaper = hero;
     // Poisson-like intervals between large droplets; finer spray remains
     // audible underneath. Water on the silk has a lower, drum-like body.
@@ -538,7 +574,7 @@ export function createFoley(ctx, destination, noise) {
       const pan = random(-0.91, 0.91);
       hit(
         fabric ? "canopy" : "drop",
-        random(0.004, 0.018) *
+        random(0.002, 0.010) *
           exposure *
           (1 + 0.65 * near) *
           (t - lastStrike > 0.38 ? 1 : 0.49),
@@ -553,7 +589,7 @@ export function createFoley(ctx, destination, noise) {
           random(1.03, 2.52),
           random(0.012, 0.076),
         );
-      nextDrop = t + random(0.13, 0.51) / (1 + 0.63 * near);
+      nextDrop = t + random(0.20, 0.72) / (1 + 0.63 * near);
     }
     if (
       cinema &&
@@ -567,13 +603,13 @@ export function createFoley(ctx, destination, noise) {
         foot = -foot;
         walked = 0;
         nextStep = t + 0.284;
-        hit("step", random(0.149, 0.192), 0.155 * foot, random(0.89, 1.06));
-        air(1020, 0.53, 0.089, 0.012, 0.162, 0.22 * foot, 0.021, 2470);
-        hit("drop", 0.054 * damp, 0.33 * foot, random(0.68, 1.32), 0.072);
+        hit("step", random(0.045, 0.063), 0.155 * foot, random(0.89, 1.06));
+        air(1020, 0.53, 0.035, 0.012, 0.162, 0.22 * foot, 0.021, 2470);
+        hit("drop", 0.018 * damp, 0.33 * foot, random(0.68, 1.32), 0.072);
       }
     }
     lastY = y;
-    if (t >= nextDetail) {
+    if (t >= nextDetail && !activeSpeech.length) {
       const pan = random(-0.67, 0.67);
       if (scene === "bar") {
         const pitch = random(0.8, 1.17);
@@ -601,6 +637,7 @@ export function createFoley(ctx, destination, noise) {
     tick,
     speaking: () => activeSpeech.length > 0 || now() < priorityUntil,
     pause() {
+      showLine();
       requestNo++; priorityUntil = 0;
       voiceRoom = "";
       voiceStop(ctx);

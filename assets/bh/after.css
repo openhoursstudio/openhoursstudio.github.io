@@ -1086,6 +1086,25 @@ summary:after {
   background: linear-gradient(transparent 75%, #030c11);
 }
 
+/* A short dissolve from the occupied bar to the live eye-level render. */
+.bar-entry,
+.bar-entry img {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+}
+.bar-entry { z-index: -1; overflow: hidden; }
+.bar-entry img { transform: scale(var(--frame, 1)); transition: opacity .16s ease-out; }
+.bar-entry.waiting, .bar-entry img.selected { opacity: 1; }
+.bar-entry.live { transition: opacity .29s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .bar-entry { display: none; }
+}
+
 /* Without the model decoder the curtain still renders over the poster. */
 .night-run .paper-lights.painted:not([data-bar="ready"]) {
   background: #030c11 url(bar.webp) 62% center / cover no-repeat;

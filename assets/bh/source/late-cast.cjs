@@ -19,10 +19,34 @@ const base = process.env.BH_TEST_ORIGIN || "http://127.0.0.1:8117/";
       const proto = WebGL2RenderingContext.prototype,
         uniforms = proto.getUniformLocation, draw = proto.drawElements, use = proto.useProgram;
       const masks = new WeakMap(), programs = new WeakMap();
+      // Separately hold KHR completion for the expensive animation pair.
+      // The textured, shared-geometry program still compiles and draws.
+      const source=proto.shaderSource, attach=proto.attachShader, query=proto.getProgramParameter;
+      const slow=new WeakSet(), waiting=new WeakSet();
+      window.holdLink = true;
+      window.posed = 0;
+      window.pendingPrograms = new Set();
+      proto.shaderSource = function(shader, text) {
+        if (text.includes("uniform vec4 guestA,guestB") || text.includes("uniform float phonation;"))
+          slow.add(shader);
+        return source.apply(this, arguments);
+      };
+      proto.attachShader = function(program, shader) {
+        if (slow.has(shader)) waiting.add(program);
+        return attach.apply(this, arguments);
+      };
+      proto.getProgramParameter = function(program, key) {
+        if (key === 0x91b1 && waiting.has(program) && window.holdLink) {
+          window.pendingPrograms.add(program);
+          return false;
+        }
+        return query.apply(this, arguments);
+      };
       window.castFrames = { guestA:0, phonation:0 };
       proto.getUniformLocation = function(program,name) {
         const value = uniforms.apply(this, arguments);
         if (value && Object.hasOwn(castFrames,name)) masks.set(program,name);
+        if (value && name === "host") masks.set(program,"preview");
         return value;
       };
       proto.useProgram = function(program) {
@@ -31,7 +55,10 @@ const base = process.env.BH_TEST_ORIGIN || "http://127.0.0.1:8117/";
       };
       proto.drawElements = function() {
         const name = masks.get(programs.get(this));
-        if (name && this.canvas.classList?.contains("inside")) castFrames[name]++;
+        if (name && this.canvas.classList?.contains("inside")) {
+          if (name==="preview") window.posed++;
+          else castFrames[name]++;
+        }
         return draw.apply(this,arguments);
       };
       const read = Response.prototype.arrayBuffer;
@@ -56,15 +83,34 @@ const base = process.env.BH_TEST_ORIGIN || "http://127.0.0.1:8117/";
     });
     await p.waitForSelector('.paper-lights.inside[data-bar="ready"]');
     await p.waitForFunction(() => window.actorsHeld === 2);
+    // Even with both models withheld, the matching mobile camera plate
+    // must show guests at this table, without moving or locking scroll.
+    await p.waitForFunction(() => {
+      const plate=document.querySelector(".bar-entry.waiting img.selected");
+      return plate?.naturalWidth > 0 && plate.src.endsWith("/bar-guests-m.webp") &&
+        getComputedStyle(plate).opacity==="1" &&
+        getComputedStyle(plate.parentElement).opacity==="1";
+    });
     const at = await p.evaluate(() => {
       window.letIn();
       return {y:scrollY, frames:{...castFrames}};
     });
     assert.deepEqual(at.frames, {guestA:0,phonation:0});
+    const parallel = await p.evaluate(() =>
+      !!document.querySelector(".paper-lights").getContext("webgl2").getExtension("KHR_parallel_shader_compile"));
+    if (parallel) {
+      await p.waitForFunction(() => window.posed >= 4 && pendingPrograms.size >= 2 &&
+          document.querySelector('.paper-lights[data-company="posed"]') &&
+          !document.querySelector(".bar-entry"));
+      assert.deepEqual(await p.evaluate(() => castFrames), {guestA:0,phonation:0});
+    }
+    await p.evaluate(() => {window.holdLink=false;});
     await p.waitForSelector('.paper-lights.inside[data-kanpai="ready"][data-bartender="ready"]');
     await p.waitForFunction(() => castFrames.guestA > 1 && castFrames.phonation > 1);
+    await p.waitForSelector(".bar-entry",{state:"detached"});
     assert.equal(await p.evaluate(() => scrollY), at.y);
+    console.log("Parallel compilation", parallel, "preview draws", await p.evaluate(()=>posed));
     assert.deepEqual(errors,[]);
-    console.log("Both bar programs drew on the idle mobile view after delayed actor downloads");
+    console.log("Occupied cold entry dissolved into both live bar programs on an idle mobile view");
   } finally { await b.close(); }
 })().catch(err=>{console.error(err);process.exitCode=1;});

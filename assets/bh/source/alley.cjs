@@ -58,6 +58,17 @@ function probe() {
         if (key === "bindFramebuffer") {
           active = args[1];
         } else {
+          // Count one complete display frame, including every mirror pass.
+          // A slow context restore can fit a second ambient render into
+          // scrub's three-rAF settling window. Never sum different frames.
+          const sample = state.sample;
+          if (sample) {
+            sample.time ??= document.timeline.currentTime;
+            if (sample.time === document.timeline.currentTime) {
+              sample.draws++;
+              if (active && active !== last) sample.mirrors++;
+            }
+          }
           // Allocating a new target can bind it several times without drawing.
           if (active && active !== last) {
             // In the bar, two captures start each render. A delayed scroll
@@ -238,16 +249,18 @@ async function run(browser, width, height) {
       // Ignore the previous view's ambient tick. Sample from the actual
       // camera event before its WebGL draw, not from the scroll request.
       const stage = document.querySelector(".passage");
-      let { draws, mirrors } = window.alleyPerf;
       const snapshot = () => {
-        ({ draws, mirrors } = window.alleyPerf);
+        window.alleyPerf.sample = { draws: 0, mirrors: 0 };
       };
+      snapshot();
       stage.addEventListener("travel", snapshot, { capture: true, once: true });
       window.seekAlley(t);
       await raf();
       await raf();
       await raf();
       stage.removeEventListener("travel", snapshot, true);
+      const { draws, mirrors } = window.alleyPerf.sample;
+      window.alleyPerf.sample = null;
       const room = document.querySelector(".room");
       const style = getComputedStyle(room);
       return {
@@ -260,8 +273,8 @@ async function run(browser, width, height) {
           .classList.contains("inside"),
         oldPlate: getComputedStyle(document.querySelector(".pin .city"))
           .display,
-        draws: window.alleyPerf.draws - draws,
-        mirrors: window.alleyPerf.mirrors - mirrors,
+        draws,
+        mirrors,
         atmosphere: window.alleyPerf.atmosphere,
         quality: document.querySelector(".paper-lights").dataset.quality,
         x: document.documentElement.scrollWidth,

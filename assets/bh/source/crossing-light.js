@@ -20,7 +20,7 @@ vec3 underCanopy(vec3 p,vec3 N,vec3 V,vec3 L,vec3 key,vec3 fill,vec3 rim,float p
   // The bob tucks back under the cheek. Carry a dark side strand over
   // the trimmed portion of the original neck scan as the walker bows.
   if(abs(uv.x-.5)>.178&&uv.y>.58){
-    float root=id==3.?.226:uv.x>.5?.333:.251;
+    float root=id==3.?.226:uv.x>.5?.351-.076*smoothstep(.731,.865,uv.y):.251;
     float shadow=smoothstep(root-.045,root+.053,abs(uv.x-.5))*smoothstep(.583,.764,uv.y);
     ink=mix(ink,min(ink,vec3(.147,.124,.109)),shadow);
   }
@@ -61,14 +61,14 @@ vec3 underCanopy(vec3 p,vec3 N,vec3 V,vec3 L,vec3 key,vec3 fill,vec3 rim,float p
     float lift=smoothstep(.041,.37,eyes.y)*(1.-.56*smoothstep(.75,1.,eyes.y));
     float fade=resolved*(1.-core)*lift*(1.-smoothstep(2.42,3.37,length(cameraPosition-p)));
     vec3 shaft=mix(vec3(.129,.10,.098),vec3(.192,.135,.119),step(3.5,id));
-    vec3 bed=min(pigment,shaft+vec3(.126,.106,.096));
+    vec3 bed=min(pigment,shaft+vec3(.081,.076,.069));
     // Ribbons above a lit lock see nearly the same broad reflection as
     // their bed. Only the fine fibre highlight rotates independently.
     float broad=smoothstep(.22,.69,eyes.y);
     float dark=1.-smoothstep(.24,.57,ink.r);
     float keep=smoothstep(.10,.24,abs(uv.x-.5))*
                (1.-smoothstep(.63,.78,uv.y));
-    float flow=.41+.28*(1.-core)+.14*broad;
+    float flow=.25+.206*(1.-core)+.127*broad;
     outHair=mix(outHair,bed,.45*fade);
     outHair=mix(outHair,pigment*.96,flow*dark*keep);
     // Warm radial return. Reconstruct the sheen across the narrow cut
@@ -77,7 +77,7 @@ vec3 underCanopy(vec3 p,vec3 N,vec3 V,vec3 L,vec3 key,vec3 fill,vec3 rim,float p
     float taper=smoothstep(.07,.46,eyes.y)*(1.-smoothstep(.76,.97,eyes.y));
     float edgeLight=1.-smoothstep(.14,.43,abs(eyes.x-.5));
     float density=lit*taper*(.91-.33*edgeLight);
-    outHair+=vec3(.113,.091,.073)*density*keep;
+    outHair+=vec3(.068,.056,.041)*density*keep;
   }
   return outHair*outHair;
 }

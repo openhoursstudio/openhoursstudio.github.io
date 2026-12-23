@@ -304,7 +304,10 @@ export function encounters(canvas, stage, camera, life, shade, request) {
     }
     life.afterRain = route;
     const visitor = cast[route];
-    if ((approach && t > 0.072) || (i === 3 && x > 6.74)) {
+    // A cold GPU may still be linking the umbrella shader. Never let a
+    // walk run offscreen (and finish) before the figure can actually draw.
+    if (data.amagasa === "ready" &&
+        ((approach && t > 0.072) || (i === 3 && x > 6.74))) {
       const u = life.greet;
       const walk = 1 - smooth((u - 0.04) / 0.36) + smooth((u - 1.92) / 0.46);
       visitor.step = Math.min(14, visitor.step + seconds * walk);

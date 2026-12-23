@@ -18,7 +18,8 @@
     "test:visibility": "node street-window-test.mjs",
     "test:drape": "node drape-test.cjs && node tailoring-test.cjs && node silk-test.cjs && node timber-scan-test.cjs && node collar-contact-test.cjs",
     "test:portraits": "node portraits-test.mjs && node contours-test.mjs && node guide-charts-test.mjs && node focus-test.mjs",
-    "test:late-cast": "node late-cast.cjs",
+    "test:late-cast": "node stand-in-test.cjs && node late-cast.cjs",
+    "test:night-voice": "node night-voice.cjs",
     "test:acting": "node acting.cjs"
   },
   "devDependencies": {
