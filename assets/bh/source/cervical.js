@@ -146,7 +146,8 @@ vec3 throatLight(vec3 base,vec3 N,vec3 V,vec3 L,vec3 rim,vec3 q,float grain){
   float crease=lean+.007+.98*q.x*q.x-.004*throat.y+.0006*(grain-.5);
   float groove=1.-smoothstep(.0005,.0031,abs(crease));
   float roll=1.-smoothstep(.0007,.0061,abs(crease-.0036));
-  float edge=pow(max(0.,1.-abs(dot(N,V))),3.);
+  float edge=max(0.,1.-abs(dot(N,V)));
+  edge*=edge*edge;
   float collar=smoothstep(-.061,-.012,lean);
   float wrap=smoothstep(-.63,1.,dot(N,L));
   vec3 c=base*(vec3(.576,.552,.604)+vec3(.44,.309,.217)*wrap+rim*edge*.184);
@@ -202,6 +203,18 @@ vec3 throatLight(vec3 base,vec3 N,vec3 V,vec3 L,vec3 rim,vec3 q,float grain){
   c*=1.-.117*collarContact+.098*openSide+.076*muscleLine-.068*furrow;
   c+=base*vec3(.128,.156,.186)*openSide*bounce;
   c+=base*vec3(.085,.041,.039)*bounce*(.74+.26*muscleLine);
-  return c*(.817+.184*collar+ridge+.6*fold-.074*under)*(.907+.182*grain);
+  // From below the ear to the root of the neck the tendon separates
+  // the cooler light from the door and reflected light off the shirt.
+  // Widen contact towards the nape, but retain a soft warm penumbra
+  // beneath the chin. The same millimetre chart bends with the head.
+  float turn=clamp(.46-.52*N.x+.18*N.y,.0,1.);
+  float bend=lean+.44*(q.z-.106)-1.78*q.x*q.x;
+  float jaw=smoothstep(-.014,.045,bend);
+  float tissueEdge=front*(1.-smoothstep(.007,.032,abs(bend-.011)));
+  float bandLight=(.15*muscleLine-.121*furrow)*bounce;
+  c*=1.+bandLight-.147*jaw+.048*tissueEdge;
+  c+=base*vec3(.092,.127,.179)*turn*(.21+.79*openSide);
+  c+=base*vec3(.082,.036,.027)*tissueEdge;
+  return c*(.781+.189*collar+ridge+.87*fold-.081*under)*(.907+.182*grain);
 }
 `;

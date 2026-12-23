@@ -1,6 +1,6 @@
 import lines from "./speech-cues.json";
 import { bedLoop, recording, picks } from "./shizuku";
-import { voiceStart, voiceStop } from "./performance";
+import { casting, resetCast, voiceStart, voiceStop } from "./performance";
 // Stereo rain under the eaves with localized contact sounds. A single
 // Web Audio clock feeds this layer and the music. No camera-frame timers.
 const random = (a, b) => a + (b - a) * Math.random();
@@ -126,6 +126,12 @@ function contacts(ctx) {
 }
 
 export function createFoley(ctx, destination, noise) {
+  // Start the short dialogue reel before the beds and invitations. No
+  // audio fetch runs before opt-in. The gesture still works offline.
+  let voices;
+  const voiceLoad = recording(ctx, "yokocho", "high").then(buffer => {
+    voices = buffer;
+  });
   const samples = contacts(ctx);
   const now = () => ctx.currentTime;
   const gain = (level = 0) => {
@@ -316,36 +322,12 @@ export function createFoley(ctx, destination, noise) {
     send(motor, amp, across, t, d + 0.01);
   }
   let lastCue = -1;
-  // One local Japanese dialogue reel, fetched only with sound enabled.
-  // A tap never queues speech while the network is unavailable.
-  let voices;
-  fetch("assets/bh/yokocho.mp3")
-    .then((res) => {
-      if (!res.ok) throw Error("Voices unavailable");
-      return res.arrayBuffer();
-    })
-    .then((bytes) => ctx.decodeAudioData(bytes))
-    .then((data) => {
-      voices = data;
-    })
-    .catch(() => {
-      /* The gesture, caption and foley stand alone. */
-    });
   let voiceRoom = "",
     lastVoice = -10,
     activeSpeech = [];
-  function say(id, level, pan, delay = 0, recording = voices, pick) {
+  function say(id, level, pan, t, recording = voices, pick) {
     if (!recording || (!pick && now()<priorityUntil) || document.hidden || ctx.state !== "running") return;
-    if (!pick) voiceRoom =
-      id === 0 || id === 11
-        ? "lane"
-        : id === 9
-          ? "hotaru"
-          : id === 10
-            ? "kaede"
-            : "bar";
-    const [at, duration] = pick || lines[id],
-      t = now() + delay;
+    const [at, duration] = pick || lines[id];
     const src = ctx.createBufferSource(),
       amp = gain(),
       side = ctx.createStereoPanner();
@@ -392,12 +374,38 @@ export function createFoley(ctx, destination, noise) {
     }
     activeSpeech = [];
   }
+  // Level and pan by reel index. Schedule double lines from one audio
+  // timestamp so the bartender's second phrase cannot drift from the first.
+  const mix = [
+    [.39, -.08], [.32, -.28], [.31, .27],
+    [.22, -.224], [.22, -.224], [.22, .18], [.22, .18],
+    [.35, .07], [.32, .065], [.29, .11], [.29, .11], [.39, -.08],
+  ];
+  function speak(cues, room, at) {
+    hush();
+    voiceRoom = room;
+    const number = requestNo;
+    const start = () => {
+      if (!voices || requestNo !== number || document.hidden || ctx.state !== "running") return;
+      // A late decode may join during a bow or the 50 ms audio handle.
+      // After that point let the silent performance finish, with no replay.
+      const late = Math.max(0, now() - (at + cues[0][1]));
+      if (late > .04) return;
+      for (const [id, delay] of cues) {
+        const [level, pan] = mix[id];
+        say(id, level, pan, at + delay + late);
+      }
+    };
+    if (voices) start();
+    else if (voices === undefined) voiceLoad.then(start);
+  }
   function cue(kind) {
     const t = now();
     if (kind.startsWith("regular-")) {
       const room = kind.slice(8), bounds = picks[room];
       if (!bounds || (voiceRoom === room && t < priorityUntil)) return;
       hush();
+      resetCast();
       voiceRoom = room;
       const number = requestNo;
       priorityUntil = t + 2;
@@ -407,23 +415,41 @@ export function createFoley(ctx, destination, noise) {
         if (!buffer || document.hidden || ctx.state !== "running" || now()-t > 2) return;
         priorityUntil = now() + bounds[1];
         lastVoice = priorityUntil;
-        say(-1, .7, room === "hotaru" ? -.18 : .18, 0, buffer, bounds);
+        say(-1, .7, room === "hotaru" ? -.18 : .18, now(), buffer, bounds);
       });
       return;
     }
-    if (t < priorityUntil && /^(host|welcome|coffee|greet|morning|talk|cheers)/.test(kind)) return;
-    if (t - lastCue < 0.068 && kind !== "host") return;
-    lastCue = t;
+    const cues = casting[kind];
+    if (cues) {
+      const room = kind === "greet" || kind === "morning" ? "lane" :
+        kind === "welcome" ? "hotaru" : kind === "coffee" ? "kaede" : "bar";
+      // A jump can reach the new face before the 55 ms score tick changes
+      // rooms. Never let a previous room's narration swallow the welcome.
+      if (voiceRoom && voiceRoom !== room) {
+        priorityUntil = 0;
+        lastVoice = -10;
+      }
+      // act() has already armed a silent fallback. A recommendation that
+      // owns the room must not appear to come from an unrelated face.
+      if (t < priorityUntil) return resetCast();
+      if (kind.startsWith("talk")) {
+        if (t - lastVoice <= 1.49) return resetCast();
+        lastVoice = t;
+      } else if (kind === "host") lastVoice = t + 1;
+      else if (kind === "coffee" || kind === "welcome") lastVoice = t;
+      speak(cues, room, t);
+    } else {
+      // Debounce surface contacts independently of on-camera dialogue.
+      if (t - lastCue < 0.068) return;
+      lastCue = t;
+    }
     if (kind === "greet" || kind === "morning") {
-      hush();
       air(1040, 1.7, 0.049, 0.09, 0.26, 0.09, 0.085, 2750);
-      say(kind === "greet" ? 0 : 11, 0.39, -0.08, 0.26);
     } else if (kind === "cheers") {
-      hush();
-      say(1, 0.32, -0.28, 0.36);
-      say(2, 0.31, 0.27, 0.45);
       hit("glass", 0.284, 0.07, 1.18, 0.829);
       hit("glass", 0.145, -0.18, 1.42, 0.874);
+    } else if (cues) {
+      return;
     } else if (kind === "beerTap") {
       hit("glass", 0.26, 0.21, 0.92);
       air(5190, 1.56, 0.053, 0.09, 0.76, 0.21, 0.1, 3110);
@@ -451,22 +477,6 @@ export function createFoley(ctx, destination, noise) {
       env.gain.linearRampToValueAtTime(0.088, start + 0.11);
       env.gain.exponentialRampToValueAtTime(0.001, start + 0.428);
       send(src, env, -0.25, start, 0.443, shape("bandpass", 1420, 1.4));
-    } else if (kind === "host") {
-      hush();
-      say(7, 0.35, 0.07, 0.06);
-      say(8, 0.32, 0.065, 1.12);
-      lastVoice = t + 1;
-    } else if (kind === "welcome" || kind === "coffee") {
-      hush();
-      say(kind === "welcome" ? 9 : 10, 0.29, 0.11);
-      lastVoice = t;
-    } else if (kind.startsWith("talk")) {
-      const n = Number(kind.slice(-1));
-      if (t - lastVoice > 1.49) {
-        hush();
-        say(3 + n, 0.22, n < 2 ? -0.224 : 0.18);
-      }
-      lastVoice = t;
     } else if (kind === "drink") {
       hit("click", 0.096, -0.32);
       hit("latch", 0.145, -0.31, 1.42, 0.156);
@@ -534,7 +544,11 @@ export function createFoley(ctx, destination, noise) {
       // Rendering can start the next welcome before this slower audio
       // tick observes a direct jump between two counters. Fade only the
       // voice that belongs to the room we are actually leaving.
-      if (voiceRoom && lastScene === voiceRoom) { hush(); priorityUntil=0; }
+      if (voiceRoom && lastScene === voiceRoom) {
+        hush();
+        priorityUntil = 0;
+        lastVoice = -10;
+      }
       nextDetail = t + random(0.46, 1.52);
       walked = 0;
     }
@@ -560,7 +574,7 @@ export function createFoley(ctx, destination, noise) {
       spoken.add(scene);
       voiceRoom = scene;
       priorityUntil = t + line[1];
-      say(-2, .52, scene === "kissaten" ? -.15 : .02, 0, narrator, line);
+      say(-2, .52, scene === "kissaten" ? -.15 : .02, t, narrator, line);
     }
     lastPaper = hero;
     // Poisson-like intervals between large droplets; finer spray remains
@@ -641,6 +655,8 @@ export function createFoley(ctx, destination, noise) {
       requestNo++; priorityUntil = 0;
       voiceRoom = "";
       voiceStop(ctx);
+      activeSpeech = [];
+      lastVoice = -10;
       lastScene = "";
       lastDoor = null;
       friction = 0;

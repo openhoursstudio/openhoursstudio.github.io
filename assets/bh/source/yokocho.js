@@ -13,6 +13,7 @@ import { shopEaves } from "./nokiba";
 import { alleyCat } from "./neko";
 import { streetVisitors } from "./visitors";
 import { pedestrian } from "./amagasa";
+import { primeRoom } from "./izakaya";
 
 // Y up, one unit = one metre. Street runs from +Z to -Z.
 // Static work is submitted in two batches, so the 2nd pass can skip fine trim.
@@ -803,6 +804,9 @@ export async function district(scene, renderer) {
     plate("roji"),
     plate("spill"),
   ]);
+  // The essential street plates already arrived. Give the first interior
+  // its place in the network queue before optional roofs and commuters.
+  if (window.DecompressionStream) primeRoom();
   // Small optional kits are never on the critical route into the street.
   const extras = [
     ["uwakai", upperFloors],

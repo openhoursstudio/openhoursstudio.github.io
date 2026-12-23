@@ -316,7 +316,12 @@ export function encounters(canvas, stage, camera, life, shade, request) {
     commuter(life.foot, walker, route);
     // Drive mouths and speech from one clock. Do not replay a missed line
     // when quickly reversing out of the room or on a backgrounded tab.
-    const atBar = x < 0 && t >= 1.001 && t < 1.308 && data.kanpai === "ready";
+    // Both layers reference the same mouth weights. A material upgrade
+    // during a sentence must not restart that sentence or the toast.
+    const inside = x < 0 && data.bar === "ready";
+    const posed = data.company === "posed";
+    const atBar = inside && t >= 1.001 && t < 1.308 &&
+      (posed || data.kanpai === "ready");
     if (entry && !atBar) resetCast();
     if (atBar && !entry) {
       life.chat = 0;
@@ -332,7 +337,7 @@ export function encounters(canvas, stage, camera, life, shade, request) {
       }
     }
     const hosting =
-      x < 0 && t >= 1.308 && t < 1.48 && data.bartender === "ready";
+      inside && t >= 1.308 && t < 1.48 && (posed || data.bartender === "ready");
     if (hosting && greetedAt === undefined) {
       greetedAt = life.time;
       audio("host");
@@ -351,13 +356,15 @@ export function encounters(canvas, stage, camera, life, shade, request) {
       (i === 2 || i === 4) && data[i === 2 ? "hotaru" : "kaede"] === "ready"
         ? i
         : 0;
+    if (cue && counter === cue && lastCounter !== cue && document.body.dataset.sound === "on")
+      request();
     if (cue && counter === cue && lastCounter === cue && oldCue !== cue) {
       audio(cue === 2 ? "welcome" : "coffee");
       oldCue = cue;
     }
     lastCounter = counter;
     if (!counter) oldCue = -1;
-    articulate(life.time);
+    articulate(life.time, seconds);
   }
   function show(x) {
     ready = true;
@@ -394,7 +401,7 @@ export function encounters(canvas, stage, camera, life, shade, request) {
             ? "splash"
             : approach && run >= 0.59 && run < 0.878 && inFrame(shade.position)
               ? "lamp"
-              : entry && run > 1.004 && run < 1.345 && inFrame(bar)
+              : entry && data.kanpai === "ready" && run > 1.004 && run < 1.345 && inFrame(bar)
                 ? "cheers"
                 : x < 0 && run > 1.542 && run < 1.806 && inFrame(glass)
                   ? "beerTap"

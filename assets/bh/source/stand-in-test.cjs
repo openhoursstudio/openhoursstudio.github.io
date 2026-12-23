@@ -14,12 +14,16 @@ async function draw() {
   renderer.setSize(size, size);
   const gl = renderer.getContext();
   const pixels = new Uint8Array(size * size * 4);
-  const uniforms = A.wardrobe();
+  const weights = () => ({ value: new A.Vector4() });
+  const uniforms = { ...A.wardrobe(), speechA: weights(), speechB: weights() };
   const cast = await Promise.all(["bartender", "kanpai"].map(async (name, role) => {
     const raw = await fetch(name + ".bin");
     const bytes = await new Response(raw.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
     const geometry = A.characterMesh(bytes, role);
-    const actor = new Mesh(geometry, new ShaderMaterial({ uniforms }));
+    if (geometry.userData.headDefines.LEGACY_HEAD) throw Error("Unexpected legacy portrait shader");
+    const actor = new Mesh(geometry, new ShaderMaterial({
+      uniforms: role ? uniforms : { ...uniforms, speech: weights() },
+    }));
     actor.name = role === 0 ? "House bartender" : "Late regulars";
     if (role === 0) {
       actor.position.set(.38, .103, -1.02);
@@ -27,6 +31,8 @@ async function draw() {
     }
     const preview = A.standIn(actor);
     if (preview.geometry !== actor.geometry || preview.material === actor.material ||
+        preview.material.uniforms.speechA !== (role ? uniforms.speechA : actor.material.uniforms.speech) ||
+        (role && preview.material.uniforms.speechB !== uniforms.speechB) ||
         preview.material.uniforms.houseMap !== uniforms.houseMap ||
         preview.material.uniforms.houseReady !== uniforms.houseReady ||
         !preview.position.equals(actor.position) || !preview.quaternion.equals(actor.quaternion) ||
@@ -66,7 +72,20 @@ async function draw() {
     }
     if (count < 7200 || hi - lo < 65 || hi < 110)
       throw Error("Missing portrait " + JSON.stringify({ role, count, lo, hi }));
-    stats.push({ ms, count, lo, hi });
+    // Lock the camera, light and respiration. Only speech may change
+    // these pixels. Check each seat independently, including its mirror.
+    const weight = cast[role].material.uniforms[stats.length === 2 ? "speechB" : "speechA"].value;
+    weight.set(.88, .22, .06, 0);
+    renderer.render(scene, camera);
+    const open = new Uint8Array(pixels.length);
+    gl.readPixels(0, 0, size, size, gl.RGBA, gl.UNSIGNED_BYTE, open);
+    let changed = 0;
+    for (let j = 0; j < pixels.length; j += 4)
+      if (Math.abs(open[j] - pixels[j]) > 8) changed++;
+    weight.set(0,0,0,0);
+    if (changed < 20 || changed > size * size / 5)
+      throw Error("Vowel did not stay localized on actor " + stats.length + " pixels " + changed);
+    stats.push({ ms, count, lo, hi, changed });
   }
   for (const mesh of cast) {
     scene.remove(mesh);
@@ -84,7 +103,7 @@ async function draw() {
     const source = buildSync({
       stdin: {
         resolveDir: __dirname,
-        contents: 'export { wardrobe } from "./atelier"; export { characterMesh } from "./kanpai"; export { standIn } from "./stand-in"; export { Scene, PerspectiveCamera, WebGLRenderer, Mesh, ShaderMaterial } from "three/src/Three.js";',
+        contents: 'export { wardrobe } from "./atelier"; export { characterMesh } from "./kanpai"; export { standIn } from "./stand-in"; export { Scene, PerspectiveCamera, WebGLRenderer, Mesh, ShaderMaterial, Vector4 } from "three/src/Three.js";',
       },
       format: "iife", globalName: "A", bundle: true, write: false,
     }).outputFiles[0].text;

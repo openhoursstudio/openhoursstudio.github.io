@@ -130,7 +130,9 @@ void main(){
       vec2 look=kind==10.?meetEyes(b,vec3(pitch,yaw,roll),lean,shoulder,
         ack,attend+lead,sight.x,sight.y):vec2(0.);
       if(kind>=10.) articulate(q,nn,mouth,mood,kind,look,local);
+      #ifdef LEGACY_HEAD
       else expression(q,nn,joint,mouth,mood);
+      #endif
       head=centre+q;
     }
     // The last neck ring travels with the jaw. Keep the collar rooted.
@@ -283,6 +285,7 @@ void main(){
     float blush=1.-smoothstep(.002,.039,length(rest-vec3(.168,1.47,.011)));
     c+=vec3(.072,.012,.005)*blush;
     c+=gold*(lamp*.139+edge*.25*warm)+room*vec3(.12,.08,.07);
+      #ifdef LEGACY_HEAD
     if(kind==8.||kind==9.||(kind==1.&&bone!=1.&&rest.y>1.402)){
       vec3 q=(rest-vec3(.099,1.508,-.025)).zyx;
       vec3 ambient=vec3(.155,.124,.135)+vec3(.337,.29,.28)*max(0.,dot(N,F))+.18*T*cool;
@@ -290,6 +293,7 @@ void main(){
       if(kind==9.) c*=.74+.26*smoothstep(-.034,.016,q.z);
       c+=T*edge*.117*cool;
     }
+      #endif
     if(kind==1.&&(rest.y<=1.402||bone==1.)){
       vec3 skin=complexionAt(base,rest);
       c=palmLight(skin,N,V,L,vec3(.86,.703,.562),T,detail);
@@ -319,7 +323,9 @@ void main(){
         c=handFinish(c,base,N,V,L,palette.xy);
       }
     }
+    #ifdef LEGACY_HEAD
     if(kind==6.) c=eyeLight(base,bone,(rest-vec3(.099,1.508,-.025)).zyx,N,V,L);
+    #endif
   }else if(kind==2.){
     c=locks(base,(rest-vec3(.099,1.508,-.025)).zyx,N,V,L,gold,T,detail);
     if(bone==8.) c=mix(c,vec3(.203,.116,.09),.333);
@@ -425,6 +431,10 @@ export function characterMesh(bytes,role) {
   if (!index) return false;
   const size = count + plate.extra;
   if (size > 65535) return false;
+  // All current bar & kitchen heads use registered UVs. Keep the older
+  // separate eye, cheek and jaw paths for legacy exports only. Each
+  // unnecessary dynamic branch adds work to mobile shader compilers.
+  let legacyFace = false;
   let pos = new Float32Array(size * 3),
     normal = new Int8Array(size * 3),
     tint = new Uint8Array(size * 4),
@@ -436,11 +446,16 @@ export function characterMesh(bytes,role) {
     }
     rig[i * 2] = d.getUint8(k + 9);
     rig[i * 2 + 1] = d.getUint8(k + 10);
+    const joint = rig[i * 2] & 15, tag = rig[i * 2 + 1];
+    if (tag === 8 || tag === 9 || joint === 3 || joint >= 7 ||
+        (joint === 2 && tag < 10) ||
+        (tag === 1 && joint !== 1 && pos[i * 3 + 1] > 1.35)) legacyFace = true;
     for (let j = 0; j < 4; j++) tint[i * 4 + j] = d.getUint8(k + 11 + j);
   }
   shapeHighballs(pos, normal, rig, count);
   const geo = new T.BufferGeometry();
   // Tiny accessories are the final index range, never another draw.
+  geo.userData.headDefines = legacyFace ? { LEGACY_HEAD: 1 } : {};
   geo.userData.full = triangles * 3;
   const detail = index
     .subarray(0, triangles * 3)
@@ -489,6 +504,7 @@ export function patrons(room, raw, props) {
   const pair = new T.Mesh(
     geo,
     new T.ShaderMaterial({
+      defines: geo.userData.headDefines,
       vertexShader: vertex,
       fragmentShader: fragment,
       uniforms: {

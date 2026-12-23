@@ -752,14 +752,17 @@ export function primeRoom() {
   if (!pending) {
     host = lightPlate("bartender");
     lightPlate("kanpai");
-    pending = Promise.all([
-      geometry(),
-      new T.TextureLoader().loadAsync("assets/bh/counter-light.webp"),
-      new T.TextureLoader().loadAsync("assets/bh/counter-shadow.webp"),
+    const layout = geometry();
+    const loader = new T.TextureLoader();
+    const exposure = Promise.all([
+      loader.loadAsync("assets/bh/counter-light.webp"),
+      loader.loadAsync("assets/bh/counter-shadow.webp"),
     ]);
-    // makeRoom handles failure. Never strand a rejected prefetch if the
-    // renderer is abandoned, e.g. after a failed wall texture.
-    pending.catch(() => {});
+    // We can link the whole room while the two images are in transit.
+    // Always observe errors, even if an earlier street transfer fails.
+    layout.catch(() => {});
+    exposure.catch(() => {});
+    pending = { layout, exposure };
   }
   return pending;
 }
@@ -768,10 +771,9 @@ export async function makeRoom(renderer, noise, sumi, plate) {
   const resources = primeRoom(), barHost = host;
   host = undefined;
   pending = undefined;
-  const [[machine, board, opaque, reflectStart], light, shadow] = await resources;
-  light.wrapS = T.RepeatWrapping;
+  const [machine, board, opaque, reflectStart] = await resources.layout;
   const props = {
-    panorama: { value: light },
+    panorama: { value: null },
     sumi,
     compact: { value: false },
     noise: { value: noise },
@@ -819,7 +821,7 @@ export async function makeRoom(renderer, noise, sumi, plate) {
       uniforms: {
         noise: { value: noise },
         reflected: { value: reflected.texture },
-        lightMap: { value: shadow },
+        lightMap: { value: null },
         urushi: { value: noise },
         grainMix: { value: 0 },
         sumi,
@@ -869,12 +871,18 @@ export async function makeRoom(renderer, noise, sumi, plate) {
     // Once linked, swap within one task. Only the material is temporary.
     const preview = standIn(actor, roomSeconds);
     try {
-      await link(preview, camera);
+      const quick = link(preview, camera);
+      // Enqueue the full mesh before the street's incidental details.
+      // Keep old drivers serial, and observe a rejection even if quick fails.
+      const linked = renderer.extensions.has("KHR_parallel_shader_compile")
+        ? link(actor, camera) : quick.then(() => link(actor, camera));
+      linked.catch(() => {});
+      await quick;
       preview.visible = false;
       warming.set(actor, preview);
       if (!preview.material.uniforms.host.value) firstGuests = preview;
       room.add(preview);
-      await link(actor, camera);
+      await linked;
       room.add(actor);
     } finally {
       room.remove(preview);
@@ -946,7 +954,6 @@ export async function makeRoom(renderer, noise, sumi, plate) {
   lens.add(screen);
   return {
     vending,
-    warmCast: startCast,
     warm(camera) {
       // Room and reflection go to a linear film. Only the lens writes to
       // the sRGB canvas. Match both keys before the first door opens.
@@ -960,7 +967,12 @@ export async function makeRoom(renderer, noise, sumi, plate) {
       }
       const lensReady = renderer.compileAsync(lens, camera);
       startCast(camera);
-      return Promise.all([lit, lensReady]);
+      const litMaps = resources.exposure.then(([panorama, shadow]) => {
+        panorama.wrapS = T.RepeatWrapping;
+        props.panorama.value = panorama;
+        bar.material.uniforms.lightMap.value = shadow;
+      });
+      return Promise.all([lit, lensReady, litMaps]);
     },
     resize(w, h, compact) {
       const scale = compact ? 0.29 : 0.42;

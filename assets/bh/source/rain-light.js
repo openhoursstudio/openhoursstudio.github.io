@@ -616,19 +616,26 @@ export function wetStreet(
       // Submit street programs first. While they link, put the two
       // performers ahead of optional pavement, commuter and shop detail.
       const warmup = Promise.all([light(scene, camera), curtain.warm(camera), optics.warm(camera)]);
-      const probe = camera.clone();
-      probe.layers.set(0);
-      fitBar().then((built) => built.warmCast(probe)).catch(() => {});
+      fitBar();
       return warmup;
     },
     async prepareBar(camera) {
       // A broken interior cannot stop optional street batches streaming.
       const probe = camera.clone();
-      const built = await fitBar().finally(() => startStreaming(probe));
-      await Promise.all([
-        built.warm(camera.clone()),
-        install(new T.Group().add(built.vending, priceTags)),
-      ]);
+      // Submit room + vending and the shared cast before optional street
+      // programs. Do not wait for the lighting maps, or for any particular
+      // performer, to release the other branches. A failed room also
+      // releases them. The current frame's render target stays untouched.
+      let built, roomLight, vendingLight;
+      try {
+        built = await fitBar();
+        roomLight = built.warm(camera.clone());
+        const outside = new T.Group().add(built.vending, priceTags);
+        vendingLight = light(outside, probe).then(() => scene.add(...outside.children));
+      } finally {
+        startStreaming(probe);
+      }
+      await Promise.all([roomLight, vendingLight]);
       if (dimensions) built.resize(...dimensions);
       shadow.invalidate();
       if(!seenStreet && !renderer.getContext().isContextLost()){

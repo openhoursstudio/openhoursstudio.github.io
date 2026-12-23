@@ -112,7 +112,9 @@ void main(){
       if(!bar&&!cafe) look.y=mix(.00145,look.y,max(listen,meet));
       vec4 mood=vec4(blink,narrow,brow,smile);
       if(kind>=10.) articulate(q,N,speech,mood,kind,look*2.34,t);
+      #ifdef LEGACY_HEAD
       else expression(q,N,joint,speech,mood);
+      #endif
       v=pivot+q;
     }
     float carry=neckSkin?smoothstep(1.357,1.466,v.y):1.;
@@ -238,6 +240,7 @@ void main(){
   else if(kind==1.||kind==6.||kind==8.||kind==9.){
     C*=light+vec3(1.,.77,.58)*wrap*.86;
     C+=counter*(.113*fresnel+.081*edge);
+      #ifdef LEGACY_HEAD
     if(kind==8.||kind==9.||(kind==1.&&bone!=1.&&rest.y>1.402)){
       vec3 q=rest-vec3(0.,1.508,.099);
       vec3 skylight=normalize(cafe?vec3(-.46,.23,.88):vec3(.66,.11,.74));
@@ -253,6 +256,7 @@ void main(){
       if(cafe)C+=vec3(.038,.017,.011)*max(0.,-N.y);
       C+=rim*edge*side*(.062+.135*temple);
     }
+      #endif
     if(kind==1.&&(rest.y<=1.402||bone==1.)){
       vec3 skin=complexionAt(textile.rgb,rest);
       C=palmLight(skin,N,V,L,vec3(.93,.76,.66),rim,grain);
@@ -279,8 +283,11 @@ void main(){
       }
     }
     if(kind==6.) {
+      #ifdef LEGACY_HEAD
       if(bone==7.||bone==14.)C=eyeLight(textile.rgb,bone,rest-vec3(0.,1.508,.099),N,V,L);
-      else C+=vec3(1.,.86,.63)*pow(max(0.,dot(R,L)),54.)*.32;
+      else
+      #endif
+      C+=vec3(1.,.86,.63)*pow(max(0.,dot(R,L)),54.)*.32;
     }
   }else if(kind==4.){
     float strip=1.-smoothstep(.013,.069,abs(abs(R.x)-.54));
@@ -373,6 +380,7 @@ export function attendant(scene, time, grain, cafe) {
     const host = new T.Mesh(
       geo,
       new T.ShaderMaterial({
+        defines: geo.userData.headDefines,
         vertexShader: vertex,
         fragmentShader: fragment,
         uniforms: {
@@ -441,6 +449,7 @@ export function bartender(scene, props, canvas, mount, host = plate("bartender")
       cast = new T.Mesh(
         geo,
         new T.ShaderMaterial({
+          defines: geo.userData.headDefines,
           vertexShader: vertex,
           fragmentShader: fragment,
           uniforms: {
@@ -482,7 +491,8 @@ export function bartender(scene, props, canvas, mount, host = plate("bartender")
     const geo = cast.geometry;
     clock.value = life?.time ?? 0;
     if (t < 1.19) start = undefined;
-    if (cast.parent && start === undefined && t >= 1.308 && t < 1.48 && life)
+    if ((cast.parent || canvas.dataset.company === "posed") &&
+        start === undefined && t >= 1.308 && t < 1.48 && life)
       start = clock.value;
     since.value = start === undefined ? -1 : clock.value - start;
     sampleBow(since.value, motion.value);

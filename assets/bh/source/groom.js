@@ -92,7 +92,7 @@ vec3 styleHair(vec3 c,vec3 pigment,vec2 uv,float id,vec3 world,vec3 N,
     hairline+=(id<.5?.312:.218)*smoothstep(.364,.437,x);
   }
   // Guard below the soft fringe, outside even the longest baby hairs.
-  if(!lock && v>=hairline+.057)return c;
+  if(!lock && v>=hairline+.057 && !(bob && x>.21 && v>.52))return c;
   // Comb in the scan's rest chart. Take derivatives before the coverage
   // branch so a quad straddling the hairline still has a valid tangent.
   float front=(1.-smoothstep(.15,.36,x))*(1.-smoothstep(.15,.44,v));
@@ -158,9 +158,9 @@ vec3 styleHair(vec3 c,vec3 pigment,vec2 uv,float id,vec3 world,vec3 N,
   // The underside of the bob is in shadow on the captured chart.
   // Restore depth to its dyed clumps where the cut turns under. Avoid
   // pulling the dark hem across Kaede's uncovered ear.
-  float hem=bob?smoothstep(id==4.&&u>0.?.356:.242,.411,x)*
-                 smoothstep(.515,.742,v):0.;
-  float tone=.937+(.169*group+.41*strand)*(.58+.42*lengthwise);
+  float hem=bob?smoothstep(id==4.&&u>0.?.269:.21,.344,x)*
+                 smoothstep(.52,.744,v):0.;
+  float tone=.925+(.172*group+.435*strand)*(.58+.42*lengthwise);
   // Align the cuticle shine to the much finer underlying comb, including
   // broad cards whose two sides straddle a lock. Pixel integration fades
   // these broken highlights before a strand becomes a bright speck.
@@ -169,7 +169,7 @@ vec3 styleHair(vec3 c,vec3 pigment,vec2 uv,float id,vec3 world,vec3 N,
   // Individual translucent wisps break up the skin boundary. Use the
   // photographed pigment to gate the dark fringe on the two bobs.
   float border=v-hairline-.013*group-.019*strand;
-  float density=lock?1.:1.-smoothstep(-.046,.018,border);
+  float density=lock?1.:max(.93*hem,1.-smoothstep(-.046,.018,border));
   float veil=lock?0.:smoothstep(-.045,-.004,border)*(1.-smoothstep(-.004,.032,border));
   if(density+veil<=0.)return c;
   vec3 H=normalize(L+V+vec3(.0001));
@@ -197,7 +197,7 @@ vec3 styleHair(vec3 c,vec3 pigment,vec2 uv,float id,vec3 world,vec3 N,
   }
   vec3 base=dye*(vec3(.36,.375,.426)+(.156+.54*key)*gold+rim*.17*crown);
   float polish=id==3.?.86:id==4.?.93:grey?.66:.51;
-  vec3 sheen=mix(vec3(1.),gold,.39)*(.01+.144*primary*polish);
+  vec3 sheen=mix(vec3(1.),gold,.29)*(.008+.139*primary*polish);
   sheen+=gold*(.039+.103*dye)*gloss.y;
   sheen*=.29+.71*key;
   sheen+=rim*(.043+.087*gloss.y)*edge*edge*(.51+.49*crown);
@@ -207,7 +207,7 @@ vec3 styleHair(vec3 c,vec3 pigment,vec2 uv,float id,vec3 world,vec3 N,
   float lamp=reflect(-V,N).y+.054*group+.026*strand;
   float strip=smoothstep(.47,.862,lamp)*(1.-smoothstep(.86,1.036,lamp));
   float breakup=1.+.31*group+.39*strand;
-  sheen+=mix(vec3(1.),gold,.46)*breakup*(strip*.097*polish+.03*crown*edge);
+  sheen+=mix(vec3(1.),gold,.38)*breakup*(strip*.12*polish+.03*crown*edge);
   // A damp continuous band sits beneath the sharp individual fibres.
   // Fade the band at the part rather than painting across the forehead.
   sheen*=.76+.14*key;
@@ -241,10 +241,18 @@ vec3 styleHair(vec3 c,vec3 pigment,vec2 uv,float id,vec3 world,vec3 N,
     // Pale hair has a broad transmission lobe, so black guide edges
     // must not turn into dark radial streaks on the crown.
     if(grey){
-      vec3 silver=id==2.?vec3(.895,.798,.669):vec3(.579,.532,.498);
-      vec3 lamp=vec3(.39,.393,.424)+gold*(.17+.54*key);
-      c=mix(c,silver*lamp,.39*front);
-      base=mix(base,silver*lamp,.27*front);
+      // Silver guide cards must not look like pale strips of paper.
+      // Let the ash roots show through and tint the overlapping side
+      // fibres with the cool shoji, with a warmer lobe at the tips.
+      vec3 silver=id==2.?vec3(.666,.635,.627):vec3(.421,.405,.396);
+      vec3 lamp=vec3(.412,.434,.486)+gold*(.14+.47*key);
+      vec3 fibre=silver*lamp*(.93+.26*strand+.12*group);
+      // Attenuate the exposed edge of frontal cards. The matte bed is
+      // continuous at the scalp, the highlight belongs to the centre.
+      c=mix(c,fibre,.39*front);
+      base=mix(base,fibre,.37*front);
+      cover*=.43+.46*body;
+      sheen*=.81+.19*body;
     }
     // Keep shading across every card continuous at the moving roots.
     // Avoid flashes of bright forehead where a lock turns under.
@@ -279,19 +287,19 @@ vec3 styleHair(vec3 c,vec3 pigment,vec2 uv,float id,vec3 world,vec3 N,
   // Pigment and highlight share the filtered comb, even at grazing angles.
   vec3 bounce=(gold*.029+rim*.021)*(.89+.41*group+.49*strand);
   vec3 result=mix(c,(base+sheen)*tone,density*cover);
-  result+=bounce*(hem*(.37+.63*edge));
+  result+=bounce*(hem*(.61+.39*edge));
   // A single broad anisotropic highlight from the shoji. The tangent
   // varies along the hair, but the falloff spans neighbouring guides.
   float fall=dot(N,V);
   float sweepLight=dot(N,normalize(V+vec3(-.64,.76,.22)));
   float band=smoothstep(.54,.986,sweepLight+.122*hairGrain);
   float breakUp=clamp(.53+.33*hairGrain+.41*strand+.17*group,.0,1.32);
-  float energy=(id==0.?.062:grey?.075:.135)*(.49+.51*key);
-  vec3 shine=mix(vec3(.71,.82,1.),gold,.28);
+  float energy=(id==0.?.069:grey?.066:.157)*(.49+.51*key);
+  vec3 shine=mix(vec3(.615,.784,1.),gold,.187);
   result+=shine*energy*density*band*breakUp*(.69+.31*body);
   // Tint light leaking through the curled ends, keeping the skin clear.
   float flank=smoothstep(.14,.37,x)*(1.-smoothstep(.76,.91,v));
-  result+=gold*.084*flank*breakUp*edge*density*(.48+.52*abs(fall));
+  result+=gold*.067*flank*breakUp*edge*density*(.48+.52*abs(fall));
   // The finest hairs blend over warm skin at the temple. Fade their
   // footprint smoothly as the counter moves away from the visitor.
   return result*(1.-wisp*(grey?.083:.237));

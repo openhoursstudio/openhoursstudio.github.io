@@ -7,6 +7,7 @@ const vertex = `
 attribute vec2 rig;
 attribute vec4 tint;
 uniform bool host;
+uniform vec4 speechA, speechB, bow;
 uniform float roomSeconds;
 varying vec3 dye, light, gleam, patchCoord;
 void main(){
@@ -15,6 +16,8 @@ void main(){
   bool skin=kind==1.||kind>=32.;
   float id=host?0.:1.+2.*b;
   vec3 v=position;
+  vec3 code=floor(tint.rgb*255.+.5);
+  vec2 uv=(code.xy*16.+vec2(floor(code.z/16.),mod(code.z,16.)))/4095.;
   // Same head pivots, shirt contact and actor scales as the moving cast.
   vec3 pivot=host?vec3(0.,1.508,.099):mix(vec3(1.452,1.508,.915),vec3(2.156,1.45592,.950),b);
   vec3 q=v-pivot;
@@ -27,16 +30,38 @@ void main(){
   float neck=throat?smoothstep(-.151,-.042,q.y):0.;
   float fit=host?.936:mix(.927,.951,b);
   float drop=host?.013:mix(.012,-.002,b);
+  if(kind==10.||kind==12.){
+    // Use the registered lips' two UV banks and the actual actor's
+    // audio weights. The interior rows follow the very same seam.
+    vec4 say=mix(speechA,speechB,b);
+    float openVowel=say.x*(1.-say.w);
+    float u=uv.x-.5,d=abs(u),v0=kind==12.?.70:uv.y;
+    float lower=kind==12.?uv.y:step(.7002,v0);
+    float pad=(1.-smoothstep(.08,.18,d))*(1.-smoothstep(.02,.126,abs(v0-.70)));
+    float width=1.-smoothstep(.018,.08,d);
+    float jaw=openVowel*smoothstep(.7006,.777,v0)*(1.-smoothstep(.082,.233,d))
+      *(1.-smoothstep(.818,.884,v0));
+    vec3 local=host?q:vec3(q.z,q.y,q.x*(1.-2.*b));
+    vec3 delta;
+    delta.x=pad*u*.012*(4.5*say.y-5.*say.z)-.016*local.x*jaw;
+    delta.y=pad*openVowel*(width*((id==3.?.0051:.0041)-.014*lower/fit)-
+      smoothstep(.02,.09,d)*(id==3.?.0045:.0021))-(.0057+.023*local.z)*jaw;
+    delta.z=.005*pad*say.z-jaw*(.0018+clamp((-local.y-.052)*.051,0.,.0036));
+    if(kind==12.){
+      float hollow=width*openVowel*4.*lower*(1.-lower);
+      delta.z-=hollow*(.00156+.0039*lower+.0022*say.z);
+      delta.y+=hollow*(.0021*say.y-.00085*say.z)*lower;
+    }
+    q+=host?delta:vec3(delta.z*(1.-2.*b),delta.y*(1.-.07*b),delta.x);
+  }
   v=mix(v,pivot+q*fit-vec3(0.,drop,0.),head||kind==12.?1.:neck);
   // A slight downcast gaze towards the glass, with the collar anchored.
   if(host&&(head||kind==12.||throat)){
     float lean=throat?neck:1.;
-    v.yz+=vec2(-.155*q.z,.155*(q.y+.056))*lean;
+    float pitch=.155+bow.y;
+    v.yz+=vec2(-pitch*q.z,pitch*(q.y+.056))*lean;
   }
 
-  // Two twelve-bit UVs packed into the three tint bytes.
-  vec3 code=floor(tint.rgb*255.+.5);
-  vec2 uv=(code.xy*16.+vec2(floor(code.z/16.),mod(code.z,16.)))/4095.;
   vec2 cell=vec2(mod(id,3.),floor(id/3.));
   // The same cheek swatch for neck and hands keeps them matched to the head.
   if(skin)uv=vec2(.357,.588)+v.xy*.014;
@@ -86,10 +111,15 @@ void main(){
 }`;
 
 export function standIn(actor, roomSeconds = {value:0}) {
-  const { houseMap, houseReady } = actor.material.uniforms;
+  const { houseMap, houseReady, speech, speechA, speechB, motion } = actor.material.uniforms;
+  const neutral = { value: new T.Vector4() };
   const mesh = new T.Mesh(actor.geometry, new T.ShaderMaterial({
     name: "Counter preview",
-    uniforms: { roomSeconds, houseMap, houseReady, host: { value: actor.name === "House bartender" } },
+    uniforms: {
+      roomSeconds, houseMap, houseReady, host: { value: actor.name === "House bartender" },
+      speechA: speech ?? speechA ?? neutral, speechB: speechB ?? neutral,
+      bow: motion ?? neutral,
+    },
     vertexShader: vertex,
     fragmentShader: fragment,
     side: T.DoubleSide,

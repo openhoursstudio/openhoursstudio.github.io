@@ -156,28 +156,34 @@ vec3 eyeSurface(inout vec3 pigment,vec3 world,vec3 N,vec3 V,vec3 L,vec2 tile,flo
     // a rose tint beside the tear duct and a dark, irregular limbal rim.
     float shade=smoothstep(-.002,.013,upper);
     float duct=smoothstep(.48,.95,end);
-    vec3 sclera=mix(vec3(.615,.608,.596),vec3(.57,.389,.353),duct);
+    vec3 sclera=mix(vec3(.608,.597,.579),vec3(.508,.339,.313),duct);
     // The nasal fold reddens the medial crescent. At the opposite edge
     // the sclera turns away and picks up shadow from the outer canthus.
     float fold=smoothstep(.38,.92,-x);
     sclera*=vec3(1.,1.-.14*fold,1.-.16*fold)*(1.-.21*end*end);
     float convex=1.-smoothstep(.15,.94,abs(x-.17*incidence.x));
     sclera+=vec3(.077,.071,.061)*convex*shade;
-    // Carry the warm lower rim into the cool, baked makeup. The crease
-    // outside the orbit and the tear duct keep their photographed colour.
-    if(id==3.){
-      float fringe=smoothstep(.19,.56,x)*(1.-smoothstep(.72,1.,x));
-      float margin=1.-smoothstep(.0,.0075,abs(eye.y-low-.002));
-      float warmth=fringe*margin*(1.-smoothstep(.05,.48,blink));
-      pigment=mix(pigment,vec3(.56,.389,.328),warmth*.72);
-    }
+    // Continue a fine, warm lid over the static baked irises. In profile
+    // the old iris reached several texels below the moving meniscus.
+    // Use the nearby pigment, not a constant strip of skin.
+    float margin=1.-smoothstep(.0008,.0088+.32*pixel.y,abs(lower+.0023));
+    float warmth=margin*corner*(1.-smoothstep(.06,.48,blink));
+    vec3 foldTint=id==0.?vec3(.387,.234,.176):id==3.?vec3(.625,.437,.393):
+                     vec3(.638,.433,.351);
+    pigment=mix(pigment,foldTint,warmth*(id==3.?.86:.48));
     vec3 crypt=id==1.?vec3(.273,.187,.134):id==2.?vec3(.234,.139,.086):
       id==3.?vec3(.208,.124,.079):id==4.?vec3(.243,.15,.091):vec3(.197,.112,.064);
     float fibres=1.;
     if(aa<.26 && radial>.17 && radial<1.18){
-      float phi=atan(r.y,r.x)+id*.633+sign(uv.x-.5)*.136;
-      fibres+=(.129*sin(29.*phi+radial*4.)+.18*cos(15.*phi-radial*5.))*
-              (1.-smoothstep(.064,.26,aa));
+      // Double the iris direction in complex space to split radial
+      // sectors without atan or a high-frequency angular seam. The two
+      // bands dissolve as soon as the iris is a few pixels wide.
+      vec2 dir=r/radial;
+      vec2 d2=vec2(dir.x*dir.x-dir.y*dir.y,2.*dir.x*dir.y);
+      vec2 d4=vec2(d2.x*d2.x-d2.y*d2.y,2.*d2.x*d2.y);
+      vec2 d8=vec2(d4.x*d4.x-d4.y*d4.y,2.*d4.x*d4.y);
+      float weave=2.*d8.x*d8.y*(.23*radial+.05)+.145*d8.x;
+      fibres+=weave*(1.-smoothstep(.054,.21,aa));
     }
     // The upper lid shades the iris. The opposite crescent picks up
     // transmitted light, broken into sectors by the radial fibres.
@@ -186,10 +192,10 @@ vec3 eyeSurface(inout vec3 pigment,vec3 world,vec3 N,vec3 V,vec3 L,vec2 tile,flo
     float light=clamp(.24+.78*dot(N,L),0.,1.);
     vec3 stroma=crypt*(.702+.32*shade+1.08*crescent*light)*fibres;
     stroma+=vec3(.052,.031,.011)*(.78*collar+1.-smoothstep(.44,.67,radial));
-    stroma+=vec3(.076,.049,.024)*shade*max(.0,r.y)*fibres;
+    stroma+=vec3(.073,.046,.017)*shade*max(.0,r.y)*fibres;
     stroma=mix(stroma,vec3(.067,.043,.033),limbus);
     vec3 globe=mix(sclera,mix(stroma,vec3(.025,.018,.022),pupil),cornea);
-    globe*=(.55+.45*shade)*(1.-.136*duct);
+    globe*=(.58+.42*shade)*(1.-.136*duct);
     // In the last part of a blink the projected opening is narrower
     // than a pixel. Shadow from the lid falls on the white of the
     // eye before occlusion, removing the bright line between lashes.
@@ -224,11 +230,13 @@ vec3 eyeSurface(inout vec3 pigment,vec3 world,vec3 N,vec3 V,vec3 L,vec2 tile,flo
   vec2 pin=vec2(dot(H,uAxis),dot(H,vAxis));
   pin=vec2(-.0032,-.0031)+clamp(pin,-.72,.72)*vec2(.009,.004);
   vec2 delta=centre-pin;
-  vec2 radius=vec2(.00372,.00266)+.34*pixel;
+  vec2 radius=vec2(.0035,.00245)+.355*pixel;
   vec2 point=delta/radius;
   // Elliptical hot centre surrounded by a broader paper-lantern reflection.
   float radius2=dot(point,point);
-  float shine=exp(-radius2*1.62)*1.83+.073*exp(-radius2*.316);
+  // One analytic footprint for the lantern's hot core and penumbra.
+  float bloom=1./(1.+radius2*.86);
+  float shine=bloom*bloom*(.239+1.79*bloom);
   // A cool, tall reflection from the window moves with the viewer.
   // Keep its direction independent of the warm key in the other bay.
   vec2 second=(centre+vec2(.009,.004)-slope*.007)/radius*vec2(1.42,.65);
@@ -238,21 +246,23 @@ vec3 eyeSurface(inout vec3 pigment,vec3 world,vec3 N,vec3 V,vec3 L,vec2 tile,flo
   float fresnel=1.-nv;
   fresnel*=fresnel;
   fresnel*=fresnel;
-  float coverage=.000009895/(radius.x*radius.y);
+  float coverage=.0000097/(radius.x*radius.y);
   float facing=smoothstep(.03,.55,abs(dot(V,N)));
-  vec3 reflection=(vec3(1.,.921,.764)*.71*shine+
-                   vec3(.644,.842,1.)*.236*windowBand)*coverage;
+  vec3 reflection=(vec3(1.,.934,.797)*.81*shine+
+                   vec3(.644,.842,1.)*.193*windowBand)*coverage;
   reflection+=vec3(.044,.075,.103)*(.28+fresnel)*cornea*(1.-pupil);
   // A dim shoji pane sits behind the lamp. The shallow return over the
   // upper half of the cornea stays inside the moving lid aperture.
   vec2 sky=centre+vec2(.004,.006)-slope*.003;
   float pane=(1.-smoothstep(.009,.022,abs(sky.x)))*(1.-smoothstep(.003,.011,abs(sky.y)));
-  reflection+=vec3(.022,.035,.057)*pane*cornea*(1.-.46*end);
+  // A darker divider cuts the shoji image across the upper cornea.
+  float frame=smoothstep(.0006,.0023+pixel.x,abs(sky.x+.007));
+  reflection+=vec3(.051,.074,.107)*pane*cornea*(.31+.69*frame)*(1.-.46*end);
   // A meniscus collects a thin reflection below the pupil. The strip
   // follows the lower lid, so it doesn't slide with the iris.
   float water=1.-smoothstep(.0008,.0036+.36*pixel.y,abs(eye.y-bottom+.0017));
   float pool=1.-smoothstep(.001,.015,abs(eye.x-pin.x));
-  vec3 strip=(vec3(.049,.074,.096)+pool*vec3(.214,.163,.098))*water*arc*(1.-blink);
-  return (reflection+strip+.029*vec3(.72,.85,1.))*wet*facing;
+  vec3 strip=(vec3(.068,.086,.117)+pool*vec3(.167,.129,.082))*water*arc*(1.-blink);
+  return (reflection+strip+.011*vec3(.72,.85,1.))*wet*facing;
 }
 `;

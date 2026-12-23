@@ -1,5 +1,4 @@
 import { primeStreet as plates } from "./roji";
-import { primeRoom } from "./izakaya";
 import { primeWalls } from "./yokocho";
 export function primeStreet() {
   primeWalls();
@@ -226,11 +225,13 @@ export async function enterAlley(stage) {
   if (!gl) return;
   const entry = counterEntry(canvas);
   // A direct jump can arrive at the counter during street compilation.
-  // Start its exact shot then, without fetching either still for a user
-  // who stays in the opening. The render loop takes over on first paint.
+  // Start its exact shot then. For a normal entrance we can prepare
+  // just the guests' angle. The render loop takes over on first paint.
   const early = () => entry(Number(stage.dataset.travel || 0),
     Number(stage.dataset.walk ?? -1), canvas.clientWidth <= 720);
   early();
+  if (Number(stage.dataset.travel || 0) <= .24 && !matchMedia("(prefers-reduced-motion: reduce)").matches)
+    entry.prime(canvas.clientWidth <= 720);
   stage.addEventListener("travel", early);
   const renderer = new T.WebGLRenderer({
     canvas,
@@ -252,9 +253,6 @@ export async function enterAlley(stage) {
   scene.add(cold, warm, new T.AmbientLight(0xffc7a6, 0.5));
   scene.fog = new T.FogExp2(0x081a1e, 0.054);
   const world = await district(scene, renderer);
-  // Wall, paving and spill transfers get an uncontested first network
-  // window. Decode the room while the paper, lamps and pipeline warm up.
-  if (window.DecompressionStream) primeRoom();
   // Don't build the washi texture and both shop batches in one main-thread task.
   await new Promise((resolve) => setTimeout(resolve, 0));
   const fine = paper(true),
@@ -504,6 +502,26 @@ export async function enterAlley(stage) {
   }
   document.addEventListener("vinyl-state", refreshMusic);
   document.addEventListener("bh-merchandise", refreshMusic);
+  // Never wait for the ambient wake-up to articulate the first syllable.
+  // Keep sound-on speech on the display clock, with a lighter cadence
+  // on constrained devices. A tap can also arrive between two frames.
+  document.addEventListener("bh-encounter", () => {
+    if (inFrame && inDialogue() && document.body.dataset.sound === "on") schedule();
+  });
+  function wakeAfterPose(live, still, w) {
+    if (!live || frame) return;
+    const talking = inDialogue();
+    if (talking && document.body.dataset.sound === "on") {
+      if (!limited && w > 720) schedule();
+      else ambientTimer = setTimeout(schedule, limited ? 22 : 12);
+      return;
+    }
+    // Silent automatic gestures yield to native scroll. Maintain the
+    // quiet period after the last input, then pick up scene-time poses.
+    const ms = !still ? 205 : talking ? limited ? 32 : w <= 720 ? 21 : 12
+      : limited ? 58 : w <= 720 ? 42 : 33;
+    ambientTimer = setTimeout(schedule, ms);
+  }
   function draw(now, preparing = false) {
     clearTimeout(ambientTimer);
     frame = 0;
@@ -544,23 +562,6 @@ export async function enterAlley(stage) {
         i === 10 ||
         (i === 8 && document.body.dataset.sound === "on"));
     if (still && !live) return;
-    if (live)
-      ambientTimer = setTimeout(
-        schedule,
-        still
-          ? inDialogue()
-            ? limited
-              ? 32
-              : w <= 720
-                ? 21
-                : 12
-            : limited
-              ? 58
-              : w <= 720
-                ? 42
-                : 33
-          : 205,
-      );
     const secs = stamp ? Math.min(0.22, Math.max(0, (now - stamp) / 1000)) : 0;
     stamp = now;
     clock += secs;
@@ -640,6 +641,7 @@ export async function enterAlley(stage) {
       canvas.classList.add("painted");
       if (live && onStreet) friends.show(x);
       else friends.off();
+      wakeAfterPose(live, still, w);
       return;
     }
     canvas.classList.remove("shop-still");
@@ -650,6 +652,7 @@ export async function enterAlley(stage) {
     canvas.classList.add("painted");
     if (live && !preparing) friends.show(x);
     else friends.off();
+    wakeAfterPose(live && !preparing, still, w);
   }
   function schedule() {
     if (!frame) frame = requestAnimationFrame(draw);

@@ -16,16 +16,18 @@ vec3 livingSkin(vec3 c,vec2 uv,float id,float footprint,vec3 n,vec3 v,vec3 l,
   float contour=smoothstep(.143,.239,x)+smoothstep(.75,.856,y);
   // An oblique, irregular pore field. Each side of the face has
   // its own pattern. Filter to zero before a single cell becomes subpixel.
-  vec2 spot=mat2(354.,-166.,181.,388.)*(uv+.071*id);
-  spot+=.52*sin(spot.yx*.97+spot*.14);
-  vec2 index=floor(spot);
-  vec3 hash=fract(index.xyx*vec3(.1031,.103,.0973));
-  hash+=dot(hash,hash.yzx+33.33);
-  vec3 site=fract((hash.xxy+hash.yzz)*hash.zyx);
-  vec2 well=fract(spot)-(.177+.646*site.xy);
-  float hole=(1.-smoothstep(.0007,.072,dot(well,well)))*(.13+.87*site.z);
   float fine=1.-smoothstep(.000009,.000046,footprint);
-  float rough=fine*(hole-.068);
+  float rough=0.;
+  if(fine>0.){
+    vec2 spot=mat2(354.,-166.,181.,388.)*(uv+.071*id);
+    vec2 index=floor(spot);
+    vec3 hash=fract(index.xyx*vec3(.1031,.103,.0973));
+    hash+=dot(hash,hash.yzx+33.33);
+    vec3 site=fract((hash.xxy+hash.yzz)*hash.zyx);
+    vec2 well=fract(spot)-(.177+.646*site.xy);
+    float hole=(1.-smoothstep(.0007,.072,dot(well,well)))*(.13+.87*site.z);
+    rough=fine*(hole-.068);
+  }
   // Extinction and pigment vary by region. Preserve highlights and avoid
   // lighting the sclera, inner lip and loose hair as if they were skin.
   float cosine=clamp(dot(n,l),0.,1.);
@@ -34,10 +36,10 @@ vec3 livingSkin(vec3 c,vec2 uv,float id,float footprint,vec3 n,vec3 v,vec3 l,
   colour+=vec3(.03,.066,.071)*(min(0.,cavity)*3.);
   // Broad melanin variation and fine pores move with the scan. Separate
   // colour from relief so pigment survives when grazed by a side light.
-  float speckle=dot(sin(uv*vec2(178.,196.)+id),vec2(.47,.32));
+  float speckle=clamp(7.5*cavity-.32*rough,-1.,1.);
   float blush=cheek+.38*nose;
   colour+=vec3(.034,.012,.008)*speckle*blush;
-  vec3 base=c*(1.+colour-.147*rough-.097*brow);
+  vec3 base=c*(1.+colour-.172*rough-.097*brow);
   // Velvet at the cheek edge. The red terminator travels with the key
   // on the far plane of the face without lightening the shadowed nostril.
   float nv=clamp(dot(n,v),.0,1.);
@@ -46,7 +48,7 @@ vec3 livingSkin(vec3 c,vec2 uv,float id,float footprint,vec3 n,vec3 v,vec3 l,
   base*=1.-vec3(.079,.108,.122)*(1.-cosine)*blush;
   base+=vec3(.021,.004,.002)*cheek*(1.-smoothstep(.0,.47,abs(dot(n,l))));
   // A satin lip with a glossier centre and subtle vertical furrows.
-  float cupid=mouth*softSpot(vec2(x*15.,(y-.69+.004*sin(66.*x))*112.));
+  float cupid=mouth*softSpot(vec2(x*15.,(y-.69+.004-.19*abs(x-.022))*112.));
   base*=1.+vec3(.05,-.109,-.087)*(lower+.75*cupid);
   // A damp compact lobe across the cheek and bridge. Fine furrows interrupt
   // the lower-lip edge. Both respond to the environment, never the clock.
@@ -56,10 +58,10 @@ vec3 livingSkin(vec3 c,vec2 uv,float id,float footprint,vec3 n,vec3 v,vec3 l,
   lobe*=lobe;lobe*=lobe;lobe*=lobe;lobe*=lobe;
   float gloss=lobe*lobe;
   float film=.26+.94*cheek+.76*nose;
-  float ridges=1.+fine*(.29*sin(611.*uv.x+42.*uv.y)+.21*cos(944.*uv.x-113.*uv.y));
+  float ridges=clamp(1.+fine*(cavity*5.2-rough),.51,1.31);
   float glimmer=(1.-.67*rough)*(.014*lobe+.067*gloss)*film;
   base+=vec3(1.,.945,.858)*glimmer*(.26+.74*cosine);
-  base+=vec3(.098,.071,.051)*lower*ridges*(.27+.73*cosine);
+  base+=vec3(.089,.062,.047)*lower*ridges*(.22+.78*cosine);
   return mix(c,base,resolve*visibility);
 }
 `;

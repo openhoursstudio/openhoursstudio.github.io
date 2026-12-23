@@ -15,7 +15,7 @@ const base = process.env.BH_TEST_ORIGIN || "http://127.0.0.1:8117/";
     p.on("console", m => { if (m.type() === "error") errors.push(m.text()); });
     // Withhold only the actor response bodies. Keep native decompression,
     // rendering, animation and the public user interface intact.
-    await p.addInitScript(() => {
+    await p.addInitScript((firstOffset) => {
       const proto = WebGL2RenderingContext.prototype,
         uniforms = proto.getUniformLocation, draw = proto.drawElements, use = proto.useProgram;
       const masks = new WeakMap(), programs = new WeakMap();
@@ -23,6 +23,28 @@ const base = process.env.BH_TEST_ORIGIN || "http://127.0.0.1:8117/";
       // The textured, shared-geometry program still compiles and draws.
       const source=proto.shaderSource, attach=proto.attachShader, query=proto.getProgramParameter;
       const slow=new WeakSet(), waiting=new WeakSet();
+      const speech = new WeakMap(), send = proto.uniform4f;
+      const audio = AudioBufferSourceNode.prototype, start = audio.start;
+      const sample = window.earlyLine = { events:0, voices:0, open:0, firstMs:null };
+      document.addEventListener("bh-encounter", e => {
+        if (e.detail === "talk0") sample.events++;
+      });
+      let voice;
+      audio.start = function(...args) {
+        if (args.length === 3 && Math.abs(this.buffer?.duration - 20.78) < .075 &&
+            Math.abs(firstOffset - .05 - args[1]) < .01) {
+          sample.voices++;
+          voice = { ctx:this.context, when:args[0] };
+        }
+        return start.apply(this,args);
+      };
+      proto.uniform4f = function(id,x) {
+        if (voice && speech.has(id) && masks.get(speech.get(id)) === "preview" && x > .04) {
+          sample.firstMs ??= Math.round(1000 * (voice.ctx.currentTime - voice.when));
+          sample.open++;
+        }
+        return send.apply(this,arguments);
+      };
       window.holdLink = true;
       window.posed = 0;
       window.pendingPrograms = new Set();
@@ -47,6 +69,7 @@ const base = process.env.BH_TEST_ORIGIN || "http://127.0.0.1:8117/";
         const value = uniforms.apply(this, arguments);
         if (value && Object.hasOwn(castFrames,name)) masks.set(program,name);
         if (value && name === "host") masks.set(program,"preview");
+        if (value && name === "speechA") speech.set(value, program);
         return value;
       };
       proto.useProgram = function(program) {
@@ -73,7 +96,7 @@ const base = process.env.BH_TEST_ORIGIN || "http://127.0.0.1:8117/";
         await window.castGate;
         return new Response(bytes);
       };
-    });
+    }, require("./speech-cues.json")[3][0]);
     await p.goto(base + "?lang=ja#next", {waitUntil:"domcontentloaded"});
     await p.waitForSelector(".dot span", {state:"attached"});
     await p.evaluate(() => {
@@ -91,6 +114,9 @@ const base = process.env.BH_TEST_ORIGIN || "http://127.0.0.1:8117/";
         getComputedStyle(plate).opacity==="1" &&
         getComputedStyle(plate.parentElement).opacity==="1";
     });
+    await p.locator(".bh-score").tap();
+    await p.waitForFunction(() => document.body.dataset.sound === "on" &&
+      performance.getEntriesByType("resource").some(r=>r.name.endsWith("yokocho.mp3")));
     const at = await p.evaluate(() => {
       window.letIn();
       return {y:scrollY, frames:{...castFrames}};
@@ -102,6 +128,7 @@ const base = process.env.BH_TEST_ORIGIN || "http://127.0.0.1:8117/";
       await p.waitForFunction(() => window.posed >= 4 && pendingPrograms.size >= 2 &&
           document.querySelector('.paper-lights[data-company="posed"]') &&
           !document.querySelector(".bar-entry"));
+      await p.waitForFunction(() => earlyLine.open >= 2, null, {timeout: 11000});
       assert.deepEqual(await p.evaluate(() => castFrames), {guestA:0,phonation:0});
     }
     await p.evaluate(() => {window.holdLink=false;});
@@ -109,6 +136,13 @@ const base = process.env.BH_TEST_ORIGIN || "http://127.0.0.1:8117/";
     await p.waitForFunction(() => castFrames.guestA > 1 && castFrames.phonation > 1);
     await p.waitForSelector(".bar-entry",{state:"detached"});
     assert.equal(await p.evaluate(() => scrollY), at.y);
+    if (parallel) {
+      await p.waitForTimeout(620);
+      const result = await p.evaluate(() => earlyLine);
+      assert.equal(result.events, 1, "Material handoff must not restart the line");
+      assert.equal(result.voices, 1);
+      console.log("Speech while the final shader was blocked", result);
+    }
     console.log("Parallel compilation", parallel, "preview draws", await p.evaluate(()=>posed));
     assert.deepEqual(errors,[]);
     console.log("Occupied cold entry dissolved into both live bar programs on an idle mobile view");

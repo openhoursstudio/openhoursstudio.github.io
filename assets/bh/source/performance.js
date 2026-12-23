@@ -28,7 +28,7 @@ export const speaking = {};
 for (const name of role) {
   if (faces[name]) continue;
   const uniform = { value: new Vector4(0, 0, 0, 0) };
-  faces[name] = { uniform, lead: -1, next: -1, cue: 0, after: 0, audio: null };
+  faces[name] = { uniform, lead: -1, next: -1, cue: 0, after: 0, audio: null, sample: -1 };
   speaking[name] = uniform;
 }
 const roster = Object.values(faces);
@@ -55,10 +55,12 @@ function start(id, at, audio) {
     f.next = -1;
     f.cue = at;
     f.audio = audio;
+    f.sample = -1;
     f.uniform.value.set(0, 0, 0, 0);
   }
 }
-const casting = {
+// A single set of cue offsets for the muted performance and Web Audio.
+export const casting = {
   greet: [[0, 0.26]],
   morning: [[11, 0.26]],
   cheers: [
@@ -96,20 +98,27 @@ export function inDialogue() {
 export function resetCast() {
   for (const f of roster) clear(f);
 }
-function audibleTime(ctx) {
+function audibleTime(ctx, frame) {
   const now = ctx.currentTime;
   const ts = ctx.getOutputTimestamp?.();
+  // The face sampled here is seen only on a subsequent display refresh.
+  // Look ahead at most one short frame, even after a long shader upload.
+  const lead = Math.min(0.026, Math.max(0, frame));
   if (ts && ts.contextTime > 0 && ts.performanceTime > 0) {
-    const sample =
-      ts.contextTime + (performance.now() - ts.performanceTime) * 0.001;
-    if (sample <= now + 0.03 && sample >= now - 0.75)
-      return Math.min(now, sample);
+    const elapsed = (performance.now() - ts.performanceTime) * 0.001;
+    const sample = ts.contextTime + elapsed;
+    // Audio hardware may report the last pre-suspend timestamp. Its
+    // projection can look plausible for hundreds of ms after resuming.
+    if (elapsed >= -0.03 && elapsed <= 0.25 &&
+        sample <= now + 0.03 && sample >= now - 0.75)
+      return Math.min(now, sample) + lead;
   }
-  return now - Math.min(0.35, ctx.outputLatency || 0);
+  const latency = (ctx.baseLatency || 0) + (ctx.outputLatency || 0);
+  return now - Math.min(0.35, Math.max(0, latency)) + lead;
 }
 // A pose every 20 ms, with a 60 ms animation handle and a 50 ms audio
 // handle. Interpolate subframes. A delayed frame seeks instead of catching up.
-export function articulate(sceneTime) {
+export function articulate(sceneTime, frameSeconds = 0) {
   tableLine.id = -1;
   let context, audible;
   for (const f of roster) {
@@ -122,9 +131,10 @@ export function articulate(sceneTime) {
       }
       if (context !== f.audio) {
         context = f.audio;
-        audible = audibleTime(context);
+        audible = audibleTime(context, frameSeconds);
       }
-      now = audible;
+      // Route changes and coarse output timestamps must not replay a vowel.
+      now = f.sample = Math.max(f.sample, audible);
     }
     if (f.next >= 0 && now >= f.after) {
       f.lead = f.next;

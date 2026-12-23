@@ -13,6 +13,11 @@ async function measure(browser, i) {
   });
   const errors = [], warnings = [];
   page.on("pageerror", e => errors.push(e.message));
+  // Capture the path of a stale module hint even if retry recovered it.
+  // Never include query strings (e.g. preview credentials) in the trace.
+  page.on("response", r => {
+    if (r.status() >= 400) errors.push(r.status() + " " + new URL(r.url()).pathname);
+  });
   page.on("console", m => {
     if (m.type() === "error") errors.push(m.text().slice(0,200));
     if (m.type() === "warning") warnings.push(m.text().slice(0,200));

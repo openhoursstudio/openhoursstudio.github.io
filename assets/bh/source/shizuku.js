@@ -1,7 +1,7 @@
 // The audio context is created only after the visitor opts in.
 // Stereo instrument and rain masters never contend with the first 3D frame.
-export function recording(ctx, name) {
-  return fetch("assets/bh/" + name + ".mp3")
+export function recording(ctx, name, priority = "auto") {
+  return fetch("assets/bh/" + name + ".mp3", { priority })
     .then((r) => {
       if (!r.ok) throw Error("Missing studio recording");
       return r.arrayBuffer();

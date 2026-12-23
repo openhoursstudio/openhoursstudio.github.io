@@ -5,7 +5,22 @@ const { chromium } = require("playwright-core");
 const base =
   process.argv[2] || process.env.BH_TEST_ORIGIN || "http://127.0.0.1:8117/";
 const cuts = require("./speech-cues.json");
-function instrument(cuts) {
+// Compare the first GPU mouth opening with each take's first actual
+// vowel, not with the start of the reel (breath/lead-in varies by take).
+// This measures command submission on the Web Audio clock. It does not
+// include speaker, display or Bluetooth presentation latency.
+const onset = require("./articulation.json").map((packed) => {
+  const values = Buffer.from(packed, "base64");
+  const threshold = .04 * 255;
+  for (let j = 0; j < values.length; j += 4) {
+    if (values[j] <= threshold) continue;
+    if (!j) return 0;
+    const partial = (threshold - values[j-4]) / (values[j] - values[j-4]);
+    return Math.max(0, 20 * (j / 4 - 1 + partial) - 10);
+  }
+  throw Error("No mouth opening in cue");
+});
+function instrument({cuts, onset}) {
   const roles = [
     "nightLine",
     "speechA",
@@ -25,6 +40,7 @@ function instrument(cuts) {
     errors: [],
     starts: [],
     frames: cuts.map(() => 0),
+    firstPoseDeltaMs: cuts.map(() => null),
     peaks: cuts.map(() => 0),
     last: {},
     moving: {},
@@ -99,6 +115,7 @@ function instrument(cuts) {
       if (it) {
         const now = it.ctx.currentTime;
         if (now < it.end + 0.18 && x > 0.04) {
+          log.firstPoseDeltaMs[it.id] ??= Math.round(1000 * (now-it.start) - onset[it.id]);
           log.frames[it.id]++;
           log.peaks[it.id] = Math.max(log.peaks[it.id], Math.round(x * 1000));
         }
@@ -131,7 +148,7 @@ function instrument(cuts) {
   p.on("console", (m) => {
     if (m.type() === "error") errors.push(m.text().slice(-220));
   });
-  await p.addInitScript(instrument, cuts);
+  await p.addInitScript(instrument, {cuts, onset});
   p.setDefaultTimeout(22000);
   const at = (n) =>
     p.evaluate((n) => {
@@ -180,6 +197,7 @@ function instrument(cuts) {
     const result = await p.evaluate(() => review);
     assert.deepEqual(result.starts, [0, 3, 4, 5, 6, 1, 2, 7, 8, 9, 11, 10]);
     assert.ok(result.frames.every((n) => n >= 2));
+    assert(result.firstPoseDeltaMs.every(Number.isFinite));
     assert.ok(result.peaks.every((n) => n > 120));
     for (const k of ["guestA", "guestB", "motion", "torso"])
       assert.ok(result.moving[k] > 2, k);

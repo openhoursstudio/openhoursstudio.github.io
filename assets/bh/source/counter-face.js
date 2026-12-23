@@ -20,6 +20,32 @@ void articulate(inout vec3 q,inout vec3 normal0,vec4 say,vec4 mood,float part,ve
   // Round it into the cut and taper the inner edge of the bob back to
   // the occiput. Apply to the base and the displaced locks together.
   if(part!=12.){
+    // Only the face surface owns the jaw. A hair root or skull
+    // anchor must stay welded to the unmodified neck attachment.
+    if(part==10.){
+      // The compressed head scans leave a small hook at each lobule and
+      // a planar edge beneath the chin. Ease those *existing* rings into
+      // the adjacent contour in skull coordinates, before jaw motion.
+      float chinLine=smoothstep(.745,.826,palette.y)*(1.-smoothstep(.85,.928,palette.y));
+      float jaw=chinLine*(1.-smoothstep(.034,.058,abs(q.x)));
+      float curve=clamp(3.41*q.x*q.x-.0015,-.0015,.0009);
+      q.y+=curve*jaw;
+      normal0.x+=8.*q.x*jaw*max(.0,-normal0.y);
+      if(palette.z<2.5){
+        float hx=abs(q.x);
+        float ear=smoothstep(.066,.082,hx)*smoothstep(-.068,-.041,q.y)*
+                  (1.-smoothstep(.014,.047,q.y));
+        float base=palette.z==2.?.088:.092;
+        float radius=base-.006*smoothstep(-.026,.018,-q.y);
+        // The helix describes a soft oval. Preserve the rim of the ear
+        // while taking the angular tip back towards the lobe.
+        float limit=radius-4.1*(q.y+.012)*(q.y+.012);
+        float falloff=smoothstep(-.008,.009,hx-limit);
+        float relief=.54*max(.0,hx-limit+.001)*falloff;
+        q.x-=sign(q.x)*ear*relief;
+        normal0.y+=ear*5.*(q.y+.014);
+      }
+    }
     if(palette.z==0.){
       float crown=smoothstep(.041,.132,q.y);
       q.y-=.024*crown;
@@ -39,6 +65,11 @@ void articulate(inout vec3 q,inout vec3 normal0,vec4 say,vec4 mood,float part,ve
       q.z-=root*inner*.011;
       q.x*=1.-root*inner*.116;
       q.y-=.009*smoothstep(.264,.355,x)*ends;
+      // Curl the last ring of the cut into the neck, so the two sides
+      // meet under the jaw in three-quarter views rather than splaying.
+      float curl=ends*smoothstep(.205,.31,x)*(1.-smoothstep(.34,.42,x));
+      q.x*=1.-.086*curl;
+      q.y-=.004*curl;
       // Kaede tucks the right side behind her ear. Round the exposed
       // tip of the scan under the jaw, well clear of the ear and lips.
       if(palette.z==4.){
@@ -89,7 +120,7 @@ void articulate(inout vec3 q,inout vec3 normal0,vec4 say,vec4 mood,float part,ve
   if(v<.488 && d<.207){
     // Relax the inner brow in the rest fit. Leave glances, expressive
     // arch and speech displacements relative to this new neutral pose.
-    float release=palette.z==2.?.0046:palette.z==4.?.0024:palette.z==0.?.0016:.0007;
+    float release=palette.z==2.?.0046:palette.z==4.?.0024:palette.z==0.?.0021:.0007;
     release*=muscle(d-.074,.01,.092)*muscle(v-.42,.002,v<.42?.122:.064)*(1.-.44*mood.x);
     shift.y+=release;
     shift.z-=.46*release;
@@ -144,11 +175,15 @@ vec3 headLight(vec3 q, vec3 world, vec3 N, vec3 V, vec3 L, vec3 gold, vec3 rim, 
   if(id>2.5 && houseReady){
     // Continue the visible part of the bob around its tucked-under tips.
     // Retain the jaw and right ear. No sampled neck/shirt under the hair.
-    float reach=id==3.?.236:uv.x>.5?.38-.098*smoothstep(.739,.863,uv.y):.285;
-    float cut=smoothstep(reach-.033,reach+.035,abs(uv.x-.5))*smoothstep(.60,.79,uv.y);
+    float hem=smoothstep(.61,.826,uv.y);
+    float reach=id==3.?.257-.046*hem:uv.x>.5?.37-.127*hem:.288-.054*hem;
+    float cut=smoothstep(reach-.043,reach+.033,abs(uv.x-.5))*smoothstep(.561,.726,uv.y);
     vec2 sx=dFdx(uv),sy=dFdy(uv);
     if(cut>0.){
-      vec2 brush=vec2(uv.x,.56+(.74-uv.y)*.45);
+      // Follow each actor's comb to a genuinely dark underlayer. The
+      // old sample grazed the pale cheek on the inside of a curled tip.
+      float side=sign(uv.x-.5);
+      vec2 brush=vec2(.5+side*max(id==3.?.286:.4,abs(uv.x-.5)),.56+(.74-uv.y)*.45);
       vec3 ink=textureGrad(houseMap,(tile+brush)/vec2(3.,2.),sx*vec2(.33333,-.225),sy*vec2(.33333,-.225)).rgb;
       pigment=mix(pigment,min(ink,vec3(.237,.181,.152)),cut);
     }
@@ -169,7 +204,8 @@ vec3 headLight(vec3 q, vec3 world, vec3 N, vec3 V, vec3 L, vec3 gold, vec3 rim, 
       pigment=mix(pigment,colour*vec3(.81,.707,.687),.61*inner);
     }
     vec3 reflection=eyeSurface(pigment,world,N,V,L,tile,id);
-    float key=max(0.,dot(L,N)),edge=pow(max(0.,1.-abs(dot(N,V))),3.);
+    float key=max(0.,dot(L,N)),edge=max(0.,1.-abs(dot(N,V)));
+    edge*=edge*edge;
     float temple=1.-face;
     float flank=max(0.,dot(N,vec3(-.72,.37,.51)));
     vec3 fill=vec3(.294,.303,.341)+.19*flank*rim;
@@ -183,9 +219,14 @@ vec3 headLight(vec3 q, vec3 world, vec3 N, vec3 V, vec3 L, vec3 gold, vec3 rim, 
     vec2 axis=vec2(abs(uv.x-.5)-.125,uv.y-.5);
     vec2 aperture=axis*vec2(17.3,46.);
     float skin=smoothstep(.52,1.61,dot(aperture,aperture));
-    c+=socket*(.17+.83*skin)*(id==2.?.255:.144)*
-       sqrt(max(vec3(0.),c))*vec3(1.,.919,.826)*(1.-c);
-    if(id==2.){
+    // Shade the inner brow and retain a slender band of lower-lid
+    // fill. Outside the orbital fold, keep the captured pigmentation.
+    float lower=smoothstep(-.006,.029,axis.y);
+    float upper=1.-smoothstep(-.039,-.012,axis.y);
+    c*=1.-socket*skin*upper*(id==0.?.059:.034);
+    c+=socket*(.36+.64*skin)*(id==2.?.266:id==0.?.229:.183)*(.67+.33*lower)*
+       sqrt(max(vec3(0.),c))*vec3(1.,.927,.854)*(1.-c);
+    if(id==2. && abs(axis.y+.056)<.021 && abs(axis.x)<.093){
       // The pale eyebrows need to survive the warm light above the stove.
       float x=abs(uv.x-.5)-.126;
       float arc=uv.y-.444+.007*cos((x-.017)*29.);
