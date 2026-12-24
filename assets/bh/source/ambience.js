@@ -114,6 +114,8 @@ function soundtrack() {
   if (!audio) return;
   const tower = document.querySelector(".journey");
   const hero = tower?.querySelector(".hero");
+  const sunrise = document.querySelector(".daybreak");
+  let endOfMorning = 0;
   let introSpan = 1;
   // A motion-free layout places each room in normal flow. Keep the score
   // attached to the visible example there as well as on the camera route.
@@ -144,12 +146,28 @@ function soundtrack() {
         : "lane";
     return room;
   }
+  // #process also contains the long contact sheet. Only the opening
+  // storefront gets street sound. Read the same inline aperture as the
+  // shoji, with no layout reads or independent scroll listener.
+  function morning() {
+    const h = Math.max(1, innerHeight);
+    if (!sunrise || scrollY < keys[4] - h * 1.65 || scrollY >= endOfMorning)
+      return;
+    const moving = sunrise.classList.contains("parting");
+    return {
+      approach: (scrollY - keys[4]) / h,
+      remaining: (endOfMorning - scrollY) / h,
+      aperture: moving ? Number(sunrise.style.getPropertyValue("--aperture")) : 1,
+      moving,
+    };
+  }
   const camera = () => ({
     travel: +stage.dataset.travel || 0,
     position: Number(stage.dataset.walk ?? -1),
     hero: Math.min(1, Math.max(0, scrollY / introSpan)),
     y: scrollY / Math.max(1, innerHeight),
     cinema: walk.classList.contains("running"),
+    morning: morning(),
   });
   // Match the guide's JP line at the umbrella, the window table and the
   // farewell. Clear on the audio end event, never on a blind wall timer.
@@ -222,6 +240,7 @@ function soundtrack() {
         return node ? node.getBoundingClientRect().top + scrollY : Infinity;
       },
     );
+    if (sunrise) endOfMorning = sunrise.getBoundingClientRect().bottom + scrollY;
     locate();
   }
   function sense(now) {

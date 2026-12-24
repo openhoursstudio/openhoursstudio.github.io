@@ -1,4 +1,8 @@
 [
+ {"file":"../bh/source/asa/shop.webp","title":"Empty cedar doorway for the animated shop","creator":"Beyond Hours Studio","source":"OpenAI ImageGen edit of akari.webp for this project","license":"project artwork","landing":null},
+ {"file":"../bh/asa.mp4","title":"First light | Shopkeeper and four-panel noren","creator":"Beyond Hours Studio","source":"Original camera-space animation of akari.webp and shop.webp · assets/bh/source/asa/","license":"project artwork","landing":null},
+ {"file":"../bh/asa-mobile.mp4","title":"First light | Phone edition","creator":"Beyond Hours Studio","source":"Original camera-space animation of akari.webp and shop.webp · assets/bh/source/asa/","license":"project artwork","landing":null},
+ {"file":"../bh/asagao.mp3","title":"Cedar door and early Tokyo lane | illustrative soundscape","creator":"Beyond Hours Studio","source":"OpenAI Sound · two original generated effects, edited for this scene","license":"project artwork","landing":null},
  {"file":"../bh/akari-joinery.webp","title":"Opening shoji at dawn","creator":"Beyond Hours Studio","source":"Procedural Blender 5.3 Cycles render · assets/bh/source/akari-joinery.py","license":"project artwork","landing":null},
  {"file":"../bh/akari.webp","title":"The shop opens at seven","creator":"Beyond Hours Studio","source":"OpenAI image generation for this site","license":"project artwork","landing":null},
  {"file":"../bh/akari-days.webp","title":"Four stages at the kissaten (illustrative concept)","creator":"Beyond Hours Studio","source":"OpenAI image generation for this site","license":"project artwork","landing":null},

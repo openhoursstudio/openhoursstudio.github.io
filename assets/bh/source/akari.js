@@ -3,11 +3,82 @@
 const clamp = x => Math.max(0, Math.min(1, x));
 const smooth = x => { x = clamp(x); return x*x*(3-2*x); };
 
+// Keep the shop still in place under the film. Fetch near the chapter,
+// then let the native decoder run on its own clock while the shop is open.
+function morningFilm(video) {
+  if (!video || !window.IntersectionObserver || !video.canPlayType("video/mp4")) return () => {};
+  const connection = navigator.connection;
+  let near = false, inFrame = false, open = false, stalled;
+  const cover = () => video.classList.remove("live");
+  function sync() {
+    const allowed = document.body.classList.contains("play") && !connection?.saveData;
+    if (!allowed || document.hidden || video.error) {
+      video.pause();
+      cover();
+      return;
+    }
+    if ((near || inFrame) && !video.hasAttribute("src")) {
+      video.muted = true;
+      video.preload = "auto";
+      // Same lens on both encodes. Pick once; rotating the phone must
+      // not restart the film or trigger another download.
+      video.src = matchMedia("(max-width: 760px), (pointer: coarse)").matches
+        ? video.dataset.mobile : video.dataset.src;
+    }
+    if (!inFrame || !open) {
+      video.pause();
+      cover();
+    } else if (video.paused) {
+      // Low power mode can still veto muted inline playback.
+      video.play().catch(error => { if (error.name !== "AbortError") cover(); });
+    }
+  }
+  function reveal() {
+    if (!video.paused && !video.error && video.readyState >= 2) video.classList.add("live");
+  }
+  video.addEventListener("playing", () => {
+    clearTimeout(stalled);
+    if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(reveal);
+    else reveal();
+  });
+  // A fast exit/re-entry can be coalesced by the native decoder without
+  // a second playing event. Never leave a running movie behind its still.
+  video.addEventListener("timeupdate", () => {
+    if (inFrame && open && !video.classList.contains("live") && video.currentTime > 0) reveal();
+  });
+  video.addEventListener("error", cover);
+  video.addEventListener("waiting", () => {
+    // Keep the last frame across brief buffer gaps, including the loop seam.
+    clearTimeout(stalled);
+    stalled = setTimeout(() => { if (video.readyState < 3) cover(); }, 1200);
+  });
+  // Rotation can queue an exit and re-entry in the same delivery. Only
+  // the newest observation describes the screen the user is looking at.
+  new IntersectionObserver(entries => {
+    near = entries[entries.length-1].isIntersecting;
+    sync();
+  }, {rootMargin:"900px 0px"}).observe(video);
+  new IntersectionObserver(entries => {
+    inFrame = entries[entries.length-1].intersectionRatio >= .01;
+    sync();
+  }, {threshold:.01}).observe(video);
+  document.addEventListener("motion", sync);
+  document.addEventListener("visibilitychange", sync);
+  window.addEventListener("pageshow", sync);
+  connection?.addEventListener?.("change", sync);
+  return exposed => {
+    if (open === exposed) return;
+    open = exposed;
+    sync();
+  };
+}
+
 export function openingHours() {
   const section = document.querySelector(".daybreak");
   const book = document.querySelector(".akari-book");
   if (!section || !book) return {measure() {},follow: () => 1};
   const intro = section.querySelector(".opening");
+  const film = morningFilm(section.querySelector(".lightwell video"));
   const knock = section.querySelector(".knock");
   const leaf = book.querySelector(".book-leaf");
   const strip = book.querySelector(".book-select");
@@ -15,12 +86,37 @@ export function openingHours() {
   const pages = [...book.querySelectorAll("li")];
   const example = book.querySelector(".open-cafe");
   const rail = strip.querySelector("i");
+  function untilInteraction() {
+    const controller = new AbortController();
+    const cancel = () => controller.abort();
+    for (const event of ["pointerdown", "touchstart", "wheel", "keydown", "hashchange", "orientationchange", "pagehide"]) {
+      window.addEventListener(event,cancel,{passive:true,signal:controller.signal});
+    }
+    return controller;
+  }
+  const freshLink = location.hash === "#morning" &&
+    performance.getEntriesByType("navigation")[0]?.type === "navigate";
+  let landing;
+  if (freshLink) {
+    // The pinned street above this section grows after hydration. Re-seat
+    // just the initial fragment until the first settled layout, never on
+    // history restoration or after the visitor starts interacting.
+    landing = untilInteraction();
+    const settle = () => requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (!landing.signal.aborted && location.hash === "#morning") {
+        section.querySelector("#morning").scrollIntoView({behavior:"instant"});
+      }
+      landing.abort();
+    }));
+    if (document.readyState === "complete") settle();
+    else window.addEventListener("load",settle,{once:true,signal:landing.signal});
+  }
   let enabled = false, first, length, start, span, prev = -1, active = -1;
   const target = i => start + span * ((i + .5) / pages.length);
   const number = i => String(i + 1);
 
-  function jump(y, keyboard) {
-    window.scrollTo({top:y, behavior:enabled && !keyboard ? "smooth" : "instant"});
+  function jump(y, instant) {
+    window.scrollTo({top:y, behavior:enabled && !instant ? "smooth" : "instant"});
   }
   knock.addEventListener("click", event => {
     if (!enabled || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
@@ -28,8 +124,25 @@ export function openingHours() {
     if (!event.detail) {
       intro.inert = false;
       intro.querySelector("a").focus({preventScroll:true});
+      return jump(first + length * .96, true);
     }
-    jump(first + length * .96, !event.detail);
+    // On cold mobile loads, native smooth scrolling can stop halfway as
+    // delayed content above the shop settles. Drive only this explicit
+    // opening gesture. A touch, key or wheel hands control back at once.
+    const action = untilInteraction();
+    const from = (scrollY - first) / length;
+    let start;
+    function open(now) {
+      if (action.signal.aborted) return;
+      if (!enabled || document.hidden) return action.abort();
+      start ??= now;
+      const p = clamp((now-start)/820);
+      const u = smooth(1-(1-p)**1.37);
+      jump(first + length * (from + (.96-from)*u), true);
+      if (p < 1) requestAnimationFrame(open);
+      else action.abort();
+    }
+    requestAnimationFrame(open);
   });
   buttons.forEach((button,i) => {
     button.addEventListener("click", event => jump(target(i),!event.detail));
@@ -42,13 +155,24 @@ export function openingHours() {
       jump(target(j), true);
     });
   });
+  let width, landscape, viewing = false, shopTop, shopHeight;
   function measure(pinned) {
+    // When the street unpins on a landscape phone, its height can shrink
+    // by thousands of pixels. Preserve the open shop through that reflow.
+    const turned = viewing && width !== innerWidth && landscape !== (innerWidth > innerHeight);
+    width = innerWidth;
+    landscape = width > innerHeight;
     enabled = pinned && innerWidth >= 320;
     book.classList.toggle("bound", enabled);
     section.classList.toggle("parting", enabled);
     strip.hidden = !enabled;
     first = section.getBoundingClientRect().top + scrollY;
     const h = section.querySelector(".sunrise").offsetHeight;
+    shopTop = first;
+    shopHeight = h;
+    if (turned || (landing && !landing.signal.aborted && location.hash === "#morning")) {
+      jump(first + (enabled ? .92*h : 0), true);
+    }
     first -= .62*h;
     length = Math.max(1, section.offsetHeight - .38*h);
     start = book.getBoundingClientRect().top + scrollY;
@@ -68,8 +192,13 @@ export function openingHours() {
     }
   }
   function follow(y) {
-    if (!enabled) return 1;
-    const clock = clamp((y-first)/length);
+    const clock = enabled ? clamp((y-first)/length) : 1;
+    if (width === innerWidth) {
+      viewing = enabled ? clock > .75 && y < shopTop + shopHeight * 1.16 :
+        y >= shopTop - .13 * shopHeight && y < shopTop + shopHeight * .42;
+    }
+    film(clock > .51); // The first sliver of daylight arrives at .535.
+    if (!enabled) return clock;
     if (knock.inert !== (clock > .48)) knock.inert = clock > .48;
     const pending = clock < .765 && !intro.contains(document.activeElement);
     if (intro.inert !== pending) intro.inert = pending;

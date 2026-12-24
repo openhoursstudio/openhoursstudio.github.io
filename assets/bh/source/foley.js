@@ -1,6 +1,7 @@
 import lines from "./speech-cues.json";
 import { bedLoop, recording, picks } from "./shizuku";
 import { rainRoom, streetBus } from "./rain-room";
+import { morningStreet } from "./morning-street";
 import { casting, resetCast, voiceStart, voiceStop } from "./performance";
 // Stereo rain under the eaves with localized contact sounds. A single
 // Web Audio clock feeds this layer and the music. No camera-frame timers.
@@ -164,6 +165,7 @@ export function createFoley(ctx, destination, noise) {
   const field = gain(1);
   field.connect(destination);
   const street = streetBus(ctx, destination);
+  const dawn = morningStreet(ctx, destination);
   // Quiet wall reflections in the narrow street. No feedback loop.
   for (const direction of [-1, 1]) {
     const delay = ctx.createDelay(0.1),
@@ -565,7 +567,7 @@ export function createFoley(ctx, destination, noise) {
     if (Math.random() < 0.66)
       hit("drop", 0.009, pan * 0.59, random(1.37, 2.38), 0.019, street.input);
   }
-  function tick(scene, { travel, position, hero, y, cinema }) {
+  function tick(scene, { travel, position, hero, y, cinema, morning }) {
     const t = now(),
       lane = scene === "lane",
       gate = scene === "gate",
@@ -594,6 +596,7 @@ export function createFoley(ctx, destination, noise) {
             : 0;
     const outside = gate || lane;
     const voiceDuck = activeSpeech.length || t < priorityUntil ? .44 : 1;
+    dawn.tick(morning, voiceDuck);
     // Keep the weather running outside, including the offline bed. Only the
     // shared street bus applies the distance and occlusion of each room.
     const recorded = eaves((.023 + .15 * exposure) * gust * voiceDuck, .32);
@@ -715,6 +718,7 @@ export function createFoley(ctx, destination, noise) {
     tick,
     speaking: () => activeSpeech.length > 0 || now() < priorityUntil,
     pause() {
+      dawn.pause();
       street.reset();
       showLine();
       requestNo++; priorityUntil = 0;
