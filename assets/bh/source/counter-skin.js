@@ -47,6 +47,36 @@ vec3 handFinish(vec3 skin,vec3 ink,vec3 N,vec3 V,vec3 L,vec2 tissue){
   lit+=vec3(1.,.843,.718)*(satin*(.52+ridge*.34)+plate*varnish)*lamp;
   return lit+vec3(.027,.023,.017)*fog*(.45+edge+plate);
 }
+// A thin, curved rim admits more warm light than the cheek or brow.
+// uv is the registered scan chart, including the mirrored seat. This is
+// an optical thickness approximation, not a screen-space blur or a second
+// head pass. Use the low-frequency normal so pores cannot alias the light.
+vec3 transmittedSkin(vec2 uv,float id,vec3 N,vec3 V,vec3 key,vec3 rear,
+                     float visibility,float lip,float bowl,vec3 dye){
+  float u=abs(uv.x-.5),v=uv.y;
+  // In the exposed HSRD heads the helix sits 80–89 mm off the median
+  // plane. Scans with a bob instead have opaque hair over those cells.
+  float helix=float(id<2.5)*softSpot(vec2((u-.351)*28.,(v-.545)*10.7));
+  float wing=softSpot(vec2((u-.047)*54.,(v-.607)*52.));
+  // Leave the sclera and the split between lip margins unlit.
+  vec2 socket=vec2((u-.125)*16.8,(v-.5)*46.);
+  float lid=softSpot(vec2((u-.125)*17.,(v-.509)*27.))
+          *smoothstep(.97,1.88,dot(socket,socket));
+  float vermilion=lip*smoothstep(.002,.011,abs(v-.7));
+  float cheek=softSpot(vec2((u-.153)*10.,(v-.581)*17.));
+  float tissue=clamp(helix*(1.-.85*bowl)+.56*wing+.39*vermilion+.36*lid+.18*cheek,0.,1.);
+  // Approximate attenuation for a short path in cartilage vs. a longer
+  // path through the alar rim. Longer paths attenuate green and blue first.
+  float chord=1.-clamp(dot(N,V),0.,1.);
+  float path=1.77-1.09*tissue-.31*chord;
+  vec3 attenuation=exp2(-vec3(.69,2.38,3.54)*path);
+  // A rear practical and the lamp at the station are independent.
+  // Transmission follows the moving normals and the incident direction.
+  float lamp=clamp(.19-.81*dot(N,key),0.,1.)*visibility;
+  float wall=clamp(.14-.86*dot(N,rear),0.,1.);
+  float back=lamp*(.36-.32*dot(key,V))+wall*(.22-.19*dot(rear,V));
+  return attenuation*tissue*back*(.27+.54*chord)*(.22+.78*dye);
+}
 vec3 roomSkin(vec3 pigment,vec2 uv,float id,vec2 tile,vec3 q,vec3 world,
               vec3 N,vec3 V,vec3 L,vec3 gold,vec3 rim,vec3 source){
   vec2 st=(uv-vec2(.2,.25))/.6;
@@ -181,8 +211,6 @@ vec3 roomSkin(vec3 pigment,vec2 uv,float id,vec2 tile,vec3 q,vec3 world,
   vec3 room=interiorLight(n,roomID);
   diffuse=max(vec3(.06),diffuse-vec3(.104,.098,.101)
     +room*vec3(.135,.137,.161)*(.92-.38*under-.28*socket));
-  float angle=dot(L,V);
-  float through=(1.-smoothstep(-.94,-.04,angle))*(.25+.75*edge);
   float red=smoothstep(-.56,.13,nl)*(1.-smoothstep(.05,.59,nl));
   float soft=clamp(1.-.031*socket-.141*chin-.073*under+.73*cavity-.145*nape,.52,1.13);
   // Delicate occlusion at the infraorbital groove and under the
@@ -215,8 +243,7 @@ vec3 roomSkin(vec3 pigment,vec2 uv,float id,vec2 tile,vec3 q,vec3 world,
   float scatter=clamp(dot(N,L)-nl,-.24,.24);
   vec3 c=dye*dye*(diffuse*soft*soft+face*vec3(.47,.154,.059)*scatter*direct);
   c*=1.+vec3(.42,.81,.87)*foldDepth;
-  c+=vec3(1.,.249,.134)*dye*(.027*red+.215*through*thin);
-  c+=vec3(.033,.014,.007)*pinna*(1.-bowl)*edge;
+  c+=vec3(1.,.249,.134)*dye*(.024*red);
   // Wide matte lobe + narrow oil lobe. Integrated source size limits
   // the peak at grazing incidence and when the face is only a few pixels.
   float oil=clamp(.74*bridge+.37*forehead+.29*pouch+.98*water-.59*socket,0.,1.);
@@ -239,6 +266,8 @@ vec3 roomSkin(vec3 pigment,vec2 uv,float id,vec2 tile,vec3 q,vec3 world,
   // The bar shelf is a line source above the far cheek. Preserve its
   // narrow amber edge where the contour leaves the field of the doorway.
   vec3 shelf=normalize(vec3(0.,id==4.?1.16:2.04,-1.86)-world);
+  // Warm spill is tied to the face, independent of the camera rig.
+  c+=transmittedSkin(uv,id,N,V,L,shelf,1.-shadeKey,lip,bowl,dye);
   float nearRim=max(.0,dot(shelf,n));
   c+=vec3(.29,.169,.108)*nearRim*edge*(.48+.52*veil);
   c+=rim*.043*edge*edge*smoothstep(-.47,.71,n.x)*(.7+.3*veil);

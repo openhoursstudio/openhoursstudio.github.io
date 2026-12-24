@@ -30,6 +30,7 @@ async function compare() {
   }
   function reference(actor) {
     const source = actor.material, uniforms = source.uniforms;
+    if(source.defines.FITTED_ORBIT!==1)throw Error("Missing eyelid geometry on "+actor.name);
     const multi = text => text
       .replace("const bool bar=false;", "uniform bool bar;")
       .replace("const float table=1.;", "float table=palette.z;")
@@ -37,7 +38,7 @@ async function compare() {
     return new A.ShaderMaterial({
       vertexShader: multi(source.vertexShader),
       fragmentShader: multi(source.fragmentShader),
-      defines: { SEPARATE_LOCKS: 1 }, uniforms, side: A.DoubleSide,
+      defines: { SEPARATE_LOCKS: 1, FITTED_ORBIT: source.defines.FITTED_ORBIT }, uniforms, side: A.DoubleSide,
     });
   }
   const pixels = (actor, material) => {

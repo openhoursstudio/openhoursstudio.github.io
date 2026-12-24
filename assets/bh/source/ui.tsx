@@ -107,7 +107,7 @@ if (street) {
     const ready = () => document.dispatchEvent(new Event("bh:foyer"));
     if (innerHeight > 660 && window.DecompressionStream) {
       import("./lanterns")
-        .then(({ primeStreet }) => loaded ? undefined : primeStreet())
+        .then(({ primeStreet }) => loaded ? undefined : primeStreet(street))
         .then(ready, ready);
       const reveal = () => {
         if (loaded || document.hidden || location.hash || scrollY > innerHeight ||

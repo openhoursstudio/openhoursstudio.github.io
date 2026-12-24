@@ -5,12 +5,50 @@ import { buildSync } from "esbuild";
 import assert from "node:assert/strict";
 import { frameActor } from "./portrait-mask.mjs";
 import { inFocus } from "./close-focus.mjs";
+import { fitTissue } from "./tissue-shape.mjs";
 
 const m = {};
 const compiled=buildSync({entryPoints:[fileURLToPath(new URL("./kanpai.js", import.meta.url))],bundle:true,platform:"node",format:"cjs",write:false});
 new Function("module",compiled.outputFiles[0].text)(m);
 const unpack = name => Uint8Array.from(gunzipSync(readFileSync(new URL("../"+name+".bin",import.meta.url)))).buffer;
 const kit=unpack("chef"), split=new DataView(kit).getUint32(4,true)+8;
+
+// Inspect the exported landmark codes, independent of the fit coefficients.
+// The near mesh shares them with the compact LOD. Evaluate both reflected
+// diners in their local, unscaled frame and keep the closure seam exact.
+function verifyFit(role,{position,normal,tint,rig},before) {
+  const marks=new Map(), p=position.array, t=tint.array;
+  for(let i=0;i<position.count;++i){
+    const u=t[4*i]*16+(t[4*i+2]>>4),v=t[4*i+1]*16+(t[4*i+2]&15);
+    const id=rig.getX(i)>=16?3:role;
+    const k=3*i;
+    const shift=1000*Math.hypot(p[k]-before[k],p[k+1]-before[k+1],p[k+2]-before[k+2]);
+    const eye=Math.abs(v-2048)<190&&Math.abs(Math.abs(u-2047.5)-511.5)<224;
+    const lip=v>2720&&v<3030&&Math.abs(u-2047.5)<330&&v!==2866&&v!==2868;
+    if(rig.getY(i)!==10||!(eye||lip))assert.equal(shift,0);
+    if(rig.getY(i)!==10)continue;
+    if(shift>0){
+      assert(shift<(eye?4:1.75),[id,u,v,shift]);
+      assert(Math.abs(Math.hypot(normal.getX(i),normal.getY(i),normal.getZ(i))-1)<.01);
+    }
+    const z=k+(role===1?0:2), sign=id===3?-1:1;
+    marks.set([id,u,v].join(),[1000*p[k+(role===1?2:0)],1000*p[k+1]/(id===3?.93:1),
+      1000*p[z]*sign,1000*(p[z]-before[z])*sign]);
+  }
+  for(const id of role===1?[1,3]:[role]){
+    const at=(u,v)=>marks.get([id,u,v].join());
+    for(const u of [1536,2559]){
+      const top=at(u,2015), mid=at(u,2048), low=at(u,2088);
+      assert(top[1]-low[1]>4.4&&top[1]-low[1]<5.5);
+      assert(Math.abs(mid[0]-top[0])+Math.abs(mid[0]-low[0])<.05);
+      const height=mid[2]-(top[2]*40+low[2]*33)/73;
+      assert(height>.16&&height<.30,[id,u,height]);
+    }
+    for(const u of [1761,1802,1863,1925,1986,2048,2109,2170,2232,2293,2334])
+      assert.deepEqual(at(u,2866),at(u,2868));
+    assert(at(1986,2805)[3]>.48&&at(2109,2924)[3]>.54);
+  }
+}
 
 for(const [role,raw] of [[0,unpack("bartender")],[1,unpack("kanpai")],[2,kit.slice(8,split)],[4,kit.slice(split)]]){
   const g=m.exports.characterMesh(raw,role), base=m.exports.characterMesh(raw);
@@ -19,6 +57,12 @@ for(const [role,raw] of [[0,unpack("bartender")],[1,unpack("kanpai")],[2,kit.sli
   assert.equal(focus,end+near);
   assert.equal(focus+focusFull,g.index.count);
   assert.deepEqual(g.index.array.subarray(0,focus),base.index.array);
+  assert.equal(g.userData.headDefines.FITTED_ORBIT,1);
+  assert.equal(base.userData.headDefines.FITTED_ORBIT,undefined);
+  const b=base.attributes;
+  const before=b.position.array.slice();
+  fitTissue(b.position.array,b.normal.array,b.rig.array,b.tint.array,role);
+  verifyFit(role,b,before);
   for (const [key,v] of Object.entries(g.attributes)){
     const a=base.attributes[key];
     assert.deepEqual(v.array.subarray(0,a.array.length),a.array);

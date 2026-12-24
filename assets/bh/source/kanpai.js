@@ -425,6 +425,7 @@ import { fitRoots, roundNape } from "./hair-roots.mjs";
 import { openContour, refine } from "./contours.mjs";
 
 import { mapPortrait, detailedIndex, inFocus } from "./close-focus.mjs";
+import { fitTissue } from "./tissue-shape.mjs";
 export function characterMesh(bytes,role) {
   const plate = openContour(bytes);
   if (!plate) return false;
@@ -484,6 +485,8 @@ export function characterMesh(bytes,role) {
     rig=extended(rig,2);tint=extended(tint,4);
     curved=detailedIndex(stage,plate,index,simple,pos,normal,rig,tint,geo.userData,role);
     if(!curved)return false;
+    fitTissue(pos,normal,rig,tint,role);
+    geo.userData.headDefines.FITTED_ORBIT=1;
   }
   geo.setAttribute("position", new T.BufferAttribute(pos, 3));
   geo.setAttribute("normal", new T.BufferAttribute(normal, 3, true));

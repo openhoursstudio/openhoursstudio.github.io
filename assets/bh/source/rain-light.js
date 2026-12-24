@@ -30,16 +30,19 @@ vec3 mist(vec3 c,vec3 p){
 }
 `;
 export function streetMaterial(shops, signs, grain, noise, light, print) {
+  return facadeMaterial({
+    ...light,
+    noise: { value: noise },
+    shops: { value: shops },
+    displayPaper: { value: displayPrint() },
+    signs: { value: signs },
+    grain: { value: grain },
+    decals: { value: print },
+  });
+}
+function facadeMaterial(uniforms) {
   return new T.ShaderMaterial({
-    uniforms: {
-      ...light,
-      noise: { value: noise },
-      shops: { value: shops },
-      displayPaper: { value: displayPrint() },
-      signs: { value: signs },
-      grain: { value: grain },
-      decals: { value: print },
-    },
+    uniforms,
     vertexColors: true,
     vertexShader: `
     uniform float travel;
@@ -337,52 +340,37 @@ export function shafts(sources, grain, time, dawn) {
   return group;
 }
 
-export function wetStreet(
-  scene,
-  renderer,
-  stone,
-  detail,
-  beams,
-  shadow,
-  noise,
-  print,
-  priceTags,
-) {
-  const mirror = new T.PerspectiveCamera();
-  const curtain = threshold(renderer, stone);
-  const optics = takingLens(renderer);
-  let room, dimensions, seenStreet=false;
-  mirror.layers.set(1);
-  scene.traverse((o) => o.layers.enable(1));
-  const target = new T.WebGLRenderTarget(1, 1, {
-    depthBuffer: true,
-    generateMipmaps: false,
-  });
-  const project = new T.Matrix4();
-  const uniforms = {
-    pavement: { value: stone },
-    walkingMark: { value: new T.Vector3() },
-    roadScan: { value: stone },
-    roadWeight: { value: 0 },
-    iron: { value: print },
-    image: { value: target.texture },
-    mirrorVP: { value: project },
-    ...shadow.uniforms,
-    noise: { value: noise },
-    compact: { value: false },
+// The first two street programs don't depend on the textures themselves.
+// Link them while the atlas is in flight. Three keys each program on the
+// object layout, lights, fog and linear target, so use the same scene and
+// the two production factories. No early draw, upload or per-frame work.
+export function primeSurfaces(renderer,camera,scene) {
+  if (!renderer.extensions.has("KHR_parallel_shader_compile")) return;
+  const previous = renderer.getRenderTarget();
+  const target = new T.WebGLRenderTarget(1,1);
+  const shape = new T.PlaneGeometry(1,1);
+  const facade = facadeMaterial({}), road = pavementMaterial({});
+  const release = () => {
+    facade.dispose();
+    road.dispose();
   };
-  // Optional non-colour data. The old pavement and ripple shader remains
-  // usable while the scan loads or when that request cannot complete.
-  new T.TextureLoader()
-    .loadAsync("assets/bh/asphalt.webp")
-    .then((map) => {
-      map.wrapS = map.wrapT = T.RepeatWrapping;
-      map.anisotropy = 2;
-      uniforms.roadScan.value = map;
-      uniforms.roadWeight.value = 1;
-    })
-    .catch(() => {});
-  const mat = new T.ShaderMaterial({
+  try {
+    renderer.setRenderTarget(target);
+    const group = new T.Group().add(new T.Mesh(shape,facade),new T.Mesh(shape,road));
+    renderer.compile(group,camera,scene);
+    return release;
+  } catch {
+    // The full warmup still handles unsupported or interrupted contexts.
+    release();
+  } finally {
+    renderer.setRenderTarget(previous);
+    target.dispose();
+    shape.dispose();
+  }
+}
+
+function pavementMaterial(uniforms) {
+  return new T.ShaderMaterial({
     uniforms,
     vertexShader: `
     varying vec3 ground;
@@ -574,6 +562,53 @@ export function wetStreet(
      #include <colorspace_fragment>
    }`,
   });
+}
+export function wetStreet(
+  scene,
+  renderer,
+  stone,
+  detail,
+  beams,
+  shadow,
+  noise,
+  print,
+  priceTags,
+) {
+  const mirror = new T.PerspectiveCamera();
+  const curtain = threshold(renderer, stone);
+  const optics = takingLens(renderer);
+  let room, dimensions, seenStreet=false;
+  mirror.layers.set(1);
+  scene.traverse((o) => o.layers.enable(1));
+  const target = new T.WebGLRenderTarget(1, 1, {
+    depthBuffer: true,
+    generateMipmaps: false,
+  });
+  const project = new T.Matrix4();
+  const uniforms = {
+    pavement: { value: stone },
+    walkingMark: { value: new T.Vector3() },
+    roadScan: { value: stone },
+    roadWeight: { value: 0 },
+    iron: { value: print },
+    image: { value: target.texture },
+    mirrorVP: { value: project },
+    ...shadow.uniforms,
+    noise: { value: noise },
+    compact: { value: false },
+  };
+  // Optional non-colour data. The old pavement and ripple shader remains
+  // usable while the scan loads or when that request cannot complete.
+  new T.TextureLoader()
+    .loadAsync("assets/bh/asphalt.webp")
+    .then((map) => {
+      map.wrapS = map.wrapT = T.RepeatWrapping;
+      map.anisotropy = 2;
+      uniforms.roadScan.value = map;
+      uniforms.roadWeight.value = 1;
+    })
+    .catch(() => {});
+  const mat = pavementMaterial(uniforms);
   const floor = new T.Mesh(new T.PlaneGeometry(6.6, 49), mat);
   floor.rotation.x = -Math.PI * 0.5;
   floor.position.z = -10;
@@ -597,7 +632,7 @@ export function wetStreet(
     await light(group, camera);
     scene.add(...group.children);
   }
-  let bar;
+  let bar, earlyLight;
   function fitBar() {
     // Decode the room while the street shaders compile. Link the programs
     // sequentially on the shared renderer and keep the fallback on failure.
@@ -616,7 +651,15 @@ export function wetStreet(
       // Submit street programs first. While they link, put the two
       // performers ahead of optional pavement, commuter and shop detail.
       const warmup = Promise.all([light(scene, camera), curtain.warm(camera), optics.warm(camera)]);
-      fitBar();
+      const room = fitBar();
+      // Submit the room against a cloned lens once the street has queued
+      // its own programs. Don't gate the first frame on cast, maps or mesh
+      // downloads. Keep serial drivers on the original post-paint path.
+      if (renderer.extensions.has("KHR_parallel_shader_compile")) {
+        const eye = camera.clone();
+        earlyLight = room.then(built => built.warm(eye));
+        earlyLight.catch(() => {});
+      }
       return warmup;
     },
     async prepareBar(camera) {
@@ -629,7 +672,7 @@ export function wetStreet(
       let built, roomLight, vendingLight;
       try {
         built = await fitBar();
-        roomLight = built.warm(camera.clone());
+        roomLight = earlyLight || built.warm(camera.clone());
         const outside = new T.Group().add(built.vending, priceTags);
         vendingLight = light(outside, probe).then(() => scene.add(...outside.children));
       } finally {

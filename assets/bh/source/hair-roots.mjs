@@ -125,7 +125,50 @@ function crop(id) {
   return paths;
 }
 
-function trace(sample, path, width, height, offset, seed, hem) {
+// Front edge landmarks measured in the five portrait tiles (1/1000 UV).
+// Each is a terminal point, not the attachment. The short cuts cross the
+// part in opposite directions, the two bobs split around their own whorl.
+const fringeTips = [
+  [[-17,232],[-61,236],[-105,231],[-166,228],[-228,227],
+   [22,233],[72,241],[125,239],[181,238],[231,226]],
+  [[-24,287],[-65,287],[-109,258],[-165,249],[-223,247],
+   [15,281],[61,258],[109,254],[169,243],[220,249]],
+  [[-17,277],[-60,284],[-111,296],[-164,264],[-224,239],
+   [22,270],[67,268],[118,252],[169,228],[226,215]],
+  [[-49,238],[-95,243],[-142,281],[-182,333],[-216,381],
+   [-6,255],[46,263],[96,289],[133,326],[171,360]],
+  [[38,196],[-26,219],[-84,239],[-143,274],[-202,335],
+   [97,181],[133,198],[171,210],[208,221],[249,249]],
+];
+
+function fitFringe(sample, role, fringe) {
+  const bob = role >= 3;
+  const part = role === 3 ? -26 : 78;
+  fringeTips[role].forEach(([x, y], i) => {
+    const sign = i < 5 ? -1 : 1;
+    const sweep = bob ? .71 * (x - part) : [sign * 23, 86, -83][role];
+    const slot = (role === 3 ? 48 : 0) + (sign > 0 ? (bob ? 28 : 24) : 0) + 2 * (i % 5);
+    for (let k = 0; k < 2; k++) {
+      // Share the root of a curved clump, letting the finer layer fan
+      // outward at a slightly different angle, length and distance.
+      const seed = i * 4.12 + role * 1.83 + k * 2.71;
+      const bow = (bob ? 18 * sign : -7) + 6 * Math.sin(seed);
+      const path = [
+        x - sweep, 93 + 12 * Math.cos(seed),
+        x - .69 * sweep + bow, .34 * y + 56,
+        x - .18 * sweep + bow, .8 * y,
+        x, y + (k ? 9 + 8 * Math.cos(seed) : -2),
+      ];
+      const curve = trace(
+        sample, path, k ? 1.13 + .22 * Math.sin(seed) : 2.42 + .48 * Math.cos(seed),
+        (bob ? 3.2 : 5.23) + k * .65, k ? sign * 6.9 : 0, seed, null, !bob,
+      );
+      if (curve) fringe.set(slot + k, curve);
+    }
+  });
+}
+
+function trace(sample, path, width, height, offset, seed, hem, cropTip = false) {
   const rings = [];
   for (let i = 0; i < 7; i++) {
     const t = i / 6,
@@ -146,8 +189,9 @@ function trace(sample, path, width, height, offset, seed, hem) {
     // Layer secondary tufts above their broader neighbours while keeping
     // the two root corners buried and the free tip tapered.
     const lift = .65 * Math.cos(seed * 1.73) + .43 * Math.sin(seed + t * 5);
-    const mm =
-      -2.1 * r * r + (height + lift) * arch + (0.79 + 0.61 * Math.sin(seed)) * t * t;
+    // Short frontal tips are pulled 1.53 mm towards the skin in settleHair.
+    const tip = cropTip ? 2.19 + .28 * Math.sin(seed) : .79 + .61 * Math.sin(seed);
+    const mm = -2.1 * r * r + (height + lift) * arch + tip * t * t;
     point.p.addScaledVector(point.n, 0.001 * mm);
     if (hem && i > 2) {
       // Past the cheek keep following gravity, rather than wrapping all
@@ -193,7 +237,8 @@ function trace(sample, path, width, height, offset, seed, hem) {
 
 function collect(geo, base, count) {
   const set = [],
-    comb = [];
+    comb = [],
+    fringe = new Map();
   // The two 48-card crops have different measured skull heights.
   const high = geo.attributes.position.getY(
     geo.index.array.find((i) => geo.attributes.rig.getY(i) === 13),
@@ -202,6 +247,7 @@ function collect(geo, base, count) {
     count === 104 ? [3, 1] : count === 56 ? [4] : [high > 1.644 ? 0 : 2];
   for (const role of roles) {
     const sample = scalp(geo, base, role === 3);
+    fitFringe(sample, role, fringe);
     if (role >= 3) {
       // Lay the existing twelve locks down each cheek against that
       // woman's own scan. Kaede has a swept temple over her right ear.
@@ -276,7 +322,7 @@ function collect(geo, base, count) {
       }
     }
   }
-  return { set, comb };
+  return { set, comb, fringe };
 }
 
 // The capture ends in a square ledge behind each jaw. Roll the underside
@@ -346,7 +392,7 @@ export function fitRoots(geo, base, cards) {
   if (![48, 56, 104].includes(cards)) return;
   const study = collect(geo, base, cards);
   if (!study) return;
-  const { set: shapes, comb } = study;
+  const { set: shapes, comb, fringe } = study;
   const add = 14 * shapes.length,
     extra = 36 * shapes.length;
   if (attr.position.count + add > 65535) return;
@@ -393,14 +439,16 @@ export function fitRoots(geo, base, cards) {
       }
     }
   }
-  if (comb.length) {
+  if (comb.length || fringe.size) {
     let chart = 0;
     for (let i = 0; i < base; i++) {
       if (rig.getY(i) !== 13 || guide.getY(i) > 0 || guide.getX(i) > 0)
         continue;
+      const front = fringe.get(chart);
+      if (front) emit(front, i, guide.array[3*i+2], false);
       const slot = chart++ - (cards === 104 ? 48 : 0);
       const j = (slot % 28) - 10;
-      if (j >= 0 && j < 12) {
+      if (comb.length && j >= 0 && j < 12) {
         const k = j + (slot >= 28 ? 12 : 0);
         emit(comb[k], i, 144 + ((19 * k) % 53), false);
       }

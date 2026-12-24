@@ -1,4 +1,4 @@
-import{a as J,b as Zt}from"./shared-YM2M5Q3M.js";import{a as gt,c as bt}from"./shared-LKXGHEGE.js";import{G as ve,L as H,N as zt,b as xt,g as yt,h as A,k as se,r as U,s as pe,t as ue,u as wt}from"./shared-63BJBOTS.js";import{d as S,f as C}from"./shared-ZYLOECWV.js";import{a as ee}from"./shared-QA6ZRUG5.js";import{Ja as vt,fa as he,ha as ut,hc as ie,i as D,la as K,na as fe,o as ht,v as ft,yb as qt,z as pt}from"./shared-4WGKZ4YV.js";function Jo(e){let t=6800;for(let{duration:o,responseEnd:a}of e)a&&Number.isFinite(o)&&(t=Math.max(t,Math.ceil(o*2+1600)));return Math.min(t,22e3)}async function Vt(e){let t=["wagasa.bin","plaza-mobile.webp","plaza.webp","stone.webp","shop-atlas.webp","plaza-mobile.avif","plaza.avif","shop-atlas.avif"].flatMap(a=>performance.getEntriesByName(new URL("assets/bh/"+a,document.baseURI).href,"resource")),o=globalThis.AbortSignal?.timeout?.(Jo(t));try{return await fetch(e,{signal:o})}catch(a){if(!(a instanceof TypeError)||o?.aborted||navigator.onLine===!1)throw a;return fetch(e,{signal:o})}}function kt(e){let o=[],a=new S,i=e.index.array,r=new wt,n=new C;for(let s=0;s<i.length;s+=288){let c=new yt;for(let l=s;l<Math.min(i.length,s+288);l++)a.fromBufferAttribute(e.attributes.position,i[l]),c.expandByPoint(a);o.push(c.expandByScalar(.1))}return(s,c,l)=>{if(s.isPerspectiveCamera&&l>c){r.setFromProjectionMatrix(n.multiplyMatrices(s.projectionMatrix,s.matrixWorldInverse));let m=Math.floor(c/288),d=Math.floor((l-1)/288);for(;m<=d&&!r.intersectsBox(o[m]);)m++;for(;d>=m&&!r.intersectsBox(o[d]);)d--;c=Math.min(l,Math.max(c,m*288)),l=Math.min(l,(d+1)*288)}e.setDrawRange(c,l-c)}}var aa=`
+import{a as N,b as bt}from"./shared-YM2M5Q3M.js";import{a as yt,c as xt}from"./shared-LKXGHEGE.js";import{G as Ze,L as C,N as Vt,b as wt,g as zt,h as A,k as ne,r as K,s as ve,t as qe,u as kt}from"./shared-63BJBOTS.js";import{d as E,f as D}from"./shared-ZYLOECWV.js";import{a as ae}from"./shared-QA6ZRUG5.js";import{Ja as Zt,fa as pe,ha as qt,hc as re,i as O,la as Q,na as ue,o as pt,v as ut,yb as gt,z as vt}from"./shared-4WGKZ4YV.js";function Lo(e){let t=6800;for(let{duration:a,responseEnd:o}of e)o&&Number.isFinite(a)&&(t=Math.max(t,Math.ceil(a*2+1600)));return Math.min(t,22e3)}async function It(e){let t=["wagasa.bin","plaza-mobile.webp","plaza.webp","stone.webp","shop-atlas.webp","plaza-mobile.avif","plaza.avif","shop-atlas.avif"].flatMap(o=>performance.getEntriesByName(new URL("assets/bh/"+o,document.baseURI).href,"resource")),a=globalThis.AbortSignal?.timeout?.(Lo(t));try{return await fetch(e,{signal:a})}catch(o){if(!(o instanceof TypeError)||a?.aborted||navigator.onLine===!1)throw o;return fetch(e,{signal:a})}}function Mt(e){let a=[],o=new E,i=e.index.array,r=new kt,n=new D;for(let s=0;s<i.length;s+=288){let l=new zt;for(let h=s;h<Math.min(i.length,s+288);h++)o.fromBufferAttribute(e.attributes.position,i[h]),l.expandByPoint(o);a.push(l.expandByScalar(.1))}return(s,l,h)=>{if(s.isPerspectiveCamera&&h>l){r.setFromProjectionMatrix(n.multiplyMatrices(s.projectionMatrix,s.matrixWorldInverse));let d=Math.floor(l/288),m=Math.floor((h-1)/288);for(;d<=m&&!r.intersectsBox(a[d]);)d++;for(;m>=d&&!r.intersectsBox(a[m]);)m--;l=Math.min(h,Math.max(l,d*288)),h=Math.min(h,(m+1)*288)}e.setDrawRange(l,h-l)}}var la=`
 uniform highp sampler3D spillLight;
 vec3 indirect(vec3 p,vec3 n){
   vec3 grid=(p+vec3(.212,.167,.208)*n+vec3(2.76,-.17,32.))/vec3(.46,.56,.45);
@@ -22,7 +22,7 @@ vec3 indirect(vec3 p,vec3 n){
   vec3 returnLight=incident*facing*(1.39-.57*dawn);
   return occlusion*(returnLight+sky*overcast);
 }
-`,ia=`
+`,ca=`
 vec3 windowImage(vec3 p,vec3 ray,float moisture,float rim){
   float side=sign(p.x);
   float across=-ray.x*side;
@@ -45,14 +45,14 @@ vec3 windowImage(vec3 p,vec3 ray,float moisture,float rim){
             +vec3(.89,.079,.02)*red+vec3(.17,.573,.69)*blue*.36;
   return fog*(.19+.86*rim)*light*(1.-.5*moisture);
 }
-`;var qe=new Map,te=new Map;function ma(){for(let e of["sumi","roji","spill"])te.has(e)||te.set(e,Ce(e));return Promise.all(te.values())}function Ue(e){if(te.has(e)){let t=te.get(e);return te.delete(e),t}return e!=="kanpai"&&e!=="chef"?Ce(e):(qe.has(e)||qe.set(e,Ce(e).then(t=>(t||qe.delete(e),t))),qe.get(e))}async function Ce(e){if(!window.DecompressionStream)return null;try{let t=await Vt("assets/bh/"+e+".bin");if(!t.ok)throw Error(t.status);let o=await new Response(t.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();return e==="roji"?gt(o):o}catch(t){return console.warn("Base materials only",e,t),null}}function da(e){let t=e?.byteLength===11349*8,o=t||e?.byteLength===11349*4,a=o?new Uint8Array(e):new Uint8Array([0,0,0,112]),i=new xt(a,o?13:1,o?9:1,t?194:o?97:1);return i.minFilter=i.magFilter=K,i.needsUpdate=!0,i}function ha(e){let t=bt(e),o=t?320:1,a=t||new Uint8Array([128,128,112,139]),i=new pe(a,o,o);return i.wrapS=i.wrapT=he,i.generateMipmaps=!0,i.minFilter=fe,i.magFilter=K,i.needsUpdate=!0,i}function fa(e,t,o,a){if(!t||t.byteLength<8)return!1;let i=new DataView(t),r=i.getUint32(0,!0),n=i.getUint32(4,!0);if(t.byteLength!==8+r*13+n*6||r>65535)return!1;let s=new se,c=new Float32Array(r*3),l=new Int8Array(r*3),m=new Uint8Array(r*4);for(let v=0,b=8;v<r;v++,b+=13){for(let x=0;x<3;x++)c[v*3+x]=i.getInt16(b+2*x,!0)/(x===2?960:x===1?5e3:8e3),l[v*3+x]=i.getInt8(b+6+x);for(let x=0;x<4;x++)m[v*4+x]=i.getUint8(b+9+x)}let d=new Uint16Array(n*3);for(let v=0;v<d.length;v++)d[v]=i.getUint16(8+r*13+2*v,!0);s.setIndex(new A(d,1)),s.setAttribute("position",new A(c,3)),s.setAttribute("normal",new A(l,3,!0)),s.setAttribute("finish",new A(m,4,!0));let p=new H({side:D,uniforms:o,vertexShader:`
+`;var ge=new Map,ie=new Map;function pa(){for(let e of["sumi","roji","spill"])ie.has(e)||ie.set(e,Be(e));return Promise.all(ie.values())}function De(e){if(ie.has(e)){let t=ie.get(e);return ie.delete(e),t}return e!=="kanpai"&&e!=="chef"?Be(e):(ge.has(e)||ge.set(e,Be(e).then(t=>(t||ge.delete(e),t))),ge.get(e))}async function Be(e){if(!window.DecompressionStream)return null;try{let t=await It("assets/bh/"+e+".bin");if(!t.ok)throw Error(t.status);let a=await new Response(t.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();return e==="roji"?yt(a):a}catch(t){return console.warn("Base materials only",e,t),null}}function va(e){let t=e?.byteLength===11349*8,a=t||e?.byteLength===11349*4,o=a?new Uint8Array(e):new Uint8Array([0,0,0,112]),i=new wt(o,a?13:1,a?9:1,t?194:a?97:1);return i.minFilter=i.magFilter=Q,i.needsUpdate=!0,i}function qa(e){let t=xt(e),a=t?320:1,o=t||new Uint8Array([128,128,112,139]),i=new ve(o,a,a);return i.wrapS=i.wrapT=pe,i.generateMipmaps=!0,i.minFilter=ue,i.magFilter=Q,i.needsUpdate=!0,i}function Za(e,t,a,o){if(!t||t.byteLength<8)return!1;let i=new DataView(t),r=i.getUint32(0,!0),n=i.getUint32(4,!0);if(t.byteLength!==8+r*13+n*6||r>65535)return!1;let s=new ne,l=new Float32Array(r*3),h=new Int8Array(r*3),d=new Uint8Array(r*4);for(let q=0,b=8;q<r;q++,b+=13){for(let y=0;y<3;y++)l[q*3+y]=i.getInt16(b+2*y,!0)/(y===2?960:y===1?5e3:8e3),h[q*3+y]=i.getInt8(b+6+y);for(let y=0;y<4;y++)d[q*4+y]=i.getUint8(b+9+y)}let m=new Uint16Array(n*3);for(let q=0;q<m.length;q++)m[q]=i.getUint16(8+r*13+2*q,!0);s.setIndex(new A(m,1)),s.setAttribute("position",new A(l,3)),s.setAttribute("normal",new A(h,3,!0)),s.setAttribute("finish",new A(d,4,!0));let f=new C({side:O,uniforms:a,vertexShader:`
  attribute vec4 finish;
  varying vec3 p,N;
  varying vec4 pigment;
  void main(){
    p=position;N=normal;pigment=finish;
    gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);
- }`,fragmentShader:a+`
+ }`,fragmentShader:o+`
  varying vec3 p,N;
  varying vec4 pigment;
  void main(){
@@ -86,7 +86,7 @@ vec3 windowImage(vec3 p,vec3 ray,float moisture,float rim){
     }
     gl_FragColor=vec4(mist(c,p),1.);
     #include <colorspace_fragment>
- }`}),h=new U(s,p);h.layers.enable(2),e.add(h);let u=Array.from({length:44},(v,b)=>{let x=0;for(;x<d.length&&c[3*d[x]+2]>9-b;)x+=3;return x}),f=kt(s);h.onBeforeRender=(v,b,x)=>{let y=x.isOrthographicCamera?0:u[Math.max(0,Math.min(43,Math.floor(4-x.position.z)))],V=x.isOrthographicCamera?d.length:u[Math.min(43,Math.ceil(27-x.position.z))];f(x,y,V)};let q=new se;for(let v in s.attributes)q.setAttribute(v,s.attributes[v]);let g=[];for(let v=0;v<d.length;v+=3){let b=d[v]*3;if(c[b+1]<.026)continue;let x=0;for(let y=0;y<3;y++){let V=c[d[v+1]*3+y]-c[b+y],w=c[d[v+2]*3+y]-c[b+y];x+=V*V+w*w}x>.013&&c[b+2]>-13&&g.push(d[v],d[v+1],d[v+2])}q.setIndex(g);let Z=new U(q,p);return Z.layers.set(1),e.add(Z),!0}var De=`
+ }`}),c=new K(s,f);c.layers.enable(2),e.add(c);let u=Array.from({length:44},(q,b)=>{let y=0;for(;y<m.length&&l[3*m[y]+2]>9-b;)y+=3;return y}),p=Mt(s);c.onBeforeRender=(q,b,y)=>{let x=y.isOrthographicCamera?0:u[Math.max(0,Math.min(43,Math.floor(4-y.position.z)))],V=y.isOrthographicCamera?m.length:u[Math.min(43,Math.ceil(27-y.position.z))];p(y,x,V)};let v=new ne;for(let q in s.attributes)v.setAttribute(q,s.attributes[q]);let g=[];for(let q=0;q<m.length;q+=3){let b=m[q]*3;if(l[b+1]<.026)continue;let y=0;for(let x=0;x<3;x++){let V=l[m[q+1]*3+x]-l[b+x],k=l[m[q+2]*3+x]-l[b+x];y+=V*V+k*k}y>.013&&l[b+2]>-13&&g.push(m[q],m[q+1],m[q+2])}v.setIndex(g);let Z=new K(v,f);return Z.layers.set(1),e.add(Z),!0}var Ge=`
 uniform sampler2D fogMap;
 vec2 advect(vec2 u) {return texture2D(fogMap,u/256.).rg-.5;}
 vec2 eddy(vec2 q,float angle) {
@@ -119,7 +119,7 @@ float cloud(vec2 uv,float time,float seed){
   gas*=.23+smoothstep(.02,.81,broken);
   gas*=smoothstep(.013,.108,h)*(1.-smoothstep(.16,.982,h));
   return gas*(1.-smoothstep(.373,.5,abs(uv.x-.5)));
-}`,Be;function Ke(){if(Be)return Be;let e=new Uint8Array(256*256*2),t=437302;for(let a=0;a<e.length;a++)t=Math.imul(t,1664525)+1013904223,e[a]=t>>>24;let o=new pe(e,256,256,vt);return o.wrapS=o.wrapT=he,o.minFilter=fe,o.magFilter=K,o.generateMipmaps=!0,o.needsUpdate=!0,Be=o}function ua(e,t,o,a){let i=new ue(new ve(1,1),new H({uniforms:{time:e,fogMap:{value:Ke()},tint:{value:new S(...o)},density:{value:a}},depthWrite:!1,transparent:!0,vertexShader:`
+}`,Ke;function Pe(){if(Ke)return Ke;let e=new Uint8Array(256*256*2),t=437302;for(let o=0;o<e.length;o++)t=Math.imul(t,1664525)+1013904223,e[o]=t>>>24;let a=new ve(e,256,256,Zt);return a.wrapS=a.wrapT=pe,a.minFilter=ue,a.magFilter=Q,a.generateMipmaps=!0,a.needsUpdate=!0,Ke=a}function ba(e,t,a,o){let i=new qe(new Ze(1,1),new C({uniforms:{time:e,fogMap:{value:Pe()},tint:{value:new E(...a)},density:{value:o}},depthWrite:!1,transparent:!0,vertexShader:`
     varying vec2 st;
     varying float seed;
     void main(){
@@ -131,10 +131,10 @@ float cloud(vec2 uv,float time,float seed){
     varying float seed;
     uniform vec3 tint;
     uniform float density, time;
-    ${De}
+    ${Ge}
     void main(){
       gl_FragColor=vec4(tint,clamp(cloud(st,time,seed)*density,0.,.64));
-    }`}),t.length);return t.forEach(([r,n,s,c,l],m)=>i.setMatrixAt(m,new C().makeScale(c,l,1).setPosition(r,n+l/2,s))),i}var ge=(e,t,o)=>{let a=Math.min(1,Math.max(0,(e-t)/(o-t)));return a*a*(3-2*a)};function qa(e,t,o){if(!t?.visible)return e.fill(0);let a=t.material.uniforms.exchange.value;for(let i=0;i<2;++i){let r=o-.102*i,n=ge(r,0,.48)*(1-ge(r,1.48,2.34)),s=a[i]*(1-n)*(.157+a[2+i]),c=Math.cos(s),l=Math.sin(s);e[i]=.047*(1-c)+.119*l,e[2+i]=.119*(1-c)-.047*l}}var Za=`
+    }`}),t.length);return t.forEach(([r,n,s,l,h],d)=>i.setMatrixAt(d,new D().makeScale(l,h,1).setPosition(r,n+h/2,s))),i}var ye=(e,t,a)=>{let o=Math.min(1,Math.max(0,(e-t)/(a-t)));return o*o*(3-2*o)};function xa(e,t,a){if(!t?.visible)return e.fill(0);let o=t.material.uniforms.exchange.value;for(let i=0;i<2;++i){let r=a-.102*i,n=ye(r,0,.48)*(1-ye(r,1.48,2.34)),s=o[i]*(1-n)*(.157+o[2+i]),l=Math.cos(s),h=Math.sin(s);e[i]=.047*(1-l)+.119*h,e[2+i]=.119*(1-l)-.047*h}}var wa=`
 uniform bool occupied;
 uniform vec4 seatTiltA,seatTiltB;
 float cushionContact(vec3 p) {
@@ -154,7 +154,7 @@ float cushionContact(vec3 p) {
   float fall=smoothstep(.711,.763,p.y);
   return 1.-(.067+(.462+weight)*edge)*fall;
 }
-`,ga=`
+`,za=`
 uniform bool occupied;
 uniform vec4 hands;
 float cover(vec2 p,vec2 radius) {
@@ -179,7 +179,7 @@ float woodContact(vec3 p) {
   float finger=cover(tips,vec2(.029,.051)+.035*lift)*(.53-.48*lift);
   return 1.-max(forearm,max(hand,finger));
 }
-`;function ba(e,t){let o={value:new Float32Array(4)},a;function i(){a||=e.getObjectByName(t);let r=o.value;if(!a?.visible){r[3]=0;return}let n=a.material.uniforms,s=n.bar.value,c=n.time.value*(n.cafe.value?.94:1),l=n.since.value,m=ge(l,0,.256)*(1-ge(l,1.63,2.24)),d=n.upperBody.value,p=n.pelvis.value,h=(1-m)*(.67+.33*Math.sin(c*1.73)),u=c*(s?4.26:6.26),f=.033+.012*Math.sin(1.86*c+.26*Math.sin(1.07*c))+n.motion.value.x-.031*m,q=a.rotation.y+d[2],g=s?1.099:1.084,Z=.319+(g-.9)*Math.sin(f),v=(s?.031:0)+p[0]+d[1]+.226*.023*h*Math.sin(u)+(1.24-g)*d[3];r[0]=a.position.x+v*Math.cos(q)+Z*Math.sin(q),r[1]=a.position.z+p[2]+Z*Math.cos(q)-v*Math.sin(q),r[2]=a.position.y+g+p[1]+.008*h*Math.cos(u)-.319*Math.sin(f)+.0042*n.phonation.value,r[3]=1}return{uniform:o,pose:i}}var xa=`
+`;function ka(e,t){let a={value:new Float32Array(4)},o;function i(){o||=e.getObjectByName(t);let r=a.value;if(!o?.visible){r[3]=0;return}let n=o.material.uniforms,s=n.bar.value,l=n.time.value*(n.cafe.value?.94:1),h=n.since.value,d=ye(h,0,.256)*(1-ye(h,1.63,2.24)),m=n.upperBody.value,f=n.pelvis.value,c=(1-d)*(.67+.33*Math.sin(l*1.73)),u=l*(s?4.26:6.26),p=.033+.012*Math.sin(1.86*l+.26*Math.sin(1.07*l))+n.motion.value.x-.031*d,v=o.rotation.y+m[2],g=s?1.099:1.084,Z=.319+(g-.9)*Math.sin(p),q=(s?.031:0)+f[0]+m[1]+.226*.023*c*Math.sin(u)+(1.24-g)*m[3];r[0]=o.position.x+q*Math.cos(v)+Z*Math.sin(v),r[1]=o.position.z+f[2]+Z*Math.cos(v)-q*Math.sin(v),r[2]=o.position.y+g+f[1]+.008*c*Math.cos(u)-.319*Math.sin(p)+.0042*n.phonation.value,r[3]=1}return{uniform:a,pose:i}}var Va=`
 uniform vec4 vessel;
 float passShade(vec3 p,vec2 slope,float width){
   if(vessel.w<.5 || abs(p.x-vessel.x)>1.)return 1.;
@@ -191,7 +191,7 @@ float passShade(vec3 p,vec2 slope,float width){
   float footprint=1.-smoothstep(.0,1.,dot(q,q)/(spread*spread));
   return 1.-(.38*penumbra+.31*footprint)/(1.+5.*gap);
 }
-`;function be(){let e=new Float32Array(4),t=new Float32Array(4),o={value:new Float32Array(4)},a,i,r;function n(c,l,m,d,p,h){let u=Math.exp(-p*l),f=u*Math.cos(h*l),q=u*Math.sin(h*l)/h,g=p*p+h*h;for(let Z=c;Z<c+2;Z++){let v=(Z===c?m:d)/l,b=-2*p*v/g,x=e[Z]-b,y=t[Z]-v;e[Z]=b+f*x+q*(y+p*x),t[Z]=v+f*y-q*(g*x+p*y),o.value[Z]=Math.tanh(3.2*e[Z])}}function s(c,l,m){if(c===a)return;let d=c-a;d>0&&d<.23?(n(0,d,l-i,m-r,13,19),n(2,d,l-i,m-r,7.4,12.5)):(e.fill(0),t.fill(0),o.value.fill(0)),a=c,i=l,r=m}return{pose:s,output:o}}function Ge(e){let t=be();return e.uniforms.combA=e.uniforms.combB=t.output,(o,a)=>{let i=e.uniforms.attention.value,r=e.uniforms.upperBody.value;t.pose(o,i[1]+r[2]+a.z,i[0]+a.y+a.x)}}function Mt(e,t,o,a){let i=new Uint8Array(a);for(let r=0;r<o;++r){let n=e.getUint8(8+r*16+15)>>1;i[r]=n*2+(n>>6)}for(let r=0;r<t.extra;++r){let n=t.end+4*r,s=t.view.getUint16(n,!0),c=t.view.getUint16(n+2,!0);i[o+r]=i[s]+i[c]+1>>1}return i}var xe=`
+`;function xe(){let e=new Float32Array(4),t=new Float32Array(4),a={value:new Float32Array(4)},o,i,r;function n(l,h,d,m,f,c){let u=Math.exp(-f*h),p=u*Math.cos(c*h),v=u*Math.sin(c*h)/c,g=f*f+c*c;for(let Z=l;Z<l+2;Z++){let q=(Z===l?d:m)/h,b=-2*f*q/g,y=e[Z]-b,x=t[Z]-q;e[Z]=b+p*y+v*(x+f*y),t[Z]=q+p*x-v*(g*y+f*x),a.value[Z]=Math.tanh(3.2*e[Z])}}function s(l,h,d){if(l===o)return;let m=l-o;m>0&&m<.23?(n(0,m,h-i,d-r,13,19),n(2,m,h-i,d-r,7.4,12.5)):(e.fill(0),t.fill(0),a.value.fill(0)),o=l,i=h,r=d}return{pose:s,output:a}}function Oe(e){let t=xe();return e.uniforms.combA=e.uniforms.combB=t.output,(a,o)=>{let i=e.uniforms.attention.value,r=e.uniforms.upperBody.value;t.pose(a,i[1]+r[2]+o.z,i[0]+o.y+o.x)}}function Rt(e,t,a,o){let i=new Uint8Array(o);for(let r=0;r<a;++r){let n=e.getUint8(8+r*16+15)>>1;i[r]=n*2+(n>>6)}for(let r=0;r<t.extra;++r){let n=t.end+4*r,s=t.view.getUint16(n,!0),l=t.view.getUint16(n+2,!0);i[a+r]=i[s]+i[l]+1>>1}return i}var we=`
 attribute float bindMix;
 // Rotation about the sternoclavicular joint. Local axes are lateral,
 // up and forward for all five actors. The angular excursions are
@@ -204,14 +204,14 @@ void girdle(inout vec3 q, inout vec3 normal0, vec2 reach) {
   q += d+.5*cross(omega,d);
   normal0 += b+.5*cross(omega,b);
 }
-`;var ye=`
+`;var ze=`
 vec3 headRay(vec3 delta,vec3 angles){
   delta.xz=delta.xz*turn(-angles.y);
   delta.yz=delta.yz*turn(angles.x);
   delta.xy=delta.xy*turn(angles.z);
   return delta;
 }
-`,Yt=`
+`,Wt=`
 // Cone visibility over two soft occluders in millimetres: the ridge/tip and
 // the supraorbital arch. The projected penumbra grows with separation.
 // Registration values measured from the packed heads at v=.57 and v=.43.
@@ -234,7 +234,7 @@ float portraitShade(vec3 q,vec3 dir,float id,float socket){
 vec3 tissueKey(float shade){
   return vec3(1.)-vec3(.64,.87,.967)*shade;
 }
-`;var re=`
+`;var le=`
 uniform vec3 car;
 vec3 windowLight(vec3 world){
   float dz=(world.z-car.x)*car.z;
@@ -256,7 +256,7 @@ vec3 shaft(vec3 p){
   float ray=(p.z-car.x)*car.z-.63*reach;
   return car.y*exp(-ray*ray*.88)*grid*vec3(.34,.69,1.)/(1.+.62*reach);
 }
-`;function Ia(e){let t=new ue(new ve(1,1,11,7),new H({uniforms:{time:e.time,roomTime:e.guestTime,fogMap:{value:Ke()},noise:e.noise,printMap:e.printMap,car:e.car},transparent:!0,depthWrite:!1,blending:ht,blendSrc:ft,blendDst:pt,vertexShader:`
+`;function Ja(e){let t=new qe(new Ze(1,1,11,7),new C({uniforms:{time:e.time,roomTime:e.guestTime,fogMap:{value:Pe()},noise:e.noise,printMap:e.printMap,car:e.car},transparent:!0,depthWrite:!1,blending:pt,blendSrc:ut,blendDst:vt,vertexShader:`
       uniform float time;
       uniform float roomTime;
       varying vec2 st;
@@ -305,8 +305,8 @@ vec3 shaft(vec3 p){
       varying vec3 world;
       varying float seed,shade;
       flat varying int kind;
-      ${re}
-      ${De}
+      ${le}
+      ${Ge}
       void main(){
         if(kind==0){
           vec2 uv=st-.5;
@@ -343,7 +343,7 @@ vec3 shaft(vec3 p){
           float mist=texture2D(noise,vec2(.27,.44)*st+vec2(seed+time*.43,-time*.86)).r;
           gl_FragColor=vec4(vec3(1.,.51,.19)*beam*(.051+.143*mist),0.);
         }
-      }`}),15);for(let o=0;o<7;o++)t.setMatrixAt(o,new C().makeTranslation(3.355,2.911,-1.85+.93*o));[.255,-1.37,1.454].forEach((o,a)=>t.setMatrixAt(7+a,new C().makeTranslation(o,1.082,.21)));for(let o=0;o<5;o++)t.setMatrixAt(o+10,new C().makeTranslation((o-2)*1.32,1.28+.095*(o%2),-.43));return t.frustumCulled=!1,t}var we=`
+      }`}),15);for(let a=0;a<7;a++)t.setMatrixAt(a,new D().makeTranslation(3.355,2.911,-1.85+.93*a));[.255,-1.37,1.454].forEach((a,o)=>t.setMatrixAt(7+o,new D().makeTranslation(a,1.082,.21)));for(let a=0;a<5;a++)t.setMatrixAt(a+10,new D().makeTranslation((a-2)*1.32,1.28+.095*(a%2),-.43));return t.frustumCulled=!1,t}var ke=`
 varying vec3 blocker;
 void chinAnchor(vec3 throatPoint,vec3 angles,float jaw){
   vec3 chin=vec3(0.,1.416-.01*jaw,.155);
@@ -351,7 +351,7 @@ void chinAnchor(vec3 throatPoint,vec3 angles,float jaw){
   neckBend(chin,unitN,angles,false,0.,0.);
   blocker=chin-throatPoint;
 }
-`,Rt=`
+`,Jt=`
 // Follow the moving cloth across the top lip, or the end of the stirrer.
 // Solve the relative offset before both hands receive the same inclination.
 vec3 workingPoint(bool mixing,float power,float pulse){
@@ -364,7 +364,7 @@ vec3 workingPoint(bool mixing,float power,float pulse){
   point=elbow+turn(.023*power*sin(pulse))*(point-elbow);
   return vec3(point.x,mixing?1.22:1.161,point.y);
 }
-`,ze=`
+`,Ve=`
 varying vec3 blocker;
 // Five palm wraps, each packed in a cell with repeated angular margins.
 // TextureGrad uses the local derivative of atan, so the reverse seam never
@@ -440,7 +440,7 @@ vec3 castShadows(vec3 c,vec3 rest,float id,float bone,float kind){
   }
   return result;
 }
-`;var Wt=(e,t,o)=>{let a=Math.max(0,Math.min(1,(e-t)/(o-t)));return a*a*(3-2*a)},j=(e,t,o,a,i)=>Wt(e,t,o)-Wt(e,a,i),Ve=()=>({value:new Float32Array(4)});function Jt(e){let t=Ve(),o=Ve();return{uniforms:{attention:t,fixation:o},sample(a,i,r,n){let s=t.value,c=o.value,l=(a+(e?1.21:r?5.364:8.581))%14.61,m=j(i,.078,e?.369:.421,r?1.89:1.68,2.52),d=j(i,.011,.107,r?1.82:1.58,1.949),p=j(l,6.04,6.81,7.93,8.688)*(1-m),h=j(l,5.87,6.01,7.74,7.9)*(1-m),u=j(l,2.29,2.478,2.97,3.51),f=r?-.21:e?.26:.18,q=.29+(e?.06:0)+.023*Math.sin(1.388*a)+.055*u;s[0]=q*(1-m-p)+.026*p-.033*j(i,1.29,1.487,1.61,1.924),s[1]=(.034*Math.sin(a*1.615)+.071*u)*(1-m)+f*p-.237*Math.sin(Math.PI*n),s[2]=m,s[3]=j(l,9.35,9.57,9.64,10.08)*(1-m),c[0]=.0038*(h-p)*Math.sign(f)+.0018*(j(l,2.118,2.22,2.88,3.054)-u),c[1]=86e-5*(1-d)-.00156*(d-m)-.0012*(h-p),c[2]=d-m,c[3]=.023*Math.sin(.817*a+f)+.016*p-.029*m}}}function Nt(){let e=Ve(),t=Ve();return{uniforms:{seatA:e,seatB:t},sample(o){for(let a=0;a<2;++a){let i=((o+a*6.73)%13.46+13.46)%13.46,r=j(i,5.48,5.578,6.554,6.73),n=j(i,5.615,6.104,6.71,7.13),s=j(i,7.12,7.77,10.05,11.19),c=(a?t:e).value;c[0]=.21*n+.025*s,c[1]=.18*n-.051*s,c[2]=.1*(r-n),c[3]=.01*j(i,6.19,6.402,6.454,6.864)}}}}var ke=`
+`;var Nt=(e,t,a)=>{let o=Math.max(0,Math.min(1,(e-t)/(a-t)));return o*o*(3-2*o)},j=(e,t,a,o,i)=>Nt(e,t,a)-Nt(e,o,i),Ie=()=>({value:new Float32Array(4)});function Lt(e){let t=Ie(),a=Ie();return{uniforms:{attention:t,fixation:a},sample(o,i,r,n){let s=t.value,l=a.value,h=(o+(e?1.21:r?5.364:8.581))%14.61,d=j(i,.078,e?.369:.421,r?1.89:1.68,2.52),m=j(i,.011,.107,r?1.82:1.58,1.949),f=j(h,6.04,6.81,7.93,8.688)*(1-d),c=j(h,5.87,6.01,7.74,7.9)*(1-d),u=j(h,2.29,2.478,2.97,3.51),p=r?-.21:e?.26:.18,v=.29+(e?.06:0)+.023*Math.sin(1.388*o)+.055*u;s[0]=v*(1-d-f)+.026*f-.033*j(i,1.29,1.487,1.61,1.924),s[1]=(.034*Math.sin(o*1.615)+.071*u)*(1-d)+p*f-.237*Math.sin(Math.PI*n),s[2]=d,s[3]=j(h,9.35,9.57,9.64,10.08)*(1-d),l[0]=.0038*(c-f)*Math.sign(p)+.0018*(j(h,2.118,2.22,2.88,3.054)-u),l[1]=86e-5*(1-m)-.00156*(m-d)-.0012*(c-f),l[2]=m-d,l[3]=.023*Math.sin(.817*o+p)+.016*f-.029*d}}}function Ft(){let e=Ie(),t=Ie();return{uniforms:{seatA:e,seatB:t},sample(a){for(let o=0;o<2;++o){let i=((a+o*6.73)%13.46+13.46)%13.46,r=j(i,5.48,5.578,6.554,6.73),n=j(i,5.615,6.104,6.71,7.13),s=j(i,7.12,7.77,10.05,11.19),l=(o?t:e).value;l[0]=.21*n+.025*s,l[1]=.18*n-.051*s,l[2]=.1*(r-n),l[3]=.01*j(i,6.19,6.402,6.454,6.864)}}}}var Me=`
 varying vec2 throat;
 // Anatomical frame: Y up, Z forward, +X to the actor's left. Pitch is
 // positive down, yaw positive toward +X. Rotate a rigid head about the
@@ -502,7 +502,7 @@ void neckBend(inout vec3 v,inout vec3 N,vec3 angle,bool skin,float lift,float vo
   v.xz=yaw*v.xz;N.xz=yaw*N.xz;
   v+=pivot+arc*carry;
 }
-`,Ie=`
+`,Ye=`
 varying vec2 throat;
 vec3 throatLight(vec3 base,vec3 N,vec3 V,vec3 L,vec3 rim,vec3 q,float grain){
   float lean=q.y-1.39;
@@ -601,7 +601,7 @@ vec3 throatLight(vec3 base,vec3 N,vec3 V,vec3 L,vec3 rim,vec3 q,float grain){
   c*=vec3(.935,1.039,1.076)+vec3(.019,.026,.053)*under;
   return c*(.768+.189*collar+ridge+.75*fold*resolved-.083*under)*(.844+.312*grain);
 }
-`;var Lt=`
+`;var Tt=`
 vec3 livingSkin(vec3 c,vec2 uv,float id,float footprint,vec3 n,vec3 v,vec3 l,
                 float visibility,float cavity){
   float resolve=1.-smoothstep(.000041,.00034,footprint);
@@ -661,7 +661,7 @@ vec3 livingSkin(vec3 c,vec2 uv,float id,float footprint,vec3 n,vec3 v,vec3 l,
   base+=vec3(.089,.062,.047)*lower*ridges*(.22+.78*cosine);
   return mix(c,base,resolve*visibility);
 }
-`;var Ja=`
+`;var Xa=`
 vec3 streetBounce(vec3 n) {
   return max(vec3(.04), vec3(1.27603,0.92757,0.65060)
     +vec3(-0.23767,-0.13430,-0.03098)*n.x
@@ -676,7 +676,7 @@ vec3 streetBounce(vec3 n) {
 vec3 streetLights(vec3 r,float power) {
   return vec3(0.37483,0.25190,0.15169)*pow(max(0.,dot(r,vec3(-0.62589,0.27286,-0.73062))),power)
     +vec3(0.49199,0.34589,0.23080)*pow(max(0.,dot(r,vec3(0.45439,0.26308,-0.85107))),power);
-}`,Ft=`
+}`,Xt=`
 vec3 barBounce(vec3 n) {
   return max(vec3(.04), vec3(1.30056,0.92339,0.52891)
     +vec3(0.06490,0.04952,0.03893)*n.x
@@ -691,7 +691,7 @@ vec3 barBounce(vec3 n) {
 vec3 barLights(vec3 r,float power) {
   return vec3(0.42818,0.32618,0.19696)*pow(max(0.,dot(r,vec3(-0.72884,0.48398,0.48431))),power)
     +vec3(0.36505,0.28256,0.16558)*pow(max(0.,dot(r,vec3(0.63983,0.40207,0.65495))),power);
-}`,Xt=`
+}`,At=`
 vec3 cafeBounce(vec3 n) {
   return max(vec3(.04), vec3(1.01402,0.99777,0.98021)
     +vec3(-0.20975,-0.23405,-0.28491)*n.x
@@ -706,11 +706,11 @@ vec3 cafeBounce(vec3 n) {
 vec3 cafeLights(vec3 r,float power) {
   return vec3(0.18719,0.19467,0.21315)*pow(max(0.,dot(r,vec3(-0.42260,0.54335,-0.72538))),power)
     +vec3(0.05708,0.05447,0.04184)*pow(max(0.,dot(r,vec3(0.32499,0.08543,0.94185))),power);
-}`;var At=`
-${Yt}
-${Lt}
-${Ft}
+}`;var St=`
+${Wt}
+${Tt}
 ${Xt}
+${At}
 // Partially occlude the dome with the key-side divider. Kitchen faces its
 // serving hatch; the guests and host face the two sides of the same bar.
 vec3 interiorNormal(vec3 n,float id){
@@ -748,6 +748,36 @@ vec3 handFinish(vec3 skin,vec3 ink,vec3 N,vec3 V,vec3 L,vec2 tissue){
   lit+=vec3(.067,.018,.013)*pad*(.42+.64*edge);
   lit+=vec3(1.,.843,.718)*(satin*(.52+ridge*.34)+plate*varnish)*lamp;
   return lit+vec3(.027,.023,.017)*fog*(.45+edge+plate);
+}
+// A thin, curved rim admits more warm light than the cheek or brow.
+// uv is the registered scan chart, including the mirrored seat. This is
+// an optical thickness approximation, not a screen-space blur or a second
+// head pass. Use the low-frequency normal so pores cannot alias the light.
+vec3 transmittedSkin(vec2 uv,float id,vec3 N,vec3 V,vec3 key,vec3 rear,
+                     float visibility,float lip,float bowl,vec3 dye){
+  float u=abs(uv.x-.5),v=uv.y;
+  // In the exposed HSRD heads the helix sits 80\u201389 mm off the median
+  // plane. Scans with a bob instead have opaque hair over those cells.
+  float helix=float(id<2.5)*softSpot(vec2((u-.351)*28.,(v-.545)*10.7));
+  float wing=softSpot(vec2((u-.047)*54.,(v-.607)*52.));
+  // Leave the sclera and the split between lip margins unlit.
+  vec2 socket=vec2((u-.125)*16.8,(v-.5)*46.);
+  float lid=softSpot(vec2((u-.125)*17.,(v-.509)*27.))
+          *smoothstep(.97,1.88,dot(socket,socket));
+  float vermilion=lip*smoothstep(.002,.011,abs(v-.7));
+  float cheek=softSpot(vec2((u-.153)*10.,(v-.581)*17.));
+  float tissue=clamp(helix*(1.-.85*bowl)+.56*wing+.39*vermilion+.36*lid+.18*cheek,0.,1.);
+  // Approximate attenuation for a short path in cartilage vs. a longer
+  // path through the alar rim. Longer paths attenuate green and blue first.
+  float chord=1.-clamp(dot(N,V),0.,1.);
+  float path=1.77-1.09*tissue-.31*chord;
+  vec3 attenuation=exp2(-vec3(.69,2.38,3.54)*path);
+  // A rear practical and the lamp at the station are independent.
+  // Transmission follows the moving normals and the incident direction.
+  float lamp=clamp(.19-.81*dot(N,key),0.,1.)*visibility;
+  float wall=clamp(.14-.86*dot(N,rear),0.,1.);
+  float back=lamp*(.36-.32*dot(key,V))+wall*(.22-.19*dot(rear,V));
+  return attenuation*tissue*back*(.27+.54*chord)*(.22+.78*dye);
 }
 vec3 roomSkin(vec3 pigment,vec2 uv,float id,vec2 tile,vec3 q,vec3 world,
               vec3 N,vec3 V,vec3 L,vec3 gold,vec3 rim,vec3 source){
@@ -883,8 +913,6 @@ vec3 roomSkin(vec3 pigment,vec2 uv,float id,vec2 tile,vec3 q,vec3 world,
   vec3 room=interiorLight(n,roomID);
   diffuse=max(vec3(.06),diffuse-vec3(.104,.098,.101)
     +room*vec3(.135,.137,.161)*(.92-.38*under-.28*socket));
-  float angle=dot(L,V);
-  float through=(1.-smoothstep(-.94,-.04,angle))*(.25+.75*edge);
   float red=smoothstep(-.56,.13,nl)*(1.-smoothstep(.05,.59,nl));
   float soft=clamp(1.-.031*socket-.141*chin-.073*under+.73*cavity-.145*nape,.52,1.13);
   // Delicate occlusion at the infraorbital groove and under the
@@ -917,8 +945,7 @@ vec3 roomSkin(vec3 pigment,vec2 uv,float id,vec2 tile,vec3 q,vec3 world,
   float scatter=clamp(dot(N,L)-nl,-.24,.24);
   vec3 c=dye*dye*(diffuse*soft*soft+face*vec3(.47,.154,.059)*scatter*direct);
   c*=1.+vec3(.42,.81,.87)*foldDepth;
-  c+=vec3(1.,.249,.134)*dye*(.027*red+.215*through*thin);
-  c+=vec3(.033,.014,.007)*pinna*(1.-bowl)*edge;
+  c+=vec3(1.,.249,.134)*dye*(.024*red);
   // Wide matte lobe + narrow oil lobe. Integrated source size limits
   // the peak at grazing incidence and when the face is only a few pixels.
   float oil=clamp(.74*bridge+.37*forehead+.29*pouch+.98*water-.59*socket,0.,1.);
@@ -941,6 +968,8 @@ vec3 roomSkin(vec3 pigment,vec2 uv,float id,vec2 tile,vec3 q,vec3 world,
   // The bar shelf is a line source above the far cheek. Preserve its
   // narrow amber edge where the contour leaves the field of the doorway.
   vec3 shelf=normalize(vec3(0.,id==4.?1.16:2.04,-1.86)-world);
+  // Warm spill is tied to the face, independent of the camera rig.
+  c+=transmittedSkin(uv,id,N,V,L,shelf,1.-shadeKey,lip,bowl,dye);
   float nearRim=max(.0,dot(shelf,n));
   c+=vec3(.29,.169,.108)*nearRim*edge*(.48+.52*veil);
   c+=rim*.043*edge*edge*smoothstep(-.47,.71,n.x)*(.7+.3*veil);
@@ -954,7 +983,7 @@ vec3 roomSkin(vec3 pigment,vec2 uv,float id,vec2 tile,vec3 q,vec3 world,
   c-=hot*hot/(vec3(.45,.414,.395)+hot);
   return sqrt(max(c,vec3(0.)));
 }
-`;var Tt=`
+`;var jt=`
 attribute vec3 guide;
 uniform vec4 combA,combB;
 void settleHair(inout vec3 q,inout vec3 N,float role,float clockSec,vec4 mood){
@@ -1008,7 +1037,7 @@ void settleHair(inout vec3 q,inout vec3 N,float role,float clockSec,vec4 mood){
   q+=flex*fall+radial*((.00042-.00193*shortLock)*t*t+tipLift-bed);
   N=normalize(mix(N,radial,.25)+t*(.056*fall+.037*arc));
 }
-`,jt=`
+`,Ht=`
 // Continuous rest-space noise. Interpolating adjoining roots keeps each
 // clump coherent down its length without the cadence of a sine comb.
 vec3 rootVariation(vec3 cell){
@@ -1034,16 +1063,19 @@ vec3 styleHair(vec3 c,vec3 pigment,vec2 uv,float id,vec3 world,vec3 N,
   // Follow the hairline of each actor. Exclude the eyes, ears and cheeks.
   float hairline;
   if(bob){
-    float parting=id==3.?-.026:.098;
-    float z=abs(u-parting)*(u>parting?1.18:.88);
+    // Match the temple landmarks in fitFringe. Kaede has an exposed
+    // right temple, Nao's centre split falls softly towards both ears.
+    float z=abs(u-(id==3.?-.026:.078));
     float edge=id==3.?mix(.24,.219,step(0.,u)):
-                         mix(.271,.312,step(0.,u))+.071*step(0.,u)*smoothstep(.36,.58,v);
-    hairline=(id==3.?.218:.172)+.133*smoothstep(.03,.265,z);
+                         mix(.271,.296,step(0.,u))+.018*step(0.,u)*smoothstep(.36,.58,v);
+    hairline=id==3.?.235+.118*smoothstep(.04,.211,z)+.017*smoothstep(-.02,.024,u):
+                    .177+.052*smoothstep(.025,.147,z)+.129*smoothstep(.117,.228,-u)+.051*smoothstep(.212,.265,u);
     hairline=mix(hairline,.745,smoothstep(edge-.044,edge+.005,x));
     hairline+=.078*smoothstep(.29,.41,x);
   }else{
-    float crown=id<.5?.225:id==1.?.262:.258-.12*u;
-    crown+=.008*sin(34.*u+id)+.004*sin(61.*u+id);
+    float crown=id<.5?.231:id==1.?.249+.035*(1.-smoothstep(.028,.103,abs(u+.016))):
+                      .274-.118*u-.057*smoothstep(.103,.202,-u)-.019*smoothstep(.107,.184,u);
+    crown+=.005*sin(34.*u+id);
     float fade=id<.5?.273:.259;
     hairline=mix(crown,id<.5?.303:.446,smoothstep(fade-.021,fade+.035,x));
     hairline+=(id<.5?.312:.218)*smoothstep(.364,.437,x);
@@ -1051,25 +1083,30 @@ vec3 styleHair(vec3 c,vec3 pigment,vec2 uv,float id,vec3 world,vec3 N,
   // Comb in the scan's rest chart. Take derivatives before the coverage
   // branch so a quad straddling the hairline still has a valid tangent.
   float front=(1.-smoothstep(.15,.36,x))*(1.-smoothstep(.15,.44,v));
-  float split=id==3.?-.026:id==4.?.098:0.;
+  float split=id==3.?-.026:id==4.?.078:0.;
   float sweep=grey?(id==1.?1.17:-1.38):(2.*smoothstep(-.043,.043,u-split)-1.)*(bob?.84:.21);
-  float bend=front*sweep;
+  // Carry the sweep past the ends of the silver fringes. If its weight
+  // falls too early the comb reverses just above the forehead.
+  float bend=grey?(1.-smoothstep(.15,.36,x))*sweep:front*sweep;
   vec2 turns=vec2(37.*u+v*13.+id,71.*u-v*19.);
   float wave=dot(sin(turns),vec2(1.,.43));
-  float curl=id<.5?.009:grey?.0027:.002;
-  // The photographed bobs turn underneath at the collar. Curve the
-  // tangent along the same arc, including where the UV chart contracts.
-  // At the underside of each bob the scan wraps into its pole and
-  // broadens one captured strand into a horizontal stripe. Carry the comb
-  // through a second, vertical plane in the actor's neutral head space.
-  float hem=bob?smoothstep(id==4.&&u>0.?.263:.203,.321,x)*
-                 smoothstep(.49,.69,v):0.;
-  float across=5.8*head.x-sign(u)*(.145+1.68*head.z);
-  float s=mix(u-bend*(v-.175),across,hem)+curl*wave;
+  float curl=id<.5?.009:grey?.0027:.0022;
+  // Keep the azimuth of each fibre through the curved underside.
+  // Projecting a planar coordinate onto the convex bob closed the
+  // isolines into concentric rings behind the ear. Replace the scanned
+  // collar pigment, keeping one continuous comb from roots to tips.
+  float hem=bob?smoothstep(id==4.&&u>0.?.244:.203,.297,x+.005*wave)*
+                 smoothstep(.315,.494,v):0.;
+
+  float down=v-.175;
+  // Bound displacement to 0.079 UV so the field stays monotonic
+  // through either temple even on the more sharply swept crop.
+  float span=grey?down*inversesqrt(1.+160.*down*down):down;
+  float s=u-bend*span+curl*wave;
   float dx=dFdx(s),dy=dFdy(s);
   if(!lock && v>=hairline+.057 && hem<=0.)return c;
   float footprint=length(vec2(dx,dy));
-  vec3 textureTone=combTexture(s,footprint,wave,id*5.2)*(1.-.39*hem);
+  vec3 textureTone=combTexture(s,footprint,wave,id*5.2)*(1.-vec3(.69,.31,.06)*hem);
   float group=textureTone.x;
   // The host wears a coiled crop. Break up its vertical highlights
   // with short clusters, filtering both dimensions on a receding head.
@@ -1116,7 +1153,7 @@ vec3 styleHair(vec3 c,vec3 pigment,vec2 uv,float id,vec3 world,vec3 N,
     group=.4*group+.39*sin(seed)+.21*drift;
   }
   float lengthwise=smoothstep(.027,.13,v);
-  float tone=.925+(.172*group+.435*strand)*(.58+.42*lengthwise);
+  float tone=.925+(.143*group+.51*strand)*(.58+.42*lengthwise);
   // Align the cuticle shine to the much finer underlying comb, including
   // broad cards whose two sides straddle a lock. Pixel integration fades
   // these broken highlights before a strand becomes a bright speck.
@@ -1124,9 +1161,9 @@ vec3 styleHair(vec3 c,vec3 pigment,vec2 uv,float id,vec3 world,vec3 N,
   tone*=1.+.129*hairGrain;
   // Individual translucent wisps break up the skin boundary. Use the
   // photographed pigment to gate the dark fringe on the two bobs.
-  float border=v-hairline-.013*group-.019*strand;
+  float border=v-hairline-.011*group-.024*strand;
   float density=lock?1.:max(.93*hem,1.-smoothstep(-.046,.018,border));
-  float veil=lock?0.:smoothstep(-.045,-.004,border)*(1.-smoothstep(-.004,.032,border));
+  float veil=lock?0.:smoothstep(-.051,-.006,border)*(1.-smoothstep(-.006,.032,border));
   if(density+veil<=0.)return c;
   vec3 H=normalize(L+V+vec3(.0001));
   float tilt=dot(H,T)+.044*group+.018*strand;
@@ -1148,20 +1185,23 @@ vec3 styleHair(vec3 c,vec3 pigment,vec2 uv,float id,vec3 world,vec3 N,
   float protective=bob?smoothstep(.25,.61,pigment.r):0.;
   if(bob){
     vec3 shaft=id==4.?vec3(.187,.114,.08):vec3(.079,.067,.068);
-    dye=mix(dye,shaft,protective*(lock?.91:.35*veil));
+    // Replace pale scalp bleed at the part with a fine pigmented root
+    // shadow while keeping the split translucent along its outer edge.
+    float partBed=front*(1.-smoothstep(-.058,.01,border));
+    dye=mix(dye,shaft,lock?.91*protective:.31*partBed+.48*protective*veil);
     // At the cut edge the capture runs sideways onto the collar. Carry
     // the comb down across that seam and round the tips under the jaw.
-    float thread=.798+.18*group+.28*strand;
+    float thread=.837+.106*group+.314*strand;
     vec3 nape=shaft*thread*(.87+.34*edge)+rim*(.014+.031*edge)*thread;
     dye=mix(dye,nape,hem);
     c=mix(c,nape,hem);
   }else if(grey){
     // Preserve the photographed roots, ease the compressed highlights at
     // the crown into the finer swept comb instead of repeating a wave.
-    float parting=front*(1.-smoothstep(.145,.26,v));
-    vec3 ash=vec3(.297,.286,.28)*(1.+.29*strand+.14*group);
-    dye=mix(dye,ash,.58*parting);
-    c=mix(c,ash,.45*parting);
+    float parting=(1.-smoothstep(.19,.317,x))*(1.-smoothstep(-.051,.023,border));
+    vec3 ash=vec3(.286,.279,.273)*(1.+.29*strand+.14*group);
+    dye=mix(dye,ash,.71*parting);
+    c=mix(c,ash,.61*parting);
   }
   vec3 base=dye*(vec3(.36,.375,.426)+(.156+.54*key)*gold+rim*.17*crown);
   float polish=id==3.?.86:id==4.?.93:grey?.66:.51;
@@ -1178,7 +1218,7 @@ vec3 styleHair(vec3 c,vec3 pigment,vec2 uv,float id,vec3 world,vec3 N,
   sheen+=mix(vec3(1.),gold,.38)*breakup*(strip*.12*polish+.03*crown*edge);
   // A damp continuous band sits beneath the sharp individual fibres.
   // Fade the band at the part rather than painting across the forehead.
-  sheen*=.76+.14*key;
+  sheen*=(.76+.14*key)*(.73+.27*lengthwise)*(1.-.39*hem);
   if(lock){
     float back=smoothstep(.05,.76,-dot(L,V));
     float spread=max(0.,1.-abs(dot(T,L)));
@@ -1230,6 +1270,9 @@ vec3 styleHair(vec3 c,vec3 pigment,vec2 uv,float id,vec3 world,vec3 N,
     // Avoid flashes of bright forehead where a lock turns under.
     float softRoot=smoothstep(.06,.28,card.y);
     sheen*=mix(.45,.97,softRoot)*(.68+.32*body);
+    // Each guide samples the matching skin at its terminal ring. Unify
+    // the two surfaces at the very tip without alpha sorting.
+    cover*=1.-.56*smoothstep(.71,1.,card.y);
   }
   if(fringe){
     // Integrate the two edges against a pixel. Sample the same patch of
@@ -1250,8 +1293,8 @@ vec3 styleHair(vec3 c,vec3 pigment,vec2 uv,float id,vec3 world,vec3 N,
     // strand has turned over. Keep the line's shadow even at subpixel
     // coverage instead of leaving light pins on the underside.
     if(bob){
-      float collar=smoothstep(.58,.68,v)*smoothstep(.231,.303,x);
-      c=mix(c,min(c,shaft+.025),collar);
+      float collar=smoothstep(.4,.51,v)*smoothstep(.211,.289,x);
+      c=mix(c,min(c,shaft+.016),collar);
     }
     if(grey){
       c=mix(c,min(c,shaft+.04),.69);
@@ -1288,14 +1331,14 @@ vec3 styleHair(vec3 c,vec3 pigment,vec2 uv,float id,vec3 world,vec3 N,
   // footprint smoothly as the counter moves away from the visitor.
   return result*(1.-wisp*(grey?.083:.237));
 }
-// Street scans have only their cylindrical chart. A neutral proxy keeps
-// the same pigment frequency when packed without a head-space varying.
+// Both street and counter use the original cylindrical chart. Keep
+// the short call for street shaders without a head-space varying.
 vec3 styleHair(vec3 c,vec3 pigment,vec2 uv,float id,vec3 world,vec3 N,
                vec3 V,vec3 L,vec3 gold,vec3 rim,float part,vec3 card){
   return styleHair(c,pigment,uv,id,world,N,V,L,gold,rim,part,card,
-                   vec3((uv.x-.5)/5.8,0.,-.145/1.68));
+                   vec3(0.));
 }
-`;var St=`
+`;var Et=`
 vec4 moveLids(inout vec3 shift,inout vec3 n,vec2 uv,float id,vec4 mood,vec2 look){
   float x=abs(abs(uv.x-.5)-.125);
   float y=uv.y-.5;
@@ -1315,6 +1358,13 @@ vec4 moveLids(inout vec3 shift,inout vec3 n,vec2 uv,float id,vec4 mood,vec2 look
     // Finish the last fraction of a millimetre without collapsing
     // the upper and lower triangles onto the same point.
     float compression=id<.5?.241:id<1.5?.285:id<2.5?.267:.260;
+    #ifdef FITTED_ORBIT
+    // Narrower eyes have a shorter lower-lid rise under the cheek
+    // corrective. Carry that margin a fraction of a millimetre farther.
+    compression+=id==1.?.012:id==2.?.009:.0;
+    float lowerLift=id==1.?.000145:id==2.?.000096:.0;
+    shift.y+=lowerLift*roll*clamp(y*101.,0.,1.);
+    #endif
     // Upper margin sweeps about three times as far as the lower one.
     // Let the globe bulge under the lids halfway through the downstroke.
     float hover=4.*blink*(1.-blink);
@@ -1332,6 +1382,12 @@ vec4 moveLids(inout vec3 shift,inout vec3 n,vec2 uv,float id,vec4 mood,vec2 look
     shift.y+=.00288*gather*bag-.00061*blink*envelope*crease;
     shift.z+=.00218*gather*bag-.00039*(1.-blink)*envelope*crease;
     n.y+=roll*(hinge-.0055)*4.85+.16*gather*bag+.061*crease*roll;
+    #ifdef FITTED_ORBIT
+    // Let the raised apex recede as the two lips of the eyelid meet.
+    // The fitted central strip is already straight across the iris.
+    float depth=clamp(y*108.,-1.,1.);
+    shift.z-=.00025*roll*(1.-depth*depth);
+    #else
     // Upper and middle ring correction relative to the lower margin.
     // Taper towards the crease. Don't move the inner and outer canthi.
     vec4 fit=id<.5?vec4(-.45,-1.20,.17,-.12):
@@ -1346,10 +1402,11 @@ vec4 moveLids(inout vec3 shift,inout vec3 n,vec2 uv,float id,vec4 mood,vec2 look
     shift.y-=.001*ridge*b*roll;
     vec2 correction=fit.xy*a+fit.zw*b;
     shift.xz+=.001*roll*vec2(sign(uv.x-.5),1.)*correction;
+    #endif
   }
   return vec4(target,blink,mood.w);
 }
-`,Ht=`
+`,Ct=`
 vec3 eyeSurface(inout vec3 pigment,vec3 world,vec3 N,vec3 V,vec3 L,vec2 tile,float id){
   vec2 uv=palette.xy;
   vec2 eye=uv-vec2(uv.x<.5?.375:.625,.5);
@@ -1387,6 +1444,7 @@ vec3 eyeSurface(inout vec3 pigment,vec3 world,vec3 N,vec3 V,vec3 L,vec2 tile,flo
   vec2 centre=eye-gaze;
   float press=.91*blink*(1.-smoothstep(.007,.055,abs(eye.x)));
   centre.y+=.0011-(eye.y-.0055)*press;
+  #ifndef FITTED_ORBIT
   // Both captured lid margins are wider than the centre scan row.
   // Remove its 0.3\u20130.9 mm inward dip from the optical coordinates only.
   // The actual moving lid, its corners and the wet rim stay attached.
@@ -1394,6 +1452,7 @@ vec3 eyeSurface(inout vec3 pigment,vec3 world,vec3 N,vec3 V,vec3 L,vec2 tile,flo
   float inset=id==3.?.00283:id==2.?.00313:id==4.?.00157:.00132;
   centre.x-=sign(uv.x-.5)*ring*inset*arc*(1.-blink);
   centre.y+=min(.0049,eye.x*eye.x*8.6)*(1.-blink);
+  #endif
   // Resolve the iris roughly 3 mm behind the curved cornea. Restrict
   // parallax to the visible aperture so the adjacent brow and lash never
   // inherit the pupil's displacement. The scan folds over the lid margin,
@@ -1567,7 +1626,7 @@ vec3 eyeSurface(inout vec3 pigment,vec3 world,vec3 N,vec3 V,vec3 L,vec2 tile,flo
   vec3 strip=(vec3(.071,.104,.137)+pool*vec3(.185,.147,.106))*water*arc*(1.-blink);
   return (reflection+strip+.011*vec3(.72,.85,1.))*wet*facing;
 }
-`;var Et=`
+`;var Ut=`
     float hollow=inside*opening*(4.*lower*(1.-lower));
     // A rounded vowel carries the lips forward, leaving the teeth behind.
     // Lift the tongue toward the hard palate for a spread vowel.
@@ -1577,7 +1636,7 @@ vec3 eyeSurface(inout vec3 pigment,vec3 world,vec3 N,vec3 V,vec3 L,vec2 tile,flo
     // the outward direction from the dental arch instead, in head space.
     normal0=normalize(vec3(7.3*(u-.5),.27*(lower-.5),1.));
     eyes=vec4(opening,say.y,say.z,smile);
-`,Ct=`
+`,Bt=`
 vec3 mouthLight(vec3 world,vec3 N,vec3 V,vec3 L){
   float u=palette.x-.5, y=palette.y, d=abs(u);
   float jaw=eyes.x, spread=eyes.y, roundness=eyes.z;
@@ -1623,7 +1682,7 @@ vec3 mouthLight(vec3 world,vec3 N,vec3 V,vec3 L){
              +vec3(.098,.085,.072)*pow(shine,18.);
   return mix(flesh,enamel,light*min(1.,top+.48*bottom));
 }
-`;var Ut=`
+`;var Dt=`
 // Shorten only the exposed cervical column. Anchor the base in the
 // garment. Move the whole cranium (including hair and dental islands)
 // together, independent of the audio clock and the direction of gaze.
@@ -1738,11 +1797,11 @@ void facialAction(inout vec3 move,inout vec3 n,vec2 uv,vec4 speech,
   move.z+=.00273*press;
   n.y+=.085*press;
 }
-`;var Me=`
+`;var Re=`
 varying vec4 eyes;
-${Tt}
-${St}
-${Ut}
+${jt}
+${Et}
+${Dt}
 // Head proportions relative to the registered scan. Preserve the measured
 // 14 mm speech aperture in world space across the five scaled portraits.
 float portraitScale(float id) {
@@ -1887,7 +1946,7 @@ void articulate(inout vec3 q,inout vec3 normal0,vec4 say,vec4 mood,float part,ve
     shift.z-=.46*release;
   }
   if(part==12.){
-    ${Et}
+    ${Ut}
   }else{
     normal0.yz+=.092*hinge*vec2(-normal0.z,normal0.y);
     // A short fixation followed by a ballistic correction, shared by
@@ -1902,7 +1961,7 @@ void articulate(inout vec3 q,inout vec3 normal0,vec4 say,vec4 mood,float part,ve
   }
   q+=shift;
 }
-`,Ye=`
+`,We=`
 varying vec4 eyes;
 uniform sampler2D houseMap;
 uniform bool houseReady;
@@ -1915,7 +1974,7 @@ float portraitTile(){
   return floor(palette.z+.5);
 #endif
 }
-${Ht}
+${Ct}
 // A small submalar sample from the same actor keeps the hand, ear and
 // neck in one colour family. Sample in rest space, never in camera space.
 vec3 complexionAt(vec3 base,vec3 rest){
@@ -1926,9 +1985,9 @@ vec3 complexionAt(vec3 base,vec3 rest){
   vec3 cheek=texture2D(houseMap,(tile+uv)/vec2(3.,2.)).rgb;
   return mix(base,cheek,.57);
 }
-${Ct}
-${jt}
-${At}
+${Bt}
+${Ht}
+${St}
 vec3 headLight(vec3 q, vec3 world, vec3 N, vec3 V, vec3 L, vec3 gold, vec3 rim, float grain,float part,vec3 source){
   vec2 uv=palette.xy;
   // Interpolating an integer tile ID can land one ulp under 3 on mobile.
@@ -2019,7 +2078,7 @@ vec3 headLight(vec3 q, vec3 world, vec3 N, vec3 V, vec3 L, vec3 gold, vec3 rim, 
   }
   return styleHair(c,pigment,uv,id,world,N,V,L,gold,rim,part,part==13.?eyes.xyz:vec3(0.),q);
 }
-`;var Re=`
+`;var Je=`
 float panelEdge(float d,float low,float high,float feather){
   return smoothstep(low-feather,low+feather,d)*(1.-smoothstep(high-feather,high+feather,d));
 }
@@ -2127,7 +2186,7 @@ vec3 roomGlint(vec3 color,vec3 p,vec3 N,vec3 V,float role,float kind,
   vec3 energy=amount*light+(.007+.016*rim)*paper*velour;
   return color+energy*max(vec3(0.),vec3(1.)-.84*color)/(1.+energy);
 }
-`;var We=`
+`;var Ne=`
 float releaseDigit(float finger,float joint,float t,float cue,float role){
   float lag=.41*finger;
   if(role>=3.){
@@ -2182,7 +2241,7 @@ void digitFlex(inout vec3 v,inout vec3 n,float code,inout vec3 ink,
     ink=part==7.?mix(ink,bed,.65):bed;
   }
 }
-`;var Bt=`
+`;var Kt=`
 vec3 eyeLight(vec3 pigment,float joint,vec3 q,vec3 N,vec3 V,vec3 L){
   vec2 mm=vec2(abs(q.x),q.y)*1000.;
   float outer=(mm.x-31.)/16.;
@@ -2281,7 +2340,7 @@ vec3 locks(vec3 base,vec3 q,vec3 N,vec3 V,vec3 L,vec3 key,vec3 rim,float grain){
   dyeColor+=key*(shine*(.29+.71*keyDot)+.038*edge)*(.37+.63*roots);
   dyeColor+=rim*edge*edge*(.046+.087*roots)+vec3(.047,.055,.068)*roots*max(.04,N.y);
   return dyeColor*(.81+.16*middle+.31*strand+.089*clump)*(.77+.23*root);
-}`;function Dt(e,t){let o=8+16*t,a=e.getUint8(o+9)&15;return a===3||a>=7||a===2&&![2,13].includes(e.getUint8(o+10))}function Pe(e,t,o,a,i){let r=new DataView(e),n=r.getUint32(0),s=8+o*a,c=s+i*6;if(!a||!i||c>e.byteLength)return!1;let l=0;if(n===t+1){if(c+2>e.byteLength||(l=r.getUint16(c,!0),!l||l>=i||c+2+6*l!==e.byteLength))return!1}else if(n!==t||c!==e.byteLength)return!1;let m=0;if(l&&o===16)for(let p=0;p<i;p++){let h=r.getUint16(s+6*p,!0);if(h>=a)return!1;Dt(r,h)&&m++}if(l+m>=i)return!1;let d=new Uint16Array((i+l+m)*3);for(let p=0;p<(i+l)*3;p++){let h=r.getUint16(s+2*p+(p>=3*i?2:0),!0);if(h>=a)return!1;d[p]=h}if(m){let p=3*(i+l);for(let h=0;h<3*i;h+=3)Dt(r,d[h])&&(d[p++]=d[h],d[p++]=d[h+1],d[p++]=d[h+2])}return d}function B(e,t,o,a=!1,i=!1){let{full:r,short:n}=e.userData,{end:s,near:c,nearShort:l}=e.userData,m=(s??e.index.count)-r;if(t&&m)e.setDrawRange(r,m);else if(i&&e.userData.focus){let{focus:d,focusFull:p,focusShort:h}=e.userData;e.setDrawRange(d,o?h:p)}else a&&c?e.setDrawRange(s,o?l:c):e.setDrawRange(0,o?n:r)}var Oe;function ne(){if(Oe)return Oe;let e=Oe={houseMap:{value:null},houseReady:{value:!1},complexions:{value:null},tailors:{value:null},painted:{value:!1},woven:{value:!1},captured:{value:null},scanned:{value:!1},actions:{value:null},acting:{value:!1}},t=new zt,o=window.matchMedia("(max-width: 800px)").matches;return t.load("assets/bh/counter"+(o?"-small":"")+".webp",a=>{a.flipY=!1,e.houseMap.value=a,e.houseReady.value=!0}),t.load("assets/bh/complexions.webp",a=>{a.flipY=!1,a.colorSpace=qt,e.complexions.value=a,e.painted.value=!0}),t.load("assets/bh/tailoring.webp",a=>{a.wrapS=a.wrapT=ut,e.tailors.value=a,e.woven.value=!0}),t.load("assets/bh/relief.webp",a=>{a.flipY=!1,e.captured.value=a,e.scanned.value=!0}),t.load("assets/bh/mimic.webp",a=>{a.flipY=!1,a.minFilter=K,a.generateMipmaps=!1,e.actions.value=a,e.acting.value=!0}),e}var Je=`
+}`;function Gt(e,t){let a=8+16*t,o=e.getUint8(a+9)&15;return o===3||o>=7||o===2&&![2,13].includes(e.getUint8(a+10))}function Qe(e,t,a,o,i){let r=new DataView(e),n=r.getUint32(0),s=8+a*o,l=s+i*6;if(!o||!i||l>e.byteLength)return!1;let h=0;if(n===t+1){if(l+2>e.byteLength||(h=r.getUint16(l,!0),!h||h>=i||l+2+6*h!==e.byteLength))return!1}else if(n!==t||l!==e.byteLength)return!1;let d=0;if(h&&a===16)for(let f=0;f<i;f++){let c=r.getUint16(s+6*f,!0);if(c>=o)return!1;Gt(r,c)&&d++}if(h+d>=i)return!1;let m=new Uint16Array((i+h+d)*3);for(let f=0;f<(i+h)*3;f++){let c=r.getUint16(s+2*f+(f>=3*i?2:0),!0);if(c>=o)return!1;m[f]=c}if(d){let f=3*(i+h);for(let c=0;c<3*i;c+=3)Gt(r,m[c])&&(m[f++]=m[c],m[f++]=m[c+1],m[f++]=m[c+2])}return m}function G(e,t,a,o=!1,i=!1){let{full:r,short:n}=e.userData,{end:s,near:l,nearShort:h}=e.userData,d=(s??e.index.count)-r;if(t&&d)e.setDrawRange(r,d);else if(i&&e.userData.focus){let{focus:m,focusFull:f,focusShort:c}=e.userData;e.setDrawRange(m,a?c:f)}else o&&l?e.setDrawRange(s,a?h:l):e.setDrawRange(0,a?n:r)}var $e;function ce(){if($e)return $e;let e=$e={houseMap:{value:null},houseReady:{value:!1},complexions:{value:null},tailors:{value:null},painted:{value:!1},woven:{value:!1},captured:{value:null},scanned:{value:!1},actions:{value:null},acting:{value:!1}},t=new Vt,a=window.matchMedia("(max-width: 800px)").matches;return t.load("assets/bh/counter"+(a?"-small":"")+".webp",o=>{o.flipY=!1,e.houseMap.value=o,e.houseReady.value=!0}),t.load("assets/bh/complexions.webp",o=>{o.flipY=!1,o.colorSpace=gt,e.complexions.value=o,e.painted.value=!0}),t.load("assets/bh/tailoring.webp",o=>{o.wrapS=o.wrapT=qt,e.tailors.value=o,e.woven.value=!0}),t.load("assets/bh/relief.webp",o=>{o.flipY=!1,e.captured.value=o,e.scanned.value=!0}),t.load("assets/bh/mimic.webp",o=>{o.flipY=!1,o.minFilter=Q,o.generateMipmaps=!1,e.actions.value=o,e.acting.value=!0}),e}var Le=`
 varying vec3 palette;
 uniform bool acting;
 uniform sampler2D actions;
@@ -2304,7 +2363,7 @@ vec3 patchUV(vec3 rgb,float index){
  vec3 b=floor(rgb*255.+.5);
  vec2 uv=(b.xy*16.+vec2(floor(b.z/16.),mod(b.z,16.)))/4095.;
  return vec3(uv,index);
-}`,Ne=`
+}`,Fe=`
 varying vec3 palette;
 uniform sampler2D complexions,tailors;
 uniform bool painted,woven;
@@ -2342,7 +2401,7 @@ vec3 tailoring(vec3 color, vec3 q, vec3 N, vec3 V, vec3 L, vec3 light){
  float nap=.028+.043*soft;
  return color*max(.61,1.+ridge+.75*thread)+light*nap*soft*(.28+max(0.,N.y));
 }
-${Bt}
+${Kt}
 vec3 palmLight(vec3 ink,vec3 N,vec3 V,vec3 L,vec3 key,vec3 rim,float grain){
  float l=dot(N,L);
  // Warmer thin edges, a broader diffuse response over the palm and a
@@ -2358,7 +2417,7 @@ vec3 palmLight(vec3 ink,vec3 N,vec3 V,vec3 L,vec3 key,vec3 rim,float grain){
  c+=vec3(.044,.008,.003)*edge*(1.-smoothstep(-.24,.72,l));
  return sqrt(c)*(.938+.092*grain);
 }
-`;var Kt=`
+`;var Pt=`
 // Top ring, radius at the collar stand, top radius, fore/aft origin.
 // Measured from the KNP ring vertices after the seated guests' scale undo.
 vec4 collarCut(float role){
@@ -2473,7 +2532,7 @@ vec3 collarContact(vec3 c,vec3 q,vec3 N,vec3 V,vec3 L,float grain,float bone,flo
   return c*(1.-vec3(.91,1.,1.057)*shade+returnLight+
            edge*(.07+.06*grain));
 }
-`;var N=(e,t=1)=>Math.min(t,Math.max(-t,e));function Gt(e,t,o){let a=Math.max(0,Math.min(1,(o-e)/(t-e)));return a*a*(3-2*a)}var G=(e,t,o,a,i)=>Gt(t,o,e)-Gt(a,i,e);function T(e,t){let o=0,a=0,i=0;return(r,n)=>{if(!(n>=0&&n<=.2))o=r,a=0;else if(n>0){let s=Math.ceil(n*120),c=n/s;for(let l=1;l<=s;l++){let m=i+(r-i)*l/s;a+=c*e*(e*(m-o)-t*a),o+=c*a}}return i=r,o}}function No(){let e=new Float64Array(5),t=new Float64Array(5),o=new Float64Array(5),a=new Float64Array(5),i=new Float64Array(5),r=new Float64Array(5),n=new Float64Array(15),s=new Float32Array(16),c=.084;return{rows:s,solve(l,m,d,p,h){if(!(l>=0&&l<=.2)){for(let Z=0;Z<=4;Z++)e[Z]=m,t[Z]=Z*c,o[Z]=d,a[Z]=i[Z]=r[Z]=0;s.fill(0);return}if(l===0)return;let u=Math.ceil(l*120),f=l/u,q=e[0],g=o[0];for(let Z=1;Z<=u;Z++){e[0]=q+(m-q)*Z/u,o[0]=g+(d-g)*Z/u;for(let v=1;v<=4;v++){n[v*3]=e[v],n[v*3+1]=t[v],n[v*3+2]=o[v];let b=1-f*(7.6-.54*v);e[v]+=a[v]*b*f+f*f*41*(e[0]-e[v]),t[v]+=i[v]*b*f+f*f*9.81,o[v]+=r[v]*b*f+f*f*(2*p+.16-.12*h+36*(o[0]-o[v]))}for(let v=0;v<5;v++)for(let b=1;b<=4;b++){let x=b-1,y=e[b]-e[x],V=t[b]-t[x],w=o[b]-o[x],k=(1-c/Math.sqrt(y*y+V*V+w*w))*(x?.5:1);x&&(e[x]+=y*k,t[x]+=V*k,o[x]+=w*k),e[b]-=y*k,t[b]-=V*k,o[b]=Math.max(o[0],o[b]-w*k)}for(let v=1;v<=4;v++)a[v]=(e[v]-n[v*3])/f,i[v]=(t[v]-n[v*3+1])/f,r[v]=(o[v]-n[v*3+2])/f}for(let Z=1;Z<=4;Z++){let v=Z*4-4;s[v]=N(e[Z]-m,Z*.013),s[v+1]=Z*c-t[Z],s[v+2]=-Math.min(Z*.021,Math.max(0,o[Z]-d)),s[v+3]=N(a[Z]*.47,.19)}}}}function ai(){let e=new Float32Array(4),t=No(),o=T(14,1.26),a=T(14,1.26),i=T(12,1.25),r=T(24,1.08),n,s,c;return{uniforms:{hemMotion:{value:e},knit:{value:t.rows}},pose(l,m,d,p){let h=c!==m||l<n?-1:Math.max(l-n,s>=0&&d>=0?d-s:0);if(h===0)return;n=l,c=m,s=d;let u=p.torso.value,f=p.sleeve.value,q=m?1.18*G(d,.17,.53,.68,1.19):G(d,.48,.909,1.01,1.49),g=m?G(d,.55,.95,1.55,1.96):G(d,.19,.65,1.68,2.11);t.solve(h,.72*u.x+.15*u.z,.05*q-.055*u.z,q,1-f.w);let Z=p.kneeR.value.y-p.bootR.value.w,v=p.kneeL.value.y-p.bootL.value.w;e[0]=N(.22*(o(Z,h)-Z),.024),e[1]=N(.22*(a(v,h)-v),.024),e[2]=N(.55*(i(u.x,h)-u.x),.016),e[3]=N(r(.55*f.x+f.y+g,h))}}}var ii=`
+`;var L=(e,t=1)=>Math.min(t,Math.max(-t,e));function Ot(e,t,a){let o=Math.max(0,Math.min(1,(a-e)/(t-e)));return o*o*(3-2*o)}var $=(e,t,a,o,i)=>Ot(t,a,e)-Ot(o,i,e);function S(e,t){let a=0,o=0,i=0;return(r,n)=>{if(!(n>=0&&n<=.2))a=r,o=0;else if(n>0){let s=Math.ceil(n*120),l=n/s;for(let h=1;h<=s;h++){let d=i+(r-i)*h/s;o+=l*e*(e*(d-a)-t*o),a+=l*o}}return i=r,a}}function Fo(){let e=new Float64Array(5),t=new Float64Array(5),a=new Float64Array(5),o=new Float64Array(5),i=new Float64Array(5),r=new Float64Array(5),n=new Float64Array(15),s=new Float32Array(16),l=.084;return{rows:s,solve(h,d,m,f,c){if(!(h>=0&&h<=.2)){for(let Z=0;Z<=4;Z++)e[Z]=d,t[Z]=Z*l,a[Z]=m,o[Z]=i[Z]=r[Z]=0;s.fill(0);return}if(h===0)return;let u=Math.ceil(h*120),p=h/u,v=e[0],g=a[0];for(let Z=1;Z<=u;Z++){e[0]=v+(d-v)*Z/u,a[0]=g+(m-g)*Z/u;for(let q=1;q<=4;q++){n[q*3]=e[q],n[q*3+1]=t[q],n[q*3+2]=a[q];let b=1-p*(7.6-.54*q);e[q]+=o[q]*b*p+p*p*41*(e[0]-e[q]),t[q]+=i[q]*b*p+p*p*9.81,a[q]+=r[q]*b*p+p*p*(2*f+.16-.12*c+36*(a[0]-a[q]))}for(let q=0;q<5;q++)for(let b=1;b<=4;b++){let y=b-1,x=e[b]-e[y],V=t[b]-t[y],k=a[b]-a[y],z=(1-l/Math.sqrt(x*x+V*V+k*k))*(y?.5:1);y&&(e[y]+=x*z,t[y]+=V*z,a[y]+=k*z),e[b]-=x*z,t[b]-=V*z,a[b]=Math.max(a[0],a[b]-k*z)}for(let q=1;q<=4;q++)o[q]=(e[q]-n[q*3])/p,i[q]=(t[q]-n[q*3+1])/p,r[q]=(a[q]-n[q*3+2])/p}for(let Z=1;Z<=4;Z++){let q=Z*4-4;s[q]=L(e[Z]-d,Z*.013),s[q+1]=Z*l-t[Z],s[q+2]=-Math.min(Z*.021,Math.max(0,a[Z]-m)),s[q+3]=L(o[Z]*.47,.19)}}}}function li(){let e=new Float32Array(4),t=Fo(),a=S(14,1.26),o=S(14,1.26),i=S(12,1.25),r=S(24,1.08),n,s,l;return{uniforms:{hemMotion:{value:e},knit:{value:t.rows}},pose(h,d,m,f){let c=l!==d||h<n?-1:Math.max(h-n,s>=0&&m>=0?m-s:0);if(c===0)return;n=h,l=d,s=m;let u=f.torso.value,p=f.sleeve.value,v=d?1.18*$(m,.17,.53,.68,1.19):$(m,.48,.909,1.01,1.49),g=d?$(m,.55,.95,1.55,1.96):$(m,.19,.65,1.68,2.11);t.solve(c,.72*u.x+.15*u.z,.05*v-.055*u.z,v,1-p.w);let Z=f.kneeR.value.y-f.bootR.value.w,q=f.kneeL.value.y-f.bootL.value.w;e[0]=L(.22*(a(Z,c)-Z),.024),e[1]=L(.22*(o(q,c)-q),.024),e[2]=L(.55*(i(u.x,c)-u.x),.016),e[3]=L(r(.55*p.x+p.y+g,c))}}}var ci=`
 uniform vec4 hemMotion,knit[4];
 void streetDrape(inout vec3 v,inout vec3 n,float zone){
   if(zone==11.){
@@ -2518,7 +2577,7 @@ void streetDrape(inout vec3 v,inout vec3 n,float zone){
     n=normalize(n-grad+n*dot(n,grad));
   }
 }
-`;function Qe(){let e=new Float32Array(4),t=T(13,1.68),o=T(15,1.35),a=T(26,1.36),i=0,r=0,n=0,s=0,c=0,l=0;return{value:e,solve(m,d,p,h,u,f){let q=d-p,g=d+p;if(!(m>=0&&m<=.2))i=q,r=g,n=s=0;else if(m>0){let v=Math.ceil(m*120),b=m/v,x=f*f,y=1.23*f;for(let V=1;V<=v;V++){let w=c+(q-c)*V/v,k=l+(g-l)*V/v,z=.24*x*(r-k-(i-w));n+=b*(x*(w-i)+z-y*n),s+=b*(x*(k-r)-z-y*s);let Y=i+b*n-w,R=r+b*s-k,I=N((R-Y)*.5,.004),L=N((Y+R)*.5,.006-Math.abs(I)),X=w+L-I,W=k+L+I;n=N((X-i)/b,.28),s=N((W-r)/b,.28),i=X,r=W}}c=q,l=g,e[0]=N((i-q)/.006),e[1]=N((r-g)/.006),e[2]=Math.max(0,N(t(h,m)));let Z=o(u,m);e[3]=N(Z+.61*(a(u,m)-Z))}}}var Ot=`
+`;function _e(){let e=new Float32Array(4),t=S(13,1.68),a=S(15,1.35),o=S(26,1.36),i=0,r=0,n=0,s=0,l=0,h=0;return{value:e,solve(d,m,f,c,u,p){let v=m-f,g=m+f;if(!(d>=0&&d<=.2))i=v,r=g,n=s=0;else if(d>0){let q=Math.ceil(d*120),b=d/q,y=p*p,x=1.23*p;for(let V=1;V<=q;V++){let k=l+(v-l)*V/q,z=h+(g-h)*V/q,w=.24*y*(r-z-(i-k));n+=b*(y*(k-i)+w-x*n),s+=b*(y*(z-r)-w-x*s);let Y=i+b*n-k,I=r+b*s-z,M=L((I-Y)*.5,.004),W=L((Y+I)*.5,.006-Math.abs(M)),F=k+W-M,J=z+W+M;n=L((F-i)/b,.28),s=L((J-r)/b,.28),i=F,r=J}}l=v,h=g,e[0]=L((i-v)/.006),e[1]=L((r-g)/.006),e[2]=Math.max(0,L(t(c,d)));let Z=a(u,d);e[3]=L(Z+.61*(o(u,d)-Z))}}}var $t=`
 varying vec3 fabricState;
 // Shared across the shoulder overlap. Keep the neck, collar stand and
 // peak of each sleeve pinned. Tension follows the working arm and
@@ -2591,8 +2650,8 @@ void gather(inout vec3 q,inout vec3 norm,vec3 rise,float allowance,float load,fl
   float lift=dot(height,vec3(126.))+.30*load-.16*lag;
   fabricState.xy=mix(fabricState.xy,vec2(lift,strength),allowance);
 }
-`,Le=`
-${Kt}
+`,Te=`
+${Pt}
 varying vec3 fabricState;
 vec3 clothLight(vec3 color,vec3 q,vec3 N,vec3 V,vec3 L,float grain){
   float ridge=fabricState.x, tension=fabricState.y, sheen=fabricState.z;
@@ -2639,8 +2698,8 @@ vec3 clothLight(vec3 color,vec3 q,vec3 N,vec3 V,vec3 L,float grain){
   float pile=nap*(.026+.051*sheen+.037*tension);
   return color+silk*(pile+.039*satin*satin*satin)*(.87+.26*grain+.31*yarn);
 }
-`;function $e(){let e,t=Qe(),o=new Float32Array(4),a=T(16,1.2),i=T(13,1.03),r=T(11,1.18),n=T(14,1.24);return{uniforms:{workFolds:{value:o},workFit:{value:t.value}},pose(s,c,l,m,d,p){let h=s-e;if(h===0)return;e=s;let u=s*(d?.94:1),f=(1-G(c,0,.256,1.63,2.24))*(.67+.33*Math.sin(u*1.73)),q=(m?4.26:6.26)*u,g=f*Math.sin(q),Z=l.x,v=p?.upperBody.value,b=p?.pelvis.value,x=p?.phonation.value??0,y=.47+.41*(p?.tidalA?.value[0]??0);t.solve(h,.32*Z+(b?.[2]??0)+.0055*x,.168*(v?.[2]??0)+.005*g+.53*(b?.[0]??0),y,3.62*Z+.17*f+2.9*(v?.[3]??0),m?23:d?15:18),o[0]=N(4*a(Z,h)),o[1]=N(i(g,h)-g),o[2]=N(.027*(r(g,h)-g),.02),o[3]=N(n(3*Z-.55*f*Math.cos(q),h))}}}var Qt=`
-${Ot}
+`;function et(){let e,t=_e(),a=new Float32Array(4),o=S(16,1.2),i=S(13,1.03),r=S(11,1.18),n=S(14,1.24);return{uniforms:{workFolds:{value:a},workFit:{value:t.value}},pose(s,l,h,d,m,f){let c=s-e;if(c===0)return;e=s;let u=s*(m?.94:1),p=(1-$(l,0,.256,1.63,2.24))*(.67+.33*Math.sin(u*1.73)),v=(d?4.26:6.26)*u,g=p*Math.sin(v),Z=h.x,q=f?.upperBody.value,b=f?.pelvis.value,y=f?.phonation.value??0,x=.47+.41*(f?.tidalA?.value[0]??0);t.solve(c,.32*Z+(b?.[2]??0)+.0055*y,.168*(q?.[2]??0)+.005*g+.53*(b?.[0]??0),x,3.62*Z+.17*p+2.9*(q?.[3]??0),d?23:m?15:18),a[0]=L(4*o(Z,c)),a[1]=L(i(g,c)-g),a[2]=L(.027*(r(g,c)-g),.02),a[3]=L(n(3*Z-.55*p*Math.cos(v),c))}}}var _t=`
+${$t}
 uniform vec4 workFolds,workFit;
 void serviceDrape(inout vec3 v,inout vec3 n,float joint,float fabric){
   fabricState=vec3(0.,0.,.33);
@@ -2662,8 +2721,8 @@ void serviceDrape(inout vec3 v,inout vec3 n,float joint,float fabric){
     n=normalize(n);
   }
 }
-`;function Pt(e){let t=T(18,1.13),o=T(13,1.17);return(a,i,r,n,s,c)=>{let l=G(r,.093,.764,1.12,1.98),m=c?.[i?"sightB":"sightA"]?.value[3]??0,d=l*(i?.953:1)+(1-l)*m*.302,p=1-G(r,0,.48,1.48,2.34),h=d+3*n.x*p;a[i]=N(t(h,s)),a[i+1]=N(3.8*(o(h,s)-h));let u=c?.[i?"turnB":"turnA"].value,f=c?.exchange.value[i?1:0]??0,q=c?.[i?"loadB":"loadA"]?.value,g=.46+.41*(c?.[i?"tidalB":"tidalA"]?.value[0]??0);e.solve(s,.37*n.x*p-.0052*f+.004*g+.1*(q?.[2]??0),(i?-1:1)*.16*(u?.[1]??0)*p+.017*(1-p)+.009*d+.1*(q?.[3]??0),g,.66*d+2.9*(u?.[2]??0)*p+.21*f,i?14:21)}}function $t(){let e=Qe(),t=Qe(),o=new Float32Array(4),a=Pt(e),i=Pt(t),r;return{uniforms:{guestFolds:{value:o},guestFitA:{value:e.value},guestFitB:{value:t.value}},pose(n,s,c,l,m){let d=n-r;d!==0&&(r=n,a(o,0,s,c,d,m),i(o,2,s-.102,l,d,m))}}}var _t=`
-${Ot}
+`;function Qt(e){let t=S(18,1.13),a=S(13,1.17);return(o,i,r,n,s,l)=>{let h=$(r,.093,.764,1.12,1.98),d=l?.[i?"sightB":"sightA"]?.value[3]??0,m=h*(i?.953:1)+(1-h)*d*.302,f=1-$(r,0,.48,1.48,2.34),c=m+3*n.x*f;o[i]=L(t(c,s)),o[i+1]=L(3.8*(a(c,s)-c));let u=l?.[i?"turnB":"turnA"].value,p=l?.exchange.value[i?1:0]??0,v=l?.[i?"loadB":"loadA"]?.value,g=.46+.41*(l?.[i?"tidalB":"tidalA"]?.value[0]??0);e.solve(s,.37*n.x*f-.0052*p+.004*g+.1*(v?.[2]??0),(i?-1:1)*.16*(u?.[1]??0)*f+.017*(1-f)+.009*m+.1*(v?.[3]??0),g,.66*m+2.9*(u?.[2]??0)*f+.21*p,i?14:21)}}function eo(){let e=_e(),t=_e(),a=new Float32Array(4),o=Qt(e),i=Qt(t),r;return{uniforms:{guestFolds:{value:a},guestFitA:{value:e.value},guestFitB:{value:t.value}},pose(n,s,l,h,d){let m=n-r;m!==0&&(r=n,o(a,0,s,l,m,d),i(a,2,s-.102,h,m,d))}}}var to=`
+${$t}
 uniform vec4 guestFolds, guestFitA, guestFitB;
 void guestDrape(inout vec3 v,inout vec3 n,float joint,float fabric,float b){
   fabricState=vec3(0.,0.,mix(.25,.92,b));
@@ -2701,7 +2760,7 @@ void guestDrape(inout vec3 v,inout vec3 n,float joint,float fabric,float b){
   gather(q,nn,rise,band,load,lag);
   v=q.zyx; n=nn.zyx;
 }
-`;var Fe=`
+`;var Xe=`
 // Compact quartic masks in neutral space. The same fields drive editable
 // Blender keys. Depth derivatives rotate the existing normal into the fold
 // without a normal texture lookup or another vertex stream.
@@ -2838,7 +2897,7 @@ void expression(inout vec3 p,inout vec3 n,float joint,vec4 mouth,vec4 mood){
   }
   p=q*.001;
   n=normalize(n);
-}`;var Xe=`
+}`;var Ae=`
 float softSpot(vec2 d){return exp(-dot(d,d));}
 uniform bool scanned;
 uniform sampler2D captured;
@@ -2915,7 +2974,7 @@ vec3 skinLight(vec3 world,vec3 q,vec3 n,vec3 v,vec3 key,vec3 bounce,
   c+=bounce*.084*f*max(.0,dot(n,vec3(.71,.25,-.61)));
   return sqrt(max(c,vec3(0.)))*(.984+.032*grain);
 }
-`,Ae=`
+`,Se=`
 float blinkAt(float t,float centre){
    return smoothstep(centre-.076,centre,t)*(1.-smoothstep(centre+.023,centre+.151,t));
 }
@@ -2929,7 +2988,7 @@ float glance(float t){
      -.83*(smoothstep(4.5,4.59,x)-smoothstep(5.07,5.19,x))
      +.32*(smoothstep(7.,7.09,x)-smoothstep(7.74,7.86,x));
 }
-`;var P={staffScale:[.236,.088,.035,.022],guestScale:[.031,.147,.18,.094],staff:"gICAgIB/goCDeJOCiHS3i458zZOWiN2boZzosK2w7NC6wPDpyMzo+dbZy//j5LPz7e6n3vXxodL775vT/uyZ1f/rm9r87p3e9vOb2O36mMvi/ZbI1f+UyMb/k8a3+4PJqPF1xJvge8aQy4LTiLqG4YOwiOOAq47ZfaWYxXygpKV7m7x4epbaTnuO8Ed9ge9ZfnrXan96tHh/fZd/gH+GgICAgIA=",left:"jauidJyMnoKlapeTpWKQpqRsi7akd4fDpn2EzauCgderin7hpJR765iZePGMlHP0gYtu9HyCafV7eGb2fnRk9YdwZfWYa2jzqmhs8rRsb++2cXDssHVx6qCAcumNjnTnfpx35XKleuNoqnzhY6l+32Whft5mmH7cZZKB3GKSgttfl4LYX5eC1Gt9g9B8V4POhEaEyoJLhcF3ZIm2bIiOqWSkk5xhrZaWYaaWmmCYlKFck5CnVpeMrlWXibVakIa4YImFuGOEhbZkg4a3ZIWIuWaEjLhpf5C2a32Ts2t9lrFqgJyyZYWiumSDpb9ghajDW4ipw12HqMFhhabAZ4KkvnF9obx4e5+8enufu3t8nbl+d5i0g2qHq4tWbJ+XP1CLozA8eKgsMWyqLSpjqjEnXagxJlyrKCVdsxolX7wQJWHDDCRgxwoiXMgKIlnJCyJayQwjWsQNI1jDDSNWxQwkWMQMJmDBDihnvhEraLwWMGy4HzdxtSo/eLQqSYOyI1WUqSBioJkma6CGO3KWdGJ4h2iKe3ppmXtxcJh5b3WXdnB6m3NtgZ9xaYeib2iPn21mnJtsaKqUamq0h2ZovHBjYcVOX1nLL11QzB5bSMoYW0PCHF1EsyphSKY+ZUuYTWhMlURrUpMva1qHJmxfeSVtYm4qbmhfMnBxVTdxdU85b3VNPG52Sj5ueEtBb3pUQ3B7X0RyfmlHdYJwSneBcU14gGlXeoVbZHyKSHZ/jTWNipIlnpCTHqOCjxyhdYwemnuNJpKAjTCOeIo6jm6FQJJshkSWbo9KlmySVpFqjmaNaYx5h2qIh4JtgJF/cHSWf3VolIZ+ZI2NiWWJj5JnhZSbaH2mqWt1wLtrcdTLZ3Hc02Jy3dRebdzRV2fVw09lx61KZ7ubSmW5lU5XvpRPSMCTUEG9klNAuY9ZQruMXkW+iV9HvoZfS7qDYlSzgmlgrIFwbKeBdHOjgHd6nIB6hZGCf5CCg4OZa4WGqTyKi7QZkY+sEJeLmxacf4YuoW11aKdacJqrUHigq0+DhKlVimOmYItYoWeEY55le32cXnSSnFp4j51ehnSfaY5YoHqUS6KDm0yjgJxeonWXfKJtk5SibZWVonKahqJ2m3WieZlupH+XcaWAlX2meY6VpXKIq6Rv",right:"psKX66a+l+OsuJXUrLyXwazDm6ytwKGUpLqlfJOwqWl/o61abZyuVFqmqV1QuJ52V8CSk2a/iaZ0uoKrf7B9pYyheJibkXSMoYlvgpyLa3uLlmh0d5toY2eYZkdmilYnfWg5EKFFIge+MRcEyy4VA843GgPJRS0DwVNKBLhdZQWnbXQHio18C22sgA5huH8QZLR5D2yqcQxyo2wLdJ9sCnKeawt0mWoNeY5qDn2Caw+BeGsRg3NsF4F3bh+BfXEmgX9zLoJ/cjiAgHFFgn9uVoJ+a2h8gGl4eH9mgXB8Y4difmSPTYVplDqGcpMyf3yOLnuChCx9h3smgY12IIWSdB6HlXEdiZVvHIySbyCJjnAqg4tvOH+KZ0aAi2BSho5aXI+SUGSZl0lnop5HaKSoSW+isk53nrlSeZu9W3aUvmVzh7tvcX63dW9+tXdtgrd4aYO5fWR9u3xjdrxzXXa9alZ7vmdTfb9qWXy/bWt2wWuEbsNmlnHGX5iGz16JruFsd9LwinPl+J957Pukgu38oI7p/JWa3vtzosz2Rq606Sy+mtkmyIPXLs1j50fWNvdx5xT9lvUH/qn6BP+0/AP/wP0C/8j9A/7J/AT8x/oH9cP3DOrB8RDiv98X3LmnI9e1VjHSsSg9y6MYR8SOFU28dxlQtWEnULJPQFCwQV9Trzd9V64ylFmsMJxfqS+YaKMxjW6fMYVuny6CbZ4sf2+cKnlzmShxfJgnaYaXJmuJmCVyiZYkcpGPJmqchyldqX4tT7xuN0zTVUth3zxfkt8rbsHaI33b2CGU59oeqfLTHLD5tSGq/IkyrP1sSLT+Xla2/lRbsv5KXqz+RGCo/kJfpv1GXab8TVym+VZdqPJeXqXqY2Ka22xmlsJ5aqCfgW2rgoJvrHl8cKGCc2+YlWxrlKVraJStcGeWr3Zml7J2ZJO4cWKPunJijrp6Z5O8e3GXunN4m7RrdqiuZm+0oG5qt4x7aLV5hWuzZY5ytFaTf8BTj4HRUo5d2E+XLtdIoBzYPKIh4DGgM+oxl0jwPY1O70yDR+lXdkLlU21D5UdqRuU8a03hMnBX4C12X+YweV/sO3hd7052XPJldl/0fXVk9pR3a/egg3b3p5N+96yggvaxp4X1t6mJ87mvj/Cxu5Xu"};function et(e,t){let o=atob(e),a=new Float32Array(o.length);for(let i=0;i<a.length;i++)a[i]=(o.charCodeAt(i)-128)*t[i%4]/127;return a}var eo=et(P.staff,P.staffScale),to=et(P.left,P.guestScale),Fo=et(P.right,P.guestScale),oo=(e,t)=>e*t>0?2*e*t/(e+t):0;function _e(e,t,o,a){let i=Math.floor(t),r=t-i,n=i*4,s=e.length,c=n>0?n-4:o?s-4:0,l=(n+4)%s,m=o?(n+8)%s:Math.min(n+8,s-4),d=r*r*(3-2*r),p=r*(1-r)*(1-r),h=r*r*(r-1);for(let u=0;u<4;u++){let f=e[n+u],q=e[l+u],g=q-f;a.setComponent(u,f+d*g+p*oo(f-e[c+u],g)+h*oo(g,e[m+u]-q))}}function tt(e,t){let o=(e-.21)/1.48;if(!(o>0&&o<1)){t.set(0,0,0,0);return}_e(eo,o*(eo.length/4-1),!1,t)}function ao(e,t,o){let a=Number.isFinite(e)?e/13.46:0,i=to.length/4,r=(a-Math.floor(a))*i%i;_e(to,r,!0,t),_e(Fo,r,!0,o)}var io=[{scale:[.012,.012,.043,.029,.029,.016,.048,.032],data:"gICAgICAgICAgICAgIF/gHuFe3t9iXd/dI5xcXaWbYJxmWRlbZhvi22kVE9jmViNZa1BNFegQZJWri0mRqkqmz6oHiUyqhWrJZkVICSqAsYQhhEYHbEG6gNzFBIZtB3/A2IXERawMvkMUhgNFaxB8hBFFQYVp07xDz4TAxSfW/AQPBABEpZm6hFADAMPjWvoC0wJCQyDauIGYAYSB3tl2Q12AxUCdWXLH4wBFwNxbL4onwQZGG53tjqoDxozbXusQKcgHkxqeKU9nzErX2h+qUKTQEJsYISpS4ZJWHZYia1TfE5lfFSKtFd3Umt+WoWzW3dUbX1ef6lheFJue1x6nmR5UG15WHmbY3tOa3hTfp9gfEpodl2Do19/TGl1coifZoBWbnV+jJZxgWV0eH+JjnqBc3p8foSHf4B9fn9/gYKAgICAgICAgA=="},{scale:[.029,.093,.064,.049,.15],data:"g2Zmc4KGa25ygYdqdmyAhmJ7YYCDXIRXf31ak1KAdV6qT4FsZcFQhGFu1FSIWHnkWo1Sh+5fkU+S9GKST5v1ZZBQoPZsilGh9XeEUZ/zgH9SmvGDfFWV74R6WJHshXpcj+iHel+P5ol6YY3jhnxjiN6BfWKC14B/Yn3QfoBiecx5gmN2yXKEZHLGbIVmcMNrhWZvwmyEZW7BbYJlbr9wgGZvvXJ+Z3C7c31pc7p5fGt2uoF8bHq5hXxtfriIfG2Btod9bISzhX9rhrCHgGuFroyCbIKtj4Jtga2OgW2ArYmAbYCugX9ugK1/fm9/q4N+cH6nhX5xfaOEfnJ8n4B+cnucen9yeJl3f3N2lXZ/c3OPdX9zb4l0f3Rrg3R/dWaAd4B2YYB2gHVdgHF/c1t/bn9zW4Rsf3Rci2x/dV+ObH93YI5sf3lhjWx/emKNbX98Y4tuf31liG5/fmiEcX9/b4N3f4F+i31/g4+WgICGmZmEgImelouAi56JkICKlnGPgIePYouAhI5lhn+DkGmFf4OUaoR/hZl0hH+GoYaDgIarmIOAhq+fhoCErJiJgIKokouAgaGNiH+AloSCf36QgX5/fJGGf396mJSDf3mip4d/eaezi394pbWNf3Wes41+cpWvjH5xjKiLfXCLpIt+cJSjin5xn6eLgHSkqYyAd6SnjYF6o6CNgHuck4yAfZCBjYB/hXOQf4GBapJ/g4Ntjn+FiHeIf4eQfId/h5R7in+Gl3mOf4SYd5J/gZdul3+AlmGYf4GVXJd/hJJdln+GkFuRgIaSWI2Bh5ZYjYKGl1iPg4OWXJODgplfl4OBml+ag3+daZuCfqiEnoJ8spmggXm3nKKAdrqXpX90u5Wpf3O4mKp+dLWdqn5zsp2nfnOvm6R+dK6ZooB1qZWghnegkZyUeJeLl695mIuYzHudi5vgfKGFmup+pX2a7oCoeJ7wgqx4pPCDsnqn74O3e6jugLt9p+58vn2l7nrBe6Tue8J2p+6Aw2ys7IfDXbDpjr9Ns+GVuUC10pmvObO6m6A2raGbkDeijpyBOpaCmnQ+iHyVbEN5e45iSGl8iFhMWn+ET1RShYNKW1CMgklUTpOCTElMnIVNRkunikhCR7OMQT1CwYs/O0TMikA7StWJQz5M3IpHPkvji0s8S+iMUDlK6Y1WNkrmj1wyTeKRYTBU3pJlMFzdkmgxY96Rbjdp3Y9zQm/cjXVNddeLdlZ6zYp1Xn+8iXNkg6eHcGeGkoZuZIaFhmpdgX2IaFh5e4loVXN6iWhUcHyKaFNzgIppVXmFimlXfImJaFl8jIdoWXqNhGdUeI2BZk53i4BnTHWIgWdMcISBaFFtgINpWW1+g2debn2DZGFufoJiXm5/gmRdboGBZ2Btg4JoYm2EgmVhboWBYV5vhoFfX2+FgV9jb4WAX2RwhIFhZHGD"},{scale:[.029,.093,.064,.049,.15],data:"TIvjjmRXicuOb2aGqJB3dIKHlHeAgW2Wc4uBV5Vyl39DlHKiezKPcq52Ioh1unMTgHvEcAl3fc1uBHF7024DbnvabAJugN5pAnCC4WoCcn/iawJ2fuJpAnuC4WgCfYfgaQJ8ht9sAnl+3nACd3fdcQJ1c913AnV03YECdXjdjQJ3gd2XAnyM25wCgZTZnAKDmNaZAoOc05UChKHRkgKHodCMAoib0YQCgo/TfQJ5gdV4AnN91noCc4XXgQJ2kdiOAnqU2p4Cgo3cpwKKgt2qApF93a0CloXbswKalNm0Ap2h160CmafUowONp9CfBIWnzKIFiKfGpweRp8CrCpmlu64OnaS4rhGforWvFKGhtLQXpaGzvBqqorHDH66jrMMnrZ+ltzOklJuiSJSKjollgot/b4Jvk29YmFuaY0usSZ1bRb9AnVZGzT+aU0rVRpRTTd1MiVFP4099TlTpUHFLW+xVbUlh7mBzRV/wboE+T/J2jjUx82uWKxfzRpkkCe8fmCAE5QuWIALQBZQiArUDlScBogKZLAGZApwvAY8CmzEBggKVNAF2Ao83AXACiTgBcAKDOAF7Ans3AY4CcjcCogJtNgKyAms0AsEDbTMCzQNxMgPVBHUxA9cEdTIE1AVxNATLBW04BMAGazsEugZpOwS+BmU4BMkFYjQD1gVfLwPeBFksA98DVysC3gNeKwLfAm4oAecBgCIB8QGMHQH1AZIYAfYBlhUB+QGXEgH9AZYQAf4Bkw8B/wGQDQH/AZANAf8Bkg0B/wGUDgH+AZgPAf0BmxEB+gGfFAL0AaUaAukCrCME3AOzLgfRBLc6DcoHt0UUxAuzTRzCEKlTJcIVmlgvwR2FXDq9J2pgRbUzUmZQqEFEa1mcTUBwYI9UQnZkf1VFe2dsVkiCZ1tXSIhkTlRGjGNFTEeQZz5FUJh3MkxhppIjaXS1sheOgcPND66Jz+AKxo3Y6wbYjt7xBOSN4vQD7Inl9wPxfuf5AvVr5voD+Fbi+wP6St37A/tF1vsE/EPO/AT9PsP8Bf04tvwH/jOo/Qr+MJv9Dv4vkv0T/jCN/Rz+M4v9Kf42ivw6/TiI+1H8PoT6b/tPfvaO+Gl776L0g3nhq+yXdsmq26NyrKW+qXCRnJmqcn2Peql3dIFrp310dmqlgXhtb6GEfmh2nYaDZX6bh4phhZmJj1+KloqRXoyLjJFbiHiPj1GDapSOR4FqmJBBg3Gakz6FdZqVPod2mJdEiniVmE2OfZSbVZCFlKFdkYuUrWyYjpC4hKSMib+dromCw6u1hIDJrrt+gNGvw3qC1q/MdYPUqtFugsyj0WR+w6DOXHi+qc1bcr+20V1txMLWXGvEz9dRaMHe0j9ivOrMLlmy8cQjUKX1uR5JlveqHUSJ+ZkdQn/5jR1BefmJHkF4+IgjQnz2iC1DhPSKQEaK7o1V"}];var ot=io.map(({scale:e,data:t})=>{let o=atob(t),a=new Float32Array(o.length);for(let i=0;i<o.length;i++)a[i]=e[i%e.length]*(o.charCodeAt(i)-128)/127;return a});function O(e){let t=Math.max(0,Math.min(1,e));return t*t*(3-2*t)}function at(e,t,o,a){if(!Number.isFinite(o)||!a&&(o<=0||o>=1)){t.fill(0);return}let i=t.length,r=e.length,n=r/i,s=a?(o-Math.floor(o))*n%n:o*(n-1),c=Math.floor(s),l=s-c,m=c*i,d=m>0?m-i:a?r-i:0,p=(m+i)%r,h=a?(p+i)%r:Math.min(p+i,r-i),u=(1-l)**3/6,f=l**3/6,q=(4-6*l*l+3*l**3)/6,g=1-u-q-f,Z=a?1:O(s)*O(r/i-1-s);for(let v=0;v<i;v++)t[v]=Z*(u*e[d+v]+q*e[m+v]+g*e[p+v]+f*e[h+v])}function it(e){let t,o=0,a=0;return i=>{let r=i-t;if(t=i,r===0)return a;let n=e.value,s=Math.min(1,1.57*n.x+.46*n.y+.32*n.z);if(!(r>0&&r<.32))o=a=0;else{let c=1-Math.exp(-r*(s>o?11:4.5));o+=c*(s-o),a+=(o-a)*(1-Math.exp(-r*8.5))}return a}}var Q=()=>({value:new Float32Array(4)}),ro=1.526,le=8,st=e=>-.19-.67*Math.sin(e*Math.PI);function so(e,t,o){let a=t*le-(o>0?1:0),i=2*Math.floor(a*.5),r=o>0?i+1:i,n=r<=1?0:(r-.5)/le,s=r<0?0:r>=le-2?1:(r+1.5)/le,c=Math.min(1,a-i),l=n+(s-n)*O(c),m=st(t),d=st(l),p=o*.125,h=-.035,u=p+.025*o*Math.sin(l*Math.PI),f=ro*(t-l)+Math.cos(d)*u+Math.sin(d)*h,q=-Math.sin(d)*u+Math.cos(d)*h;e[0]=Math.cos(m)*f-Math.sin(m)*q-p,e[1]=.044*(4*c*(1-c))**2,e[2]=Math.sin(m)*f+Math.cos(m)*q-h,e[3]=m-d}function rt(e,t=!1){let o=Jt(t),a=it(e),i=new Float32Array(8),r={value:0},n=Q(),s=Q(),c=Q(),l=Q();return{uniforms:{pelvis:n,upperBody:s,leftStep:c,rightStep:l,phonation:r,...o.uniforms},pose(m,d,p,h=0){o.sample(m,d,p,h),at(ot[0],i,(d-.21)/1.48,!1);let u=a(m),f=(m+(p?3.52:0))%12.6,q=O((f-1.69)/1.9)-O((f-7.21)/2.6)-.43,g=O(d/.37)-O((d-1.79)/.88),Z=q*(1-g)*(p?-.033:.038),v=Math.sin(h*Math.PI),b=Math.sin(le*h*Math.PI),x=Z+i[0]+v*.021*b,y=v*(.016+.012*(1-b*b));n.value[0]=x,n.value[1]=i[1]-y,n.value[2]=i[2],n.value[3]=i[3],s.value[0]=i[4],s.value[1]=i[5]-.42*Z,s.value[2]=i[6]-1.32*Z+.037*v*b,s.value[3]=i[7]+.69*Z,r.value=u,h>0&&h<1?(so(l.value,h,-1),so(c.value,h,1)):(l.value.fill(0),c.value.fill(0))},place(m,d){m.position.x=.38-ro*d,m.rotation.y=st(d)}}}function no(e,t){let o=Nt(),a=it(e),i=it(t),r=new Float32Array(5),n=new Float32Array(5),s=Q(),c=Q(),l=Q();return{uniforms:{turnA:s,turnB:c,exchange:l,...o.uniforms},pose(m){o.sample(m);let d=m/13.46;at(ot[1],r,d,!0),at(ot[2],n,d,!0);for(let p=0;p<4;p++)s.value[p]=r[p],c.value[p]=n[p];l.value[0]=a(m),l.value[1]=i(m),l.value[2]=r[4],l.value[3]=n[4]}}}function Te(e){let t=Math.max(0,Math.min(1,e));return t*t*(3-2*t)}function nt(e,t){let o=e-Math.floor(e);return 2*(Te(o/t)-Te((o-t)/(.958-t)))-1}function lo(e,t){let[o,a,i,r]=e===J.bar?[4.17,.39,.372,.88]:e===J.hotaru?[4.57,.81,.406,.99]:e===J.kaede?[3.91,.14,.384,.8]:e===J.regularB?[4.03,.55,.397,.92]:[4.84,.08,.358,1],n=new Float32Array(4),s,c,l;return m=>{if(s===m)return;let d=!(m>s&&m-s<.4);s=m;let p=.294*m+a*7,h=m/o+a+.071*Math.sin(p)+.027*Math.sin(.671*m-a*4),u=r*(.87+.13*Math.sin(.195*m+a*11)),f=nt(h,i),q=nt(h-.031,i),g=nt(h+.022,i),Z=Math.sin(p-1.2)*.57+.43*Math.cos(m*.47);d&&(c=void 0);let v=e.value;if(v.x+v.y*.5+v.z*.42>.081&&(!d&&(c===void 0||m-l>.38)&&(n.set(t),c=m),l=m),t[0]=u*f,t[1]=u*q,t[2]=u*g,t[3]=u*Z*(.5+.5*f),c===void 0)return;let b=Te((m-l-.23)/1.52);if(b>=1){c=void 0;return}let x=m-c;for(let y=0;y<4;y++){let V=Te((x-(y===1?.11:0))/(y===2?2.01:2.36)),w=y===3?0:Math.min(-.83*r,n[y]),k=n[y]+V*(w-n[y]);t[y]=k+(t[y]-k)*b}}}function me(e,t){let o={value:new Float32Array(4)},a=t?{value:new Float32Array(4)}:o,i=lo(e,o.value),r=t&&lo(t,a.value);return{uniforms:{tidalA:o,tidalB:a},pose(n){i(n),r&&r(n)}}}var je=`
+`;var _={staffScale:[.236,.088,.035,.022],guestScale:[.031,.147,.18,.094],staff:"gICAgIB/goCDeJOCiHS3i458zZOWiN2boZzosK2w7NC6wPDpyMzo+dbZy//j5LPz7e6n3vXxodL775vT/uyZ1f/rm9r87p3e9vOb2O36mMvi/ZbI1f+UyMb/k8a3+4PJqPF1xJvge8aQy4LTiLqG4YOwiOOAq47ZfaWYxXygpKV7m7x4epbaTnuO8Ed9ge9ZfnrXan96tHh/fZd/gH+GgICAgIA=",left:"jauidJyMnoKlapeTpWKQpqRsi7akd4fDpn2EzauCgderin7hpJR765iZePGMlHP0gYtu9HyCafV7eGb2fnRk9YdwZfWYa2jzqmhs8rRsb++2cXDssHVx6qCAcumNjnTnfpx35XKleuNoqnzhY6l+32Whft5mmH7cZZKB3GKSgttfl4LYX5eC1Gt9g9B8V4POhEaEyoJLhcF3ZIm2bIiOqWSkk5xhrZaWYaaWmmCYlKFck5CnVpeMrlWXibVakIa4YImFuGOEhbZkg4a3ZIWIuWaEjLhpf5C2a32Ts2t9lrFqgJyyZYWiumSDpb9ghajDW4ipw12HqMFhhabAZ4KkvnF9obx4e5+8enufu3t8nbl+d5i0g2qHq4tWbJ+XP1CLozA8eKgsMWyqLSpjqjEnXagxJlyrKCVdsxolX7wQJWHDDCRgxwoiXMgKIlnJCyJayQwjWsQNI1jDDSNWxQwkWMQMJmDBDihnvhEraLwWMGy4HzdxtSo/eLQqSYOyI1WUqSBioJkma6CGO3KWdGJ4h2iKe3ppmXtxcJh5b3WXdnB6m3NtgZ9xaYeib2iPn21mnJtsaKqUamq0h2ZovHBjYcVOX1nLL11QzB5bSMoYW0PCHF1EsyphSKY+ZUuYTWhMlURrUpMva1qHJmxfeSVtYm4qbmhfMnBxVTdxdU85b3VNPG52Sj5ueEtBb3pUQ3B7X0RyfmlHdYJwSneBcU14gGlXeoVbZHyKSHZ/jTWNipIlnpCTHqOCjxyhdYwemnuNJpKAjTCOeIo6jm6FQJJshkSWbo9KlmySVpFqjmaNaYx5h2qIh4JtgJF/cHSWf3VolIZ+ZI2NiWWJj5JnhZSbaH2mqWt1wLtrcdTLZ3Hc02Jy3dRebdzRV2fVw09lx61KZ7ubSmW5lU5XvpRPSMCTUEG9klNAuY9ZQruMXkW+iV9HvoZfS7qDYlSzgmlgrIFwbKeBdHOjgHd6nIB6hZGCf5CCg4OZa4WGqTyKi7QZkY+sEJeLmxacf4YuoW11aKdacJqrUHigq0+DhKlVimOmYItYoWeEY55le32cXnSSnFp4j51ehnSfaY5YoHqUS6KDm0yjgJxeonWXfKJtk5SibZWVonKahqJ2m3WieZlupH+XcaWAlX2meY6VpXKIq6Rv",right:"psKX66a+l+OsuJXUrLyXwazDm6ytwKGUpLqlfJOwqWl/o61abZyuVFqmqV1QuJ52V8CSk2a/iaZ0uoKrf7B9pYyheJibkXSMoYlvgpyLa3uLlmh0d5toY2eYZkdmilYnfWg5EKFFIge+MRcEyy4VA843GgPJRS0DwVNKBLhdZQWnbXQHio18C22sgA5huH8QZLR5D2yqcQxyo2wLdJ9sCnKeawt0mWoNeY5qDn2Caw+BeGsRg3NsF4F3bh+BfXEmgX9zLoJ/cjiAgHFFgn9uVoJ+a2h8gGl4eH9mgXB8Y4difmSPTYVplDqGcpMyf3yOLnuChCx9h3smgY12IIWSdB6HlXEdiZVvHIySbyCJjnAqg4tvOH+KZ0aAi2BSho5aXI+SUGSZl0lnop5HaKSoSW+isk53nrlSeZu9W3aUvmVzh7tvcX63dW9+tXdtgrd4aYO5fWR9u3xjdrxzXXa9alZ7vmdTfb9qWXy/bWt2wWuEbsNmlnHGX5iGz16JruFsd9LwinPl+J957Pukgu38oI7p/JWa3vtzosz2Rq606Sy+mtkmyIPXLs1j50fWNvdx5xT9lvUH/qn6BP+0/AP/wP0C/8j9A/7J/AT8x/oH9cP3DOrB8RDiv98X3LmnI9e1VjHSsSg9y6MYR8SOFU28dxlQtWEnULJPQFCwQV9Trzd9V64ylFmsMJxfqS+YaKMxjW6fMYVuny6CbZ4sf2+cKnlzmShxfJgnaYaXJmuJmCVyiZYkcpGPJmqchyldqX4tT7xuN0zTVUth3zxfkt8rbsHaI33b2CGU59oeqfLTHLD5tSGq/IkyrP1sSLT+Xla2/lRbsv5KXqz+RGCo/kJfpv1GXab8TVym+VZdqPJeXqXqY2Ka22xmlsJ5aqCfgW2rgoJvrHl8cKGCc2+YlWxrlKVraJStcGeWr3Zml7J2ZJO4cWKPunJijrp6Z5O8e3GXunN4m7RrdqiuZm+0oG5qt4x7aLV5hWuzZY5ytFaTf8BTj4HRUo5d2E+XLtdIoBzYPKIh4DGgM+oxl0jwPY1O70yDR+lXdkLlU21D5UdqRuU8a03hMnBX4C12X+YweV/sO3hd7052XPJldl/0fXVk9pR3a/egg3b3p5N+96yggvaxp4X1t6mJ87mvj/Cxu5Xu"};function ot(e,t){let a=atob(e),o=new Float32Array(a.length);for(let i=0;i<o.length;i++)o[i]=(a.charCodeAt(i)-128)*t[i%4]/127;return o}var oo=ot(_.staff,_.staffScale),ao=ot(_.left,_.guestScale),Xo=ot(_.right,_.guestScale),io=(e,t)=>e*t>0?2*e*t/(e+t):0;function tt(e,t,a,o){let i=Math.floor(t),r=t-i,n=i*4,s=e.length,l=n>0?n-4:a?s-4:0,h=(n+4)%s,d=a?(n+8)%s:Math.min(n+8,s-4),m=r*r*(3-2*r),f=r*(1-r)*(1-r),c=r*r*(r-1);for(let u=0;u<4;u++){let p=e[n+u],v=e[h+u],g=v-p;o.setComponent(u,p+m*g+f*io(p-e[l+u],g)+c*io(g,e[d+u]-v))}}function at(e,t){let a=(e-.21)/1.48;if(!(a>0&&a<1)){t.set(0,0,0,0);return}tt(oo,a*(oo.length/4-1),!1,t)}function so(e,t,a){let o=Number.isFinite(e)?e/13.46:0,i=ao.length/4,r=(o-Math.floor(o))*i%i;tt(ao,r,!0,t),tt(Xo,r,!0,a)}var ro=[{scale:[.012,.012,.043,.029,.029,.016,.048,.032],data:"gICAgICAgICAgICAgIF/gHuFe3t9iXd/dI5xcXaWbYJxmWRlbZhvi22kVE9jmViNZa1BNFegQZJWri0mRqkqmz6oHiUyqhWrJZkVICSqAsYQhhEYHbEG6gNzFBIZtB3/A2IXERawMvkMUhgNFaxB8hBFFQYVp07xDz4TAxSfW/AQPBABEpZm6hFADAMPjWvoC0wJCQyDauIGYAYSB3tl2Q12AxUCdWXLH4wBFwNxbL4onwQZGG53tjqoDxozbXusQKcgHkxqeKU9nzErX2h+qUKTQEJsYISpS4ZJWHZYia1TfE5lfFSKtFd3Umt+WoWzW3dUbX1ef6lheFJue1x6nmR5UG15WHmbY3tOa3hTfp9gfEpodl2Do19/TGl1coifZoBWbnV+jJZxgWV0eH+JjnqBc3p8foSHf4B9fn9/gYKAgICAgICAgA=="},{scale:[.029,.093,.064,.049,.15],data:"g2Zmc4KGa25ygYdqdmyAhmJ7YYCDXIRXf31ak1KAdV6qT4FsZcFQhGFu1FSIWHnkWo1Sh+5fkU+S9GKST5v1ZZBQoPZsilGh9XeEUZ/zgH9SmvGDfFWV74R6WJHshXpcj+iHel+P5ol6YY3jhnxjiN6BfWKC14B/Yn3QfoBiecx5gmN2yXKEZHLGbIVmcMNrhWZvwmyEZW7BbYJlbr9wgGZvvXJ+Z3C7c31pc7p5fGt2uoF8bHq5hXxtfriIfG2Btod9bISzhX9rhrCHgGuFroyCbIKtj4Jtga2OgW2ArYmAbYCugX9ugK1/fm9/q4N+cH6nhX5xfaOEfnJ8n4B+cnucen9yeJl3f3N2lXZ/c3OPdX9zb4l0f3Rrg3R/dWaAd4B2YYB2gHVdgHF/c1t/bn9zW4Rsf3Rci2x/dV+ObH93YI5sf3lhjWx/emKNbX98Y4tuf31liG5/fmiEcX9/b4N3f4F+i31/g4+WgICGmZmEgImelouAi56JkICKlnGPgIePYouAhI5lhn+DkGmFf4OUaoR/hZl0hH+GoYaDgIarmIOAhq+fhoCErJiJgIKokouAgaGNiH+AloSCf36QgX5/fJGGf396mJSDf3mip4d/eaezi394pbWNf3Wes41+cpWvjH5xjKiLfXCLpIt+cJSjin5xn6eLgHSkqYyAd6SnjYF6o6CNgHuck4yAfZCBjYB/hXOQf4GBapJ/g4Ntjn+FiHeIf4eQfId/h5R7in+Gl3mOf4SYd5J/gZdul3+AlmGYf4GVXJd/hJJdln+GkFuRgIaSWI2Bh5ZYjYKGl1iPg4OWXJODgplfl4OBml+ag3+daZuCfqiEnoJ8spmggXm3nKKAdrqXpX90u5Wpf3O4mKp+dLWdqn5zsp2nfnOvm6R+dK6ZooB1qZWghnegkZyUeJeLl695mIuYzHudi5vgfKGFmup+pX2a7oCoeJ7wgqx4pPCDsnqn74O3e6jugLt9p+58vn2l7nrBe6Tue8J2p+6Aw2ys7IfDXbDpjr9Ns+GVuUC10pmvObO6m6A2raGbkDeijpyBOpaCmnQ+iHyVbEN5e45iSGl8iFhMWn+ET1RShYNKW1CMgklUTpOCTElMnIVNRkunikhCR7OMQT1CwYs/O0TMikA7StWJQz5M3IpHPkvji0s8S+iMUDlK6Y1WNkrmj1wyTeKRYTBU3pJlMFzdkmgxY96Rbjdp3Y9zQm/cjXVNddeLdlZ6zYp1Xn+8iXNkg6eHcGeGkoZuZIaFhmpdgX2IaFh5e4loVXN6iWhUcHyKaFNzgIppVXmFimlXfImJaFl8jIdoWXqNhGdUeI2BZk53i4BnTHWIgWdMcISBaFFtgINpWW1+g2debn2DZGFufoJiXm5/gmRdboGBZ2Btg4JoYm2EgmVhboWBYV5vhoFfX2+FgV9jb4WAX2RwhIFhZHGD"},{scale:[.029,.093,.064,.049,.15],data:"TIvjjmRXicuOb2aGqJB3dIKHlHeAgW2Wc4uBV5Vyl39DlHKiezKPcq52Ioh1unMTgHvEcAl3fc1uBHF7024DbnvabAJugN5pAnCC4WoCcn/iawJ2fuJpAnuC4WgCfYfgaQJ8ht9sAnl+3nACd3fdcQJ1c913AnV03YECdXjdjQJ3gd2XAnyM25wCgZTZnAKDmNaZAoOc05UChKHRkgKHodCMAoib0YQCgo/TfQJ5gdV4AnN91noCc4XXgQJ2kdiOAnqU2p4Cgo3cpwKKgt2qApF93a0CloXbswKalNm0Ap2h160CmafUowONp9CfBIWnzKIFiKfGpweRp8CrCpmlu64OnaS4rhGforWvFKGhtLQXpaGzvBqqorHDH66jrMMnrZ+ltzOklJuiSJSKjollgot/b4Jvk29YmFuaY0usSZ1bRb9AnVZGzT+aU0rVRpRTTd1MiVFP4099TlTpUHFLW+xVbUlh7mBzRV/wboE+T/J2jjUx82uWKxfzRpkkCe8fmCAE5QuWIALQBZQiArUDlScBogKZLAGZApwvAY8CmzEBggKVNAF2Ao83AXACiTgBcAKDOAF7Ans3AY4CcjcCogJtNgKyAms0AsEDbTMCzQNxMgPVBHUxA9cEdTIE1AVxNATLBW04BMAGazsEugZpOwS+BmU4BMkFYjQD1gVfLwPeBFksA98DVysC3gNeKwLfAm4oAecBgCIB8QGMHQH1AZIYAfYBlhUB+QGXEgH9AZYQAf4Bkw8B/wGQDQH/AZANAf8Bkg0B/wGUDgH+AZgPAf0BmxEB+gGfFAL0AaUaAukCrCME3AOzLgfRBLc6DcoHt0UUxAuzTRzCEKlTJcIVmlgvwR2FXDq9J2pgRbUzUmZQqEFEa1mcTUBwYI9UQnZkf1VFe2dsVkiCZ1tXSIhkTlRGjGNFTEeQZz5FUJh3MkxhppIjaXS1sheOgcPND66Jz+AKxo3Y6wbYjt7xBOSN4vQD7Inl9wPxfuf5AvVr5voD+Fbi+wP6St37A/tF1vsE/EPO/AT9PsP8Bf04tvwH/jOo/Qr+MJv9Dv4vkv0T/jCN/Rz+M4v9Kf42ivw6/TiI+1H8PoT6b/tPfvaO+Gl776L0g3nhq+yXdsmq26NyrKW+qXCRnJmqcn2Peql3dIFrp310dmqlgXhtb6GEfmh2nYaDZX6bh4phhZmJj1+KloqRXoyLjJFbiHiPj1GDapSOR4FqmJBBg3Gakz6FdZqVPod2mJdEiniVmE2OfZSbVZCFlKFdkYuUrWyYjpC4hKSMib+dromCw6u1hIDJrrt+gNGvw3qC1q/MdYPUqtFugsyj0WR+w6DOXHi+qc1bcr+20V1txMLWXGvEz9dRaMHe0j9ivOrMLlmy8cQjUKX1uR5JlveqHUSJ+ZkdQn/5jR1BefmJHkF4+IgjQnz2iC1DhPSKQEaK7o1V"}];var it=ro.map(({scale:e,data:t})=>{let a=atob(t),o=new Float32Array(a.length);for(let i=0;i<a.length;i++)o[i]=e[i%e.length]*(a.charCodeAt(i)-128)/127;return o});function ee(e){let t=Math.max(0,Math.min(1,e));return t*t*(3-2*t)}function st(e,t,a,o){if(!Number.isFinite(a)||!o&&(a<=0||a>=1)){t.fill(0);return}let i=t.length,r=e.length,n=r/i,s=o?(a-Math.floor(a))*n%n:a*(n-1),l=Math.floor(s),h=s-l,d=l*i,m=d>0?d-i:o?r-i:0,f=(d+i)%r,c=o?(f+i)%r:Math.min(f+i,r-i),u=(1-h)**3/6,p=h**3/6,v=(4-6*h*h+3*h**3)/6,g=1-u-v-p,Z=o?1:ee(s)*ee(r/i-1-s);for(let q=0;q<i;q++)t[q]=Z*(u*e[m+q]+v*e[d+q]+g*e[f+q]+p*e[c+q])}function rt(e){let t,a=0,o=0;return i=>{let r=i-t;if(t=i,r===0)return o;let n=e.value,s=Math.min(1,1.57*n.x+.46*n.y+.32*n.z);if(!(r>0&&r<.32))a=o=0;else{let l=1-Math.exp(-r*(s>a?11:4.5));a+=l*(s-a),o+=(a-o)*(1-Math.exp(-r*8.5))}return o}}var te=()=>({value:new Float32Array(4)}),lo=1.526,me=8,nt=e=>-.19-.67*Math.sin(e*Math.PI);function no(e,t,a){let o=t*me-(a>0?1:0),i=2*Math.floor(o*.5),r=a>0?i+1:i,n=r<=1?0:(r-.5)/me,s=r<0?0:r>=me-2?1:(r+1.5)/me,l=Math.min(1,o-i),h=n+(s-n)*ee(l),d=nt(t),m=nt(h),f=a*.125,c=-.035,u=f+.025*a*Math.sin(h*Math.PI),p=lo*(t-h)+Math.cos(m)*u+Math.sin(m)*c,v=-Math.sin(m)*u+Math.cos(m)*c;e[0]=Math.cos(d)*p-Math.sin(d)*v-f,e[1]=.044*(4*l*(1-l))**2,e[2]=Math.sin(d)*p+Math.cos(d)*v-c,e[3]=d-m}function lt(e,t=!1){let a=Lt(t),o=rt(e),i=new Float32Array(8),r={value:0},n=te(),s=te(),l=te(),h=te();return{uniforms:{pelvis:n,upperBody:s,leftStep:l,rightStep:h,phonation:r,...a.uniforms},pose(d,m,f,c=0){a.sample(d,m,f,c),st(it[0],i,(m-.21)/1.48,!1);let u=o(d),p=(d+(f?3.52:0))%12.6,v=ee((p-1.69)/1.9)-ee((p-7.21)/2.6)-.43,g=ee(m/.37)-ee((m-1.79)/.88),Z=v*(1-g)*(f?-.033:.038),q=Math.sin(c*Math.PI),b=Math.sin(me*c*Math.PI),y=Z+i[0]+q*.021*b,x=q*(.016+.012*(1-b*b));n.value[0]=y,n.value[1]=i[1]-x,n.value[2]=i[2],n.value[3]=i[3],s.value[0]=i[4],s.value[1]=i[5]-.42*Z,s.value[2]=i[6]-1.32*Z+.037*q*b,s.value[3]=i[7]+.69*Z,r.value=u,c>0&&c<1?(no(h.value,c,-1),no(l.value,c,1)):(h.value.fill(0),l.value.fill(0))},place(d,m){d.position.x=.38-lo*m,d.rotation.y=nt(m)}}}function co(e,t){let a=Ft(),o=rt(e),i=rt(t),r=new Float32Array(5),n=new Float32Array(5),s=te(),l=te(),h=te();return{uniforms:{turnA:s,turnB:l,exchange:h,...a.uniforms},pose(d){a.sample(d);let m=d/13.46;st(it[1],r,m,!0),st(it[2],n,m,!0);for(let f=0;f<4;f++)s.value[f]=r[f],l.value[f]=n[f];h.value[0]=o(d),h.value[1]=i(d),h.value[2]=r[4],h.value[3]=n[4]}}}function je(e){let t=Math.max(0,Math.min(1,e));return t*t*(3-2*t)}function ct(e,t){let a=e-Math.floor(e);return 2*(je(a/t)-je((a-t)/(.958-t)))-1}function mo(e,t){let[a,o,i,r]=e===N.bar?[4.17,.39,.372,.88]:e===N.hotaru?[4.57,.81,.406,.99]:e===N.kaede?[3.91,.14,.384,.8]:e===N.regularB?[4.03,.55,.397,.92]:[4.84,.08,.358,1],n=new Float32Array(4),s,l,h;return d=>{if(s===d)return;let m=!(d>s&&d-s<.4);s=d;let f=.294*d+o*7,c=d/a+o+.071*Math.sin(f)+.027*Math.sin(.671*d-o*4),u=r*(.87+.13*Math.sin(.195*d+o*11)),p=ct(c,i),v=ct(c-.031,i),g=ct(c+.022,i),Z=Math.sin(f-1.2)*.57+.43*Math.cos(d*.47);m&&(l=void 0);let q=e.value;if(q.x+q.y*.5+q.z*.42>.081&&(!m&&(l===void 0||d-h>.38)&&(n.set(t),l=d),h=d),t[0]=u*p,t[1]=u*v,t[2]=u*g,t[3]=u*Z*(.5+.5*p),l===void 0)return;let b=je((d-h-.23)/1.52);if(b>=1){l=void 0;return}let y=d-l;for(let x=0;x<4;x++){let V=je((y-(x===1?.11:0))/(x===2?2.01:2.36)),k=x===3?0:Math.min(-.83*r,n[x]),z=n[x]+V*(k-n[x]);t[x]=z+(t[x]-z)*b}}}function de(e,t){let a={value:new Float32Array(4)},o=t?{value:new Float32Array(4)}:a,i=mo(e,a.value),r=t&&mo(t,o.value);return{uniforms:{tidalA:a,tidalB:o},pose(n){i(n),r&&r(n)}}}var He=`
 uniform vec4 tidalA,tidalB;
 vec4 breathing(float b){return mix(tidalA,tidalB,b);}
 void breathePose(inout vec3 v,inout vec3 N,vec3 rest,float joint,float b,vec4 air,bool seated){
@@ -2965,7 +3024,7 @@ void breathePose(inout vec3 v,inout vec3 N,vec3 rest,float joint,float b,vec4 ai
   }
   v+=seated?shift.zyx:shift;
 }
-`;var ce=()=>({value:new Float32Array(4)});function lt(e,t,o){let a=Math.min(1,Math.max(0,(e-t)/(o-t)));return a*a*(3-2*a)}function M(e,t,o,a,i){return lt(e,t,o)-lt(e,a,i)}function mo(){let e=ce(),t=ce(),o=ce(),a=ce(),i=ce(),r=[e.value,t.value,o.value,a.value,i.value],n=r.map(()=>new Float32Array(4)),[s,c,l,m,d]=n,p,h=new Float32Array(2);return{uniforms:{listenA:e,listenB:t,sightA:o,sightB:a,dish:i},pose(u,f,q,g=Zt){let Z=u-p;if(Z===0)return;p=u;let v=!(Z>0&&Z<.32);v||f<0?h.fill(0):f<Z+1e-4&&f<.32&&(h[0]=i.value[2],h[1]=i.value[3]);let b=g.age,x=g.id,V=1-M(f,0,.28,1.68,2.31);for(let I=0;I<n.length;++I)n[I].fill(0);let w=q.exchange.value[0],k=q.exchange.value[1];if(s[3]=.019*k-.008*w,c[3]=.022*w-.009*k,x===3)s[1]=.19*M(b,.12,.38,1.53,2.02),s[2]=.29*M(b,.06,.27,.42,.72),l[3]=.47*M(b,.18,.54,.71,1.27),m[1]=M(b,.17,.26,.49,.59),c[2]=.32*M(b,.25,.45,.6,.94),c[0]=.098*M(b,.66,.87,.915,1.22)-.018*M(b,1.2,1.32,1.4,1.6),c[1]=.39*M(b,.81,1.33,1.7,2.14);else if(x===4)s[2]=.18*M(b,.3,.54,.71,1.13),s[1]=.29*M(b,.4,.89,1.88,2.42),l[3]=.78*M(b,.23,.65,1.07,1.86),m[1]=.93*M(b,.45,.54,.82,.97),c[3]+=.018*M(b,.4,1.12,1.44,2.16),c[0]=.129*M(b,1.43,1.72,1.79,2.21),c[2]=-.19*M(b,1.4,1.68,1.79,2.1),c[1]=.51*M(b,1,1.7,2.18,2.52);else if(x===5)c[0]=.085*M(b,0,.21,.25,.51),c[1]=.33*M(b,.15,.53,1.71,1.98),m[3]=.48*M(b,.2,.53,.72,1.28),l[1]=.77*M(b,.22,.3,.52,.65),s[2]=.22*M(b,.52,.73,.88,1.14),s[0]=.088*M(b,.85,1.04,1.09,1.37)+.041*M(b,1.32,1.46,1.48,1.74),s[1]=.36*M(b,.73,1.33,1.72,2.02);else if(x===6)d[1]=M(b,.17,.29,1.12,1.31),d[3]=M(b,.25,.76,1.22,1.82),d[0]=M(b,.66,.81,1.68,1.89),d[2]=M(b,.77,1.33,1.8,2.41),c[2]=.42*M(b,.03,.21,.39,.6),c[1]=.51*M(b,1.16,1.75,2.23,2.59),s[2]=.34*M(b,.49,.73,.92,1.25),s[3]+=.035*M(b,.7,1.4,1.63,2.26),s[1]=.34*M(b,1.66,2.18,2.41,2.66),s[0]=.061*M(b,2.04,2.21,2.25,2.52);else for(let I=0;I<2;++I){let L=I?m:l,X=(u+(I?3.65:0))%(I?11.47:14.73);L[0]=M(X,5.45,5.59,6.46,6.61),L[2]=M(X,5.58,6.02,6.61,7.01),L[1]=.61*M(X,3.1,3.22,3.52,3.63)}let z=v?1:-Math.expm1(-Z*36),Y=v?1:-Math.expm1(-Z*15),R=v?1:-Math.expm1(-Z*9);for(let I=0;I<r.length;++I){let L=r[I],X=n[I];for(let W=0;W<4;++W){if(I===4&&W>=2&&h[W-2]&&f>=0&&f<.46){L[W]=h[W-2]*(1-lt(f,.014,.46));continue}let $=I>=2&&W<2?z:W===1||W===3?R:Y;L[W]+=(V*X[W]-L[W])*$}}}}}var E=(e,t,o)=>{let a=Math.min(1,Math.max(0,(e-t)/(o-t)));return a*a*a*(10+a*(6*a-15))},Ao=[[0,0,0],[.14,-6,-4],[.92,19,25],[1.37,13,20],[2.22,13,20],[2.55,5,25],[3.59,-20,-48],[4.22,-17,-41],[6.81,-17,-41],[7.94,9,-26],[9.88,9,-26],[10.76,25,21],[11.45,20,16],[12.08,20,16],[13.44,0,0]],To=[[0,0,0],[.69,0,0],[1.66,13,-26],[2.01,11,-23],[3.94,11,-23],[5.26,-19,39],[5.83,-15,33],[6.64,-15,33],[7.38,8,22],[8.65,8,22],[8.94,0,26],[9.92,26,-51],[10.52,21,-45],[11.69,21,-45],[13.33,0,0]];function co(e,t,o,a,i){let r=1;for(;r<t.length-1&&o>t[r][0];)++r;let n=t[r-1],s=t[r],c=E(o,n[0],s[0]);if(e[a]=.001*(n[1]+(s[1]-n[1])*c),e[a+1]=.001*(n[2]+(s[2]-n[2])*c),o>13.46){let l=i?(o-16.63)%17.72:(o-13.46)%14.6,m=E(l,1.1,2.33)-E(l,5.6,7.31)-.77*(E(l,9.24,10.73)-E(l,11.91,13.94));e[a]=(i?.014:-.013)*m,e[a+1]=(i?-.032:.029)*m}}function ho(){let e={value:new Float32Array(4)},t={value:new Float32Array(4)};return{uniforms:{loadA:e,loadB:t},pose(o,a,i,r){for(let n=0;n<2;++n){let s=n?t.value:e.value,c=n?To:Ao;co(s,c,o,0,n),co(s,c,o-(n?.116:.145),2,n);let l=a-.102*n,m=E(l,.013,.67)-E(l,1.43,2.31),d=E(l,.113,.76)-E(l,1.56,2.392),p=1-m,h=i?.[n?"turnB":"turnA"]?.value[3]??0,u=r?.[n?"listenB":"listenA"]?.value[3]??0,f=.2*Math.min(.025,Math.max(-.025,u));s[0]=(s[0]+f)*p+.012*m,s[1]=(s[1]+.12*h)*p+.042*m,s[2]=.296*((s[2]+f)*(1-d)+.012*d),s[3]=.332*((s[3]+.12*h)*(1-d)+.042*d)}}}}var fo=`
+`;var he=()=>({value:new Float32Array(4)});function mt(e,t,a){let o=Math.min(1,Math.max(0,(e-t)/(a-t)));return o*o*(3-2*o)}function R(e,t,a,o,i){return mt(e,t,a)-mt(e,o,i)}function ho(){let e=he(),t=he(),a=he(),o=he(),i=he(),r=[e.value,t.value,a.value,o.value,i.value],n=r.map(()=>new Float32Array(4)),[s,l,h,d,m]=n,f,c=new Float32Array(2);return{uniforms:{listenA:e,listenB:t,sightA:a,sightB:o,dish:i},pose(u,p,v,g=bt){let Z=u-f;if(Z===0)return;f=u;let q=!(Z>0&&Z<.32);q||p<0?c.fill(0):p<Z+1e-4&&p<.32&&(c[0]=i.value[2],c[1]=i.value[3]);let b=g.age,y=g.id,V=1-R(p,0,.28,1.68,2.31);for(let M=0;M<n.length;++M)n[M].fill(0);let k=v.exchange.value[0],z=v.exchange.value[1];if(s[3]=.019*z-.008*k,l[3]=.022*k-.009*z,y===3)s[1]=.19*R(b,.12,.38,1.53,2.02),s[2]=.29*R(b,.06,.27,.42,.72),h[3]=.47*R(b,.18,.54,.71,1.27),d[1]=R(b,.17,.26,.49,.59),l[2]=.32*R(b,.25,.45,.6,.94),l[0]=.098*R(b,.66,.87,.915,1.22)-.018*R(b,1.2,1.32,1.4,1.6),l[1]=.39*R(b,.81,1.33,1.7,2.14);else if(y===4)s[2]=.18*R(b,.3,.54,.71,1.13),s[1]=.29*R(b,.4,.89,1.88,2.42),h[3]=.78*R(b,.23,.65,1.07,1.86),d[1]=.93*R(b,.45,.54,.82,.97),l[3]+=.018*R(b,.4,1.12,1.44,2.16),l[0]=.129*R(b,1.43,1.72,1.79,2.21),l[2]=-.19*R(b,1.4,1.68,1.79,2.1),l[1]=.51*R(b,1,1.7,2.18,2.52);else if(y===5)l[0]=.085*R(b,0,.21,.25,.51),l[1]=.33*R(b,.15,.53,1.71,1.98),d[3]=.48*R(b,.2,.53,.72,1.28),h[1]=.77*R(b,.22,.3,.52,.65),s[2]=.22*R(b,.52,.73,.88,1.14),s[0]=.088*R(b,.85,1.04,1.09,1.37)+.041*R(b,1.32,1.46,1.48,1.74),s[1]=.36*R(b,.73,1.33,1.72,2.02);else if(y===6)m[1]=R(b,.17,.29,1.12,1.31),m[3]=R(b,.25,.76,1.22,1.82),m[0]=R(b,.66,.81,1.68,1.89),m[2]=R(b,.77,1.33,1.8,2.41),l[2]=.42*R(b,.03,.21,.39,.6),l[1]=.51*R(b,1.16,1.75,2.23,2.59),s[2]=.34*R(b,.49,.73,.92,1.25),s[3]+=.035*R(b,.7,1.4,1.63,2.26),s[1]=.34*R(b,1.66,2.18,2.41,2.66),s[0]=.061*R(b,2.04,2.21,2.25,2.52);else for(let M=0;M<2;++M){let W=M?d:h,F=(u+(M?3.65:0))%(M?11.47:14.73);W[0]=R(F,5.45,5.59,6.46,6.61),W[2]=R(F,5.58,6.02,6.61,7.01),W[1]=.61*R(F,3.1,3.22,3.52,3.63)}let w=q?1:-Math.expm1(-Z*36),Y=q?1:-Math.expm1(-Z*15),I=q?1:-Math.expm1(-Z*9);for(let M=0;M<r.length;++M){let W=r[M],F=n[M];for(let J=0;J<4;++J){if(M===4&&J>=2&&c[J-2]&&p>=0&&p<.46){W[J]=c[J-2]*(1-mt(p,.014,.46));continue}let H=M>=2&&J<2?w:J===1||J===3?I:Y;W[J]+=(V*F[J]-W[J])*H}}}}}var U=(e,t,a)=>{let o=Math.min(1,Math.max(0,(e-t)/(a-t)));return o*o*o*(10+o*(6*o-15))},So=[[0,0,0],[.14,-6,-4],[.92,19,25],[1.37,13,20],[2.22,13,20],[2.55,5,25],[3.59,-20,-48],[4.22,-17,-41],[6.81,-17,-41],[7.94,9,-26],[9.88,9,-26],[10.76,25,21],[11.45,20,16],[12.08,20,16],[13.44,0,0]],jo=[[0,0,0],[.69,0,0],[1.66,13,-26],[2.01,11,-23],[3.94,11,-23],[5.26,-19,39],[5.83,-15,33],[6.64,-15,33],[7.38,8,22],[8.65,8,22],[8.94,0,26],[9.92,26,-51],[10.52,21,-45],[11.69,21,-45],[13.33,0,0]];function fo(e,t,a,o,i){let r=1;for(;r<t.length-1&&a>t[r][0];)++r;let n=t[r-1],s=t[r],l=U(a,n[0],s[0]);if(e[o]=.001*(n[1]+(s[1]-n[1])*l),e[o+1]=.001*(n[2]+(s[2]-n[2])*l),a>13.46){let h=i?(a-16.63)%17.72:(a-13.46)%14.6,d=U(h,1.1,2.33)-U(h,5.6,7.31)-.77*(U(h,9.24,10.73)-U(h,11.91,13.94));e[o]=(i?.014:-.013)*d,e[o+1]=(i?-.032:.029)*d}}function po(){let e={value:new Float32Array(4)},t={value:new Float32Array(4)};return{uniforms:{loadA:e,loadB:t},pose(a,o,i,r){for(let n=0;n<2;++n){let s=n?t.value:e.value,l=n?jo:So;fo(s,l,a,0,n),fo(s,l,a-(n?.116:.145),2,n);let h=o-.102*n,d=U(h,.013,.67)-U(h,1.43,2.31),m=U(h,.113,.76)-U(h,1.56,2.392),f=1-d,c=i?.[n?"turnB":"turnA"]?.value[3]??0,u=r?.[n?"listenB":"listenA"]?.value[3]??0,p=.2*Math.min(.025,Math.max(-.025,u));s[0]=(s[0]+p)*f+.012*d,s[1]=(s[1]+.12*c)*f+.042*d,s[2]=.296*((s[2]+p)*(1-m)+.012*m),s[3]=.332*((s[3]+.12*c)*(1-m)+.042*m)}}}}var uo=`
 uniform vec4 loadA,loadB;
 void balancePose(inout vec3 v,inout vec3 N,vec3 rest,float joint,float b){
   vec4 load=mix(loadA,loadB,b);
@@ -2990,7 +3049,7 @@ void balancePose(inout vec3 v,inout vec3 N,vec3 rest,float joint,float b){
     v.xz+=w*load.zw;
   }
 }
-`;var po=`
+`;var vo=`
 vec2 meetEyes(float b,vec3 angles,float lean,vec4 shoulder,
               float ack,float viewer,float eyeBreak,float eyeDrop){
   vec2 uv=palette.xy;
@@ -3063,7 +3122,7 @@ vec2 meetEyes(float b,vec3 angles,float lean,vec4 shoulder,
   // Preserve the inner and outer canthi, including at extreme dolly angles.
   return clamp(gaze,vec2(-.0105,-.0055),vec2(.0105,.0055));
 }
-`;var jo=[-.45,-.3,-.253,-.23],So=[58,75,82,74],Ho=[-26,-9.3,9.6,28.3],Eo=[-4.2,-2.7,-1.6,1.7],Co=[.084,.162,.194,.105],Uo=[.85,-2.18,-4.45,-8.32],Bo=[2.3,1.57,1.46,1.12],mt=e=>(e=Math.max(0,Math.min(1,e)),e*e*(3-2*e));function uo(e,t,o,a){let i=!1;for(let r=0;r<a;r++)if(o[2*r]===21&&o[2*r+1]===4){i=!0;break}if(i)for(let r=0;r<a;r++){let n=o[2*r],s=o[2*r+1];if(n!==5&&n!==21||s<32)continue;let c=s%8;if(c>=4)continue;let l=n===21,m=l?-1:1,d=l?.93:1,p=l?.91:.99,h=r*3,u=(e[h]*1e3-(l?2255:1353))*m-377,f=(e[h+1]*1e3-764)/d+764,q=e[h+2]*1e3-(l?975:940)-177,g=Math.hypot(u,q),Z=Math.atan2(u,q),v=1167+Ho[c]*p,b=So[c]*p/(43+(v-1112)/31),x=Math.min(1,(Z-jo[c])/b);if(x<=0)continue;let y=Math.sin(Math.PI*x),V=mt((x-.31)/.69),w=Co[c]*(l?.74:1)*mt(x),k=Bo[c]*y+(Uo[c]-(l?1.7:0))*V,z=34+(f-1112)/31,Y=mt((g-z-8)/7),R=1.19*Math.exp(-104*(x-.497)**2)-.56*Math.exp(-187*(x-.662)**2),L=.068*(f-v-p*(2.4*y+Eo[c]*x))*V,X=k+L,W=g+X/31+Y*R,$=Z+w;e[h]+=.001*m*(Math.sin($)*W-u),e[h+1]+=.001*d*X,e[h+2]+=.001*(Math.cos($)*W-q);let oe=w*m,ae=t[h],F=t[h+2],_=Math.cos(oe),dt=Math.sin(oe);t[h]=Math.round(_*ae+dt*F),t[h+2]=Math.round(_*F-dt*ae)}}var wi=`
+`;var Ho=[-.45,-.3,-.253,-.23],Eo=[58,75,82,74],Co=[-26,-9.3,9.6,28.3],Uo=[-4.2,-2.7,-1.6,1.7],Bo=[.084,.162,.194,.105],Do=[.85,-2.18,-4.45,-8.32],Ko=[2.3,1.57,1.46,1.12],dt=e=>(e=Math.max(0,Math.min(1,e)),e*e*(3-2*e));function qo(e,t,a,o){let i=!1;for(let r=0;r<o;r++)if(a[2*r]===21&&a[2*r+1]===4){i=!0;break}if(i)for(let r=0;r<o;r++){let n=a[2*r],s=a[2*r+1];if(n!==5&&n!==21||s<32)continue;let l=s%8;if(l>=4)continue;let h=n===21,d=h?-1:1,m=h?.93:1,f=h?.91:.99,c=r*3,u=(e[c]*1e3-(h?2255:1353))*d-377,p=(e[c+1]*1e3-764)/m+764,v=e[c+2]*1e3-(h?975:940)-177,g=Math.hypot(u,v),Z=Math.atan2(u,v),q=1167+Co[l]*f,b=Eo[l]*f/(43+(q-1112)/31),y=Math.min(1,(Z-Ho[l])/b);if(y<=0)continue;let x=Math.sin(Math.PI*y),V=dt((y-.31)/.69),k=Bo[l]*(h?.74:1)*dt(y),z=Ko[l]*x+(Do[l]-(h?1.7:0))*V,w=34+(p-1112)/31,Y=dt((g-w-8)/7),I=1.19*Math.exp(-104*(y-.497)**2)-.56*Math.exp(-187*(y-.662)**2),W=.068*(p-q-f*(2.4*x+Uo[l]*y))*V,F=z+W,J=g+F/31+Y*I,H=Z+k;e[c]+=.001*d*(Math.sin(H)*J-u),e[c+1]+=.001*m*F,e[c+2]+=.001*(Math.cos(H)*J-v);let P=k*d,B=t[c],se=t[c+2],X=Math.cos(P),oe=Math.sin(P);t[c]=Math.round(X*B+oe*se),t[c+2]=Math.round(X*se-oe*B)}}var Mi=`
 void fittedSleeve(inout vec3 v,inout vec3 n,vec3 shoulder,vec3 hinge,
                   float opening,float reach,float pitch,float wave) {
   // The lower 90 mm carry the cuff. Keep this end exactly rigid with
@@ -3133,7 +3192,7 @@ void fittedSleeve(inout vec3 v,inout vec3 n,vec3 shoulder,vec3 hinge,
   v=mix(center+offset,y>0.?upper:lower,hard);
   n=normalize(mix(roll,y>0.?nu:nl,hard));
 }
-`,vo=`
+`,Zo=`
 void carryDrink(inout vec3 v,inout vec3 N,vec3 rest,float joint,
                 float upper,float lower,float outward){
   vec3 elbow=vec3(.069,1.024,.242),shoulder=vec3(.085,1.252,.16);
@@ -3181,7 +3240,7 @@ void carryDrink(inout vec3 v,inout vec3 N,vec3 rest,float joint,
   mat2 elevate=turn(upper*cap);
   v.xy=shoulder.xy+elevate*(v.xy-shoulder.xy);N.xy=elevate*N.xy;
 }
-`,qo=`
+`,go=`
 vec3 sleeveFinish(vec3 color, vec3 q, float joint, float kind,
                   vec3 N, vec3 L, float grain){
   float pixel=fwidth(q.y)+.43*fwidth(q.x);
@@ -3219,13 +3278,13 @@ vec3 sleeveFinish(vec3 color, vec3 q, float joint, float kind,
   }
   return color;
 }
-`;function go(e,t){let o=e.length===104,a=e.length===56;for(let i=0;i<e.length;i++){let r=e[i],n=o&&i>=48,s=n||a?(i-(n?48:0))%28:-1;if(s>=10&&s<22)continue;let c=i%2===1;for(let l=1;l<=6;l++){for(let m=0;m<3;m++){let d=3*r+l*6+m,p=(t[d+3]-t[d])*(c?.21:-.05),h=l<6?t[d-6]+t[d+6]-2*t[d]:0,u=(c?.205:.116)*h;t[d]+=u-p,t[d+3]+=u+p}if(s>=22&&l>3){let m=(l-3)**2;for(let d=3*r+l*6;d<3*r+l*6+6;d+=3)t[d+1]+=m*.0026,t[d+(n?0:2)]+=m*(n?-.0018:.0018)}}}}function Zo(e){let t=Math.min(1,Math.max(0,e));return t*t*(3-2*t)}function bo(e,t,o){let a=e===104;if(!a&&e!==56&&e!==48)return;let i=a?2:0;for(let r=0;r<t.length;r+=2){if(t[r+1]!==10&&t[r+1]!==13)continue;let n=3*(r/2),s=a&&t[r]>=16,c=s||e===56,l=a?(o[n+1]-.764)/(s?.93:1)-.744:o[n+1]-1.508,m=Math.max(0,l-(c?.091:.118));if(m>0&&(o[n+1]-=.28*m*m/(m+.008)),!c||l>-.031)continue;let d=o[n+i]-(a?.95:0),p=Math.abs(d);if(p<.064)continue;let h=a?2.156-o[n]:o[n+2]-.099,u=Zo((p-.064)/.031),f=u*Zo((-.031-l)/.11),q=f*f,g=.57*Math.sin(128*h+31*l)+.43*Math.sin(207*h-29*d);o[n+i]-=Math.sign(d)*(.009*q-.001*g*f);let Z=Math.max(0,-.093-l),v=.36*Z*Z/(Z+.009)*u;o[n+1]+=f*(.0021*g-.0015)+v,o[n+2-i]+=(a?1:-1)*.002*q}}function xo(e,t,o,a,i,r){let n=new Uint8Array(o.length/2*3),s=l=>a[4*l+1]*16+(a[4*l+2]&15),c=[];for(let l=0;l+36<=t*3;l+=3){if(o[e[l]*2+1]!==13)continue;let m=e[l];for(let h=1;h<6;h++)m=Math.min(m,e[l+h]);let d=m+14<=o.length/2;for(let h=0;h<36;h++){let u=e[l+h],f=m+2*Math.floor(h/6);(u<f||u>f+3||o[2*u+1]!==13)&&(d=!1)}for(let h=0;h<14;h+=2){let u=m+h;(s(u)!==s(u+1)||h&&s(u)<=s(u-2))&&(d=!1)}if(!d)continue;let p=1+(c.length*73+19)%139;for(let h=0;h<14;h++){let u=3*(m+h);n[u]=(h&1)*255,n[u+1]=Math.round(Math.floor(h/2)*255/6),n[u+2]=p}c.push(m),l+=33}if(i&&r){go(c,i),bo(c.length,o,i);for(let l of c)for(let m=0;m<12;m++){let d=3*l+m;i[d]-=r[d]*((m<6?.00131:31e-5)/127)}}return n}function Do(e,t,o){let{position:a,normal:i,rig:r,tint:{array:n}}=e.attributes,s=e.index.array,c=new Float32Array(t),l=new Float32Array(t),m=new Array(1024),d=h=>Math.min(31,Math.floor(h*32));for(let h=0;h<t;h++)c[h]=(16*n[4*h]+(n[4*h+2]>>4))/4095,l[h]=(16*n[4*h+1]+(n[4*h+2]&15))/4095;for(let h=0;h<e.userData.short;h+=3){let u=s[h];if(r.getY(u)!==10||r.getX(u)>=16!==o)continue;let f=s[h+1],q=s[h+2],g=d(Math.min(c[u],c[f],c[q])),Z=d(Math.max(c[u],c[f],c[q])),v=d(Math.min(l[u],l[f],l[q])),b=d(Math.max(l[u],l[f],l[q]));for(let x=v;x<=b;x++)for(let y=g;y<=Z;y++)(m[x*32+y]??=[]).push(h)}let p=new S;return(h,u)=>{for(let f of m[32*d(u)+d(h)]||[]){let q=s[f],g=s[f+1],Z=s[f+2],v=c[g]-c[q],b=l[g]-l[q],x=c[Z]-c[q],y=l[Z]-l[q],V=v*y-b*x;if(Math.abs(V)<1e-11)continue;let w=((h-c[q])*y-(u-l[q])*x)/V,k=((u-l[q])*v-(h-c[q])*b)/V;if(Math.min(1-w-k,w,k)<-1e-5)continue;let z=Y=>new S().fromBufferAttribute(Y,q).multiplyScalar(1-w-k).addScaledVector(p.fromBufferAttribute(Y,g),w).addScaledVector(p.fromBufferAttribute(Y,Z),k);return{p:z(a),n:z(i).normalize(),x:h,y:u,joint:r.getX(q)}}}}var Ko=[[-134,210,-193,293,-228,365,-239,492],[93,202,168,256,201,339,208,434],[-250,395,-223,504,-266,591,-274,684],[217,441,201,516,222,621,261,703],[-300,495,-288,579,-307,674,-332,708],[293,500,301,594,291,673,326,713],[-10,157,-21,182,-48,222,-91,257],[14,175,49,178,66,203,92,251],[-82,188,-118,218,-140,246,-166,324],[101,211,156,252,155,278,188,344],[-167,253,-218,333,-234,349,-245,434],[174,273,192,313,215,358,201,474],[-276,345,-240,462,-267,541,-260,643],[242,345,220,469,206,564,230,650],[-271,515,-267,614,-274,687,-304,731],[265,471,247,581,269,687,282,734]],Go=[[-69,167,-134,232,-183,269,-209,370],[134,129,179,190,226,223,257,308],[-261,374,-239,479,-275,574,-267,653],[273,264,290,338,314,390,311,474],[-283,473,-274,535,-290,656,-323,714],[-328,470,-324,557,-346,639,-370,697],[48,139,38,179,36,203,11,228],[98,111,125,156,142,187,177,243],[-23,166,-61,220,-101,217,-136,276],[172,143,229,197,224,262,274,314],[-175,246,-225,294,-215,354,-242,425],[243,266,271,309,298,351,294,419],[-252,324,-260,453,-249,511,-268,623],[-285,341,-256,462,-271,548,-291,633],[-284,512,-265,618,-306,658,-325,737],[-358,431,-360,522,-365,625,-368,701]];function Po(e){let t=[];for(let o=0;o<8;o++){let a=-226+65*o+8*Math.sin(o*3.9),i=e===1?86:e===2?-83:6,r=(e===0?236:263)+11*Math.sin(o*4.3)-(e===2?.12*a:0);t.push([a-i,119,a-i*.97-13,174,a-i*.19+9,199,a,r])}return t}function yo(e,t,o,a,i,r,n){let s=[];for(let l=0;l<7;l++){let m=l/6,d=1-m,p=v=>d*d*d*t[v]+3*d*m*(d*t[v+2]+m*t[v+4])+m*m*m*t[v+6],h=.5+.001*(p(0)+i*(.6+m)+2.5*Math.sin(r+5*m)),u=.001*(p(1)+i*.8*m),f=e(h,u);if(!f)return;let q=4*d*m,g=.65*Math.cos(r*1.73)+.43*Math.sin(r+m*5),Z=-2.1*d*d+(a+g)*q+(.79+.61*Math.sin(r))*m*m;if(f.p.addScaledVector(f.n,.001*Z),n&&l>2){let v=((l-2)/4)**2,b=n.sign*v*(.004-.009*v),x=v*(.013+.005*Math.cos(r));if(f.p.y-=v*(.012+.007*Math.sin(r)),n.seated){let y=Math.max(0,1-n.f*1.8);f.p.x+=.005*v*y-.24*x,f.p.y+=v*(.008+.013*y),f.p.z+=b}else f.p.x+=b,f.p.z+=x;f.y-=.066*v}s.push(f)}let c=new S;for(let l=0;l<7;l++){let{n:m}=s[l],p=new S().subVectors(s[Math.min(6,l+1)].p,s[Math.max(l-1,0)].p).cross(m).normalize();p.dot(c)<0&&p.negate(),c.copy(p),s[l].half=p.multiplyScalar(5e-4*o*[.18,.69,1,.88,.58,.24,.043][l])}return s}function Oo(e,t,o){let a=[],i=[],r=e.attributes.position.getY(e.index.array.find(s=>e.attributes.rig.getY(s)===13)),n=o===104?[3,1]:o===56?[4]:[r>1.644?0:2];for(let s of n){let c=Do(e,t,s===3);if(s>=3)for(let m of[-1,1])for(let d=0;d<12;d++){let p=d/11,h=m*1.1+2.8*d,u=d<3?.78+.13*d:d%3===0?1.04:1.85+.48*Math.sin(h),f=s===3?m<0?251:222:269,q=s===4&&m===1?[188+144*p,191,266+74*p,286,284+81*p,302,323+58*p,439+83*p]:[m*(185+114*p),224+32*p,m*(f-13+115*p+5*Math.sin(h)),359+37*p,m*(f+101*p-5*Math.cos(h)),562+19*p,m*(f+32+104*p),676+48*p+32*Math.sin(h)],g=(s===3||m<0)&&d>0&&d<11?{sign:m,seated:s===3,f:p}:null,Z=yo(c,q,u,(g?4.93:3.29)+.63*Math.cos(h),0,h,g);if(!Z)return;i.push(Z)}let l=s===3?Ko:s===4?Go:Po(s);for(let m=0;m<2;m++)for(let d=0;d<l.length;d++){let p=(d+s*.71)*2.97+m,h=m?.91+.19*Math.cos(p):(s<3?1.51:1.26)+.39*Math.sin(p),u=yo(c,l[d],h,m?4.78:3.63,m?d%2===0?-6.8:6.8:0,p,s>=3&&l[d][7]>655?{sign:Math.sign(l[d][6]),seated:s===3,f:Math.max(0,(Math.abs(l[d][6])-246)/109)}:null);if(!u)return;a.push(u)}}return{set:a,comb:i}}function wo(e,t,o,a){if(a!==56&&a!==104&&a!==48)return;let i=!1;if(a===48){for(let s=0;s<o;s++)if(t[2*s+1]===10&&e[3*s+1]>1.655){i=!0;break}}let r=a===104,n=s=>(s=Math.max(0,Math.min(1,s)),s*s*(3-2*s));for(let s=0;s<o;s++){let c=t[2*s+1];if(c!==10&&c!==13)continue;let l=r&&t[2*s]>=16,m=l||a===56,d=e[3*s+1],p=l?.744-(d-.764)/.93:1.508-d,h=3*s+(r?2:0),u=3*s+(r?0:2),f=e[h]-(r?l?.95:.915:0),q=e[u]-(r?l?2.156:1.452:.099),g=n((Math.abs(f)-.049)/.031),Z=n((-p-.046)/.074),v=n((.014-p)/.053),b=Math.sin(134*f+49*q)+.43*Math.sin(189*q-56*f),x=f-(l?-.009:.021),y=m?.0103-.007*n(1-Math.abs(x)/.023):i?.006:.0053+.0017*f/.072,V=m?.081*n((.129-p)/.075):i?.132*v*(1-n((-p-.045)/.063)):.029*v;if(e[h]+=f*(V*g+Z*((i?-.019:.021)+.008*b)),e[3*s+1]+=Z*(y+64e-5*b-1.11*f*f),e[u]+=q*Z*(.058+.016*b),!m||p<=.068)continue;let w=r?2.156-e[3*s]:e[3*s+2]-.099,k=r?e[3*s+2]-.95:e[3*s],z=Math.abs(k);if(w>.04)continue;let Y=n((p-.068)/.067)*n((.04-w)/.047)*n(z/.023),R=n((.074-z)/.043),I=.00135*Math.sin(213*k+37*w)+93e-5*Math.sin(314*w-92*k);e[3*s+1]=d+Y*(.0026+.012*R+I)}}function zo(e,t,o){let a=e.attributes,i=e.userData;if(![48,56,104].includes(o))return;let r=Oo(e,t,o);if(!r)return;let{set:n,comb:s}=r,c=14*n.length,l=36*n.length;if(a.position.count+c>65535)return;for(let V of Object.values(a)){let{array:w,itemSize:k}=V,z=new w.constructor(w.length+k*c);z.set(w.subarray(0,t*k)),z.set(w.subarray(t*k),(t+c)*k),V.array=z,V.count+=c}let{position:m,normal:d,tint:p,guide:h,rig:u}=a,f=new Uint16Array(l),q=0;function g(V,w,k,z){for(let Y=0;Y<7;Y++){let{p:R,n:I,x:L,y:X,half:W,joint:$}=V[Y],oe=Math.round(L*4095),ae=Math.round(X*4095);for(let F=0;F<2;F++){let _=2*F-1;m.setXYZ(w,R.x+_*W.x,R.y+_*W.y,R.z+_*W.z),d.setXYZ(w,I.x,I.y,I.z),u.setXY(w,$,13),p.array.set([oe>>4,ae>>4,(oe&15)<<4|ae&15,225],4*w),h.array.set([F*255,Math.round(Y*255/6),k],3*w),w++}if(Y&&z){let F=w-4;f.set([F,F+1,F+2,F+2,F+1,F+3],q),q+=6}}}if(s.length){let V=0;for(let w=0;w<t;w++){if(u.getY(w)!==13||h.getY(w)>0||h.getX(w)>0)continue;let k=V++-(o===104?48:0),z=k%28-10;if(z>=0&&z<12){let Y=z+(k>=28?12:0);g(s[Y],w,144+19*Y%53,!1)}}}n.forEach((V,w)=>g(V,t+14*w,200+19*w%53,!0));let Z=e.index.array,v=[i.short];i.near&&v.push(i.end+i.nearShort),i.focus&&v.push(i.focus+i.focusShort);let b=new Uint16Array(Z.length+l*v.length),x=0;for(let V=0;V<Z.length;V++)V===v[x/l]&&(b.set(f,V+x),x+=l),b[V+x]=Z[V]+(Z[V]>=t?c:0);e.index.array=b,e.index.count=b.length;let y=o===48?0:216;i.full+=l,i.short+=y,i.near&&(i.end+=l,i.near+=l,i.nearShort+=y),i.focus&&(i.focus+=2*l,i.focusFull+=l,i.focusShort+=y)}function Vo(e){if(!(e instanceof ArrayBuffer)||e.byteLength<8)return!1;let t=new DataView(e);if(t.getUint32(0)!==1396919857)return{raw:e,extra:0};let o=8+t.getUint32(4,!0),a=(e.byteLength-o)/4;return o<16||!Number.isInteger(a)||a<1||a>4096?!1:{raw:e.slice(8,o),view:t,end:o,extra:a}}function Se(e,t,o,a,i,r,n){let s=i.length/2-e.extra;if(!e.extra)return t;let c=new Map,l=(f,q)=>f<q?f*s+q:q*s+f,m=(f,q)=>r[4*f+q]*16+(q?r[4*f+2]&15:r[4*f+2]>>4);for(let f=0;f<e.extra;f++){let q=e.view.getUint16(e.end+4*f,!0),g=e.view.getUint16(e.end+4*f+2,!0);if(q>=g||g>=s||i[2*q]!==i[2*g]||i[2*q+1]!==i[2*g+1]||c.has(l(q,g)))return!1;let Z=s+f;c.set(l(q,g),Z);let v=i[2*q+1]===10;i[Z*2]=i[q*2],i[Z*2+1]=i[q*2+1];for(let z=0;z<4;z++)r[4*Z+z]=r[4*q+z]+r[4*g+z]+1>>1;if(v){let z=m(q,0)+m(g,0)+1>>1,Y=m(q,1)+m(g,1)+1>>1;r[4*Z]=z>>4,r[4*Z+1]=Y>>4,r[4*Z+2]=(z&15)<<4|Y&15}let b=0,x=0,y=0,V=0;for(let z=0;z<3;z++){let Y=o[3*g+z]-o[3*q+z],R=a[3*q+z],I=a[3*g+z];b+=Y*Y,x+=Y*R,y+=Y*I,V+=(R+I)*(R+I)}let w=0;for(let z=0;z<3;z++){let Y=a[3*q+z],R=a[3*g+z];a[3*Z+z]=Math.round((Y+R)*127/Math.sqrt(Math.max(1,V)));let I=(y*R-x*Y)/16129;w+=I*I,o[3*Z+z]=I}let k=Math.min(v?.191:.14,Math.min(v?.00155:.0041,.105*Math.sqrt(b))/Math.sqrt(w+1e-15));for(let z=0;z<3;z++)o[3*Z+z]=(o[3*q+z]+o[3*g+z])*.5+o[3*Z+z]*k}let d=new Uint16Array(t.length+n.full+6*e.extra);d.set(t);let p=t.length;function h(f,q,g){d[p++]=f,d[p++]=q,d[p++]=g}function u(f,q,g,Z,v,b){if(!Z)return h(f,q,g);b?(h(f,Z,b),h(Z,q,v),h(b,v,g),h(Z,v,b)):(h(f,Z,g),v?(h(Z,q,v),h(Z,v,g)):h(Z,q,g))}for(let f=0;f<n.full;f+=3){f===n.short&&(n.nearShort=p-t.length);let q=t[f],g=t[f+1],Z=t[f+2],v=c.get(l(q,g)),b=c.get(l(g,Z)),x=c.get(l(Z,q));v&&!x||v&&b&&x?u(q,g,Z,v,b,x):b&&!v?u(g,Z,q,b,x,v):u(Z,q,g,x,v,b)}return p!==d.length?!1:(n.end=t.length,n.near=p-t.length,n.nearShort??=n.near,d)}var ct=["iIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiJmZmZmZmIiIiImIiIiJmZmZmZmZmZmYiId3eIiIiIiIiHd4iId3iIiZmZmZmZmZiIiImZmJmZmZmZmZmZmZmZh3d3d3d3eIiImHd4iId3iJmZmZmZmZmZmHd4mZmIiZmZmZmZmZmZmZh3dmZ3d3eIiImXd3iId3iImZmZmZmZmZmHeImZmHiJmYiZmZmZmZmZd3dmd3d3eIiImHd3d3d3eIiZiJiId3d3d3iJmJmHd3d3d3eIiHd4eXd3dnh4iIiIiHh3d3dmZmZ3iZiId3ZmZmZniZmJmHZmZmZmZmd2Z3d2ZmZnd3eJiIiHd3d3d3dmZnmYh3d2VVVVVneZmIh2ZmVVVVVmZmZmZmZmZnd3eJiIiHd3d3d4dmZnmHd3ZlVVVVVmeZl3d2ZmVVVVVVVVZmZlZmZnd3eZiIiHmHd3iZd3d3h3d3ZmZmd3dmeZl3eYd2ZmZmZmd2ZmZmd3d3d3eZiIiImZmZmZiIh3d3Z3eJmYmZmZh3d4iamXaZmZd3mXeIh4mYd3d3eJiIiJmZmZmZmYh3mXd5mZmZmqqpl3d3eaqXeZmZd3mXeHd4mYd3d3d5iIiJqZmZmZmZh3mZiZmpmZqpmZl3d3eZqXeZmZiImXiHd4mYd3d3d5iIiJmZmZmYiZh4iIiZmZmZmZmZh4iIiImXeJmZiYmYiHd3iYd3d3eIiIiZmYmZl2Z3dneJmZmZmXeJmZd4iIh3eJmaqqmZmHdmZmZ3d3h3iZeIiZmYmZhmeZd3mamZmZmXeJmYeIiIh3eZmZqqmZl2Znd3eHZnd3iZeIiImXeJdnmpd3mZmImZmHeJmHiIiId3mZeZmamZh2Z4iZmXdnd4iZd4h4mXd3d4mqmJmYmZmZmbupl3eIiHiZmZmqqpeqmZmamqqZd3d4iZd4h4mXd3eZm7qWeJmXZnq8yql4mZmHiamIm7u7q7qpeamqqpd3Z3iZiIh4mXiYiam5amZ3ZmZ5mrupd5mZd3ial4q7u8zLp2Z5mZqpmZZniZiIiJmYiZmqq7e6qpq7qrupmXmqmZmZmqmXeaqYeYaqm6mJqpqpdneZmIiJmHiZrKqrqpy7vdzMy6qru7u7u7u7u6q7qpZ4Z5vKZoqauqdmeZmIiJmXiZqpd3dlZmmqqqqruru7zLu7u7u7qqqpd2Z3dWVoqqu6dmeZmIiZmXeZmZiIh2hlZ5l3mqqqqqu7qqqqqqp5mXZ4d2d2Z4qqqqdmeZmIiZmXeZiJmXd2ZVVUREVWeZmqmYh5mZqpl2ZlVVVlZneZmpqqdmeamYiJmXmpmJmGZlVVVVVUREaJqqqXdniqqpplVUVlZmZnaXiYmqp2eamYiZmIqpmYmHeXl4eKmpZVZ5mZd3dnmqqpdlZlaZmHiJeHd3qZqXeamYiZiJqqlmaaqqu7upZ2ZmVWZlVnlmZmZ2ZmZ4maururqpl3qHmZeamYiJd5qpZWeqq7p2Z6dmZndlZmZnpolmdmZnZ3enmaurqpqHp2h3eZmYiJial3Zqu7llabzN3LpmZlVmZVdWZVZlRmV5vdy4dVWsy5lmd2eZmYiZmXaZZqpmaZu8zMyryVVlV3aXp6lnZmVmaaqrzMuqZme6lmdmeZmYiZl3mpiqaszL3ZVERFzKVkVVd2lph2ZlVlrHZUNHu9zLZay5dmeZmYiZmZqIlld2eplDV3qlRqhkVnmaubmpZmVmtEa7VWZme7uWq6ZneZmYiZqZqXdUemVnxmebqnRHllZ3eqt7mqZWZ5ZEe7lnRsdlV2Znd4maqYiZl3dlVVe7ZFu6arZUNEVld2m6ubq6ZWd3RERquVa6VEmWVFd2eamYiZmYZmZmaru5ZnenarqVaGdmnKubq6ZWd2Wqt1qmdmm7qnZVVmeamYiZmXZmd2Z6qrt2eau7Vld2dmnauLmpZmZ3Vmqpqnmau6p3ZWZXmZmYiZmHZWZmZVVnu7u7hVRZd2ZVnZlrl2VmV5hUZavMy6d2VFVmZWd5mYiZl2ZnmmVVVVd6qWVFR5d2ZVrXprqlRmWZpTZVqruoZVRFeoZmaamYiJmHmZrLdndmZmdmZWiah2VXvZurq5RWWJqlZmZmZmZmmZu6l3eamYiImYmqvMqWVEVVVVVHu7dkRnvKy7u6RFR5q6RFVVVVVWiqzLqXeJmYiJmZeau7u6ZlVmVVRZqpZkaZvLy7u7VER4qqZEVVVVV3mru6mXeamIiJmZmZqqq7qpdmZVqqqWZViazLy8zMZVRmmHmWVWZ5q6u6qqmJmamIiJmZmqu7vMu7p1VZu7qWVEV73d7O3dpERVZ6q7VFarvMy6u6qqmamYiJqZmqu7vMzLqVRZu7qmQjRr3t3N3ttDNFZ6u7pVm7zMy6u6qqmamYiJqZmqqqu7u6qmaaq6mlMmVrzM28vMuEM0Z5q6l2eqq6u6qpmqmaqYiZqZmph4ipeYd4mpq5ZjXv7Ly7ysvMvf9EeImqmZdneXmpmZmZmaqYiZqZqpl3aXZmmqqqqpZS7//s3My8zd3v/zapmqqql2ZmepmZmZmamYiZqZmZh3Z3Z3mqqqqpZS///tzM3Mzd7v/zW6mqqqqYZVaZmZmJmamYiaqZmZd3eZmYmZmampZS7dy7y7u8zNvN7TSqiZmaqZd2eJmZh4mamIiaqXeJdnmpmpqaqZmnVS3Mtlzdyt2mVa7UNZiJmqqZmZl2d3d3mamIiZqXd4dnmqmaqqqpqmRT28ZDRs28IRNJ7ENWeJmqqZmpmXZmdnmqmIiZqZd3dnmqmZqamamGVjy9YzIo2rQSNL6kVmeZmZmZmZmYd3ZmmqmIiZqZl3ZnmpmZmamJl1RCNJQiMjQzMjNJxDRVZ3mZmamZqpmYdmiqmIiZqZmHZnmqmZmamZdVRCESESIiESIiEkYiREVomZmamZqpmYdmeqmIiZqZmXd3mqiZh6qaZGZlVCNYZmZWe4QzM0VmZomZmZmImZmZd3eqmIiJqZqXd3eZd3h6qXVWaLumrLRUQ0SbplN5p1ZWeZmZmHmYiIh3eamIiJqZmYh3eIh3d6p2ZmeqqparVUIjWZy5WqmWZlaZmJmYmXd3h3eqmIiJqXmYd3d5mXZqlVZqqaqs7u7///7t78arqZlmVmZ3iHiXd3d4iqmIiJqXmYh3d5mXZoZWaamqnO7d3e/+3d3eyqq6mGVWZ3d3iYeIh4irmIiJqpmZh3eJmod3Z2rJeWu6qqqquqmqqry4eaqqhmaIiImZmZd4irqIiKqomZd3eJmoZ2Z4vKqry7u7u7y7u7u7zLq7u6qFVnd3eImZd3eqqYiaqomZd3iYmoZ2Z5q5qZqqqaqqqaqqmqqrermZmWZ3d3iHmZd3eaqYiaqnmZd2eImoZmaqq6dXlUIiNFVVQzIjRrd7qqqnZ3d4mXiXd3eaqYiaqnmZd3eImoZmeaq4ZUQyIiEjMyIhNSNGZpqqmYZ3eZmYmHd4iaqYiaqYiZd3d4iXVmeaqmZjNc3u3dy73u/txBNVeaqXZ2iYmZiIeJmaqYiaqYiYd3d4h3aaqqmXq6zNzd3d3d3d3d3KmWaZqpd3d4mZh3eJmaqYiJqYmYh3d3dniZmZiJqqu8zMzMzMzMzMy7qqqZmamZdniHd3iZmqmYiJqYmYd3dmZneZmYiJmru8zd7u7u7u3cvMuqqpmaqqlmd3d3mZmqmYiJqZmYh3dmd3eJmIiZmqqau6zMy7u7u6qruZmZmZmplneZl3mZmamIiJqYmHd3ZnmZiZmZmamYmGZmZURVVWZWZ3d3mZiJmXeKqpdniZmamIiJqYd3d3dnmamZmZmqmZmXZVRDRDM0RWZ3ZnmZmJmXmqqZZnmZmamIiJqYiYd3dmmZmIiJmZmZmZiHVVVVZld4l3d4iZiIh3d4iIZnmZmamYiJqXeZmZlmeJl3d3ZVVERVVVREREQ0REVFVVVWZmZnh2ZmVWZ3eamYiJqXd5mql2eJd2ZlVEQzMzMzIiIiIiIjNERERVVVVniHZVVVZmeKmYiJqXd4mZmXd3d2ZlVVVVREREM0RERERFVWZVVmZmZmeYZmZnd3eamYiJqXZmZmZmZmZmZmZpq7u7zMzMzMzMy7u7u7qZmYd2ZmZpqpmHeamYiJl2ZmZmZmZmd3dmerzM3d3t3u7d3d3d3cy8u6qZd2ZlVnh3d3eamIiJqHZmZmZmZmeZd5q7zMzdzd3d3d3d3d3czMu6mYd3ZmZmZmd3eamIiJqXd3iId3d3eHeJmqqqqqq7qqqqq7u6qqqqqqmIiHd3Z3h3d3eamIiJqYd5maqZqqqqvN3d7u7//////////////u7d3d3Mu6maqpl3eamIiJqpiZqqqqu7urze7//////////////////////+7dy7qqqpl3eamIiJqZmZqqqqqqqrze7u7u7u7u7u7u7u7u7u7u7u7u7ty6qqqpl3eamYiJmYiJmZmZmZmbze7u7u7u7u7u7u7u7u7u7u7u7u7tu6mZmZl3eZmIiJqqqrvMzM3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3cy7uqqYiJqqu8zMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzLu6qYiJmqu7u8zMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMy7u7qqqYiZmqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqpmYiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIg=","iIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIh3d4iIiHiImZmZmZmZmHZmZmmapmZmZ4iIiph2Z3iZmZmZmYiJh3iIh2Z3d3d4iZmZmZmZmZmXZVVVZnZlVmZ4iId5hmZ3iJmZmZmZmIh2mIh2Z3eIeJmZqqqpmZmZmYZVVURERVVmZ4iJdndlZnd3d3d5mZmYdnmYhmZ4mZeJmZqqqZmZmZmYdmZlVVVWZmd4iId4dmZ3d3d3d3iZh3hmeYhmZ5mYd5d3d3ZneIiZmHd3d3d3d3h3d3d3eJmZmZmZmZiId3d3dlaIhlZ5mGZ5ZVVmZ2Z3eJqpdmZmZ4mZmXZmZmZ5mqqqqqqqmZd3d3dlV4hlZ5h2Z2VVVompd3mqu6hmZmeaqqqpdlVEVpq7u7u7qqqpl3d3dkV4h1VodlZ2VmZnmpiaq7u7qHeJqqu7upZUQzNGiaq7u7u7qqmHd3dUV4hlVnZmd3d3eJiZmqqqmHd3d4mqqqqWVVVVVEVmeZmYd2ZpmYd3dkWIh1VnZ3l3dmZlRVVURFVnl2VVRERVVWmZmqq7qXZVZnd3dmd3d5lkVohlVnd4h2ZVVVVUREVpu7u6plRDNEaKqqu6qru7qXiZiYd2ZmeJllVohlVnd4dmVmZmZmVWeaq6qqu6dmZnmqq7uqqru7qXiZmYh3ZneJllVohlVoiZdnd3d3Z3d4iZmpmZmqqpd3mZqpmYmaqqmXeIiImHd3iZhmVohlZ5mYZpmZiZiqqpmpqqmZmZqpeZh2ZnmZmJd3eId3d3d2ZnmZl2Voh1Z5mXZ5mZmZd5mHeZqYmamaqoaHZmabu7u7l3d4iHdmZmZnmZl2VohlZ5mXd5mZmXZmZmeYh4iZmZqXV3eZqqqqqqqpeJmXdmeHZmmZh2Zoh2Z3d3dmZ2ZWZneZmZqqqqqqqpaqq6qqqZmYd3ZlVVVnmndmZ4dmZoh2ZmZnZmVmVVZniYmqq7uqq7u7q7u6qruqqpeZdlZVVWmneIZnd2Zoh3d2Znd2Z3Zmd2Z5mZu6qqqqqqqqq6qquqqpeZl2dmRWmomqZnd3Z4iJqXZ5d3mqiqqZmqd4p3mqqqqpeHmZmZmId4d3d5msu6mpq6dmeZd4iJqXZ5d5m6vLyqqnZmZpq7u7qpmXqqmql3ZURWZorLq6u6qqdmeZd4iJqoZ5eqm7y9yXd3VURVV5qrqpl1iqq7u96kI1VmvMu6vbqadmeJd4iImXeJmXe7rLZpulWopXVWaaqpl0Waq7vN3cZEV6aVq7e8updmeZeIiHmZh3mau6qXmnaMzMzNzKmJqWZkWqu5fNu83ty7uqpqmpzbdmeZeIiHmYdmq926Z6u2bdt5vd3cy2d1VVV6u7vJREXf7aird6aLzcdmeZeIiImXZmvduraququ7ZVVnq3qpeWZmZpu6VkRERYq7m8upVKzLdmeZeIiJl3ZWzca6qqqYZVZ6p1RUarmml3ZnvVJGmpmmVGiaWaZXurZmeZeIiJmGZaq4qqZpp3Z6q7upZTWrmnmZi6zSNpqqq6dmZ3eqp3m6lneIeIiJmXZquWa8zKqrzdupdlpzS5Z3loeqxiR2Z5q87cu7qqdXq6qJl3eIiJmImZeZfMuau8yFVnqlqTPLqpt5e7tEV2lnZVW8zMuquWaKqal4eIiJl5qprLvcq7plQza1RVlyKrqnprjLs0V3VFalMkRLd6vKVGq6qIeIiJl5qqeHpDq0dkRWvJVEVjPMu6t7nLw0RlRFrKVHRrVVRrtmm7qHiIiJh5q6e6kjZn2Udnu6VmRjPLu6t7nLxkRmVVrLZ1PMhmVl3bmql3iIiHiJqqvLVWVXvLhbplRndiO7u6x6jLzCN2qmVbumu6ZWukOqiaqHiIiIl5mZujV6qWVqu6VLy5dTW6q6x5rLvEJmq7tkaqhVequ3RGmamYiIiIl5qpY0Znm6ZWZla7umVEqpm5tqvLmmNFmqu5VWVqq6qnVFmZmZiIiIl5mXRFmHmqu7vMupd1SmmpelpXrLZnZjV3iqu8y6mWaHVFZneJmIiZl3ZlRWmXmZqrzMunZka2mpV1xpa7VaakNmiYmruqllepZFZ3eZmYiZmZmXZmmpd3d3d3iXZlmFdlWq2cu7RGWaRmeJl5lmZoq5ZVd3eamYiZmZqXVWmpd2ZndmZnVGqmdCO7ytvJMlWbdUaZl2ZVV5q6ZFVmZ5mYiJmZqWVGmZiXd5l3ZmRmqWYhrLy9zKU0WJZkZ4mXl3eZqpVVZnd5mYiJmYmZZFZmZ3eal2ZWh2d1Qm7t3N3sxUSXZlZWeHead2ZlVpd3mJmIiZmZmqlUM0RVZ5dlRJl2aTFP///v//+yO5ZlZEVmZmVUREVqqYmJmIiZmaqqumVUM0VmZURYd2aiHP///v///hG6ZlZURVVURERWeaqqmZmIiJmZqqq6mWVVVVVUVnZnahH/7t3d3u/yGqZlZmVVVVVVaJu6qpmZiIiImZqqq7q7qqqXdmd3ZnVBz+3cy8zM78FmmWdmZomqqqqqqqmqmZiIh3iZqqu7q7vMy7plZmdnQU//7d3O7u//M1q5dlVqq7u7vLu6qqqZiIh3iZqqu7qqu7u6pmZ3mJMf/+7u7O7d//8Uu6dmVqqqqru7u7qqqZeIiHiJqqqqqZmamXdmd4qXI/7brM29w0ze8zqqh3ZneZmqqpqqqqmZeIiHiJqpmqmYdmZ3ZnmZp2Lf23IWtrURau+SaKmHZnd2Zmd3mqmZmZiIiIiJqpmpl3Zmd3Z3mqlmLf2lEkpaVCNt/CaKqnZpqWZmZnqqmpmZiIiIiJqpmZh2d4mWZ4mphmKfxTNlpqWUJd9jaKmpdpl3eYdnqpmpmZmIiIiJqpmHdnmZh2Z2mpZVI9YRWVZGaVE60jRWmql1ZomZdnqpmqmZmIiZiJqpmHZ5mZd1Znq5VDIkMSq1RIm7IjMkRFepp1VniIdnqpmqmZmIiZmJqpmHeJmZdmaaq5VVVCNKu5Vqq8UzJWZVmpqnZmd3dnqpmqmZmIiJmZqpd2d3dmVWeqmFRGdzrLvIVnmqu1NVZUVqupllZmZnqZmamZmIh4mZqpdmeHdmVnmqlVRZq2vLu3V4m6q6WYplZXuql2d3ZnmYmZmZmIh3mZmXZmdmVWZ6qZZGe8u3qquWVmeqqrq7uXZVeqqHZnZlVWZnmZmIh3iJl2ZmZlZWeKqXVXq8u3mqllRVapeaq7uqlVWaqXZWZmZmZmeZh4h3iJd5mHdndomapleaqqqVeqqnWLq7qpiqqZl3VaqZhmZomZl3iZh4h3eHeJh2ZmZ4qqdWu7u6q5vMzd3dzMzLq7u7u6ZWqqh3Vomql5mHd4h3d4mZdmdmeIqXV6mqiKmpqqqquqqqqqmXqaqqmVaqiIVXqqeJl3d4h2d3h2ZndWiIqlW8u7lVVUVVVVVVVVaJqqhru7plWamHVXq6eZl3Z4h2Z3d3d3dniXqla8qaQzMzMzMzMzMzNFZmRGq6p2Z6mXZXqpeYd2Z4h2Z3d5l2Z5iZuWm7ZDFKvLzMu8zMzMylNERDRmmqppmZZWmGZmZmZ4h2Z3d3dlaamZuXeoUiSqu7zd3d3d3dzKVVVURWebt3mpdmZnd3d2d4h3d3ZmZViqmZupdlQ7y7uom5qrqZmqqruqqZdGmauXiph3ZnmZl3eIh2d3ZmZVeqmauqdTON27upqpeaqYmqq7zdy6pVabupepmIZnmZl3eIh2d3ZnZVmqmqqpZEe8uqqpqpeKmHiZqqm7y5p1V6uqeZiIZnmZl3eIiXd3Z3ZWmpm6qWVWvKl3mpqZqqqYd5mpeId6qqVqqrqpmZZmiZl3eIiYeHd3ZXqpq6plVqy5dVeZqqqqqZd3iZeHZqu7dqqruqqZZmeZl3eIiZmHd4ZnmZq5l2WbqXVFZ3eZhmZmZmZmaHZWeadnmrqpqYZneJiJeIiJmZmZdnmqqWZlVUMzMyEREREiIjIiESIiIzNENFV5mpmZZ3iIiZeIiJmZmHeJmqqWVURCIjWkEREiNEVWZUIRERRkNERDRnepd3d4iIiZiIiJmZd3mZqqmWVlVUVXu8tjV6mqq7qqpzFHqpVWZlVWeZiZmZmZiamIiJmXd5qqqXd6mqur3d3e797t3e7u3d7///7t3LqrqWeZmZd5mZmqmIiZmYiau7p2aamrzN7v///////////////////svMy6mYd2Z5mqmqqYiZqYmqu6llaam8zd7///////////////////7czMy6h3dniZqqqqqYiZqZmqmZdmmqqqqqvf//////////////////7LmaqpdniZmZmZmqqYiaqqqqqqu8zN3u/////////////////////////+7t3MzMu7u6qqqYiaqqq6q7vM3v///////////////////////////////t3d3My7qqqYiaqqqqu7zM3u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7d3Mu7qqqYiaqZmZqrvM3u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7d3Mu6qqqYiau7zM3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3dzMu7qYiaq7vMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzLu6qYiaqqu7u8zMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMy7u7qqqYiZmqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqpmYiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIg=","iIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIh3d4iIiIiIiIiGZmZmdmd3iIiIiIiIiIiIiIiIiJiIiHd3d4d3h3d4h3d3eJmZmYiIiFRERERWd3iId4iIiIiIiIiIiZmZmHd3d3d3d3dmaIh2d3eJmqqZmIiFRERERWd3iId4iIiIh4iIiIiZmZiHd3d3d3d3dmZ4h2Z3d4mZqpmYiGVUREVmd3eZh5mIiIiIiIiIiZmYiHd3d3d3d3dlZoh2Z4d3d3d3mZmZmZmYmZmZmZmZmZmZmYiIiImZiIh3d3d3d3d3dlZoh2Vnd3ZmVWaaqqqqqZmaqqqqqqqqqqqXd4eJmYh3d3d3dmZmd3dVVoh2VnZmZVVVZ6qqqqqpqqqqq7u7u6qql2Z4iJmXd3Znd2ZmZmd3dUVoh1RWZmZmZlZpmqqrqpqruqu7u7uqqXZVV5iZmHd2Z3dmZmdmd3dUVoh1RXdmd3d2ZneJmZmpmZmZqqqqqndmZmZ5mZh3d3d3dmZ3h3d3hkVoh1RXdneZd3d3d3d4mZdmZVVVVVVVVmd4dmZmZniWZmZ3d3d3d4hlVohlRXd3eJd3eHd3d5qqp2VVRDNERVZmd3dmZmZ3mWZWd4hnZnZnhlZohlRXd3iJd3eXd3eJqqqWZVVERVVmZmZnZmZneImWZmd4qGZ3d2dldoh1RXeIiYd3iYd4iZmZmXZ3ZmZmd3ZmZndmd4iImXd3d4qnZ3d3dlZ4h1Roh3eYd3d2ZmZmVVVWZmZ3h2ZmeHd3mHdmZmZmZmZ3q5ZniZllaYh1Vod3eZdmZlVVVEREVndmZ4h3ZmeJd3mqp2ZVVWZmZmmpZnmZlmmYiFVnd3mqdmZmZmZmZmd4l4d5iHZ3iJh4maqZd3d3d2ZmipZmmYhlqYh1Vnd3eHVndneJmZmqqqqqqpmYeqqZmqqqmZmqmYd3eHmXZmZmdlmYh1Vnd4ZlVpdmd5mqqqqqu7qpqpmqmZmaqqqZmaqXd3eImnd2ZmZmaYhlVneZZVaah2Z5mqmZmqqrqqqqmpmZmZqqqpl5qXd3eYqomXZmd2Z4hlVoiZZXmqmYd3eJiZeJmaqpmZh3mqqqmZmZhmqomZmZq5qpZneHeIh1Z4d3Vpq6mpdmZnqpeaqruqmamZq7u7mZmYdleqqqqpq6qpdmeHeIhmZ4d2Z6q6mpd2Z6qpmaqru6qqqIq7u6eXmWVVaaqqqpu6qqdmeIeIh3iHdmeaq7mpmHmqqph5qqqpmql2m7qpiWZ1RZZqqZmpu6mJdmeYeIiImXdmqqm7mpqqqXeZqpqqqoqpl1m7qZq7yr3MnKuXiau5h3dmeZd4h3mXZmq6mrqndWd2bMzLvLu6qpllq6qrzN29/XbdyYu7vJV3ZVeZeIh3mXZWq6mau6V7lkvsq7u6qJqpdlaqqqq8y7u3i7qruYrMlpZVaYeIh3mXZWvLqnZ2fLt7zL3c3Luqqnp2V1e7rM3cu6qWp3d5qWarlVaHeIh3mHZWu6qpa5mlervLvN3cu6mYuaaZmWR3m8u6qZd3ipqnZ3ZmeHeIiHiHZnmYm7u6upirukIiEje7ZnqbmquVJDMzRqu7uqq7u6dnlmd3eIiIiHd4l2m7qqqqq6qpZURCRWu6p7q6xjJWV6qqqru7qqu5hmhmd3eIiJmImJeJvN3c3u2kMzSahSJFu2pqe7cyNom3RWfN3Mu6vLqod3d3d4iJmZmJe8tURFhDQ0q2NDaURWvJt8q8Y0SGRDanQ0VERWdWy6iXd3d4iJmZmnvdVUZ31Fh5u3RWaUVGvKucvLVESZRle7dpl6dlZ2vLeYeJiIiImZqnq0WrdVp1VWVWrLpkVFraucvbVESbq5VWVVVnVWzGNJhmiZmIiHmauWZDe7q6qYeau6mYZVZFnJtsrKRFRWeru6mXeZq7y3RFZWeZmIiHmaplVEe6q7u7u8qZmXVVZEe3xsm2VFVVequ7u6vLqnqoVnVmeamIiHh3ZVVWmqmqqHeKqqlkV3dEXLx8ulRlVkVmipq6l6qqu5bLVneamIiHmGdUV2Zoq6qamau6ZUaqdCbbycvUNWVlRVeZqXeJmqu5ZmVpeamIiImZlVq7d2ZmeKqZiXRWqmUy3rysv9E2WHVlZ5qZqYd3eWZneamamIiHiYdXq7imREVmd2ZUNZp0MT7sy8z/EVWHVERWZ5lmZURFZ5mZeZmIh3mXZnqrq6VUVmZmVERnZkMr7by8zvYVV3ZVVFZnZVVUVWmaqYiYeIh3mXZ5q7rLq6ZURURGl3d0Rd3byrvetEWalmZURFVVVYu6uql4mZeIh3mHmqvMvMzLlTIiI2dpqjNd3c28zexTS8t1UzISEjSbzMy6mZmZd4h4l4mqu7u7u7lUMiNFVptyJN7ty93t0xJbtlQzIiI0m7zMu6qqqZd4iImYmZqqq6mZlmVVVVZ3ZCRc3cy8zdxlQ2eZZlREVmZ6u6qqqqmZh4iImZmZmZeqd5ururu7umNO7N3by7vd3f80aqq7u7uqqph2Z3mqmZl4iImZmZh2aaqru8zMzLu3Lf/+7szN3u///iq7u7zMy7u6qVVWiamJl4iImYmpdlarqqy8zMy7u2Hv/+7tzO3v///yi7q7vMu7u6u2VWiamJmIiImYqpdWerqquqqqqpqmHP3L3buszdvN/Carqau6qqqqu5ZWiamamYh4mJqoZWm7mquqqqmqp1LP2k3sy9tFWt/CWaqqqqqrqpu6dmZniamYiImJqXZnm7mquru6qqplHP0hTN3NMyJd/BWaq6qqqrqqu5dmd3eamIiImZqGZ3m6mZqqqqqpp1Jv0Rvc2sVUJN9iV6mqqqqamZqpd4mYirqYiIqZd3d5m6mpqZqaqGZkMcoRMzpbmpIqwjRWmqqqqZmZqpmZmZirqIiJqnd3d5q7qpqZqZqmVEQRIRMiRFRVIjEkRFmqqqqamZqpiZmZiqqIiKqnd3d5mqmZqZqZqoVWVUQ0mlZWeqQzNnZUiaqaqZmpmpd4mZiqqYiKund3eqmql4mJp3mmRVart3u3ZmaaZ6Z3ZkVoqZqJmpmpl3mZmqqYiaund3mqmqmImKqIdmZlmqp2umVmeqmamHZ2VGqZqZmpmZmYeZmqqYiaund3qpmqmYmal2VXqqqqp2mVRFaaeau7mqlFeZqZmZmZmYd3eqqYiaund5qZmqmZmal1VZq6q7qXlkREVpmau7q7t1VpqZmXmZqYd3iqqYiaund4iZmZmYmZhmmaqWqqqqu5Z2i7qqqpaamZVpp5h3qoqYd5irqYiaqXd3iZmZmXmXZXq7qou8zMzd3d3czLu7q7u6dWZmZnqXd3eJmrqYiaqZl3mZmZmnmXdmqpmVqqqZqqq7qqqqqqaZmqZnmJeJqYdniZmqqYiaqpl3mZmZmpl2dpqpqFlkMiNEVlREMzRWVnmadpqaiZmXZniJmqqYiaqpl3d4mZmZmXZ5mpZDQyIzIiMzIiMyIzNYdmZ5qZiZh3d3iZmaqYiaqpiIZnd5d5qZdnh1QzWLzuzd3M3c7tu3MzRGd5qpiZd4d3mZmaqYiaqomZZWaKd3qalmZUNWWszd3d3d3d3cu2RDRFZ5qqiZiId3mZmaqYiaqYmpZViql3qalVVWmrunm7u6qqqqupZpqplmVnmqmZmZd3mZmaqYiaqZqoZVmqmHqalVVJqqu3eqqph3d4mWV5qqpmVWeqqpmZl3mamaqYiaqZqYZVmqmYqZdWVpqaqpd5qXZmZnZlaYmqp2ZmeqqpmZmHmZmaqYiaqZqZdWmqmZp3d2iamId5dlVFVVRERVVWd5qZZVaIiqqpmZmZmqqYiaqpmZdmmqmZp2dmqpmJd3ZkMzMzIiIzNGVWmZZVVniqqpmZmZmqqYiaqpmZdmmqmZmZdmmZl3ZndlQ0REREVVZ4dmeIdmZmipmZmZmZmqqYiaqpmZdmiqmYd3ZWh3ZmZ2Vqq93dzM3My7updoiJl2Z3eJmZmZmqqYiaqpmZdmiqmXZmVmh3Zpqpaszd7t3M7tzMy7pnmXinZmZ3mZmZmqqYiaqpmZdmmqmXZmZ3h3maqqq7vMzMzMzMy7u7qpmpZ3d2ZniJmZmqqYiaqpmZdoqZmqqpmqqaqqqrvLu7u7u7zMu7u8u7u7uqu7u6qqqqmqqYiaqpmamaqZmaq6u7uqvMu8zMzczLu83czMzMzMy7u6u7uqqqq6qrqYiaupmaqqmZiJqpq7u6q8zMzM3czLu73czMzMzMy7qquqqqqqqqqrqYiaupmZmZmIiImWaaqZqqqqqqqquql5u6uqqrq6qpl2l5qpmZmZmqqYiaupmaqqqqq7u6q7u8zM3u7u7u7u7u7u3d3Mu6u7umh3mqqqqqqqqYiaqqqqqqqqqru6q7zN3e/////////////+7cupqqu6l3eru7uqqqqYiaqqqqqqqqqZqpq7zMzN7u7u7u7u7u7u7u7Munmqqpl3eaqqqqqqqYiZqZmZmZmZmZmXmqmZqs3u7u7u7u7u7u7u3Muod5h3h3d5mZmZmamYiJqZmaqqqqu7u7u8zMzd3d3d3d3d3d3d3d3d3d3MzMu7qpd3d3iZmIiJmZmaqrq7u7zMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMu6qHd3eJmIiJmZmaqqq7u7zMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMy7qYd3d4iIiZmaqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqZmYiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIg=","iIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiJmZh3h3mpmqlmeZiIiImZmZmZmZmZiIiImZhmmqqpiZqXZ5mHeHeIiZqpdnh2q7u5RFeZiImZmZmZmZmZmZmZmZmZllarzMuru2VXqXiHd4iaqnZnl2vMyERFeZmZmZmZmZmZmZmZmZmZmZllVczMtnzHVVqZh3d4iJmmVWh3q8g0RWeZmZmZmZmZmZmZmZmZmZmZl2Vb27VFnKVVmpl3d4iZaWVWiXq7VXZ5mYiImYmJiYiId3d3mYiIiJh3ZkS9uqbLVWeqqJd4iaZ2VWmXur3teJmHd3l3iYiYd3d3d3eIh4d3d3ZTIu7uu8tmaHqXd4iZZ2VWppyr//6Zl3d3h3iYiId3d3dmd3d3Znd3ZjEW//592mRVand4iZaGVWpbyN//yJl3d3d3iYiId3d3d3d3d2Zmd3dkIRLPxs/JRFV3eIiZeWVXecyt77Z5h3d3l3mYiId3eIeHd3mHd3d3h2VERVEW/bQ0aXiYiZd2VZa3ISMVZ3d3d3dmZmZ3d3d2Z3Znd2ZmZnd3d3dVEa/9Q0aqioiZZmZpfBEREVZ3d2ZmZVVVZndmZmZmZmZmVVVWZmZndlIS/+U0W6eoiZdmaXqhIhE2Z4d3ZmZmZmZnd3dmVWdmdmZlVVZmZ4hmMR/+Y0W7eoiXZ3insyVURXeJh3dnd3d3d3d3d5Zmd3l3d3d2Z3eJh3VD/+Y1WreoiWZ5q6sjmXd3d3dmd3d3iImZd3eaupmHh3iZd2ZniXd3dlr/lFWqiYiGZ6u8UkmXdmZmZmZ3d3h3eJiHeau6qXd3eZdlVmd2Zmd2H/pUabmYh2Z6vNM0mXdmZmZmZ3d3mHeJiZd3mpqXd3eZe3Z2Z2d3eHEepkabmYh2ZqzcI0Z3d2d3d5mpmZqpqqqpiWeJqqqql3ZnqGZlZmZmFdqkarmYh2ZqzaNFZ3Z2ZmZ6qqrMu6q6qqmYeJqqu7qaZmeZdlVVZW/9u0armYh2VqzWRWZ2ZmZmZ6qqq7u6qqqqqZl5qqqru8t3dnd3ZVVY/9u1ZruYh2Vr3VZYeqqqqquqqqupupiZl3mIh3eaqrq8pqzLqpmqZFb+vJdruYh1Vq20VqrMu7zM3MzMzMzMu6p3h4d5iau8zLq7zMu7u7tVz+vbd7uYh1VoxUaKvMu7vLu7zN3cy7zLp3d4eZqqvMu7qqmZqru7um7+vcd7qYh1aZokeaq7qpmqqZvLu7u6qqqXd5mXqpqqmql2eZqqqqqob8vsl6qYh2apYkmamqmXd3Zld2VVZnqHepmap2q6qGZmVWZmeJeZqpXrvtp6mYh2mmUkmrq7mHd2VVVURERmqmepqal2q7qGVVVVVmZ6eZu6Rbvtp6mYh2qpQkq6m7mYmXd3ZmZmVmmmmnmad3qqh2ZmaZmHeamZqpMVvtt6mYh2uqMlu6m7mqu7qqqru7plVmepl6ebllVoqpdmeaqrupqpI7vtt6mYh2qpMlmqm6mqqZmHZmaYdkVqd6qam7d2R3ZlZ3dmdnq6qpLdrtt6qYh2qnMkeaq6Zou7u8y6VFZkV7uWpni6ZmRVV6q83MynVWq5P+ftt5qYiHqnMkeaqHq7u7q6maZmd0WKu4p3e6ZVVmWap5qqq7qmWpL+vtxpqYiJqlMkmqfMt1ZVZUVVe3ZkVnqmqaqnZUV3h0WFZVVqvLlqLuftxqqYiaqlMkm5m2VXxlVVrGNWaVVVm5ibq5ZlWYdEnKZmV7VWlnJOXtxpuYiaqjMkmpd3eaVLplvHNXd1ZFvKqbe6ZVR3dUjLR3WNdmrHEcjdtWqYiaqzMkZVrXRFZKZEVWS7h1VFvKube6ZkR6vLlmREW3REz4EezttmqYiaqzMkZUz/ypplV83MqXZkVVvKucq6VUN4iavttlVZy8/7EZbtxouYiavDMkZVr/3M3cvfuqd4ZjVVvJucu6ZVNnd3rO3avNxo/GERvtxquYh7vDMkVVa3TN7t3rVWZ3VEZnzHqbu3ZVRmd2dlbu3NxEZ2IR3txauYibzDMkZVZlREtkVnZWeGVFZnzHmcu6VVRmd2ZmaIdVRVmWMRzt1ruYibzDM1d3e7h3qHdmZod2Vnh5vJibq7dVVlZ3dmiZpmmXqXUz7t17uYibzDM1eXaqdnmGVVZ5dkVpl6u4dqa7dlVlVndlV5ZWd3pnY27txqqYibzDM1dmZ3ZmmWZmd5ZVVqd6qnd7WrdlVmVmh2ZnZmd3dndVztxqqYirzDNFmZiXZmd2d4dmVWaHaamaqrq6ZmV3dlZ3d3ZmZmZ3ZUPd2KqYirzENGqqmWZnlmZ2ZUR6mnmna7y7q6VnWXdkRWd2VVRVeZUyLtx7qoiry0RXqqqXZ5p2ZmVEWrendlvc28uqlVV3dkRFZlRVVmmqQR7tt7qoirylVnqqmXeZl2ZlVFepa0REzcy8u6x0R3dlVVZlZnZ3qqMR7tuLuoirxmZnmZmpiWZmZWZXeYiDS97cy93d3DOZhnd2VWaJmZqpIR3tybuoirxWZ5qpmqmXZmVmdoq7diz//93e7//iKal3dmZVVomqqpIRzt2ruoirtGeJqqmqmYl2ZniJu6VW///+7e7u7iGKl3dndmZ3eaqqIUzdyruoirZHiZmqmqmYmXZ3mZqpVP7czcy9zM3aF4eZeIiJmYeJqqEavduruYirRImZiamZipmamqmZd2RP3M3czN3czeF2aamJmamad4q5EXbcpqqYirRImYeamYmoiKqpmpmZRP3dvMzO7d3uNmeaqZmqmamHq5EWbKdFiYirRImYiJmqmXd5mZmpqZVOzKQ72+dYvcFneJmYmZmamHq5EXeotFl4iqRIiId3mqqpmZmZmWZlM5VCI2pLMiNiFFVmepmZmql3u5EUVd21l4imRId4d3mqmqqamZmWZkMiIiNHU1MzIhFEVmaamZqql3u5ERS721ZoilRIeJd3mqmpmamZmYdlZlRFdphqp2RFZlZmipmZmamIqoERrc2VVoilRHeJd3mqmZmaqZl2VFdndlZ1VFaWVZlmZViZmZmZmZQRERzLy4Zoh1RIiIh4mqmZmZmpdlVmZ6qYenZmaql6p3l2d5mpmZmZIREkukXLt4hlRHd3iImqmZl3d2ZZqpqrqqmWVVWXiru7qnZXqXmIiXEf9jZ6XMuYhlRHd3iZmqmZqXdlaKmau7u6u5dmaHqqqqqqhWl3d3iXFP8jW6bMuohlRHiImZiZiYmZdmmZmqmbu7u7u7u7y6uqmZl2eJeImJEd/VWGasuohlRHeIh4iHd3iZZ5q7u6u8zMy7vMzMzd3Mq7qXmZd5mYEf/+YzWsuohlRYiIiJmZiYd3eZmZiqqqqqqqqrqqqqqqaZmXmYeJh4ET//QjRquohlRneId4mZd2Z3iaq6erpkREVVZ2VWVERmV4epl3d3ZnER//7VVEuohmd3mZd3mXd3d3eaqnZmVDIzNEVVREQyJERnmph3d3dnMRX/7mVEuoiJqYmZd3d3eImZmqd2ZDNbzMunVEa5zKp1RWmqmYd3dnVFRCJGZEmoiZqYmYd3d4iImZmpZmVnq8vN3LqrzMzczLlVeqmZl3dmZVQzRXlEWoiZqoiIiIiJmZmZqXZmipu7u7vMy7u7u6qqplZoqaqZl3ZmRUVmlEWoiZqoeIiIiImZmal2Vpqqu7y7u7u8zMu6qpZlZmmqqZh3dmRERFZEVoiZqod4iIiIiImal2Z5maqauamZqqqqupmGZlZnqpmZh3h3ZVVEVVVoiZqYd4iIiIiIh4dnmYd3ZmZVVVVVVVZndnZ3ZXqYmZl4mYl2RDNWd4iZqYd4iIiIiHd3iJmHd2ZWREM0REREVmZnaYdWqYmZmJmZl2QzRmd4iZqYd4iIiIiXd3iJh3eHd3VVVERFVVaWdneZlmmYmZiImZmXVEVmmIiZqYd4mZiHiZl3d3dnZlVXZmZneYVEVVmZZ4mXZmeJiHd4qqZUZmmIiZqYeJmZmZmZl2ZmdmVVVqu7q7zLdUZmqpdml3dmd5iHd4mqdVZmZ4iJqYeJiHmZmZl3d3dmZnebu7u7u8uWqqqph2h5mYd3iId3mZZVd2Z4iZqpmZl3mZmYiZmZmau7zMzMzMzMzMzLuqqpiZmYmYmZd3mZZXqWZ4iaqpmZmZmqqZmZmXrMzM3d3c3d3d3d3dy7u6l3eZqpmZh3mZZYmXd4iaqpmZmaqqqaqZl4vMzNzMzMzMzN3d3MzMu6qqmZqpmZh3iZVWd3d4iaqpmZh5mZh5qZh5qquqqrq7u7u7u7u6qqqqqph4iXiId3mZZVZ2Z4iaqpmZmZqqqau8zMzMy7u7u7uqqruqu7u7u7u6qamZmZmZqqmXd2Z4iZqZmaqqqqqqu8zMzMzMzMu7u7u7uqu7vMu7u7uqqqqqqqqqmZh2Z4iZqZmqqqqqqZmru7u7u7u7uqu8zLuqq7u7qqq7qqqqqpmZmZmZl3Z4iJqYiZl4mZmZeJqqqqqpmZmaqqqqqqmZmpmZmZmZmXmZiJiImZiJd4iJqXd3d5mZqqqaqqu7u7vMzMy7u8zMu7qqqqmZd5mXiZmId3iIiZiIiJmYd3d5mZmZmZqrvMzMzMzMzMzMzMzMu7qqmZd5mZmZmYh4iIiZmIiJmYiId3iIiImZqrvMzMzMzMzMzMzMzMy7qpmZd4iIiIiIiIiIiZmIiImZmZmZmZqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqZmZmZmYiIiJiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIg=","iIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiImIh3mqp2iIiJmZmZmZmJiIiIiIiIiIiIiIiZiIh4iIiIiIiIiHd4iImZd3q7tWeHeJmZmZmZmZmZmZmYiIiIiZmImZiId3iHd3d4iIiHd4iImJd4rMVWeIiZmZmZmZmZmZmZmYiIiIiZmZmZmYdnmId3eIiJmId4h5mYZ5vFVWiImZmZmZmZmZmZmZiIiIiIiJmZmYmXinmHd4iIiZmId4h5mXZ5pEd4mZmZmZiYmImImIiIeIiId4iIiJiImWWmd4iImImZmId4h5l3eqIkd3mZmZmZmHd3iJmYiHeId3d3d3d4iZmWVWZomZmImZmHd4h5d3m8Ikd3iZmZmZl3d3eJmYiHeZh3d3d3d4iZmXVcZomZmZmZmHd4h5d3rNI0d3eJmZmZd3dneJmZiYeZmXeHd3d3iZmXZslnmZmZiIl3d4h5eJvdNFd3d5mZmXd3d3eIiZiIiImYiJl4d4iYiXdnpnmZmZd3d3d4iJZ6vcRFh3d3d3eYiImZmZiZmZiHeJmZmZmJiHd3d2iXiYmpd3d3Z4iJZ6zbRFeId2ZmeZiYmZmZmZmYd3d4mZqpmIh3d3d2apeImpd3d3Z4iJeKvMtVeYd3ZnmYmXmZmZmZh3d3d4mZmZmIh3d3d2aah4qph3d2Z4iJiavLtViZh3d5mImYmZmZmZd3eHd4mZmZmIiHiId3d5p4qph3d2Z4iZmZukVWeXd3Z5mImZmYiJmZd5mZmZmZmZmZmZmZd3d3mXmZh3d2Z4iZmKpEVmd3ZmZ5mImZqXiJiZh5mZmqmZmaqqmZmZd2d3iWeId3d2Z4iZmag0aZd3d3d5mImpmYiIiZh5mZmZmJmZmZmZmZeZd3mnd3d3d3Z4iZqpQ1eqd5d4mJmJmqqaqqmZmZmIiJiaqqqZmqmYiJdmmqlnd3d3d4iJqmMkaaaJd3mZd5mqq7uqmZmYd3iZmquru6qqqZh4Zmeqtnl2d4d4iZqmMkaZeZd3mYZ4mqqqmZmZiYh3iZeaq7u8u6qod3dmeqyohmd5h4iZqmMliJiqmpqqqqqqmrqpmZmZmImZd5qZiXeaqqq5qpqnrXZmeZmIiaulMld5q8zMzN3MzLmJq7uqqpmJmaqqdVRFVXvMzLvLu6qWZWeZmIiaukM1eqvN3d3curqXZVV6und4l3eaqZZURFVWm7uru7zLumZWeZh4iaukM1q7u7u7uql3ZmVVVoqXZnp2Z5l3ZmZmZniamaqqu6u4ZmeZd4iaukNFrMmpeWZmZlVVZnd2aJmZqJmWZmZmZlVVVWdneIqqq6dmeZeIibu0RGq7iqiWVUREREVWd1Vqqpp5mWZlVmVVVURERWZ5q6u6dmeIeIibylVXq6iqh2VVVVVVZmZ1aHmqp5eXZmZ2Znd2ZlVWaneZuqdmeIiIibtWZnqqeHZmmrq7q7dndlaKh3l6mHVXdmeJq7u6qqanZnuqdmeImIiblWZnmZd5mJq7u7vKZmd2Znl5p7p3VXdmiau7y7uqd5Znqph2eJmIibVXZ5d3mqq7u8uqu7uqdmZFeatqZmVWZ5u6ZEervMy7p2mqh2eJmIibVXaZdmmqq6qpd3ZXu6dmdVqqt7lmVmaKylZ2V4h5qquneahmeZmIiadXeZd5p3alejWWRVe7l2ZFmmprhmVWWbRWmnRFZlVqu6mZlmeZmIiZlXd3d5d7tX2UV0nGRkuWZFmquMlnZWaqNWq3VVO7dVZ4qphmeZmIiXdodnmHdlZ51ZpkvHNZqGZVq6t7p2ZmaZVUnKZmTLh2Z3u6d3mZmYiWZZl3ZVVlRnvLZWtUSqdmZVq4t7mnVVZ6qlRadlq5ZmmlenaYeamYiVVZl3VFeruWVqqZabqHd2VFm5ycqaVGaHirt2l5lWi6qWVmqpiamIiFVZmZZVd5u6lmeru6eHd1VWm6ycp6VGV3h5u7qZmKq5dmZmqqiamIh1VYmZZmd3mqq8u6dmeHZlVWq6x8uZZFVnd1Z3q7uqmqZnZmmpmamIh1Roh3ZmaZmZqrunZnd2ZkVWq6t8uZdlVmd2ZWeaqqiZdmeHmpiamIhlVod5mXd3eHeHdmd3Znd0Zmq6ybp3eFVmd3dnd4d5ZmeYqpmpiamIhlVod5qpdlVlVVVWZmVndldmqpx6pmZ2RmZndmZ4ZVVWeZqpmpiamIhlVomZmqiWVVVVZnZmZ3dldVmqxplmZmRmZ3d3Z5dmZ3eZmZmpmamIhlVomqqqqqiHZmZmZnd3Z1ZErL2rplVmaoZ2ZmZnZ5ipqpqqmqmZmIhlVpmqq7q6mHZVVVVWZnaUU0vM29yVNWm7ZmZVVFVoeaq6q6qqmamIhlZ5mqqqq7qXZlVVVmZmekRGzc293FNFa5ZmZVVVVnZ5u6q6qqmamIhmZ5mZqqqqqYdmZmd4h3mkNr3c28zbRGWXdmZmZmZneZqpqqqqmamIh2eJqZqpmpiXqYd3d3iHZjPN3c3Mzeo0Rnl2d4iZmYmpqpqpmqmamIh2eJqpqpipZ3qqmId2eHVST/7t3N3u9yNpqWd4mZmZqpq5mqqqmqmIiGeJqqqpeqd3mqqZl2aHVS3/7tzN3e/jJmhmd4mZmZqpqpmqqpmqmIiWeJmpmqiqmYmamZd3d3VW7bu7u9u73bJmZ3d4mZiamZqpmqmZmqmIiWaJqpmaqqmqqqqZmpl3Ve67u8ystm3dtmaZmZmZmaeZqpqqmZmqmIh1Z5mqmaqqqquqqqqphmSf7Lu8ydUV3e+VaqqZmaqpeZqqqqmamal4hlVomZmImqmpqqqZmpd2Vu25RLydQTvd5laJmZmamZmZqpqpmpmal4hlV4mZmZm6mqqZqqmXZVVKyTEltrdCOrtERWeYmZmqmYqpqpmpmamIhlZ5mZmqq7qqqZqql3VmVDZTJEVHZTNVRERFeoipqqmYq5qpmZiamIhmiYmZmZmqmZmZmZl3Z3ZTRVZmZrp5VURVZlepiZmZmYqpqpmIiqmIh3mYiJmZmqmZmamJmpZmaURnmnZmaaZFVmVlaJmZmZmZqpqZh4iqmIh4mYiImZmZmpmaqYdneZenZmqmZme6dmaZdmdnqYmZmZqpmZd3iqmIh3h4h3mZmpmYh4mXZpmrunZnqlRFe6qqq7uXdnqZp3iZmpeJd3eamIhmd3mHmZmZl2l3d3mru7umabu2VGrMy7q7qqlnmap3ipmpd3d3eamIhmZ3mYiZeZd3qXd3mZqZqnq7q7vMuqu6mqmal3d5l3eYmpiJiHeamIh1Znd3ZmZnd4l3d4qqmZvMzLq7zMu7q7u6qaqpmXd4h3mXeZiHeKmIh1Z3d3iXeIiImYiJmpd3qnqqqquqqqqqqqqZmZmYeaiHiImZiHeamYh2Z3d3mXeIh3mZmZeZd6lUMiM0l3llRWm7qaqpmZmZd3d3mXd2eamIiGZ4l3mod3d3mZiZl3ZmVDIzETRFQhMzVneZqpmZmZd3d3h3dmeamIiWd5mHmYd3d4mZmqdWVWJc3v7curK9/nMiNFZ5iJmZiHd3d3dneamIiXmZmHiHZnd3mZmqZWVqvNzN3MzN3u3cmmVVZpmal5mHd3d3d3eamIh3mYd3d3dnd5qpmZZWZ3eru7vMzLvLu6qplld4qqqZmZmZd4d3eamIhmd3d3d3dmeZqpmXZWZmd6u7zMzMzLqqmYqFeZqpqpmaqph3d3eamIhlZ3d4d3h2d5qZqZZWdmdmmZqqqqqol5dnh2Z4qZqZh5qpl3d3eamIhlZ3d3d3h2d3d5lmVmZlVUREQzNENERFVmZmZmeJqZd2d3d3d3iamYh2Z4d3d3d2d3d4ZVVnZURERDMzM0MzNERVVmZmd5mZhmd3d3h3iamYhmd4h3d3dmeYd3ZmZ3ZmVUVnVVVWVUREVVZmdohpmZhniXd4h4iamYhnmZmId3dmd2Znl2d5mqu7zMy7u7vMu6mZqXl3dmZndniYd3mYiqmYh5qpmYd3dmZmZol3qrq7zMzd3d3MzN3cu7urund2ZmZnd3d3mYiamYiKqpmZd3d3d3eJl5qqqqu7vMu7zMu7vLq6qqqXiWZ2Znd3d3iZiamYiaqZmZmJqqqqqpqru7vMzMzLu7u7u7vMvLu7u6qoeIh4iId3iZmqmYiaqpmZmqqqqqqru8zN3dzMzLu8zMzMzM3d3Mu7qqiJl5mZh4mZmqqYiZqpmZqqqru7u7u7zMzMzczLu7zMzMzMzMzMy6qZiZl5mZmJmZmqqYiZqpmZmZqqqJmZmZqqu6qqq7uqqqqqq7uqqqq6l3iZl5mZmZmZmqmYiaqpmqqqqqqrvMzMy7u7u7vLu8zMzMy7u7u7q7u7u7u6qqqqqqmqqYiaqpqru7u7vMzM3dymZru7zdzd3e7t3Lu8zMu7u8zMzLu7u6qqqqqYiZqZqru7u7u7zMzMylRqqqve7u7u7d3Luru8u7u7u7u7u7u6qqqqqYiZqZmZmZqqqqqqqYmpeZmarN7u7t3dzLuqqqqqqqqqmqiJmZmZmamIiJmZiHdmd3Z3h2d3q7u7vM3d3d3d3d3dzLu6qrqqqqqqmaqqqZmamYiJmZmYdmZ3ZmZmZ6vMzMzMzMzMzMzMzMzMzLu7uqqqqqqqqqmZmZmYiImZmZl3mqqnZ2abvMzMzMzMzMzMzMzMzMzMy6qZmZmZmZmZmJmZmIiImId4mZmZmqqqqqqqqqqqqqqqqqqqqqqqqqqqqqmZmZmZmZiIiZiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIg="];function ko(e,t,o,a,i){let r=a.length/2-e.extra,n=new Set,s=[],c=e.view;for(let h=0;h<e.extra;h++){let u=e.end+4*h;n.add(c.getUint16(u,!0)*r+c.getUint16(u+2,!0))}let l=new Map;for(let h=0;h<o.short;h+=3)if(a[t[h]*2+1]===10)for(let u=0;u<3;u++){let f=t[h+u],q=t[h+(u+1)%3],g=f<q?f*r+q:q*r+f;n.has(g)||l.set(g,(l.get(g)||0)+1)}for(let[h,u]of l){if(u!==2)continue;let f=Math.floor(h/r),q=h%r,g=(i[4*f]+i[4*q])/512,Z=(i[4*f+1]+i[4*q+1])/512;Z<.1||Z>.91||Math.abs(g-.5)>.385||Math.abs(g-.5)>.285&&Z>.54&&Z<.748||a[2*f]!==a[2*q]||a[2*f+1]!==a[2*q+1]||s.push(f,q)}if(!s.length||r+e.extra+s.length/2>65535)return;let m=e.extra+s.length/2,d=new Uint8Array(m*4);d.set(new Uint8Array(c.buffer,c.byteOffset+e.end,e.extra*4));let p=new DataView(d.buffer);for(let h=0;h<s.length;h++)p.setUint16(4*e.extra+2*h,s[h],!0);return{view:p,end:0,extra:m}}function He(e,t,o){let a=e.charCodeAt(81*o+t>>1),i=(t+o&1?a&15:a>>4)-8;return i*Math.abs(i)*(.0022/49)}function Qo(e,t,o){let a=(t-.23)*80/.54,i=(o-.29)*88/.56;if(a<=0||a>=80||i<=0||i>=88)return 0;let r=a|0,n=i|0,s=a-r,c=i-n;return(He(e,r,n)*(1-s)+He(e,r+1,n)*s)*(1-c)+(He(e,r,n+1)*(1-s)+He(e,r+1,n+1)*s)*c}function Io(e,t,o,a,i,r,n,s,c,l){let m={full:c.full,short:c.short},d=Se(e,o,i,r,n,s,m);if(!d)return!1;let p=n.length/2-e.extra,h=[atob(ct[l]),l===1?atob(ct[3]):null];for(let f=t.extra;f<e.extra;f++){let q=p+f,g=(s[4*q]*16+(s[4*q+2]>>4))/4095,Z=(s[4*q+1]*16+(s[4*q+2]&15))/4095,v=Math.abs(g-.5);if(Math.abs(Z-.7)<.009&&v<.1||Math.abs(v-.125)<.055&&Math.abs(Z-.5)<.011)continue;let b=e.view.getUint16(4*f,!0),x=e.view.getUint16(4*f+2,!0),y=0,V=0;for(let R=0;R<3;R++){let I=i[3*b+R],L=i[3*x+R];y+=(i[3*q+R]-.5*(I+L))*r[3*q+R]/127,V+=(I-L)*(I-L)}let w=Math.min(.00134,.114*Math.sqrt(V)),k=Qo(h[n[2*q]>>4],g,Z),z=1-.86*Math.max(0,Math.min(1,(Z-.726)*22)),Y=Math.min(w,Math.max(-w,z*(.84*k-.35*y)));for(let R=0;R<3;R++)i[3*q+R]+=Y*r[3*q+R]/127}let u=new Uint16Array(a.length+m.near);return u.set(a),u.set(d.subarray(m.end),a.length),c.focus=a.length,c.focusFull=m.near,c.focusShort=m.nearShort,u}function de(e,t,o,a,i,r){let n=o.matrixWorldInverse?.elements,s=o.projectionMatrix?.elements;if(!n||!s||!t?.domElement||!e.userData.focus)return!1;let c=-(a*n[2]+i*n[6]+r*n[10]+n[14]),l=.114*t.domElement.height*s[5]/Math.max(.13,c),m=o.aspect<.85,d=m?226:134,p=m?194:113;if(c<=0||l<=(e.drawRange.start===e.userData.focus?p:d))return!1;let h=a*n[0]+i*n[4]+r*n[8]+n[12],u=a*n[1]+i*n[5]+r*n[9]+n[13],f=e.userData.focusFull>1e5?.55:.24;return Math.abs(h*s[0]-s[8]*c)<=c+s[0]*f&&Math.abs(u*s[5]-s[9]*c)<=c+s[5]*.23}var $o=`
-${Fe}
-${Je}
-${Ae}
-${Me}
-${_t}
-${We}
+`;function yo(e,t){let a=e.length===104,o=e.length===56;for(let i=0;i<e.length;i++){let r=e[i],n=a&&i>=48,s=n||o?(i-(n?48:0))%28:-1;if(s>=10&&s<22)continue;let l=i%2===1;for(let h=1;h<=6;h++){for(let d=0;d<3;d++){let m=3*r+h*6+d,f=(t[m+3]-t[m])*(l?.21:-.05),c=h<6?t[m-6]+t[m+6]-2*t[m]:0,u=(l?.205:.116)*c;t[m]+=u-f,t[m+3]+=u+f}if(s>=22&&h>3){let d=(h-3)**2;for(let m=3*r+h*6;m<3*r+h*6+6;m+=3)t[m+1]+=d*.0026,t[m+(n?0:2)]+=d*(n?-.0018:.0018)}}}}function bo(e){let t=Math.min(1,Math.max(0,e));return t*t*(3-2*t)}function xo(e,t,a){let o=e===104;if(!o&&e!==56&&e!==48)return;let i=o?2:0;for(let r=0;r<t.length;r+=2){if(t[r+1]!==10&&t[r+1]!==13)continue;let n=3*(r/2),s=o&&t[r]>=16,l=s||e===56,h=o?(a[n+1]-.764)/(s?.93:1)-.744:a[n+1]-1.508,d=Math.max(0,h-(l?.091:.118));if(d>0&&(a[n+1]-=.28*d*d/(d+.008)),!l||h>-.031)continue;let m=a[n+i]-(o?.95:0),f=Math.abs(m);if(f<.064)continue;let c=o?2.156-a[n]:a[n+2]-.099,u=bo((f-.064)/.031),p=u*bo((-.031-h)/.11),v=p*p,g=.57*Math.sin(128*c+31*h)+.43*Math.sin(207*c-29*m);a[n+i]-=Math.sign(m)*(.009*v-.001*g*p);let Z=Math.max(0,-.093-h),q=.36*Z*Z/(Z+.009)*u;a[n+1]+=p*(.0021*g-.0015)+q,a[n+2-i]+=(o?1:-1)*.002*v}}function wo(e,t,a,o,i,r){let n=new Uint8Array(a.length/2*3),s=h=>o[4*h+1]*16+(o[4*h+2]&15),l=[];for(let h=0;h+36<=t*3;h+=3){if(a[e[h]*2+1]!==13)continue;let d=e[h];for(let c=1;c<6;c++)d=Math.min(d,e[h+c]);let m=d+14<=a.length/2;for(let c=0;c<36;c++){let u=e[h+c],p=d+2*Math.floor(c/6);(u<p||u>p+3||a[2*u+1]!==13)&&(m=!1)}for(let c=0;c<14;c+=2){let u=d+c;(s(u)!==s(u+1)||c&&s(u)<=s(u-2))&&(m=!1)}if(!m)continue;let f=1+(l.length*73+19)%139;for(let c=0;c<14;c++){let u=3*(d+c);n[u]=(c&1)*255,n[u+1]=Math.round(Math.floor(c/2)*255/6),n[u+2]=f}l.push(d),h+=33}if(i&&r){yo(l,i),xo(l.length,a,i);for(let h of l)for(let d=0;d<12;d++){let m=3*h+d;i[m]-=r[m]*((d<6?.00131:31e-5)/127)}}return n}function Go(e,t,a){let{position:o,normal:i,rig:r,tint:{array:n}}=e.attributes,s=e.index.array,l=new Float32Array(t),h=new Float32Array(t),d=new Array(1024),m=c=>Math.min(31,Math.floor(c*32));for(let c=0;c<t;c++)l[c]=(16*n[4*c]+(n[4*c+2]>>4))/4095,h[c]=(16*n[4*c+1]+(n[4*c+2]&15))/4095;for(let c=0;c<e.userData.short;c+=3){let u=s[c];if(r.getY(u)!==10||r.getX(u)>=16!==a)continue;let p=s[c+1],v=s[c+2],g=m(Math.min(l[u],l[p],l[v])),Z=m(Math.max(l[u],l[p],l[v])),q=m(Math.min(h[u],h[p],h[v])),b=m(Math.max(h[u],h[p],h[v]));for(let y=q;y<=b;y++)for(let x=g;x<=Z;x++)(d[y*32+x]??=[]).push(c)}let f=new E;return(c,u)=>{for(let p of d[32*m(u)+m(c)]||[]){let v=s[p],g=s[p+1],Z=s[p+2],q=l[g]-l[v],b=h[g]-h[v],y=l[Z]-l[v],x=h[Z]-h[v],V=q*x-b*y;if(Math.abs(V)<1e-11)continue;let k=((c-l[v])*x-(u-h[v])*y)/V,z=((u-h[v])*q-(c-l[v])*b)/V;if(Math.min(1-k-z,k,z)<-1e-5)continue;let w=Y=>new E().fromBufferAttribute(Y,v).multiplyScalar(1-k-z).addScaledVector(f.fromBufferAttribute(Y,g),k).addScaledVector(f.fromBufferAttribute(Y,Z),z);return{p:w(o),n:w(i).normalize(),x:c,y:u,joint:r.getX(v)}}}}var Po=[[-134,210,-193,293,-228,365,-239,492],[93,202,168,256,201,339,208,434],[-250,395,-223,504,-266,591,-274,684],[217,441,201,516,222,621,261,703],[-300,495,-288,579,-307,674,-332,708],[293,500,301,594,291,673,326,713],[-10,157,-21,182,-48,222,-91,257],[14,175,49,178,66,203,92,251],[-82,188,-118,218,-140,246,-166,324],[101,211,156,252,155,278,188,344],[-167,253,-218,333,-234,349,-245,434],[174,273,192,313,215,358,201,474],[-276,345,-240,462,-267,541,-260,643],[242,345,220,469,206,564,230,650],[-271,515,-267,614,-274,687,-304,731],[265,471,247,581,269,687,282,734]],Oo=[[-69,167,-134,232,-183,269,-209,370],[134,129,179,190,226,223,257,308],[-261,374,-239,479,-275,574,-267,653],[273,264,290,338,314,390,311,474],[-283,473,-274,535,-290,656,-323,714],[-328,470,-324,557,-346,639,-370,697],[48,139,38,179,36,203,11,228],[98,111,125,156,142,187,177,243],[-23,166,-61,220,-101,217,-136,276],[172,143,229,197,224,262,274,314],[-175,246,-225,294,-215,354,-242,425],[243,266,271,309,298,351,294,419],[-252,324,-260,453,-249,511,-268,623],[-285,341,-256,462,-271,548,-291,633],[-284,512,-265,618,-306,658,-325,737],[-358,431,-360,522,-365,625,-368,701]];function Qo(e){let t=[];for(let a=0;a<8;a++){let o=-226+65*a+8*Math.sin(a*3.9),i=e===1?86:e===2?-83:6,r=(e===0?236:263)+11*Math.sin(a*4.3)-(e===2?.12*o:0);t.push([o-i,119,o-i*.97-13,174,o-i*.19+9,199,o,r])}return t}var $o=[[[-17,232],[-61,236],[-105,231],[-166,228],[-228,227],[22,233],[72,241],[125,239],[181,238],[231,226]],[[-24,287],[-65,287],[-109,258],[-165,249],[-223,247],[15,281],[61,258],[109,254],[169,243],[220,249]],[[-17,277],[-60,284],[-111,296],[-164,264],[-224,239],[22,270],[67,268],[118,252],[169,228],[226,215]],[[-49,238],[-95,243],[-142,281],[-182,333],[-216,381],[-6,255],[46,263],[96,289],[133,326],[171,360]],[[38,196],[-26,219],[-84,239],[-143,274],[-202,335],[97,181],[133,198],[171,210],[208,221],[249,249]]];function _o(e,t,a){let o=t>=3,i=t===3?-26:78;$o[t].forEach(([r,n],s)=>{let l=s<5?-1:1,h=o?.71*(r-i):[l*23,86,-83][t],d=(t===3?48:0)+(l>0?o?28:24:0)+2*(s%5);for(let m=0;m<2;m++){let f=s*4.12+t*1.83+m*2.71,c=(o?18*l:-7)+6*Math.sin(f),u=[r-h,93+12*Math.cos(f),r-.69*h+c,.34*n+56,r-.18*h+c,.8*n,r,n+(m?9+8*Math.cos(f):-2)],p=ht(e,u,m?1.13+.22*Math.sin(f):2.42+.48*Math.cos(f),(o?3.2:5.23)+m*.65,m?l*6.9:0,f,null,!o);p&&a.set(d+m,p)}})}function ht(e,t,a,o,i,r,n,s=!1){let l=[];for(let d=0;d<7;d++){let m=d/6,f=1-m,c=y=>f*f*f*t[y]+3*f*m*(f*t[y+2]+m*t[y+4])+m*m*m*t[y+6],u=.5+.001*(c(0)+i*(.6+m)+2.5*Math.sin(r+5*m)),p=.001*(c(1)+i*.8*m),v=e(u,p);if(!v)return;let g=4*f*m,Z=.65*Math.cos(r*1.73)+.43*Math.sin(r+m*5),q=s?2.19+.28*Math.sin(r):.79+.61*Math.sin(r),b=-2.1*f*f+(o+Z)*g+q*m*m;if(v.p.addScaledVector(v.n,.001*b),n&&d>2){let y=((d-2)/4)**2,x=n.sign*y*(.004-.009*y),V=y*(.013+.005*Math.cos(r));if(v.p.y-=y*(.012+.007*Math.sin(r)),n.seated){let k=Math.max(0,1-n.f*1.8);v.p.x+=.005*y*k-.24*V,v.p.y+=y*(.008+.013*k),v.p.z+=x}else v.p.x+=x,v.p.z+=V;v.y-=.066*y}l.push(v)}let h=new E;for(let d=0;d<7;d++){let{n:m}=l[d],c=new E().subVectors(l[Math.min(6,d+1)].p,l[Math.max(d-1,0)].p).cross(m).normalize();c.dot(h)<0&&c.negate(),h.copy(c),l[d].half=c.multiplyScalar(5e-4*a*[.18,.69,1,.88,.58,.24,.043][d])}return l}function ea(e,t,a){let o=[],i=[],r=new Map,n=e.attributes.position.getY(e.index.array.find(l=>e.attributes.rig.getY(l)===13)),s=a===104?[3,1]:a===56?[4]:[n>1.644?0:2];for(let l of s){let h=Go(e,t,l===3);if(_o(h,l,r),l>=3)for(let m of[-1,1])for(let f=0;f<12;f++){let c=f/11,u=m*1.1+2.8*f,p=f<3?.78+.13*f:f%3===0?1.04:1.85+.48*Math.sin(u),v=l===3?m<0?251:222:269,g=l===4&&m===1?[188+144*c,191,266+74*c,286,284+81*c,302,323+58*c,439+83*c]:[m*(185+114*c),224+32*c,m*(v-13+115*c+5*Math.sin(u)),359+37*c,m*(v+101*c-5*Math.cos(u)),562+19*c,m*(v+32+104*c),676+48*c+32*Math.sin(u)],Z=(l===3||m<0)&&f>0&&f<11?{sign:m,seated:l===3,f:c}:null,q=ht(h,g,p,(Z?4.93:3.29)+.63*Math.cos(u),0,u,Z);if(!q)return;i.push(q)}let d=l===3?Po:l===4?Oo:Qo(l);for(let m=0;m<2;m++)for(let f=0;f<d.length;f++){let c=(f+l*.71)*2.97+m,u=m?.91+.19*Math.cos(c):(l<3?1.51:1.26)+.39*Math.sin(c),p=ht(h,d[f],u,m?4.78:3.63,m?f%2===0?-6.8:6.8:0,c,l>=3&&d[f][7]>655?{sign:Math.sign(d[f][6]),seated:l===3,f:Math.max(0,(Math.abs(d[f][6])-246)/109)}:null);if(!p)return;o.push(p)}}return{set:o,comb:i,fringe:r}}function zo(e,t,a,o){if(o!==56&&o!==104&&o!==48)return;let i=!1;if(o===48){for(let s=0;s<a;s++)if(t[2*s+1]===10&&e[3*s+1]>1.655){i=!0;break}}let r=o===104,n=s=>(s=Math.max(0,Math.min(1,s)),s*s*(3-2*s));for(let s=0;s<a;s++){let l=t[2*s+1];if(l!==10&&l!==13)continue;let h=r&&t[2*s]>=16,d=h||o===56,m=e[3*s+1],f=h?.744-(m-.764)/.93:1.508-m,c=3*s+(r?2:0),u=3*s+(r?0:2),p=e[c]-(r?h?.95:.915:0),v=e[u]-(r?h?2.156:1.452:.099),g=n((Math.abs(p)-.049)/.031),Z=n((-f-.046)/.074),q=n((.014-f)/.053),b=Math.sin(134*p+49*v)+.43*Math.sin(189*v-56*p),y=p-(h?-.009:.021),x=d?.0103-.007*n(1-Math.abs(y)/.023):i?.006:.0053+.0017*p/.072,V=d?.081*n((.129-f)/.075):i?.132*q*(1-n((-f-.045)/.063)):.029*q;if(e[c]+=p*(V*g+Z*((i?-.019:.021)+.008*b)),e[3*s+1]+=Z*(x+64e-5*b-1.11*p*p),e[u]+=v*Z*(.058+.016*b),!d||f<=.068)continue;let k=r?2.156-e[3*s]:e[3*s+2]-.099,z=r?e[3*s+2]-.95:e[3*s],w=Math.abs(z);if(k>.04)continue;let Y=n((f-.068)/.067)*n((.04-k)/.047)*n(w/.023),I=n((.074-w)/.043),M=.00135*Math.sin(213*z+37*k)+93e-5*Math.sin(314*k-92*z);e[3*s+1]=m+Y*(.0026+.012*I+M)}}function ko(e,t,a){let o=e.attributes,i=e.userData;if(![48,56,104].includes(a))return;let r=ea(e,t,a);if(!r)return;let{set:n,comb:s,fringe:l}=r,h=14*n.length,d=36*n.length;if(o.position.count+h>65535)return;for(let k of Object.values(o)){let{array:z,itemSize:w}=k,Y=new z.constructor(z.length+w*h);Y.set(z.subarray(0,t*w)),Y.set(z.subarray(t*w),(t+h)*w),k.array=Y,k.count+=h}let{position:m,normal:f,tint:c,guide:u,rig:p}=o,v=new Uint16Array(d),g=0;function Z(k,z,w,Y){for(let I=0;I<7;I++){let{p:M,n:W,x:F,y:J,half:H,joint:P}=k[I],B=Math.round(F*4095),se=Math.round(J*4095);for(let X=0;X<2;X++){let oe=2*X-1;m.setXYZ(z,M.x+oe*H.x,M.y+oe*H.y,M.z+oe*H.z),f.setXYZ(z,W.x,W.y,W.z),p.setXY(z,P,13),c.array.set([B>>4,se>>4,(B&15)<<4|se&15,225],4*z),u.array.set([X*255,Math.round(I*255/6),w],3*z),z++}if(I&&Y){let X=z-4;v.set([X,X+1,X+2,X+2,X+1,X+3],g),g+=6}}}if(s.length||l.size){let k=0;for(let z=0;z<t;z++){if(p.getY(z)!==13||u.getY(z)>0||u.getX(z)>0)continue;let w=l.get(k);w&&Z(w,z,u.array[3*z+2],!1);let Y=k++-(a===104?48:0),I=Y%28-10;if(s.length&&I>=0&&I<12){let M=I+(Y>=28?12:0);Z(s[M],z,144+19*M%53,!1)}}}n.forEach((k,z)=>Z(k,t+14*z,200+19*z%53,!0));let q=e.index.array,b=[i.short];i.near&&b.push(i.end+i.nearShort),i.focus&&b.push(i.focus+i.focusShort);let y=new Uint16Array(q.length+d*b.length),x=0;for(let k=0;k<q.length;k++)k===b[x/d]&&(y.set(v,k+x),x+=d),y[k+x]=q[k]+(q[k]>=t?h:0);e.index.array=y,e.index.count=y.length;let V=a===48?0:216;i.full+=d,i.short+=V,i.near&&(i.end+=d,i.near+=d,i.nearShort+=V),i.focus&&(i.focus+=2*d,i.focusFull+=d,i.focusShort+=V)}function Vo(e){if(!(e instanceof ArrayBuffer)||e.byteLength<8)return!1;let t=new DataView(e);if(t.getUint32(0)!==1396919857)return{raw:e,extra:0};let a=8+t.getUint32(4,!0),o=(e.byteLength-a)/4;return a<16||!Number.isInteger(o)||o<1||o>4096?!1:{raw:e.slice(8,a),view:t,end:a,extra:o}}function Ee(e,t,a,o,i,r,n){let s=i.length/2-e.extra;if(!e.extra)return t;let l=new Map,h=(p,v)=>p<v?p*s+v:v*s+p,d=(p,v)=>r[4*p+v]*16+(v?r[4*p+2]&15:r[4*p+2]>>4);for(let p=0;p<e.extra;p++){let v=e.view.getUint16(e.end+4*p,!0),g=e.view.getUint16(e.end+4*p+2,!0);if(v>=g||g>=s||i[2*v]!==i[2*g]||i[2*v+1]!==i[2*g+1]||l.has(h(v,g)))return!1;let Z=s+p;l.set(h(v,g),Z);let q=i[2*v+1]===10;i[Z*2]=i[v*2],i[Z*2+1]=i[v*2+1];for(let w=0;w<4;w++)r[4*Z+w]=r[4*v+w]+r[4*g+w]+1>>1;if(q){let w=d(v,0)+d(g,0)+1>>1,Y=d(v,1)+d(g,1)+1>>1;r[4*Z]=w>>4,r[4*Z+1]=Y>>4,r[4*Z+2]=(w&15)<<4|Y&15}let b=0,y=0,x=0,V=0;for(let w=0;w<3;w++){let Y=a[3*g+w]-a[3*v+w],I=o[3*v+w],M=o[3*g+w];b+=Y*Y,y+=Y*I,x+=Y*M,V+=(I+M)*(I+M)}let k=0;for(let w=0;w<3;w++){let Y=o[3*v+w],I=o[3*g+w];o[3*Z+w]=Math.round((Y+I)*127/Math.sqrt(Math.max(1,V)));let M=(x*I-y*Y)/16129;k+=M*M,a[3*Z+w]=M}let z=Math.min(q?.191:.14,Math.min(q?.00155:.0041,.105*Math.sqrt(b))/Math.sqrt(k+1e-15));for(let w=0;w<3;w++)a[3*Z+w]=(a[3*v+w]+a[3*g+w])*.5+a[3*Z+w]*z}let m=new Uint16Array(t.length+n.full+6*e.extra);m.set(t);let f=t.length;function c(p,v,g){m[f++]=p,m[f++]=v,m[f++]=g}function u(p,v,g,Z,q,b){if(!Z)return c(p,v,g);b?(c(p,Z,b),c(Z,v,q),c(b,q,g),c(Z,q,b)):(c(p,Z,g),q?(c(Z,v,q),c(Z,q,g)):c(Z,v,g))}for(let p=0;p<n.full;p+=3){p===n.short&&(n.nearShort=f-t.length);let v=t[p],g=t[p+1],Z=t[p+2],q=l.get(h(v,g)),b=l.get(h(g,Z)),y=l.get(h(Z,v));q&&!y||q&&b&&y?u(v,g,Z,q,b,y):b&&!q?u(g,Z,v,b,y,q):u(Z,v,g,y,q,b)}return f!==m.length?!1:(n.end=t.length,n.near=f-t.length,n.nearShort??=n.near,m)}var ft=["iIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiJmZmZmZmIiIiImIiIiJmZmZmZmZmZmYiId3eIiIiIiIiHd4iId3iIiZmZmZmZmZiIiImZmJmZmZmZmZmZmZmZh3d3d3d3eIiImHd4iId3iJmZmZmZmZmZmHd4mZmIiZmZmZmZmZmZmZh3dmZ3d3eIiImXd3iId3iImZmZmZmZmZmHeImZmHiJmYiZmZmZmZmZd3dmd3d3eIiImHd3d3d3eIiZiJiId3d3d3iJmJmHd3d3d3eIiHd4eXd3dnh4iIiIiHh3d3dmZmZ3iZiId3ZmZmZniZmJmHZmZmZmZmd2Z3d2ZmZnd3eJiIiHd3d3d3dmZnmYh3d2VVVVVneZmIh2ZmVVVVVmZmZmZmZmZnd3eJiIiHd3d3d4dmZnmHd3ZlVVVVVmeZl3d2ZmVVVVVVVVZmZlZmZnd3eZiIiHmHd3iZd3d3h3d3ZmZmd3dmeZl3eYd2ZmZmZmd2ZmZmd3d3d3eZiIiImZmZmZiIh3d3Z3eJmYmZmZh3d4iamXaZmZd3mXeIh4mYd3d3eJiIiJmZmZmZmYh3mXd5mZmZmqqpl3d3eaqXeZmZd3mXeHd4mYd3d3d5iIiJqZmZmZmZh3mZiZmpmZqpmZl3d3eZqXeZmZiImXiHd4mYd3d3d5iIiJmZmZmYiZh4iIiZmZmZmZmZh4iIiImXeJmZiYmYiHd3iYd3d3eIiIiZmYmZl2Z3dneJmZmZmXeJmZd4iIh3eJmaqqmZmHdmZmZ3d3h3iZeIiZmYmZhmeZd3mamZmZmXeJmYeIiIh3eZmZqqmZl2Znd3eHZnd3iZeIiImXeJdnmpd3mZmImZmHeJmHiIiId3mZeZmamZh2Z4iZmXdnd4iZd4h4mXd3d4mqmJmYmZmZmbupl3eIiHiZmZmqqpeqmZmamqqZd3d4iZd4h4mXd3eZm7qWeJmXZnq8yql4mZmHiamIm7u7q7qpeamqqpd3Z3iZiIh4mXiYiam5amZ3ZmZ5mrupd5mZd3ial4q7u8zLp2Z5mZqpmZZniZiIiJmYiZmqq7e6qpq7qrupmXmqmZmZmqmXeaqYeYaqm6mJqpqpdneZmIiJmHiZrKqrqpy7vdzMy6qru7u7u7u7u6q7qpZ4Z5vKZoqauqdmeZmIiJmXiZqpd3dlZmmqqqqruru7zLu7u7u7qqqpd2Z3dWVoqqu6dmeZmIiZmXeZmZiIh2hlZ5l3mqqqqqu7qqqqqqp5mXZ4d2d2Z4qqqqdmeZmIiZmXeZiJmXd2ZVVUREVWeZmqmYh5mZqpl2ZlVVVlZneZmpqqdmeamYiJmXmpmJmGZlVVVVVUREaJqqqXdniqqpplVUVlZmZnaXiYmqp2eamYiZmIqpmYmHeXl4eKmpZVZ5mZd3dnmqqpdlZlaZmHiJeHd3qZqXeamYiZiJqqlmaaqqu7upZ2ZmVWZlVnlmZmZ2ZmZ4maururqpl3qHmZeamYiJd5qpZWeqq7p2Z6dmZndlZmZnpolmdmZnZ3enmaurqpqHp2h3eZmYiJial3Zqu7llabzN3LpmZlVmZVdWZVZlRmV5vdy4dVWsy5lmd2eZmYiZmXaZZqpmaZu8zMyryVVlV3aXp6lnZmVmaaqrzMuqZme6lmdmeZmYiZl3mpiqaszL3ZVERFzKVkVVd2lph2ZlVlrHZUNHu9zLZay5dmeZmYiZmZqIlld2eplDV3qlRqhkVnmaubmpZmVmtEa7VWZme7uWq6ZneZmYiZqZqXdUemVnxmebqnRHllZ3eqt7mqZWZ5ZEe7lnRsdlV2Znd4maqYiZl3dlVVe7ZFu6arZUNEVld2m6ubq6ZWd3RERquVa6VEmWVFd2eamYiZmYZmZmaru5ZnenarqVaGdmnKubq6ZWd2Wqt1qmdmm7qnZVVmeamYiZmXZmd2Z6qrt2eau7Vld2dmnauLmpZmZ3Vmqpqnmau6p3ZWZXmZmYiZmHZWZmZVVnu7u7hVRZd2ZVnZlrl2VmV5hUZavMy6d2VFVmZWd5mYiZl2ZnmmVVVVd6qWVFR5d2ZVrXprqlRmWZpTZVqruoZVRFeoZmaamYiJmHmZrLdndmZmdmZWiah2VXvZurq5RWWJqlZmZmZmZmmZu6l3eamYiImYmqvMqWVEVVVVVHu7dkRnvKy7u6RFR5q6RFVVVVVWiqzLqXeJmYiJmZeau7u6ZlVmVVRZqpZkaZvLy7u7VER4qqZEVVVVV3mru6mXeamIiJmZmZqqq7qpdmZVqqqWZViazLy8zMZVRmmHmWVWZ5q6u6qqmJmamIiJmZmqu7vMu7p1VZu7qWVEV73d7O3dpERVZ6q7VFarvMy6u6qqmamYiJqZmqu7vMzLqVRZu7qmQjRr3t3N3ttDNFZ6u7pVm7zMy6u6qqmamYiJqZmqqqu7u6qmaaq6mlMmVrzM28vMuEM0Z5q6l2eqq6u6qpmqmaqYiZqZmph4ipeYd4mpq5ZjXv7Ly7ysvMvf9EeImqmZdneXmpmZmZmaqYiZqZqpl3aXZmmqqqqpZS7//s3My8zd3v/zapmqqql2ZmepmZmZmamYiZqZmZh3Z3Z3mqqqqpZS///tzM3Mzd7v/zW6mqqqqYZVaZmZmJmamYiaqZmZd3eZmYmZmampZS7dy7y7u8zNvN7TSqiZmaqZd2eJmZh4mamIiaqXeJdnmpmpqaqZmnVS3Mtlzdyt2mVa7UNZiJmqqZmZl2d3d3mamIiZqXd4dnmqmaqqqpqmRT28ZDRs28IRNJ7ENWeJmqqZmpmXZmdnmqmIiZqZd3dnmqmZqamamGVjy9YzIo2rQSNL6kVmeZmZmZmZmYd3ZmmqmIiZqZl3ZnmpmZmamJl1RCNJQiMjQzMjNJxDRVZ3mZmamZqpmYdmiqmIiZqZmHZnmqmZmamZdVRCESESIiESIiEkYiREVomZmamZqpmYdmeqmIiZqZmXd3mqiZh6qaZGZlVCNYZmZWe4QzM0VmZomZmZmImZmZd3eqmIiJqZqXd3eZd3h6qXVWaLumrLRUQ0SbplN5p1ZWeZmZmHmYiIh3eamIiJqZmYh3eIh3d6p2ZmeqqparVUIjWZy5WqmWZlaZmJmYmXd3h3eqmIiJqXmYd3d5mXZqlVZqqaqs7u7///7t78arqZlmVmZ3iHiXd3d4iqmIiJqXmYh3d5mXZoZWaamqnO7d3e/+3d3eyqq6mGVWZ3d3iYeIh4irmIiJqpmZh3eJmod3Z2rJeWu6qqqquqmqqry4eaqqhmaIiImZmZd4irqIiKqomZd3eJmoZ2Z4vKqry7u7u7y7u7u7zLq7u6qFVnd3eImZd3eqqYiaqomZd3iYmoZ2Z5q5qZqqqaqqqaqqmqqrermZmWZ3d3iHmZd3eaqYiaqnmZd2eImoZmaqq6dXlUIiNFVVQzIjRrd7qqqnZ3d4mXiXd3eaqYiaqnmZd3eImoZmeaq4ZUQyIiEjMyIhNSNGZpqqmYZ3eZmYmHd4iaqYiaqYiZd3d4iXVmeaqmZjNc3u3dy73u/txBNVeaqXZ2iYmZiIeJmaqYiaqYiYd3d4h3aaqqmXq6zNzd3d3d3d3d3KmWaZqpd3d4mZh3eJmaqYiJqYmYh3d3dniZmZiJqqu8zMzMzMzMzMy7qqqZmamZdniHd3iZmqmYiJqYmYd3dmZneZmYiJmru8zd7u7u7u3cvMuqqpmaqqlmd3d3mZmqmYiJqZmYh3dmd3eJmIiZmqqau6zMy7u7u6qruZmZmZmplneZl3mZmamIiJqYmHd3ZnmZiZmZmamYmGZmZURVVWZWZ3d3mZiJmXeKqpdniZmamIiJqYd3d3dnmamZmZmqmZmXZVRDRDM0RWZ3ZnmZmJmXmqqZZnmZmamIiJqYiYd3dmmZmIiJmZmZmZiHVVVVZld4l3d4iZiIh3d4iIZnmZmamYiJqXeZmZlmeJl3d3ZVVERVVVREREQ0REVFVVVWZmZnh2ZmVWZ3eamYiJqXd5mql2eJd2ZlVEQzMzMzIiIiIiIjNERERVVVVniHZVVVZmeKmYiJqXd4mZmXd3d2ZlVVVVREREM0RERERFVWZVVmZmZmeYZmZnd3eamYiJqXZmZmZmZmZmZmZpq7u7zMzMzMzMy7u7u7qZmYd2ZmZpqpmHeamYiJl2ZmZmZmZmd3dmerzM3d3t3u7d3d3d3cy8u6qZd2ZlVnh3d3eamIiJqHZmZmZmZmeZd5q7zMzdzd3d3d3d3d3czMu6mYd3ZmZmZmd3eamIiJqXd3iId3d3eHeJmqqqqqq7qqqqq7u6qqqqqqmIiHd3Z3h3d3eamIiJqYd5maqZqqqqvN3d7u7//////////////u7d3d3Mu6maqpl3eamIiJqpiZqqqqu7urze7//////////////////////+7dy7qqqpl3eamIiJqZmZqqqqqqqrze7u7u7u7u7u7u7u7u7u7u7u7u7ty6qqqpl3eamYiJmYiJmZmZmZmbze7u7u7u7u7u7u7u7u7u7u7u7u7tu6mZmZl3eZmIiJqqqrvMzM3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3cy7uqqYiJqqu8zMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzLu6qYiJmqu7u8zMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMy7u7qqqYiZmqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqpmYiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIg=","iIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIh3d4iIiHiImZmZmZmZmHZmZmmapmZmZ4iIiph2Z3iZmZmZmYiJh3iIh2Z3d3d4iZmZmZmZmZmXZVVVZnZlVmZ4iId5hmZ3iJmZmZmZmIh2mIh2Z3eIeJmZqqqpmZmZmYZVVURERVVmZ4iJdndlZnd3d3d5mZmYdnmYhmZ4mZeJmZqqqZmZmZmYdmZlVVVWZmd4iId4dmZ3d3d3d3iZh3hmeYhmZ5mYd5d3d3ZneIiZmHd3d3d3d3h3d3d3eJmZmZmZmZiId3d3dlaIhlZ5mGZ5ZVVmZ2Z3eJqpdmZmZ4mZmXZmZmZ5mqqqqqqqmZd3d3dlV4hlZ5h2Z2VVVompd3mqu6hmZmeaqqqpdlVEVpq7u7u7qqqpl3d3dkV4h1VodlZ2VmZnmpiaq7u7qHeJqqu7upZUQzNGiaq7u7u7qqmHd3dUV4hlVnZmd3d3eJiZmqqqmHd3d4mqqqqWVVVVVEVmeZmYd2ZpmYd3dkWIh1VnZ3l3dmZlRVVURFVnl2VVRERVVWmZmqq7qXZVZnd3dmd3d5lkVohlVnd4h2ZVVVVUREVpu7u6plRDNEaKqqu6qru7qXiZiYd2ZmeJllVohlVnd4dmVmZmZmVWeaq6qqu6dmZnmqq7uqqru7qXiZmYh3ZneJllVohlVoiZdnd3d3Z3d4iZmpmZmqqpd3mZqpmYmaqqmXeIiImHd3iZhmVohlZ5mYZpmZiZiqqpmpqqmZmZqpeZh2ZnmZmJd3eId3d3d2ZnmZl2Voh1Z5mXZ5mZmZd5mHeZqYmamaqoaHZmabu7u7l3d4iHdmZmZnmZl2VohlZ5mXd5mZmXZmZmeYh4iZmZqXV3eZqqqqqqqpeJmXdmeHZmmZh2Zoh2Z3d3dmZ2ZWZneZmZqqqqqqqpaqq6qqqZmYd3ZlVVVnmndmZ4dmZoh2ZmZnZmVmVVZniYmqq7uqq7u7q7u6qruqqpeZdlZVVWmneIZnd2Zoh3d2Znd2Z3Zmd2Z5mZu6qqqqqqqqq6qquqqpeZl2dmRWmomqZnd3Z4iJqXZ5d3mqiqqZmqd4p3mqqqqpeHmZmZmId4d3d5msu6mpq6dmeZd4iJqXZ5d5m6vLyqqnZmZpq7u7qpmXqqmql3ZURWZorLq6u6qqdmeZd4iJqoZ5eqm7y9yXd3VURVV5qrqpl1iqq7u96kI1VmvMu6vbqadmeJd4iImXeJmXe7rLZpulWopXVWaaqpl0Waq7vN3cZEV6aVq7e8updmeZeIiHmZh3mau6qXmnaMzMzNzKmJqWZkWqu5fNu83ty7uqpqmpzbdmeZeIiHmYdmq926Z6u2bdt5vd3cy2d1VVV6u7vJREXf7aird6aLzcdmeZeIiImXZmvduraququ7ZVVnq3qpeWZmZpu6VkRERYq7m8upVKzLdmeZeIiJl3ZWzca6qqqYZVZ6p1RUarmml3ZnvVJGmpmmVGiaWaZXurZmeZeIiJmGZaq4qqZpp3Z6q7upZTWrmnmZi6zSNpqqq6dmZ3eqp3m6lneIeIiJmXZquWa8zKqrzdupdlpzS5Z3loeqxiR2Z5q87cu7qqdXq6qJl3eIiJmImZeZfMuau8yFVnqlqTPLqpt5e7tEV2lnZVW8zMuquWaKqal4eIiJl5qprLvcq7plQza1RVlyKrqnprjLs0V3VFalMkRLd6vKVGq6qIeIiJl5qqeHpDq0dkRWvJVEVjPMu6t7nLw0RlRFrKVHRrVVRrtmm7qHiIiJh5q6e6kjZn2Udnu6VmRjPLu6t7nLxkRmVVrLZ1PMhmVl3bmql3iIiHiJqqvLVWVXvLhbplRndiO7u6x6jLzCN2qmVbumu6ZWukOqiaqHiIiIl5mZujV6qWVqu6VLy5dTW6q6x5rLvEJmq7tkaqhVequ3RGmamYiIiIl5qpY0Znm6ZWZla7umVEqpm5tqvLmmNFmqu5VWVqq6qnVFmZmZiIiIl5mXRFmHmqu7vMupd1SmmpelpXrLZnZjV3iqu8y6mWaHVFZneJmIiZl3ZlRWmXmZqrzMunZka2mpV1xpa7VaakNmiYmruqllepZFZ3eZmYiZmZmXZmmpd3d3d3iXZlmFdlWq2cu7RGWaRmeJl5lmZoq5ZVd3eamYiZmZqXVWmpd2ZndmZnVGqmdCO7ytvJMlWbdUaZl2ZVV5q6ZFVmZ5mYiJmZqWVGmZiXd5l3ZmRmqWYhrLy9zKU0WJZkZ4mXl3eZqpVVZnd5mYiJmYmZZFZmZ3eal2ZWh2d1Qm7t3N3sxUSXZlZWeHead2ZlVpd3mJmIiZmZmqlUM0RVZ5dlRJl2aTFP///v//+yO5ZlZEVmZmVUREVqqYmJmIiZmaqqumVUM0VmZURYd2aiHP///v///hG6ZlZURVVURERWeaqqmZmIiJmZqqq6mWVVVVVUVnZnahH/7t3d3u/yGqZlZmVVVVVVaJu6qpmZiIiImZqqq7q7qqqXdmd3ZnVBz+3cy8zM78FmmWdmZomqqqqqqqmqmZiIh3iZqqu7q7vMy7plZmdnQU//7d3O7u//M1q5dlVqq7u7vLu6qqqZiIh3iZqqu7qqu7u6pmZ3mJMf/+7u7O7d//8Uu6dmVqqqqru7u7qqqZeIiHiJqqqqqZmamXdmd4qXI/7brM29w0ze8zqqh3ZneZmqqpqqqqmZeIiHiJqpmqmYdmZ3ZnmZp2Lf23IWtrURau+SaKmHZnd2Zmd3mqmZmZiIiIiJqpmpl3Zmd3Z3mqlmLf2lEkpaVCNt/CaKqnZpqWZmZnqqmpmZiIiIiJqpmZh2d4mWZ4mphmKfxTNlpqWUJd9jaKmpdpl3eYdnqpmpmZmIiIiJqpmHdnmZh2Z2mpZVI9YRWVZGaVE60jRWmql1ZomZdnqpmqmZmIiZiJqpmHZ5mZd1Znq5VDIkMSq1RIm7IjMkRFepp1VniIdnqpmqmZmIiZmJqpmHeJmZdmaaq5VVVCNKu5Vqq8UzJWZVmpqnZmd3dnqpmqmZmIiJmZqpd2d3dmVWeqmFRGdzrLvIVnmqu1NVZUVqupllZmZnqZmamZmIh4mZqpdmeHdmVnmqlVRZq2vLu3V4m6q6WYplZXuql2d3ZnmYmZmZmIh3mZmXZmdmVWZ6qZZGe8u3qquWVmeqqrq7uXZVeqqHZnZlVWZnmZmIh3iJl2ZmZlZWeKqXVXq8u3mqllRVapeaq7uqlVWaqXZWZmZmZmeZh4h3iJd5mHdndomapleaqqqVeqqnWLq7qpiqqZl3VaqZhmZomZl3iZh4h3eHeJh2ZmZ4qqdWu7u6q5vMzd3dzMzLq7u7u6ZWqqh3Vomql5mHd4h3d4mZdmdmeIqXV6mqiKmpqqqquqqqqqmXqaqqmVaqiIVXqqeJl3d4h2d3h2ZndWiIqlW8u7lVVUVVVVVVVVaJqqhru7plWamHVXq6eZl3Z4h2Z3d3d3dniXqla8qaQzMzMzMzMzMzNFZmRGq6p2Z6mXZXqpeYd2Z4h2Z3d5l2Z5iZuWm7ZDFKvLzMu8zMzMylNERDRmmqppmZZWmGZmZmZ4h2Z3d3dlaamZuXeoUiSqu7zd3d3d3dzKVVVURWebt3mpdmZnd3d2d4h3d3ZmZViqmZupdlQ7y7uom5qrqZmqqruqqZdGmauXiph3ZnmZl3eIh2d3ZmZVeqmauqdTON27upqpeaqYmqq7zdy6pVabupepmIZnmZl3eIh2d3ZnZVmqmqqpZEe8uqqpqpeKmHiZqqm7y5p1V6uqeZiIZnmZl3eIiXd3Z3ZWmpm6qWVWvKl3mpqZqqqYd5mpeId6qqVqqrqpmZZmiZl3eIiYeHd3ZXqpq6plVqy5dVeZqqqqqZd3iZeHZqu7dqqruqqZZmeZl3eIiZmHd4ZnmZq5l2WbqXVFZ3eZhmZmZmZmaHZWeadnmrqpqYZneJiJeIiJmZmZdnmqqWZlVUMzMyEREREiIjIiESIiIzNENFV5mpmZZ3iIiZeIiJmZmHeJmqqWVURCIjWkEREiNEVWZUIRERRkNERDRnepd3d4iIiZiIiJmZd3mZqqmWVlVUVXu8tjV6mqq7qqpzFHqpVWZlVWeZiZmZmZiamIiJmXd5qqqXd6mqur3d3e797t3e7u3d7///7t3LqrqWeZmZd5mZmqmIiZmYiau7p2aamrzN7v///////////////////svMy6mYd2Z5mqmqqYiZqYmqu6llaam8zd7///////////////////7czMy6h3dniZqqqqqYiZqZmqmZdmmqqqqqvf//////////////////7LmaqpdniZmZmZmqqYiaqqqqqqu8zN3u/////////////////////////+7t3MzMu7u6qqqYiaqqq6q7vM3v///////////////////////////////t3d3My7qqqYiaqqqqu7zM3u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7d3Mu7qqqYiaqZmZqrvM3u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7d3Mu6qqqYiau7zM3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3dzMu7qYiaq7vMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzLu6qYiaqqu7u8zMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMy7u7qqqYiZmqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqpmYiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIg=","iIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIh3d4iIiIiIiIiGZmZmdmd3iIiIiIiIiIiIiIiIiJiIiHd3d4d3h3d4h3d3eJmZmYiIiFRERERWd3iId4iIiIiIiIiIiZmZmHd3d3d3d3dmaIh2d3eJmqqZmIiFRERERWd3iId4iIiIh4iIiIiZmZiHd3d3d3d3dmZ4h2Z3d4mZqpmYiGVUREVmd3eZh5mIiIiIiIiIiZmYiHd3d3d3d3dlZoh2Z4d3d3d3mZmZmZmYmZmZmZmZmZmZmYiIiImZiIh3d3d3d3d3dlZoh2Vnd3ZmVWaaqqqqqZmaqqqqqqqqqqqXd4eJmYh3d3d3dmZmd3dVVoh2VnZmZVVVZ6qqqqqpqqqqq7u7u6qql2Z4iJmXd3Znd2ZmZmd3dUVoh1RWZmZmZlZpmqqrqpqruqu7u7uqqXZVV5iZmHd2Z3dmZmdmd3dUVoh1RXdmd3d2ZneJmZmpmZmZqqqqqndmZmZ5mZh3d3d3dmZ3h3d3hkVoh1RXdneZd3d3d3d4mZdmZVVVVVVVVmd4dmZmZniWZmZ3d3d3d4hlVohlRXd3eJd3eHd3d5qqp2VVRDNERVZmd3dmZmZ3mWZWd4hnZnZnhlZohlRXd3iJd3eXd3eJqqqWZVVERVVmZmZnZmZneImWZmd4qGZ3d2dldoh1RXeIiYd3iYd4iZmZmXZ3ZmZmd3ZmZndmd4iImXd3d4qnZ3d3dlZ4h1Roh3eYd3d2ZmZmVVVWZmZ3h2ZmeHd3mHdmZmZmZmZ3q5ZniZllaYh1Vod3eZdmZlVVVEREVndmZ4h3ZmeJd3mqp2ZVVWZmZmmpZnmZlmmYiFVnd3mqdmZmZmZmZmd4l4d5iHZ3iJh4maqZd3d3d2ZmipZmmYhlqYh1Vnd3eHVndneJmZmqqqqqqpmYeqqZmqqqmZmqmYd3eHmXZmZmdlmYh1Vnd4ZlVpdmd5mqqqqqu7qpqpmqmZmaqqqZmaqXd3eImnd2ZmZmaYhlVneZZVaah2Z5mqmZmqqrqqqqmpmZmZqqqpl5qXd3eYqomXZmd2Z4hlVoiZZXmqmYd3eJiZeJmaqpmZh3mqqqmZmZhmqomZmZq5qpZneHeIh1Z4d3Vpq6mpdmZnqpeaqruqmamZq7u7mZmYdleqqqqpq6qpdmeHeIhmZ4d2Z6q6mpd2Z6qpmaqru6qqqIq7u6eXmWVVaaqqqpu6qqdmeIeIh3iHdmeaq7mpmHmqqph5qqqpmql2m7qpiWZ1RZZqqZmpu6mJdmeYeIiImXdmqqm7mpqqqXeZqpqqqoqpl1m7qZq7yr3MnKuXiau5h3dmeZd4h3mXZmq6mrqndWd2bMzLvLu6qpllq6qrzN29/XbdyYu7vJV3ZVeZeIh3mXZWq6mau6V7lkvsq7u6qJqpdlaqqqq8y7u3i7qruYrMlpZVaYeIh3mXZWvLqnZ2fLt7zL3c3Luqqnp2V1e7rM3cu6qWp3d5qWarlVaHeIh3mHZWu6qpa5mlervLvN3cu6mYuaaZmWR3m8u6qZd3ipqnZ3ZmeHeIiHiHZnmYm7u6upirukIiEje7ZnqbmquVJDMzRqu7uqq7u6dnlmd3eIiIiHd4l2m7qqqqq6qpZURCRWu6p7q6xjJWV6qqqru7qqu5hmhmd3eIiJmImJeJvN3c3u2kMzSahSJFu2pqe7cyNom3RWfN3Mu6vLqod3d3d4iJmZmJe8tURFhDQ0q2NDaURWvJt8q8Y0SGRDanQ0VERWdWy6iXd3d4iJmZmnvdVUZ31Fh5u3RWaUVGvKucvLVESZRle7dpl6dlZ2vLeYeJiIiImZqnq0WrdVp1VWVWrLpkVFraucvbVESbq5VWVVVnVWzGNJhmiZmIiHmauWZDe7q6qYeau6mYZVZFnJtsrKRFRWeru6mXeZq7y3RFZWeZmIiHmaplVEe6q7u7u8qZmXVVZEe3xsm2VFVVequ7u6vLqnqoVnVmeamIiHh3ZVVWmqmqqHeKqqlkV3dEXLx8ulRlVkVmipq6l6qqu5bLVneamIiHmGdUV2Zoq6qamau6ZUaqdCbbycvUNWVlRVeZqXeJmqu5ZmVpeamIiImZlVq7d2ZmeKqZiXRWqmUy3rysv9E2WHVlZ5qZqYd3eWZneamamIiHiYdXq7imREVmd2ZUNZp0MT7sy8z/EVWHVERWZ5lmZURFZ5mZeZmIh3mXZnqrq6VUVmZmVERnZkMr7by8zvYVV3ZVVFZnZVVUVWmaqYiYeIh3mXZ5q7rLq6ZURURGl3d0Rd3byrvetEWalmZURFVVVYu6uql4mZeIh3mHmqvMvMzLlTIiI2dpqjNd3c28zexTS8t1UzISEjSbzMy6mZmZd4h4l4mqu7u7u7lUMiNFVptyJN7ty93t0xJbtlQzIiI0m7zMu6qqqZd4iImYmZqqq6mZlmVVVVZ3ZCRc3cy8zdxlQ2eZZlREVmZ6u6qqqqmZh4iImZmZmZeqd5ururu7umNO7N3by7vd3f80aqq7u7uqqph2Z3mqmZl4iImZmZh2aaqru8zMzLu3Lf/+7szN3u///iq7u7zMy7u6qVVWiamJl4iImYmpdlarqqy8zMy7u2Hv/+7tzO3v///yi7q7vMu7u6u2VWiamJmIiImYqpdWerqquqqqqpqmHP3L3buszdvN/Carqau6qqqqu5ZWiamamYh4mJqoZWm7mquqqqmqp1LP2k3sy9tFWt/CWaqqqqqrqpu6dmZniamYiImJqXZnm7mquru6qqplHP0hTN3NMyJd/BWaq6qqqrqqu5dmd3eamIiImZqGZ3m6mZqqqqqpp1Jv0Rvc2sVUJN9iV6mqqqqamZqpd4mYirqYiIqZd3d5m6mpqZqaqGZkMcoRMzpbmpIqwjRWmqqqqZmZqpmZmZirqIiJqnd3d5q7qpqZqZqmVEQRIRMiRFRVIjEkRFmqqqqamZqpiZmZiqqIiKqnd3d5mqmZqZqZqoVWVUQ0mlZWeqQzNnZUiaqaqZmpmpd4mZiqqYiKund3eqmql4mJp3mmRVart3u3ZmaaZ6Z3ZkVoqZqJmpmpl3mZmqqYiaund3mqmqmImKqIdmZlmqp2umVmeqmamHZ2VGqZqZmpmZmYeZmqqYiaund3qpmqmYmal2VXqqqqp2mVRFaaeau7mqlFeZqZmZmZmYd3eqqYiaund5qZmqmZmal1VZq6q7qXlkREVpmau7q7t1VpqZmXmZqYd3iqqYiaund4iZmZmYmZhmmaqWqqqqu5Z2i7qqqpaamZVpp5h3qoqYd5irqYiaqXd3iZmZmXmXZXq7qou8zMzd3d3czLu7q7u6dWZmZnqXd3eJmrqYiaqZl3mZmZmnmXdmqpmVqqqZqqq7qqqqqqaZmqZnmJeJqYdniZmqqYiaqpl3mZmZmpl2dpqpqFlkMiNEVlREMzRWVnmadpqaiZmXZniJmqqYiaqpl3d4mZmZmXZ5mpZDQyIzIiMzIiMyIzNYdmZ5qZiZh3d3iZmaqYiaqpiIZnd5d5qZdnh1QzWLzuzd3M3c7tu3MzRGd5qpiZd4d3mZmaqYiaqomZZWaKd3qalmZUNWWszd3d3d3d3cu2RDRFZ5qqiZiId3mZmaqYiaqYmpZViql3qalVVWmrunm7u6qqqqupZpqplmVnmqmZmZd3mZmaqYiaqZqoZVmqmHqalVVJqqu3eqqph3d4mWV5qqpmVWeqqpmZl3mamaqYiaqZqYZVmqmYqZdWVpqaqpd5qXZmZnZlaYmqp2ZmeqqpmZmHmZmaqYiaqZqZdWmqmZp3d2iamId5dlVFVVRERVVWd5qZZVaIiqqpmZmZmqqYiaqpmZdmmqmZp2dmqpmJd3ZkMzMzIiIzNGVWmZZVVniqqpmZmZmqqYiaqpmZdmmqmZmZdmmZl3ZndlQ0REREVVZ4dmeIdmZmipmZmZmZmqqYiaqpmZdmiqmYd3ZWh3ZmZ2Vqq93dzM3My7updoiJl2Z3eJmZmZmqqYiaqpmZdmiqmXZmVmh3Zpqpaszd7t3M7tzMy7pnmXinZmZ3mZmZmqqYiaqpmZdmmqmXZmZ3h3maqqq7vMzMzMzMy7u7qpmpZ3d2ZniJmZmqqYiaqpmZdoqZmqqpmqqaqqqrvLu7u7u7zMu7u8u7u7uqu7u6qqqqmqqYiaqpmamaqZmaq6u7uqvMu8zMzczLu83czMzMzMy7u6u7uqqqq6qrqYiaupmaqqmZiJqpq7u6q8zMzM3czLu73czMzMzMy7qquqqqqqqqqrqYiaupmZmZmIiImWaaqZqqqqqqqquql5u6uqqrq6qpl2l5qpmZmZmqqYiaupmaqqqqq7u6q7u8zM3u7u7u7u7u7u3d3Mu6u7umh3mqqqqqqqqYiaqqqqqqqqqru6q7zN3e/////////////+7cupqqu6l3eru7uqqqqYiaqqqqqqqqqZqpq7zMzN7u7u7u7u7u7u7u7Munmqqpl3eaqqqqqqqYiZqZmZmZmZmZmXmqmZqs3u7u7u7u7u7u7u3Muod5h3h3d5mZmZmamYiJqZmaqqqqu7u7u8zMzd3d3d3d3d3d3d3d3d3d3MzMu7qpd3d3iZmIiJmZmaqrq7u7zMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMu6qHd3eJmIiJmZmaqqq7u7zMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMy7qYd3d4iIiZmaqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqZmYiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIg=","iIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiJmZh3h3mpmqlmeZiIiImZmZmZmZmZiIiImZhmmqqpiZqXZ5mHeHeIiZqpdnh2q7u5RFeZiImZmZmZmZmZmZmZmZmZllarzMuru2VXqXiHd4iaqnZnl2vMyERFeZmZmZmZmZmZmZmZmZmZmZllVczMtnzHVVqZh3d4iJmmVWh3q8g0RWeZmZmZmZmZmZmZmZmZmZmZl2Vb27VFnKVVmpl3d4iZaWVWiXq7VXZ5mYiImYmJiYiId3d3mYiIiJh3ZkS9uqbLVWeqqJd4iaZ2VWmXur3teJmHd3l3iYiYd3d3d3eIh4d3d3ZTIu7uu8tmaHqXd4iZZ2VWppyr//6Zl3d3h3iYiId3d3dmd3d3Znd3ZjEW//592mRVand4iZaGVWpbyN//yJl3d3d3iYiId3d3d3d3d2Zmd3dkIRLPxs/JRFV3eIiZeWVXecyt77Z5h3d3l3mYiId3eIeHd3mHd3d3h2VERVEW/bQ0aXiYiZd2VZa3ISMVZ3d3d3dmZmZ3d3d2Z3Znd2ZmZnd3d3dVEa/9Q0aqioiZZmZpfBEREVZ3d2ZmZVVVZndmZmZmZmZmVVVWZmZndlIS/+U0W6eoiZdmaXqhIhE2Z4d3ZmZmZmZnd3dmVWdmdmZlVVZmZ4hmMR/+Y0W7eoiXZ3insyVURXeJh3dnd3d3d3d3d5Zmd3l3d3d2Z3eJh3VD/+Y1WreoiWZ5q6sjmXd3d3dmd3d3iImZd3eaupmHh3iZd2ZniXd3dlr/lFWqiYiGZ6u8UkmXdmZmZmZ3d3h3eJiHeau6qXd3eZdlVmd2Zmd2H/pUabmYh2Z6vNM0mXdmZmZmZ3d3mHeJiZd3mpqXd3eZe3Z2Z2d3eHEepkabmYh2ZqzcI0Z3d2d3d5mpmZqpqqqpiWeJqqqql3ZnqGZlZmZmFdqkarmYh2ZqzaNFZ3Z2ZmZ6qqrMu6q6qqmYeJqqu7qaZmeZdlVVZW/9u0armYh2VqzWRWZ2ZmZmZ6qqq7u6qqqqqZl5qqqru8t3dnd3ZVVY/9u1ZruYh2Vr3VZYeqqqqquqqqupupiZl3mIh3eaqrq8pqzLqpmqZFb+vJdruYh1Vq20VqrMu7zM3MzMzMzMu6p3h4d5iau8zLq7zMu7u7tVz+vbd7uYh1VoxUaKvMu7vLu7zN3cy7zLp3d4eZqqvMu7qqmZqru7um7+vcd7qYh1aZokeaq7qpmqqZvLu7u6qqqXd5mXqpqqmql2eZqqqqqob8vsl6qYh2apYkmamqmXd3Zld2VVZnqHepmap2q6qGZmVWZmeJeZqpXrvtp6mYh2mmUkmrq7mHd2VVVURERmqmepqal2q7qGVVVVVmZ6eZu6Rbvtp6mYh2qpQkq6m7mYmXd3ZmZmVmmmmnmad3qqh2ZmaZmHeamZqpMVvtt6mYh2uqMlu6m7mqu7qqqru7plVmepl6ebllVoqpdmeaqrupqpI7vtt6mYh2qpMlmqm6mqqZmHZmaYdkVqd6qam7d2R3ZlZ3dmdnq6qpLdrtt6qYh2qnMkeaq6Zou7u8y6VFZkV7uWpni6ZmRVV6q83MynVWq5P+ftt5qYiHqnMkeaqHq7u7q6maZmd0WKu4p3e6ZVVmWap5qqq7qmWpL+vtxpqYiJqlMkmqfMt1ZVZUVVe3ZkVnqmqaqnZUV3h0WFZVVqvLlqLuftxqqYiaqlMkm5m2VXxlVVrGNWaVVVm5ibq5ZlWYdEnKZmV7VWlnJOXtxpuYiaqjMkmpd3eaVLplvHNXd1ZFvKqbe6ZVR3dUjLR3WNdmrHEcjdtWqYiaqzMkZVrXRFZKZEVWS7h1VFvKube6ZkR6vLlmREW3REz4EezttmqYiaqzMkZUz/ypplV83MqXZkVVvKucq6VUN4iavttlVZy8/7EZbtxouYiavDMkZVr/3M3cvfuqd4ZjVVvJucu6ZVNnd3rO3avNxo/GERvtxquYh7vDMkVVa3TN7t3rVWZ3VEZnzHqbu3ZVRmd2dlbu3NxEZ2IR3txauYibzDMkZVZlREtkVnZWeGVFZnzHmcu6VVRmd2ZmaIdVRVmWMRzt1ruYibzDM1d3e7h3qHdmZod2Vnh5vJibq7dVVlZ3dmiZpmmXqXUz7t17uYibzDM1eXaqdnmGVVZ5dkVpl6u4dqa7dlVlVndlV5ZWd3pnY27txqqYibzDM1dmZ3ZmmWZmd5ZVVqd6qnd7WrdlVmVmh2ZnZmd3dndVztxqqYirzDNFmZiXZmd2d4dmVWaHaamaqrq6ZmV3dlZ3d3ZmZmZ3ZUPd2KqYirzENGqqmWZnlmZ2ZUR6mnmna7y7q6VnWXdkRWd2VVRVeZUyLtx7qoiry0RXqqqXZ5p2ZmVEWrendlvc28uqlVV3dkRFZlRVVmmqQR7tt7qoirylVnqqmXeZl2ZlVFepa0REzcy8u6x0R3dlVVZlZnZ3qqMR7tuLuoirxmZnmZmpiWZmZWZXeYiDS97cy93d3DOZhnd2VWaJmZqpIR3tybuoirxWZ5qpmqmXZmVmdoq7diz//93e7//iKal3dmZVVomqqpIRzt2ruoirtGeJqqmqmYl2ZniJu6VW///+7e7u7iGKl3dndmZ3eaqqIUzdyruoirZHiZmqmqmYmXZ3mZqpVP7czcy9zM3aF4eZeIiJmYeJqqEavduruYirRImZiamZipmamqmZd2RP3M3czN3czeF2aamJmamad4q5EXbcpqqYirRImYeamYmoiKqpmpmZRP3dvMzO7d3uNmeaqZmqmamHq5EWbKdFiYirRImYiJmqmXd5mZmpqZVOzKQ72+dYvcFneJmYmZmamHq5EXeotFl4iqRIiId3mqqpmZmZmWZlM5VCI2pLMiNiFFVmepmZmql3u5EUVd21l4imRId4d3mqmqqamZmWZkMiIiNHU1MzIhFEVmaamZqql3u5ERS721ZoilRIeJd3mqmpmamZmYdlZlRFdphqp2RFZlZmipmZmamIqoERrc2VVoilRHeJd3mqmZmaqZl2VFdndlZ1VFaWVZlmZViZmZmZmZQRERzLy4Zoh1RIiIh4mqmZmZmpdlVmZ6qYenZmaql6p3l2d5mpmZmZIREkukXLt4hlRHd3iImqmZl3d2ZZqpqrqqmWVVWXiru7qnZXqXmIiXEf9jZ6XMuYhlRHd3iZmqmZqXdlaKmau7u6u5dmaHqqqqqqhWl3d3iXFP8jW6bMuohlRHiImZiZiYmZdmmZmqmbu7u7u7u7y6uqmZl2eJeImJEd/VWGasuohlRHeIh4iHd3iZZ5q7u6u8zMy7vMzMzd3Mq7qXmZd5mYEf/+YzWsuohlRYiIiJmZiYd3eZmZiqqqqqqqqrqqqqqqaZmXmYeJh4ET//QjRquohlRneId4mZd2Z3iaq6erpkREVVZ2VWVERmV4epl3d3ZnER//7VVEuohmd3mZd3mXd3d3eaqnZmVDIzNEVVREQyJERnmph3d3dnMRX/7mVEuoiJqYmZd3d3eImZmqd2ZDNbzMunVEa5zKp1RWmqmYd3dnVFRCJGZEmoiZqYmYd3d4iImZmpZmVnq8vN3LqrzMzczLlVeqmZl3dmZVQzRXlEWoiZqoiIiIiJmZmZqXZmipu7u7vMy7u7u6qqplZoqaqZl3ZmRUVmlEWoiZqoeIiIiImZmal2Vpqqu7y7u7u8zMu6qpZlZmmqqZh3dmRERFZEVoiZqod4iIiIiImal2Z5maqauamZqqqqupmGZlZnqpmZh3h3ZVVEVVVoiZqYd4iIiIiIh4dnmYd3ZmZVVVVVVVZndnZ3ZXqYmZl4mYl2RDNWd4iZqYd4iIiIiHd3iJmHd2ZWREM0REREVmZnaYdWqYmZmJmZl2QzRmd4iZqYd4iIiIiXd3iJh3eHd3VVVERFVVaWdneZlmmYmZiImZmXVEVmmIiZqYd4mZiHiZl3d3dnZlVXZmZneYVEVVmZZ4mXZmeJiHd4qqZUZmmIiZqYeJmZmZmZl2ZmdmVVVqu7q7zLdUZmqpdml3dmd5iHd4mqdVZmZ4iJqYeJiHmZmZl3d3dmZnebu7u7u8uWqqqph2h5mYd3iId3mZZVd2Z4iZqpmZl3mZmYiZmZmau7zMzMzMzMzMzLuqqpiZmYmYmZd3mZZXqWZ4iaqpmZmZmqqZmZmXrMzM3d3c3d3d3d3dy7u6l3eZqpmZh3mZZYmXd4iaqpmZmaqqqaqZl4vMzNzMzMzMzN3d3MzMu6qqmZqpmZh3iZVWd3d4iaqpmZh5mZh5qZh5qquqqrq7u7u7u7u6qqqqqph4iXiId3mZZVZ2Z4iaqpmZmZqqqau8zMzMy7u7u7uqqruqu7u7u7u6qamZmZmZqqmXd2Z4iZqZmaqqqqqqu8zMzMzMzMu7u7u7uqu7vMu7u7uqqqqqqqqqmZh2Z4iZqZmqqqqqqZmru7u7u7u7uqu8zLuqq7u7qqq7qqqqqpmZmZmZl3Z4iJqYiZl4mZmZeJqqqqqpmZmaqqqqqqmZmpmZmZmZmXmZiJiImZiJd4iJqXd3d5mZqqqaqqu7u7vMzMy7u8zMu7qqqqmZd5mXiZmId3iIiZiIiJmYd3d5mZmZmZqrvMzMzMzMzMzMzMzMu7qqmZd5mZmZmYh4iIiZmIiJmYiId3iIiImZqrvMzMzMzMzMzMzMzMy7qpmZd4iIiIiIiIiIiZmIiImZmZmZmZqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqZmZmZmYiIiJiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIg=","iIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiImIh3mqp2iIiJmZmZmZmJiIiIiIiIiIiIiIiZiIh4iIiIiIiIiHd4iImZd3q7tWeHeJmZmZmZmZmZmZmYiIiIiZmImZiId3iHd3d4iIiHd4iImJd4rMVWeIiZmZmZmZmZmZmZmYiIiIiZmZmZmYdnmId3eIiJmId4h5mYZ5vFVWiImZmZmZmZmZmZmZiIiIiIiJmZmYmXinmHd4iIiZmId4h5mXZ5pEd4mZmZmZiYmImImIiIeIiId4iIiJiImWWmd4iImImZmId4h5l3eqIkd3mZmZmZmHd3iJmYiHeId3d3d3d4iZmWVWZomZmImZmHd4h5d3m8Ikd3iZmZmZl3d3eJmYiHeZh3d3d3d4iZmXVcZomZmZmZmHd4h5d3rNI0d3eJmZmZd3dneJmZiYeZmXeHd3d3iZmXZslnmZmZiIl3d4h5eJvdNFd3d5mZmXd3d3eIiZiIiImYiJl4d4iYiXdnpnmZmZd3d3d4iJZ6vcRFh3d3d3eYiImZmZiZmZiHeJmZmZmJiHd3d2iXiYmpd3d3Z4iJZ6zbRFeId2ZmeZiYmZmZmZmYd3d4mZqpmIh3d3d2apeImpd3d3Z4iJeKvMtVeYd3ZnmYmXmZmZmZh3d3d4mZmZmIh3d3d2aah4qph3d2Z4iJiavLtViZh3d5mImYmZmZmZd3eHd4mZmZmIiHiId3d5p4qph3d2Z4iZmZukVWeXd3Z5mImZmYiJmZd5mZmZmZmZmZmZmZd3d3mXmZh3d2Z4iZmKpEVmd3ZmZ5mImZqXiJiZh5mZmqmZmaqqmZmZd2d3iWeId3d2Z4iZmag0aZd3d3d5mImpmYiIiZh5mZmZmJmZmZmZmZeZd3mnd3d3d3Z4iZqpQ1eqd5d4mJmJmqqaqqmZmZmIiJiaqqqZmqmYiJdmmqlnd3d3d4iJqmMkaaaJd3mZd5mqq7uqmZmYd3iZmquru6qqqZh4Zmeqtnl2d4d4iZqmMkaZeZd3mYZ4mqqqmZmZiYh3iZeaq7u8u6qod3dmeqyohmd5h4iZqmMliJiqmpqqqqqqmrqpmZmZmImZd5qZiXeaqqq5qpqnrXZmeZmIiaulMld5q8zMzN3MzLmJq7uqqpmJmaqqdVRFVXvMzLvLu6qWZWeZmIiaukM1eqvN3d3curqXZVV6und4l3eaqZZURFVWm7uru7zLumZWeZh4iaukM1q7u7u7uql3ZmVVVoqXZnp2Z5l3ZmZmZniamaqqu6u4ZmeZd4iaukNFrMmpeWZmZlVVZnd2aJmZqJmWZmZmZlVVVWdneIqqq6dmeZeIibu0RGq7iqiWVUREREVWd1Vqqpp5mWZlVmVVVURERWZ5q6u6dmeIeIibylVXq6iqh2VVVVVVZmZ1aHmqp5eXZmZ2Znd2ZlVWaneZuqdmeIiIibtWZnqqeHZmmrq7q7dndlaKh3l6mHVXdmeJq7u6qqanZnuqdmeImIiblWZnmZd5mJq7u7vKZmd2Znl5p7p3VXdmiau7y7uqd5Znqph2eJmIibVXZ5d3mqq7u8uqu7uqdmZFeatqZmVWZ5u6ZEervMy7p2mqh2eJmIibVXaZdmmqq6qpd3ZXu6dmdVqqt7lmVmaKylZ2V4h5qquneahmeZmIiadXeZd5p3alejWWRVe7l2ZFmmprhmVWWbRWmnRFZlVqu6mZlmeZmIiZlXd3d5d7tX2UV0nGRkuWZFmquMlnZWaqNWq3VVO7dVZ4qphmeZmIiXdodnmHdlZ51ZpkvHNZqGZVq6t7p2ZmaZVUnKZmTLh2Z3u6d3mZmYiWZZl3ZVVlRnvLZWtUSqdmZVq4t7mnVVZ6qlRadlq5ZmmlenaYeamYiVVZl3VFeruWVqqZabqHd2VFm5ycqaVGaHirt2l5lWi6qWVmqpiamIiFVZmZZVd5u6lmeru6eHd1VWm6ycp6VGV3h5u7qZmKq5dmZmqqiamIh1VYmZZmd3mqq8u6dmeHZlVWq6x8uZZFVnd1Z3q7uqmqZnZmmpmamIh1Roh3ZmaZmZqrunZnd2ZkVWq6t8uZdlVmd2ZWeaqqiZdmeHmpiamIhlVod5mXd3eHeHdmd3Znd0Zmq6ybp3eFVmd3dnd4d5ZmeYqpmpiamIhlVod5qpdlVlVVVWZmVndldmqpx6pmZ2RmZndmZ4ZVVWeZqpmpiamIhlVomZmqiWVVVVZnZmZ3dldVmqxplmZmRmZ3d3Z5dmZ3eZmZmpmamIhlVomqqqqqiHZmZmZnd3Z1ZErL2rplVmaoZ2ZmZnZ5ipqpqqmqmZmIhlVpmqq7q6mHZVVVVWZnaUU0vM29yVNWm7ZmZVVFVoeaq6q6qqmamIhlZ5mqqqq7qXZlVVVmZmekRGzc293FNFa5ZmZVVVVnZ5u6q6qqmamIhmZ5mZqqqqqYdmZmd4h3mkNr3c28zbRGWXdmZmZmZneZqpqqqqmamIh2eJqZqpmpiXqYd3d3iHZjPN3c3Mzeo0Rnl2d4iZmYmpqpqpmqmamIh2eJqpqpipZ3qqmId2eHVST/7t3N3u9yNpqWd4mZmZqpq5mqqqmqmIiGeJqqqpeqd3mqqZl2aHVS3/7tzN3e/jJmhmd4mZmZqpqpmqqpmqmIiWeJmpmqiqmYmamZd3d3VW7bu7u9u73bJmZ3d4mZiamZqpmqmZmqmIiWaJqpmaqqmqqqqZmpl3Ve67u8ystm3dtmaZmZmZmaeZqpqqmZmqmIh1Z5mqmaqqqquqqqqphmSf7Lu8ydUV3e+VaqqZmaqpeZqqqqmamal4hlVomZmImqmpqqqZmpd2Vu25RLydQTvd5laJmZmamZmZqpqpmpmal4hlV4mZmZm6mqqZqqmXZVVKyTEltrdCOrtERWeYmZmqmYqpqpmpmamIhlZ5mZmqq7qqqZqql3VmVDZTJEVHZTNVRERFeoipqqmYq5qpmZiamIhmiYmZmZmqmZmZmZl3Z3ZTRVZmZrp5VURVZlepiZmZmYqpqpmIiqmIh3mYiJmZmqmZmamJmpZmaURnmnZmaaZFVmVlaJmZmZmZqpqZh4iqmIh4mYiImZmZmpmaqYdneZenZmqmZme6dmaZdmdnqYmZmZqpmZd3iqmIh3h4h3mZmpmYh4mXZpmrunZnqlRFe6qqq7uXdnqZp3iZmpeJd3eamIhmd3mHmZmZl2l3d3mru7umabu2VGrMy7q7qqlnmap3ipmpd3d3eamIhmZ3mYiZeZd3qXd3mZqZqnq7q7vMuqu6mqmal3d5l3eYmpiJiHeamIh1Znd3ZmZnd4l3d4qqmZvMzLq7zMu7q7u6qaqpmXd4h3mXeZiHeKmIh1Z3d3iXeIiImYiJmpd3qnqqqquqqqqqqqqZmZmYeaiHiImZiHeamYh2Z3d3mXeIh3mZmZeZd6lUMiM0l3llRWm7qaqpmZmZd3d3mXd2eamIiGZ4l3mod3d3mZiZl3ZmVDIzETRFQhMzVneZqpmZmZd3d3h3dmeamIiWd5mHmYd3d4mZmqdWVWJc3v7curK9/nMiNFZ5iJmZiHd3d3dneamIiXmZmHiHZnd3mZmqZWVqvNzN3MzN3u3cmmVVZpmal5mHd3d3d3eamIh3mYd3d3dnd5qpmZZWZ3eru7vMzLvLu6qplld4qqqZmZmZd4d3eamIhmd3d3d3dmeZqpmXZWZmd6u7zMzMzLqqmYqFeZqpqpmaqph3d3eamIhlZ3d4d3h2d5qZqZZWdmdmmZqqqqqol5dnh2Z4qZqZh5qpl3d3eamIhlZ3d3d3h2d3d5lmVmZlVUREQzNENERFVmZmZmeJqZd2d3d3d3iamYh2Z4d3d3d2d3d4ZVVnZURERDMzM0MzNERVVmZmd5mZhmd3d3h3iamYhmd4h3d3dmeYd3ZmZ3ZmVUVnVVVWVUREVVZmdohpmZhniXd4h4iamYhnmZmId3dmd2Znl2d5mqu7zMy7u7vMu6mZqXl3dmZndniYd3mYiqmYh5qpmYd3dmZmZol3qrq7zMzd3d3MzN3cu7urund2ZmZnd3d3mYiamYiKqpmZd3d3d3eJl5qqqqu7vMu7zMu7vLq6qqqXiWZ2Znd3d3iZiamYiaqZmZmJqqqqqpqru7vMzMzLu7u7u7vMvLu7u6qoeIh4iId3iZmqmYiaqpmZmqqqqqqru8zN3dzMzLu8zMzMzM3d3Mu7qqiJl5mZh4mZmqqYiZqpmZqqqru7u7u7zMzMzczLu7zMzMzMzMzMy6qZiZl5mZmJmZmqqYiZqpmZmZqqqJmZmZqqu6qqq7uqqqqqq7uqqqq6l3iZl5mZmZmZmqmYiaqpmqqqqqqrvMzMy7u7u7vLu8zMzMy7u7u7q7u7u7u6qqqqqqmqqYiaqpqru7u7vMzM3dymZru7zdzd3e7t3Lu8zMu7u8zMzLu7u6qqqqqYiZqZqru7u7u7zMzMylRqqqve7u7u7d3Luru8u7u7u7u7u7u6qqqqqYiZqZmZmZqqqqqqqYmpeZmarN7u7t3dzLuqqqqqqqqqmqiJmZmZmamIiJmZiHdmd3Z3h2d3q7u7vM3d3d3d3d3dzLu6qrqqqqqqmaqqqZmamYiJmZmYdmZ3ZmZmZ6vMzMzMzMzMzMzMzMzMzLu7uqqqqqqqqqmZmZmYiImZmZl3mqqnZ2abvMzMzMzMzMzMzMzMzMzMy6qZmZmZmZmZmJmZmIiImId4mZmZmqqqqqqqqqqqqqqqqqqqqqqqqqqqqqmZmZmZmZiIiZiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIg="];function Io(e,t,a,o,i){let r=o.length/2-e.extra,n=new Set,s=[],l=e.view;for(let c=0;c<e.extra;c++){let u=e.end+4*c;n.add(l.getUint16(u,!0)*r+l.getUint16(u+2,!0))}let h=new Map;for(let c=0;c<a.short;c+=3)if(o[t[c]*2+1]===10)for(let u=0;u<3;u++){let p=t[c+u],v=t[c+(u+1)%3],g=p<v?p*r+v:v*r+p;n.has(g)||h.set(g,(h.get(g)||0)+1)}for(let[c,u]of h){if(u!==2)continue;let p=Math.floor(c/r),v=c%r,g=(i[4*p]+i[4*v])/512,Z=(i[4*p+1]+i[4*v+1])/512;Z<.1||Z>.91||Math.abs(g-.5)>.385||Math.abs(g-.5)>.285&&Z>.54&&Z<.748||o[2*p]!==o[2*v]||o[2*p+1]!==o[2*v+1]||s.push(p,v)}if(!s.length||r+e.extra+s.length/2>65535)return;let d=e.extra+s.length/2,m=new Uint8Array(d*4);m.set(new Uint8Array(l.buffer,l.byteOffset+e.end,e.extra*4));let f=new DataView(m.buffer);for(let c=0;c<s.length;c++)f.setUint16(4*e.extra+2*c,s[c],!0);return{view:f,end:0,extra:d}}function Ce(e,t,a){let o=e.charCodeAt(81*a+t>>1),i=(t+a&1?o&15:o>>4)-8;return i*Math.abs(i)*(.0022/49)}function ta(e,t,a){let o=(t-.23)*80/.54,i=(a-.29)*88/.56;if(o<=0||o>=80||i<=0||i>=88)return 0;let r=o|0,n=i|0,s=o-r,l=i-n;return(Ce(e,r,n)*(1-s)+Ce(e,r+1,n)*s)*(1-l)+(Ce(e,r,n+1)*(1-s)+Ce(e,r+1,n+1)*s)*l}function Mo(e,t,a,o,i,r,n,s,l,h){let d={full:l.full,short:l.short},m=Ee(e,a,i,r,n,s,d);if(!m)return!1;let f=n.length/2-e.extra,c=[atob(ft[h]),h===1?atob(ft[3]):null];for(let p=t.extra;p<e.extra;p++){let v=f+p,g=(s[4*v]*16+(s[4*v+2]>>4))/4095,Z=(s[4*v+1]*16+(s[4*v+2]&15))/4095,q=Math.abs(g-.5);if(Math.abs(Z-.7)<.009&&q<.1||Math.abs(q-.125)<.055&&Math.abs(Z-.5)<.011)continue;let b=e.view.getUint16(4*p,!0),y=e.view.getUint16(4*p+2,!0),x=0,V=0;for(let I=0;I<3;I++){let M=i[3*b+I],W=i[3*y+I];x+=(i[3*v+I]-.5*(M+W))*r[3*v+I]/127,V+=(M-W)*(M-W)}let k=Math.min(.00134,.114*Math.sqrt(V)),z=ta(c[n[2*v]>>4],g,Z),w=1-.86*Math.max(0,Math.min(1,(Z-.726)*22)),Y=Math.min(k,Math.max(-k,w*(.84*z-.35*x)));for(let I=0;I<3;I++)i[3*v+I]+=Y*r[3*v+I]/127}let u=new Uint16Array(o.length+d.near);return u.set(o),u.set(m.subarray(d.end),o.length),l.focus=o.length,l.focusFull=d.near,l.focusShort=d.nearShort,u}function fe(e,t,a,o,i,r){let n=a.matrixWorldInverse?.elements,s=a.projectionMatrix?.elements;if(!n||!s||!t?.domElement||!e.userData.focus)return!1;let l=-(o*n[2]+i*n[6]+r*n[10]+n[14]),h=.114*t.domElement.height*s[5]/Math.max(.13,l),d=a.aspect<.85,m=d?226:134,f=d?194:113;if(l<=0||h<=(e.drawRange.start===e.userData.focus?f:m))return!1;let c=o*n[0]+i*n[4]+r*n[8]+n[12],u=o*n[1]+i*n[5]+r*n[9]+n[13],p=e.userData.focusFull>1e5?.55:.24;return Math.abs(c*s[0]-s[8]*l)<=l+s[0]*p&&Math.abs(u*s[5]-s[9]*l)<=l+s[5]*.23}var oa=[[31.36,6.05,74.4,277,255,.038,.95],[32.06,1.77,75.8,278,299,.039,.65],[31.72,1.87,76.9,281,281,.012,.79],[31.04,-6.15,77.8,264,274,.051,.85],[30.08,-6.09,77.2,257,274,.074,1]];function T(e){let t=Math.min(1,Math.abs(e));return(1-t)*(1-t)*(1+2*t)}function Yo(e,t,a,o,i){let r=i===1;for(let n=0;n<a.length/2;n++){if(a[2*n+1]!==10)continue;let s=o[n*4+1]*16+(o[n*4+2]&15);if(s<1870||s>3040||s>2240&&s<2630)continue;let l=o[n*4]*16+(o[n*4+2]>>4),h=l<2048?-1:1,d=Math.abs(l-2047.5),m=r&&a[2*n]>=16,c=oa[m?3:i],u=n*3+(r?2:0),p=n*3+1,v=n*3+(r?0:2),g=m?-1:1,Z=m?.93:1,q=t[u]/127,b=t[p]/127,y=t[v]/127*g;if(s<2240){let V=(d-511.5)/4095,k=(s-2048)/4095,z=T(Math.max(0,Math.abs(V)-.018)/.036);if(!z)continue;let w=V*c[3],Y=k*c[4],I=z*T(Math.max(0,Math.abs(k)-.01)/.016),M=h*(c[0]+w)*.001+(r?m?.95:.915:0),W=.764+Z*(.744+.001*(c[1]+c[5]*w-.009*w*w-Y)),F=(r?m?2.255:1.353:0)+g*(.099+.001*(c[2]-.083*w-.031*w*w-.038*Y*Y));e[u]+=I*(M-e[u]),e[p]+=I*(W-e[p]),e[v]+=I*(F-e[v]);let J=T((s-1995)/(s<1995?39:20)),H=T((s-1948)/43),P=T((s-2113)/(s<2113?25:44)),B=T((s-2170)/58);e[v]+=g*.001*z*(.69*J-.49*H+.46*P-.25*B),q+=I*(h*(.083+.062*w)-q),b+=I*(-.076*Y-b)+z*(.22*J-.14*H+.18*P-.094*B),y+=I*(1-y)}else{let V=T(d/330)*c[6];if(!V||s===2866||s===2868)continue;let k=T((d-84)/85),z=T(d/90),w=T((s-2806)/60),Y=T((s-2777)/52),I=T((s-2918)/50),M=T((s-2961)/65),W=.76*k-.32*z,F=V*((.84+.5*k)*w+.52*z*T((s-2836)/30)+(1.32+.34*k)*I-.46*M);e[p]+=.001*Z*V*(W*Y-.39*I),e[v]+=.001*g*F,q+=h*.087*F,b+=V*(.19*Y-.17*T((s-2836)/30)+.235*T((s-2896)/28)-.13*M)}let x=127/Math.sqrt(q*q+b*b+y*y);t[u]=Math.round(x*q),t[p]=Math.round(x*b),t[v]=Math.round(x*y*g)}}var aa=`
+${Xe}
+${Le}
+${Se}
+${Re}
+${to}
+${Ne}
 uniform vec4 guestA,guestB,speechA,speechB;
 uniform vec4 turnA,turnB,exchange,seatA,seatB;
 uniform float guestTime,cheers;
@@ -3243,15 +3302,15 @@ mat2 turn(float a){
 float phrase(float t,float a,float b,float c,float d){
   return smoothstep(a,b,t)*(1.-smoothstep(c,d,t));
 }
-${vo}
-${xe}
-${ke}
-${ye}
+${Zo}
 ${we}
-${je}
-${fo}
+${Me}
+${ze}
+${ke}
+${He}
+${uo}
 uniform vec4 listenA,listenB,sightA,sightB,dish;
-${po}
+${vo}
 void main(){
   throat=vec2(0.);
   blocker=vec3(0.);
@@ -3428,21 +3487,21 @@ void main(){
   if(joint==6.)p.y+=mix(-.004,.015,b)*smoothstep(.325,.446,-rest.z);
   n=N*vec3(f,1.,1.);
   gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
-}`,_o=`
-${Xe}
-${Ne}
-${Le}
-${qo}
+}`,ia=`
+${Ae}
+${Fe}
+${Te}
+${go}
+${We}
 ${Ye}
-${Ie}
-${Re}
-${ze}
+${Je}
+${Ve}
 varying vec3 p,n,rest;
 varying vec4 cloth;
 flat varying float kind,bone;
 uniform sampler2D noise;
 uniform float guestTime;
-${re}
+${le}
 float line(float d,float r){
   return 1.-smoothstep(r,r+.007,abs(d));
 }
@@ -3604,7 +3663,7 @@ void main(){
   c=castShadows(c,rest,table,bone,kind);
   c=collarContact(c,rest.zyx,N,V,L,detail,bone,kind,palette.z);
   gl_FragColor=vec4(c*(.22+.78*visibility)*ao,1.);
-}`;function Ee(e,t){let o=Vo(e);if(!o)return!1;let{raw:a}=o,i=new DataView(a),r=i.getUint16(4,!0),n=i.getUint16(6,!0),s=Pe(a,1263423537,16,r,n);if(!s)return!1;let c=r+o.extra;if(c>65535)return!1;let l=!1,m=!1,d=0,p=new Float32Array(c*3),h=new Int8Array(c*3),u=new Uint8Array(c*4),f=new Uint8Array(c*2);for(let y=0,V=8;y<r;y++,V+=16){for(let z=0;z<3;z++)p[y*3+z]=i.getInt16(V+2*z,!0)/12e3,h[y*3+z]=i.getInt8(V+6+z);f[y*2]=i.getUint8(V+9),f[y*2+1]=i.getUint8(V+10);let w=f[y*2]&15,k=f[y*2+1];k===13&&d++,k===2&&(m=!0),(k===8||k===9||w===3||w>=7||w===2&&k<10||k===1&&w!==1&&p[y*3+1]>1.35)&&(l=!0);for(let z=0;z<4;z++)u[y*4+z]=i.getUint8(V+11+z)}uo(p,h,f,r);let q=d/14;wo(p,f,r,q);let g=new se;g.userData.headDefines=l?{LEGACY_HEAD:1}:{},m&&(g.userData.headDefines.SEPARATE_LOCKS=1),g.userData.full=n*3;let Z=s.subarray(0,n*3).findIndex(y=>i.getUint8(8+16*y+15)===1);g.userData.short=Z>0?Z:n*3;let v=t!==void 0&&o.extra&&ko(o,s,g.userData,f,u),b=Se(o,s,p,h,f,u,g.userData);if(!b)return!1;let x=b;if(v){let y=(V,w)=>{let k=new V.constructor((r+v.extra)*w);return k.set(V),k};if(p=y(p,3),h=y(h,3),f=y(f,2),u=y(u,4),x=Io(v,o,s,b,p,h,f,u,g.userData,t),!x)return!1}return g.setAttribute("position",new A(p,3)),g.setAttribute("normal",new A(h,3,!0)),g.setAttribute("tint",new A(u,4,!0)),g.setAttribute("rig",new A(f,2)),g.setAttribute("guide",new A(xo(s,n,f,u,p,h),3,!0)),g.setAttribute("bindMix",new A(Mt(i,o,r,p.length/3),1,!0)),g.setIndex(new A(x,1)),zo(g,r,q),g.computeBoundingSphere(),g.boundingSphere.radius+=.16,B(g,!1,!1),g}function ns(e,t,o){let a=Ee(t,1);if(!a)return!1;let i=$t(),r=no(J.regularA,J.regularB),n=mo(),s=ho(),c=me(J.regularA,J.regularB);Object.assign(r.uniforms,c.uniforms,s.uniforms,n.uniforms);let l=be(),m=be(),d={value:new ee},p={value:new ee},h=new U(a,new H({defines:{...a.userData.headDefines,COUNTER_PAIR:1},vertexShader:$o,fragmentShader:_o,uniforms:{...o,...ne(),...i.uniforms,...r.uniforms,guestA:d,guestB:p,combA:l.output,combB:m.output,speechA:J.regularA,speechB:J.regularB},side:D}));return h.name="Late regulars",h.userData.preparePose=()=>{ao(o.guestTime.value,d.value,p.value);let u=o.guestTime.value,f=o.cheers.value;r.pose(u),c.pose(u),n.pose(u,f,r.uniforms),s.pose(u,f,r.uniforms,n.uniforms);let{listenA:q,listenB:g,dish:Z}=n.uniforms,v=Z.value,b=ie.smoothstep(f,.076,.584)-ie.smoothstep(f,1.53,2.357);l.pose(u,b*.86-d.value.z-1.11*v[2],q.value[0]+d.value.y+.46*v[2]),m.pose(u,b*.69+p.value.z-.65*v[3],g.value[0]+p.value.y+.34*v[3]),i.pose(o.guestTime.value,o.cheers.value,d.value,p.value,r.uniforms)},h.onBeforeRender=(u,f,q)=>{let g=o.compact?.value||q.position.z>3.24;B(a,h.userData.background,g,q.position.z<3.24,de(a,u,q,1.8,1.46,.94))},e.add(h),!0}var Mo,Yo=`
+}`;function Ue(e,t){let a=Vo(e);if(!a)return!1;let{raw:o}=a,i=new DataView(o),r=i.getUint16(4,!0),n=i.getUint16(6,!0),s=Qe(o,1263423537,16,r,n);if(!s)return!1;let l=r+a.extra;if(l>65535)return!1;let h=!1,d=!1,m=0,f=new Float32Array(l*3),c=new Int8Array(l*3),u=new Uint8Array(l*4),p=new Uint8Array(l*2);for(let x=0,V=8;x<r;x++,V+=16){for(let w=0;w<3;w++)f[x*3+w]=i.getInt16(V+2*w,!0)/12e3,c[x*3+w]=i.getInt8(V+6+w);p[x*2]=i.getUint8(V+9),p[x*2+1]=i.getUint8(V+10);let k=p[x*2]&15,z=p[x*2+1];z===13&&m++,z===2&&(d=!0),(z===8||z===9||k===3||k>=7||k===2&&z<10||z===1&&k!==1&&f[x*3+1]>1.35)&&(h=!0);for(let w=0;w<4;w++)u[x*4+w]=i.getUint8(V+11+w)}qo(f,c,p,r);let v=m/14;zo(f,p,r,v);let g=new ne;g.userData.headDefines=h?{LEGACY_HEAD:1}:{},d&&(g.userData.headDefines.SEPARATE_LOCKS=1),g.userData.full=n*3;let Z=s.subarray(0,n*3).findIndex(x=>i.getUint8(8+16*x+15)===1);g.userData.short=Z>0?Z:n*3;let q=t!==void 0&&a.extra&&Io(a,s,g.userData,p,u),b=Ee(a,s,f,c,p,u,g.userData);if(!b)return!1;let y=b;if(q){let x=(V,k)=>{let z=new V.constructor((r+q.extra)*k);return z.set(V),z};if(f=x(f,3),c=x(c,3),p=x(p,2),u=x(u,4),y=Mo(q,a,s,b,f,c,p,u,g.userData,t),!y)return!1;Yo(f,c,p,u,t),g.userData.headDefines.FITTED_ORBIT=1}return g.setAttribute("position",new A(f,3)),g.setAttribute("normal",new A(c,3,!0)),g.setAttribute("tint",new A(u,4,!0)),g.setAttribute("rig",new A(p,2)),g.setAttribute("guide",new A(wo(s,n,p,u,f,c),3,!0)),g.setAttribute("bindMix",new A(Rt(i,a,r,f.length/3),1,!0)),g.setIndex(new A(y,1)),ko(g,r,v),g.computeBoundingSphere(),g.boundingSphere.radius+=.16,G(g,!1,!1),g}function ps(e,t,a){let o=Ue(t,1);if(!o)return!1;let i=eo(),r=co(N.regularA,N.regularB),n=ho(),s=po(),l=de(N.regularA,N.regularB);Object.assign(r.uniforms,l.uniforms,s.uniforms,n.uniforms);let h=xe(),d=xe(),m={value:new ae},f={value:new ae},c=new K(o,new C({defines:{...o.userData.headDefines,COUNTER_PAIR:1},vertexShader:aa,fragmentShader:ia,uniforms:{...a,...ce(),...i.uniforms,...r.uniforms,guestA:m,guestB:f,combA:h.output,combB:d.output,speechA:N.regularA,speechB:N.regularB},side:O}));return c.name="Late regulars",c.userData.preparePose=()=>{so(a.guestTime.value,m.value,f.value);let u=a.guestTime.value,p=a.cheers.value;r.pose(u),l.pose(u),n.pose(u,p,r.uniforms),s.pose(u,p,r.uniforms,n.uniforms);let{listenA:v,listenB:g,dish:Z}=n.uniforms,q=Z.value,b=re.smoothstep(p,.076,.584)-re.smoothstep(p,1.53,2.357);h.pose(u,b*.86-m.value.z-1.11*q[2],v.value[0]+m.value.y+.46*q[2]),d.pose(u,b*.69+f.value.z-.65*q[3],g.value[0]+f.value.y+.34*q[3]),i.pose(a.guestTime.value,a.cheers.value,m.value,f.value,r.uniforms)},c.onBeforeRender=(u,p,v)=>{let g=a.compact?.value||v.position.z>3.24;G(o,c.userData.background,g,v.position.z<3.24,fe(o,u,v,1.8,1.46,.94))},e.add(c),!0}var Ro,Wo=`
 #ifdef STAFF_TILE
 const bool bar=true;
 const bool cafe=false;
@@ -3612,18 +3671,18 @@ const bool cafe=false;
 const bool bar=false;
 uniform bool cafe;
 #endif
-`,Ro=`
-${Fe}
-${Je}
-${Ae}
-${Me}
-${Qt}
-${We}
-${je}
+`,Jo=`
+${Xe}
+${Le}
+${Se}
+${Re}
+${_t}
+${Ne}
+${He}
 uniform vec4 motion, speech, attention, fixation;
 uniform vec4 pelvis,upperBody,leftStep,rightStep;
 uniform float phonation;
-${Yo}
+${Wo}
 attribute vec2 rig;
 attribute vec4 tint;
 uniform float time,since;
@@ -3639,11 +3698,11 @@ mat2 turn(float a){
 float hold(float t,float a,float b,float c,float d){
   return smoothstep(a,b,t)*(1.-smoothstep(c,d,t));
 }
-${xe}
-${ke}
-${ye}
 ${we}
-${Rt}
+${Me}
+${ze}
+${ke}
+${Jt}
 void main(){
   throat=vec2(0.);
   blocker=vec3(0.);
@@ -3790,20 +3849,20 @@ void main(){
   vec4 w=modelMatrix*vec4(v,1.);
   p=w.xyz;
   gl_Position=projectionMatrix*viewMatrix*w;
-}`,Wo=`
-${Xe}
-${Ne}
-${Le}
+}`,No=`
+${Ae}
+${Fe}
+${Te}
+${We}
 ${Ye}
-${Ie}
-${Re}
-${ze}
-${Yo}
+${Je}
+${Ve}
+${Wo}
 varying vec4 textile;
 varying vec3 p,n,rest;
 flat varying float kind,bone;
 uniform sampler2D clothMap;
-${re}
+${le}
 void main(){
   vec3 N=normalize(n),V=normalize(cameraPosition-p),R=reflect(-V,N);
   vec3 lamp=cafe?vec3(2.25,1.39,.71):vec3(.31,1.88,.314);
@@ -3944,4 +4003,4 @@ void main(){
     gl_FragColor=vec4(C,1.);
     #include <colorspace_fragment>
   }
-}`;function Ys(e,t,o,a){let i=$e(),r=rt(a?J.kaede:J.hotaru),n=me(a?J.kaede:J.hotaru);Object.assign(r.uniforms,n.uniforms);let s=Ge(r),c={value:-1},l={value:new ee},m;return Mo??=Ue("chef"),Mo.then(d=>{if(!d||d.byteLength<24)return;let p=new DataView(d),h=p.getUint32(4,!0)+8;if(p.getUint32(0)!==1263096881||h>d.byteLength-8)return;let u=Ee(a?d.slice(h):d.slice(8,h),a?4:2);if(!u)return;let f=new U(u,new H({defines:u.userData.headDefines,vertexShader:Ro,fragmentShader:Wo,uniforms:{time:t,since:c,motion:l,...ne(),...i.uniforms,...r.uniforms,speech:a?J.kaede:J.hotaru,cafe:{value:a},bar:{value:!1},clothMap:{value:o},car:{value:new S}},side:D}));f.name=a?"Kaede barista":"Hotaru master",f.position.set(a?.016:.058,a?-.902:.094,a?-.828:-.345),f.rotation.y=a?.035:-.046,f.onBeforeRender=(q,g,Z)=>{let v=Z.aspect<.84||Z.position.z>2.81;B(u,!1,v,Z.position.z<2.81,de(u,q,Z,f.position.x,f.position.y+1.49,f.position.z+.13))},e.add(f)}),d=>{d<=0&&(m=void 0),m===void 0&&d>(a?.043:0)&&d<.25&&(m=t.value),c.value=m===void 0?-1:t.value-m,tt(c.value,l.value),r.pose(t.value,c.value,a),n.pose(t.value),s(t.value,l.value),i.pose(t.value,c.value,l.value,!1,a,r.uniforms)}}function Rs(e,t,o,a,i=Ue("bartender")){let r=$e(),n=rt(J.bar,!0),s=me(J.bar);Object.assign(n.uniforms,s.uniforms);let c=Ge(n),l={value:-1},m={value:0},d={value:new ee},p,h;return i.then(async u=>{let f=Ee(u,0);if(!f){o.dataset.bartender="base";return}p=new U(f,new H({defines:{...f.userData.headDefines,STAFF_TILE:0},vertexShader:Ro,fragmentShader:Wo,uniforms:{since:l,motion:d,...ne(),...r.uniforms,...n.uniforms,speech:J.bar,cafe:{value:!1},bar:{value:!0},time:m,clothMap:t.noise,car:t.car},side:D})),p.name="House bartender",p.onBeforeRender=(q,g,Z)=>{f.userData.hostClose&&B(f,!1,t.compact.value,!0,de(f,q,Z,p.position.x,p.position.y+1.5,p.position.z+.14))},p.position.set(.38,.103,-1.02),p.rotation.y=-.19,a?await a(p):e.add(p),o.dataset.bartender="ready"}).catch(()=>{o.dataset.bartender="base"}),(u,f)=>{if(!p)return;p.visible=u<1.51||u>1.894;let q=p.geometry;m.value=f?.time??0,u<1.19&&(h=void 0),(p.parent||o.dataset.company==="posed")&&h===void 0&&u>=1.308&&u<1.48&&f&&(h=m.value),l.value=h===void 0?-1:m.value-h,tt(l.value,d.value);let g=ie.smoothstep(u,1.421,1.611);n.pose(m.value,l.value,!1,g),s.pose(m.value),c(m.value,d.value),r.pose(m.value,l.value,d.value,!0,!1,n.uniforms),n.place(p,g),q.userData.hostClose=u>=1.28&&u<=1.49,B(q,u<1.23||u>1.5,t.compact.value||u<1.28||u>1.49,u>=1.28&&u<=1.49)}}export{kt as a,aa as b,ia as c,ma as d,Ue as e,da as f,ha as g,fa as h,Ja as i,be as j,Lt as k,jt as l,Ht as m,Ct as n,Me as o,wi as p,ua as q,re as r,Ia as s,Pe as t,ne as u,Je as v,Ne as w,ai as x,ii as y,Fe as z,Xe as A,Ae as B,Ee as C,ns as D,qa as E,Za as F,ga as G,ba as H,xa as I,Ys as J,Rs as K};
+}`;function Ts(e,t,a,o){let i=et(),r=lt(o?N.kaede:N.hotaru),n=de(o?N.kaede:N.hotaru);Object.assign(r.uniforms,n.uniforms);let s=Oe(r),l={value:-1},h={value:new ae},d;return Ro??=De("chef"),Ro.then(m=>{if(!m||m.byteLength<24)return;let f=new DataView(m),c=f.getUint32(4,!0)+8;if(f.getUint32(0)!==1263096881||c>m.byteLength-8)return;let u=Ue(o?m.slice(c):m.slice(8,c),o?4:2);if(!u)return;let p=new K(u,new C({defines:u.userData.headDefines,vertexShader:Jo,fragmentShader:No,uniforms:{time:t,since:l,motion:h,...ce(),...i.uniforms,...r.uniforms,speech:o?N.kaede:N.hotaru,cafe:{value:o},bar:{value:!1},clothMap:{value:a},car:{value:new E}},side:O}));p.name=o?"Kaede barista":"Hotaru master",p.position.set(o?.016:.058,o?-.902:.094,o?-.828:-.345),p.rotation.y=o?.035:-.046,p.onBeforeRender=(v,g,Z)=>{let q=Z.aspect<.84||Z.position.z>2.81;G(u,!1,q,Z.position.z<2.81,fe(u,v,Z,p.position.x,p.position.y+1.49,p.position.z+.13))},e.add(p)}),m=>{m<=0&&(d=void 0),d===void 0&&m>(o?.043:0)&&m<.25&&(d=t.value),l.value=d===void 0?-1:t.value-d,at(l.value,h.value),r.pose(t.value,l.value,o),n.pose(t.value),s(t.value,h.value),i.pose(t.value,l.value,h.value,!1,o,r.uniforms)}}function Xs(e,t,a,o,i=De("bartender")){let r=et(),n=lt(N.bar,!0),s=de(N.bar);Object.assign(n.uniforms,s.uniforms);let l=Oe(n),h={value:-1},d={value:0},m={value:new ae},f,c;return i.then(async u=>{let p=Ue(u,0);if(!p){a.dataset.bartender="base";return}f=new K(p,new C({defines:{...p.userData.headDefines,STAFF_TILE:0},vertexShader:Jo,fragmentShader:No,uniforms:{since:h,motion:m,...ce(),...r.uniforms,...n.uniforms,speech:N.bar,cafe:{value:!1},bar:{value:!0},time:d,clothMap:t.noise,car:t.car},side:O})),f.name="House bartender",f.onBeforeRender=(v,g,Z)=>{p.userData.hostClose&&G(p,!1,t.compact.value,!0,fe(p,v,Z,f.position.x,f.position.y+1.5,f.position.z+.14))},f.position.set(.38,.103,-1.02),f.rotation.y=-.19,o?await o(f):e.add(f),a.dataset.bartender="ready"}).catch(()=>{a.dataset.bartender="base"}),(u,p)=>{if(!f)return;f.visible=u<1.51||u>1.894;let v=f.geometry;d.value=p?.time??0,u<1.19&&(c=void 0),(f.parent||a.dataset.company==="posed")&&c===void 0&&u>=1.308&&u<1.48&&p&&(c=d.value),h.value=c===void 0?-1:d.value-c,at(h.value,m.value);let g=re.smoothstep(u,1.421,1.611);n.pose(d.value,h.value,!1,g),s.pose(d.value),l(d.value,m.value),r.pose(d.value,h.value,m.value,!0,!1,n.uniforms),n.place(f,g),v.userData.hostClose=u>=1.28&&u<=1.49,G(v,u<1.23||u>1.5,t.compact.value||u<1.28||u>1.49,u>=1.28&&u<=1.49)}}export{Mt as a,la as b,ca as c,pa as d,De as e,va as f,qa as g,Za as h,Xa as i,xe as j,Tt as k,Ht as l,Ct as m,Bt as n,Re as o,Mi as p,ba as q,le as r,Ja as s,Qe as t,ce as u,Le as v,Fe as w,li as x,ci as y,Xe as z,Ae as A,Se as B,Ue as C,ps as D,xa as E,wa as F,za as G,ka as H,Va as I,Ts as J,Xs as K};

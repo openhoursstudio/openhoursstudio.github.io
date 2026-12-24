@@ -34,6 +34,10 @@ async function probe() {
   if (!T.pedestrian(scene, base, props, haze, pair, kitchen))
     throw Error("Missing walker");
   const mat = scene.children[0].material;
+  // One definition and one call. Separate scan and ribbon calls can
+  // duplicate all of the eye and fibre work when the GPU compiler inlines.
+  if (mat.fragmentShader.match(/\bunderCanopy\s*\(/g)?.length !== 2)
+    throw Error("Expected shared portrait lighting");
   const u = mat.uniforms;
   const deadline = performance.now() + 15000;
   while (

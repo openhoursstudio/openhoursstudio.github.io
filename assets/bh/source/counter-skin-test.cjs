@@ -47,6 +47,17 @@ async function sample({ source, projection, pixels, relief }) {
       vec3 l=normalize(vec3(side,.56,.68));
       // Measure the additional film separately from relief and albedo.
       // Keep the lamp and UV sample fixed as the encounter recedes.
+      if(grainScale<0.){
+        // Black out the shelf to isolate one source. Packed target shows
+        // linear energy at 4x exposure to catch subtle channel transport.
+        vec2 chart=vec2(.5+1.4*(uv.x-.5),uv.y);
+        float aperture=1.-smoothstep(.046,.083,abs(chart.x-.5));
+        float lip=aperture*(1.-smoothstep(.009,.033,abs(uv.y-.701)+.09*abs(chart.x-.5)));
+        vec3 light=transmittedSkin(chart,id,vec3(0.,0.,1.),vec3(0.,0.,1.),
+          vec3(0.,0.,side),vec3(0.,0.,1.),1.,lip,0.,vec3(.67,.43,.31));
+        outputColor=vec4(4.*light,1.);
+        return;
+      }
       if(grainScale>0.){
         vec3 base=vec3(.39,.27,.15);
         vec3 result=livingSkin(base,uv,id,grainScale,n,vec3(0.,0.,1.),l,1.,.0);
@@ -100,6 +111,24 @@ async function sample({ source, projection, pixels, relief }) {
   }
   const results = [];
   for (let i = 0; i < 5; ++i) {
+    // Exercise the same scan UV and light response with a front and rear
+    // key. Do not light the eye or turn the dark hair over the ear red.
+    gl.uniform1f(loc("grainScale"),-1);
+    const front = draw(i, 1, true, size);
+    const back = draw(i, -1, true, size);
+    const read = (chartX, chartY) => {
+      const col = Math.round(((chartX-.5)/(.29*1.4)+1)*size/2-.5);
+      const row = Math.round((1-(chartY-.55)/.29)*size/2-.5);
+      const pos = 4*(row*size+col);
+      return Array.from(back.slice(pos,pos+3));
+    };
+    const [red,green,blue] = read(.547,.607);
+    const helix = read(.851,.546)[0];
+    if((i<3 ? helix<45 : helix>2) || front.some((v,j)=> j%4!==3 && v!==0) ||
+       !(red>green && green>blue && red>12) ||
+       read(.625,.50)[0]>2 || read(.50,.70)[0]>2 ||
+       read(.5,.36)[0]>2)
+      throw Error("Light leaked outside thin skin "+JSON.stringify({i,red,green,blue,helix,eye:read(.625,.50),mouth:read(.50,.70)}));
     gl.uniform1f(loc("grainScale"),.000004);
     const portrait=draw(i,.74,true,size);
     const repeat=draw(i,.74,true,size);

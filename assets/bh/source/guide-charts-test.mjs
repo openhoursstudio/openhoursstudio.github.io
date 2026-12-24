@@ -128,6 +128,10 @@ for (const [name, raw, expected, perimeter, compact] of [
   const tri = new Triangle(),
     closest = new Vector3(),
     delta = new Vector3();
+  // Frontal clumps reuse the ten original slots on each side. In the
+  // paired scan the 48 cropped guides precede the 56 bob guides.
+  let chart = 0;
+  let frontCount = 0;
   for (const [seed, group] of locks) {
     assert.equal(group.length, 14);
     for (let k = 0; k < 14; k++) {
@@ -143,6 +147,20 @@ for (const [name, raw, expected, perimeter, compact] of [
         ),
       );
     };
+    const second = name === "pair" && chart >= 48;
+    const stride = second || name === "kaede" ? 28 : 24;
+    const slot = (chart++ - (second ? 48 : 0)) % stride;
+    if (authored && slot < 10) {
+      // Detect a missing UV projection or fallback to the old, plate-like
+      // fringe even if all the guide counts and root depths are correct.
+      const v = (k) => tint.array[4 * group[k] + 1] / 256;
+      assert(v(0) > .076 && v(0) < .108 && v(12) > .17 && v(12) < .41);
+      for (let k = 2; k <= 12; k += 2) assert(v(k) > v(k - 2));
+      assert(width(4) > .00088 && width(4) < .003);
+      assert(width(12) < .05 * width(4) && width(12) > 0);
+      assert(slot % 2 ? width(4) < .0014 : width(4) > .0019);
+      frontCount++;
+    }
     if (!authored) {
       assert(width(6) > 0.0006 && width(6) < 0.0051);
       assert(width(12) > 0 && width(12) < 0.1 * width(6));
@@ -184,6 +202,7 @@ for (const [name, raw, expected, perimeter, compact] of [
       );
     }
   }
+  assert.equal(frontCount, name === "pair" ? 40 : 20);
   for (const [offset, span, cards] of [
     [0, full, perimeter],
     [0, short, compact],

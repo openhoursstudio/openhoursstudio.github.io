@@ -241,7 +241,7 @@ async function feedback(page, name, points, frames) {
     ? "#define COUNTER_PAIR 1"
     : bar ? "#define STAFF_TILE 0" : "";
   const raw = await page.evaluate(runGPU, {
-    vertex: variant + "\n" + vertex, points, frames, atlas,
+    vertex: "#define FITTED_ORBIT 1\n" + variant + "\n" + vertex, points, frames, atlas,
   });
   assert(raw.every(Number.isFinite));
   return frames.map((_, f) =>
@@ -270,8 +270,10 @@ function castMesh(role) {
   assert.match(require("./plate-test.cjs")(mesh).toString("ascii", 0, 4), /^KNP[12]$/);
   const geo = characterMesh(
     mesh.buffer.slice(mesh.byteOffset, mesh.byteOffset + mesh.byteLength),
+    ({regularA:1, regularB:1, bar:0, hotaru:2, kaede:4})[role],
   );
   assert(geo, role + " failed runtime mesh validation");
+  assert.equal(geo.userData.headDefines.FITTED_ORBIT, 1, role + " missing eyelid fit");
   return geo;
 }
 
@@ -302,10 +304,11 @@ function facePoints(role) {
     const v = rgb[i * 4 + 1] * 16 + (rgb[i * 4 + 2] & 15);
     vertices.set(u * 4096 + v, i);
   }
-  const pick = (u, v) => {
+  const pick = (u, v, focusOnly = false) => {
     const i = vertices.get(u * 4096 + v);
     assert(
-      ranges.every((range) => range.has(i)),
+      focusOnly ? geo.index.array.subarray(geo.userData.focus).includes(i)
+                : ranges.every((range) => range.has(i)),
       role + " missing on a detail level " + [u, v],
     );
     return [position, rig, tint, normal].flatMap((attr) =>
@@ -321,6 +324,7 @@ function facePoints(role) {
     ...lips,
     ...[1536, 2559].flatMap((u) => [pick(u, 2015), pick(u, 2088)]),
     ...[1536, 2559].map((u) => pick(u, 2048)),
+    ...[1536, 2559].flatMap((u) => [pick(u, 2032, true), pick(u, 2068, true)]),
     ...require("./cervical-check.cjs").probes(role, geo, ranges),
   ];
 }
@@ -434,6 +438,13 @@ async function checkFace(page, role, sequence) {
     );
   });
   console.log(role, "signed eyelid clearances (mm)", clearances);
+  const fine = [22,24].flatMap((upper,i) => {
+    const stack=[upper,28+i*2,26+i,29+i*2,upper+1];
+    return stack.slice(1).map((b,j) =>
+      offset(5,stack[j],b).reduce((sum,x,k)=>sum+x*vertical[k],0));
+  });
+  console.log(role,"fine eyelid clearances (mm)",Math.min(...fine),Math.max(...fine));
+  assert(fine.every(mm=>mm>0&&mm<.18), role+" folded interior lid rows");
   assert(
     clearances.every((mm) => mm > 0.02 && mm < 0.25),
     role + " eyelid inversion or loose seal",

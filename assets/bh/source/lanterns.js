@@ -1,8 +1,14 @@
 import { primeStreet as plates } from "./roji";
 import { primeWalls } from "./yokocho";
-export function primeStreet() {
+export function primeStreet(stage) {
   primeWalls();
-  return plates();
+  const ready = plates();
+  if (stage && !document.hidden && !location.hash && scrollY <= innerHeight &&
+      document.body.classList.contains("play") &&
+      !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    prepareRenderer(stage.querySelector(".paper-lights"));
+  }
+  return ready;
 }
 import { encounters } from "./encounters";
 import { filmCamera } from "./dolly";
@@ -12,6 +18,7 @@ import { cuts, shot, streetTime, last as routeEnd } from "./route";
 import { district, lanternSites } from "./yokocho";
 import * as T from "three/src/Three.js";
 import { inDialogue } from "./performance";
+import { primeSurfaces } from "./rain-light";
 import { counterEntry } from "./counter-entry";
 
 // Shaded washi under the bamboo coil. Draw the lettering before wrapping the
@@ -213,8 +220,9 @@ function fittings() {
     18,
   );
 }
-export async function enterAlley(stage) {
-  const canvas = stage.querySelector(".paper-lights");
+const opening = new WeakMap();
+function prepareRenderer(canvas) {
+  if (opening.has(canvas)) return opening.get(canvas);
   // Multisampling at lower pixel densities, native pixels at UHD.
   const antialias = innerWidth * innerHeight * devicePixelRatio ** 2 < 3400000;
   const gl = canvas.getContext("webgl2", {
@@ -223,6 +231,31 @@ export async function enterAlley(stage) {
     powerPreference: "low-power",
   });
   if (!gl) return;
+  const renderer = new T.WebGLRenderer({
+    canvas,
+    context: gl,
+    alpha: true,
+    antialias,
+  });
+  const scene = new T.Scene(),
+    camera = new T.PerspectiveCamera(42, 1, 0.06, 68);
+  const cold = new T.DirectionalLight(0x71ffff, 4),
+    warm = new T.DirectionalLight(0xff9f58, 4.2);
+  cold.position.set(-4, 3, -2);
+  warm.position.set(3, 5, 3);
+  scene.add(cold, warm, new T.AmbientLight(0xffc7a6, 0.5));
+  scene.fog = new T.FogExp2(0x081a1e, 0.054);
+  const release = primeSurfaces(renderer,camera,scene);
+  const view = { scene, renderer, camera, release };
+  opening.set(canvas, view);
+  return view;
+}
+export async function enterAlley(stage) {
+  const canvas = stage.querySelector(".paper-lights");
+  const view = prepareRenderer(canvas);
+  if (!view) return;
+  opening.delete(canvas);
+  const { scene, renderer, camera, release } = view;
   const entry = counterEntry(canvas);
   // A direct jump can arrive at the counter during street compilation.
   // Start its exact shot then. For a normal entrance we can prepare
@@ -233,26 +266,15 @@ export async function enterAlley(stage) {
   if (Number(stage.dataset.travel || 0) <= .24 && !matchMedia("(prefers-reduced-motion: reduce)").matches)
     entry.prime(canvas.clientWidth <= 720);
   stage.addEventListener("travel", early);
-  const renderer = new T.WebGLRenderer({
-    canvas,
-    context: gl,
-    alpha: true,
-    antialias,
-  });
-  const scene = new T.Scene(),
-    camera = new T.PerspectiveCamera(42, 1, 0.06, 68);
   const lacquer = new T.MeshStandardMaterial({
     color: 0x321613,
     roughness: 0.27,
     metalness: 0.4,
   });
-  const cold = new T.DirectionalLight(0x71ffff, 4),
-    warm = new T.DirectionalLight(0xff9f58, 4.2);
-  cold.position.set(-4, 3, -2);
-  warm.position.set(3, 5, 3);
-  scene.add(cold, warm, new T.AmbientLight(0xffc7a6, 0.5));
-  scene.fog = new T.FogExp2(0x081a1e, 0.054);
-  const world = await district(scene, renderer);
+  const world = await district(scene, renderer).catch(error => {
+    release?.();
+    throw error;
+  });
   // Don't build the washi texture and both shop batches in one main-thread task.
   await new Promise((resolve) => setTimeout(resolve, 0));
   const fine = paper(true),
@@ -671,12 +693,16 @@ export async function enterAlley(stage) {
   // Warm the draw programs while the skyline is on screen.
   camera.position.set(0, 1.41, 9);
   camera.layers.enable(1);
-  await world.warm(camera);
+  try {
+    await world.warm(camera);
+  } finally {
+    release?.();
+  }
   stage.removeEventListener("travel", early);
   programsReady = true;
   camera.layers.disable(1);
-  // Present the warmed base street before queuing the much more complex
-  // optional character and room programs on the same GPU.
+  // Present the warmed street without waiting for any cast or room
+  // materials. On serial drivers the first interior still follows it.
   if (!Number(stage.dataset.travel)) {
     await new Promise((resolve) => requestAnimationFrame(resolve));
     draw(performance.now(), true);

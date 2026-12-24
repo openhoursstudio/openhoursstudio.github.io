@@ -22,6 +22,13 @@ vec4 moveLids(inout vec3 shift,inout vec3 n,vec2 uv,float id,vec4 mood,vec2 look
     // Finish the last fraction of a millimetre without collapsing
     // the upper and lower triangles onto the same point.
     float compression=id<.5?.241:id<1.5?.285:id<2.5?.267:.260;
+    #ifdef FITTED_ORBIT
+    // Narrower eyes have a shorter lower-lid rise under the cheek
+    // corrective. Carry that margin a fraction of a millimetre farther.
+    compression+=id==1.?.012:id==2.?.009:.0;
+    float lowerLift=id==1.?.000145:id==2.?.000096:.0;
+    shift.y+=lowerLift*roll*clamp(y*101.,0.,1.);
+    #endif
     // Upper margin sweeps about three times as far as the lower one.
     // Let the globe bulge under the lids halfway through the downstroke.
     float hover=4.*blink*(1.-blink);
@@ -39,6 +46,12 @@ vec4 moveLids(inout vec3 shift,inout vec3 n,vec2 uv,float id,vec4 mood,vec2 look
     shift.y+=.00288*gather*bag-.00061*blink*envelope*crease;
     shift.z+=.00218*gather*bag-.00039*(1.-blink)*envelope*crease;
     n.y+=roll*(hinge-.0055)*4.85+.16*gather*bag+.061*crease*roll;
+    #ifdef FITTED_ORBIT
+    // Let the raised apex recede as the two lips of the eyelid meet.
+    // The fitted central strip is already straight across the iris.
+    float depth=clamp(y*108.,-1.,1.);
+    shift.z-=.00025*roll*(1.-depth*depth);
+    #else
     // Upper and middle ring correction relative to the lower margin.
     // Taper towards the crease. Don't move the inner and outer canthi.
     vec4 fit=id<.5?vec4(-.45,-1.20,.17,-.12):
@@ -53,6 +66,7 @@ vec4 moveLids(inout vec3 shift,inout vec3 n,vec2 uv,float id,vec4 mood,vec2 look
     shift.y-=.001*ridge*b*roll;
     vec2 correction=fit.xy*a+fit.zw*b;
     shift.xz+=.001*roll*vec2(sign(uv.x-.5),1.)*correction;
+    #endif
   }
   return vec4(target,blink,mood.w);
 }
@@ -96,6 +110,7 @@ vec3 eyeSurface(inout vec3 pigment,vec3 world,vec3 N,vec3 V,vec3 L,vec2 tile,flo
   vec2 centre=eye-gaze;
   float press=.91*blink*(1.-smoothstep(.007,.055,abs(eye.x)));
   centre.y+=.0011-(eye.y-.0055)*press;
+  #ifndef FITTED_ORBIT
   // Both captured lid margins are wider than the centre scan row.
   // Remove its 0.3–0.9 mm inward dip from the optical coordinates only.
   // The actual moving lid, its corners and the wet rim stay attached.
@@ -103,6 +118,7 @@ vec3 eyeSurface(inout vec3 pigment,vec3 world,vec3 N,vec3 V,vec3 L,vec2 tile,flo
   float inset=id==3.?.00283:id==2.?.00313:id==4.?.00157:.00132;
   centre.x-=sign(uv.x-.5)*ring*inset*arc*(1.-blink);
   centre.y+=min(.0049,eye.x*eye.x*8.6)*(1.-blink);
+  #endif
   // Resolve the iris roughly 3 mm behind the curved cornea. Restrict
   // parallax to the visible aperture so the adjacent brow and lash never
   // inherit the pupil's displacement. The scan folds over the lid margin,

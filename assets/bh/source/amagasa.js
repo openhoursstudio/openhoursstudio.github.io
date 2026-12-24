@@ -391,10 +391,8 @@ export function pedestrian(scene, raw, shared, haze, registers, staff) {
         if(part==32.){
           vec3 oral=mouthLight(p,n,v,key);
           c=oral*oral;
-        }else if(part==30.){
-          c=canopySkin(n,v,key,amber,fill,cyan,closeUp);
         }else if(part>=30.){
-          c=underCanopy(p,n,v,key,amber,fill,cyan,part);
+          c=canopyPortrait(n,v,key,amber,fill,cyan,closeUp);
         }else if(part>5.5&&part<6.5){
           // Inked radial seams and double gold keyline on lacquered washi.
           vec2 uv=local.xz-vec2(.03,-.118);

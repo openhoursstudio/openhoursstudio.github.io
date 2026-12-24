@@ -11,36 +11,44 @@ vec3 rainNormal(vec3 N,vec3 dx,vec3 dy,vec2 du,vec2 dv,vec2 slope){
   return normalize(N+k*(U*slope.x+D*slope.y));
 }
 
-vec3 canopySkin(vec3 N,vec3 V,vec3 L,vec3 lamp,vec3 fill,vec3 rim,float closeUp){
+// Share the lighting call so inlining can't duplicate the full eye and
+// fibre model. Only the scan reads pores and adjusts the lighting normal.
+vec3 canopyPortrait(vec3 N,vec3 V,vec3 L,vec3 lamp,vec3 fill,vec3 rim,float closeUp){
   vec2 uv=palette.xy;
-  vec2 st=(uv-vec2(.2,.25))/.6;
-  vec2 du=dFdx(st),dv=dFdy(st);
-  vec3 dx=dFdx(p),dy=dFdy(p);
-  vec2 edge=min(st,1.-st);
-  float scale=max(dot(du,du),dot(dv,dv));
-  float face=closeUp*smoothstep(.008,.1,min(edge.x,edge.y))*
-             (1.-smoothstep(.00052,.0026,scale));
-  vec3 detail=vec3(0.);
   float u=abs(uv.x-.5),y=uv.y;
-  vec2 orbit=vec2(u-.125,y-.5)*vec2(16.2,28.);
-  float globe=smoothstep(.78,1.56,dot(orbit,orbit));
-  float lip=(1.-smoothstep(.047,.094,u))*(1.-smoothstep(.01,.038,abs(y-.701)));
-  float mask=face*globe*(1.-.84*lip);
-  vec3 normal=N;
-  if(mask>0. && houseReady){
-    // The lower right atlas tile contains each sitter's U/V residual
-    // slopes and signed curvature. Its lower row holds Nao then Kaede.
-    const vec2 span=vec2(1./9.,1./4.);
-    vec2 pos=vec2(2./3.,.75)+(vec2(afterRain,0.)+clamp(st,.035,.965))*span;
-    detail=textureGrad(houseMap,pos,du*span,dv*span).rgb-.501961;
-    if(scanned){
-      vec2 dermis=clamp((uv-vec2(.2,.24))*vec2(1.68,1.57),.004,.996);
-      vec3 pore=textureGrad(captured,dermis,du,dv).rgb-.501961;
-      detail+=pore*vec3(.39,-.39,.69);
+  vec3 normal=N,litNormal=N,detail=vec3(0.);
+  float mask=0.,scale=0.,skin=0.;
+  vec2 du=vec2(0.),dv=vec2(0.);
+  vec3 dx=vec3(0.),dy=vec3(0.);
+  if(part==30.){
+    vec2 st=(uv-vec2(.2,.25))/.6;
+    du=dFdx(st); dv=dFdy(st);
+    dx=dFdx(p); dy=dFdy(p);
+    vec2 edge=min(st,1.-st);
+    scale=max(dot(du,du),dot(dv,dv));
+    float face=closeUp*smoothstep(.008,.1,min(edge.x,edge.y))*
+               (1.-smoothstep(.00052,.0026,scale));
+    vec2 orbit=vec2(u-.125,y-.5)*vec2(16.2,28.);
+    float globe=smoothstep(.78,1.56,dot(orbit,orbit));
+    float lip=(1.-smoothstep(.047,.094,u))*(1.-smoothstep(.01,.038,abs(y-.701)));
+    skin=face*globe;
+    mask=skin*(1.-.84*lip);
+    if(mask>0. && houseReady){
+      // The lower right atlas tile contains each sitter's U/V residual
+      // slopes and signed curvature. Its lower row holds Nao then Kaede.
+      const vec2 span=vec2(1./9.,1./4.);
+      vec2 pos=vec2(2./3.,.75)+(vec2(afterRain,0.)+clamp(st,.035,.965))*span;
+      detail=textureGrad(houseMap,pos,du*span,dv*span).rgb-.501961;
+      if(scanned){
+        vec2 dermis=clamp((uv-vec2(.2,.24))*vec2(1.68,1.57),.004,.996);
+        vec3 pore=textureGrad(captured,dermis,du,dv).rgb-.501961;
+        detail+=pore*vec3(.39,-.39,.69);
+      }
+      normal=rainNormal(N,dx,dy,du,dv,detail.xy*(1.29*mask));
     }
-    normal=rainNormal(N,dx,dy,du,dv,detail.xy*(1.29*mask));
+    litNormal=normalize(mix(N,normal,.71));
   }
-  vec3 c=underCanopy(p,normalize(mix(N,normal,.71)),V,L,lamp,fill,rim,part);
+  vec3 c=underCanopy(p,litNormal,V,L,lamp,fill,rim,part);
   if(mask<=0.)return c;
   // Soft occlusion under the cheek and at the philtrum. Keep the eyes
   // and wet lip boundary in the original portrait lighting.
@@ -71,7 +79,7 @@ vec3 canopySkin(vec3 N,vec3 V,vec3 L,vec3 lamp,vec3 fill,vec3 rim,float closeUp)
   float sheen=sky*sky;
   sheen*=sheen; sheen*=sheen;
   c+=mask*turn*(.33+.67*sheen)*vec3(.026,.034,.049);
-  c=livingSkin(c,uv,3.+afterRain,scale,normal,V,L,face*globe,detail.z);
+  c=livingSkin(c,uv,3.+afterRain,scale,normal,V,L,skin,detail.z);
   vec3 hot=max(vec3(.0),c-.549);
   c-=mask*hot*hot/(.363+hot);
   return c;

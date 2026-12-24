@@ -37,6 +37,8 @@ async function measure(browser, i) {
         if (key === "shaderSource") {
           if (arg.includes("float phonation")) tags.set(handle, "staff");
           if (arg.includes("guestA,guestB")) tags.set(handle, "pair");
+          if (arg.includes("sampler2D shops,signs,grain")) tags.set(handle, "facade");
+          if (arg.includes("sampler2D pavement,image,noise")) tags.set(handle, "pavement");
         }
         if (key === "attachShader" && tags.has(arg)) programs.set(handle, { role: tags.get(arg) });
         const rec = programs.get(handle);
@@ -120,6 +122,14 @@ async function measure(browser, i) {
   await page.close();
   assert.ok(result.marks.street && result.marks.bar);
   assert.ok(result.marks.cast);
+  if (result.castPrograms) {
+    // Program priming must reserve the exact lights, layout and target
+    // of the first render. A stale key silently compiles both versions.
+    for (const role of ["facade", "pavement", "pair"]) {
+      const links = result.castPrograms.filter(p => p.role === role);
+      assert.equal(links.length, 1, "Expected one program link for " + role);
+    }
+  }
   assert.equal(result.width, width);
   assert.deepEqual(errors,[]);
 }
