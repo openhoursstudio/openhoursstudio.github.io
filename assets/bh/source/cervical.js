@@ -219,6 +219,11 @@ vec3 throatLight(vec3 base,vec3 N,vec3 V,vec3 L,vec3 rim,vec3 q,float grain){
   c+=vec3(.018,.026,.031)*mastoid*edge;
   c+=base*vec3(.092,.127,.179)*turn*(.21+.79*openSide);
   c+=base*vec3(.082,.036,.027)*tissueEdge;
-  return c*(.768+.189*collar+ridge+.65*fold-.083*under)*(.87+.26*grain);
+  // Carry the reflected collar colour through the softer tissue below
+  // the chin. Attenuate the reference cheek's excess red and soften the
+  // horizontal fold as its projected width approaches one pixel.
+  float resolved=1.-smoothstep(.0016,.0048,fwidth(crease));
+  c*=vec3(.935,1.039,1.076)+vec3(.019,.026,.053)*under;
+  return c*(.768+.189*collar+ridge+.75*fold*resolved-.083*under)*(.844+.312*grain);
 }
 `;

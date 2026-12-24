@@ -326,9 +326,11 @@ void main(){
     #ifdef LEGACY_HEAD
     if(kind==6.) c=eyeLight(base,bone,(rest-vec3(.099,1.508,-.025)).zyx,N,V,L);
     #endif
+  #ifdef SEPARATE_LOCKS
   }else if(kind==2.){
     c=locks(base,(rest-vec3(.099,1.508,-.025)).zyx,N,V,L,gold,T,detail);
     if(bone==8.) c=mix(c,vec3(.203,.116,.09),.333);
+  #endif
   }else if(kind==3.||kind==4.){
     float stripe=line(R.x-.68,.053)+line(R.x+.44,.023)+.5*line(R.y-.37,.066);
     float broad=line(R.x+.11,.121);
@@ -403,14 +405,17 @@ void main(){
     c*=vec3(.864,.897,.94)+barBounce(N)*.112;
     c+=gold*(edge*.28*warm+.05*lamp)+T*edge*.11*cool;
   }
-  c=roomGlint(c,p,N,V,palette.z,kind,palette.xy,eyes.z,car);
+  // Both seats share the same room and glass. Keep their two different
+  // face IDs on palette.z, but specialize the environmental response.
+  const float table=1.;
+  c=roomGlint(c,p,N,V,table,kind,palette.xy,eyes.z,car);
   if(car.y>0. && kind!=12.){
     vec3 spill=shaft(p)*(.3+.7*cool)*(.54+.46*edge);
     // Light scattered by the paper reaches skin as a soft cool source.
     c+=kind==10.?spill*vec3(.86,.716,.61)*max(vec3(0.),1.-.68*c):spill;
   }
   c=sleeveFinish(c,rest,bone,kind,N,L,detail);
-  c=castShadows(c,rest,palette.z,bone,kind);
+  c=castShadows(c,rest,table,bone,kind);
   c=collarContact(c,rest.zyx,N,V,L,detail,bone,kind,palette.z);
   gl_FragColor=vec4(c*(.22+.78*visibility)*ao,1.);
 }`;
@@ -434,7 +439,7 @@ export function characterMesh(bytes,role) {
   // All current bar & kitchen heads use registered UVs. Keep the older
   // separate eye, cheek and jaw paths for legacy exports only. Each
   // unnecessary dynamic branch adds work to mobile shader compilers.
-  let legacyFace = false, hairVertices = 0;
+  let legacyFace = false, separateLocks = false, hairVertices = 0;
   let pos = new Float32Array(size * 3),
     normal = new Int8Array(size * 3),
     tint = new Uint8Array(size * 4),
@@ -448,6 +453,7 @@ export function characterMesh(bytes,role) {
     rig[i * 2 + 1] = d.getUint8(k + 10);
     const joint = rig[i * 2] & 15, tag = rig[i * 2 + 1];
     if (tag === 13) hairVertices++;
+    if (tag === 2) separateLocks = true;
     if (tag === 8 || tag === 9 || joint === 3 || joint >= 7 ||
         (joint === 2 && tag < 10) ||
         (tag === 1 && joint !== 1 && pos[i * 3 + 1] > 1.35)) legacyFace = true;
@@ -459,6 +465,7 @@ export function characterMesh(bytes,role) {
   const geo = new T.BufferGeometry();
   // Tiny accessories are the final index range, never another draw.
   geo.userData.headDefines = legacyFace ? { LEGACY_HEAD: 1 } : {};
+  if (separateLocks) geo.userData.headDefines.SEPARATE_LOCKS = 1;
   geo.userData.full = triangles * 3;
   const detail = index
     .subarray(0, triangles * 3)
@@ -507,7 +514,7 @@ export function patrons(room, raw, props) {
   const pair = new T.Mesh(
     geo,
     new T.ShaderMaterial({
-      defines: geo.userData.headDefines,
+      defines: { ...geo.userData.headDefines, COUNTER_PAIR: 1 },
       vertexShader: vertex,
       fragmentShader: fragment,
       uniforms: {

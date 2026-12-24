@@ -234,7 +234,15 @@ async function feedback(page, name, points, frames) {
     points[0].length === 12
       ? "data:image/webp;base64," + asset("mimic.webp").toString("base64")
       : null;
-  const raw = await page.evaluate(runGPU, { vertex, points, frames, atlas });
+  // This harness invokes GL directly. Supply the station defines that
+  // Three's ShaderMaterial normally prepends to the shipped vertex code.
+  const { bar } = frames[0];
+  const variant = name === "kanpai"
+    ? "#define COUNTER_PAIR 1"
+    : bar ? "#define STAFF_TILE 0" : "";
+  const raw = await page.evaluate(runGPU, {
+    vertex: variant + "\n" + vertex, points, frames, atlas,
+  });
   assert(raw.every(Number.isFinite));
   return frames.map((_, f) =>
     points.map((_, v) => {

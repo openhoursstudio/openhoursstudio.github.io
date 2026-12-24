@@ -143,8 +143,11 @@ function trace(sample, path, width, height, offset, seed, hem) {
     // Anchor both sides below the measured scalp. The arch compensates
     // for settleHair() and follows the common pausable head motion.
     const arch = 4 * r * t;
+    // Layer secondary tufts above their broader neighbours while keeping
+    // the two root corners buried and the free tip tapered.
+    const lift = .65 * Math.cos(seed * 1.73) + .43 * Math.sin(seed + t * 5);
     const mm =
-      -2.1 * r * r + height * arch + (0.77 + 0.56 * Math.sin(seed)) * t * t;
+      -2.1 * r * r + (height + lift) * arch + (0.79 + 0.61 * Math.sin(seed)) * t * t;
     point.p.addScaledVector(point.n, 0.001 * mm);
     if (hem && i > 2) {
       // Past the cheek keep following gravity, rather than wrapping all
@@ -182,7 +185,7 @@ function trace(sample, path, width, height, offset, seed, hem) {
     if (span.dot(across) < 0) span.negate();
     across.copy(span);
     rings[i].half = span.multiplyScalar(
-      0.0005 * width * [0.18, 0.64, 1, 0.88, 0.58, 0.28, 0.058][i],
+      0.0005 * width * [0.18, 0.69, 1, 0.88, 0.58, 0.24, 0.043][i],
     );
   }
   return rings;
@@ -281,7 +284,16 @@ function collect(geo, base, count) {
 // Fit the source cage before subdividing so every level of detail uses
 // the same edge midpoints and the roots stay on the new cut.
 export function roundNape(position, rig, count, cards) {
-  if (cards !== 56 && cards !== 104) return;
+  if (cards !== 56 && cards !== 104 && cards !== 48) return;
+  let host = false;
+  if (cards === 48) {
+    for(let i=0; i<count; i++) {
+      if(rig[2*i+1] === 10 && position[3*i+1]>1.655) {
+        host = true;
+        break;
+      }
+    }
+  }
   const seated = cards === 104;
   const ramp = (t) => {
     t = Math.max(0, Math.min(1, t));
@@ -289,9 +301,29 @@ export function roundNape(position, rig, count, cards) {
   };
   for (let i = 0; i < count; i++) {
     const part = rig[2*i+1];
-    if ((part !== 10 && part !== 13) || (seated && rig[2*i] < 16)) continue;
+    if (part !== 10 && part !== 13) continue;
+    const nao = seated && rig[2*i] >= 16;
+    const bob = nao || cards === 56;
     const h = position[3*i+1];
-    const drop = seated ? .744 - (h - .764) / .93 : 1.508 - h;
+    const drop = nao ? .744 - (h - .764) / .93 : 1.508 - h;
+    // Style the skull and every fitted card together in head space. A
+    // spatial envelope keeps duplicate vertices at the chart seam welded.
+    const lateral = 3*i + (seated ? 2 : 0), depth = 3*i + (seated ? 0 : 2);
+    const side = position[lateral] - (seated ? (nao ? .95 : .915) : 0);
+    const fore = position[depth] - (seated ? (nao ? 2.156 : 1.452) : .099);
+    const temple = ramp((Math.abs(side)-.049)/.031);
+    const dome = ramp((-drop-.046)/.074);
+    const bank = ramp((.014-drop)/.053);
+    const ridge = Math.sin(134*side+49*fore) + .43*Math.sin(189*fore-56*side);
+    const partLine = side - (nao ? -.009 : .021);
+    const lift = bob ? .0103-.007*ramp(1-Math.abs(partLine)/.023)
+      : host ? .006 : .0053+.0017*side/.072;
+    const sideBody = bob ? .081*ramp((.129-drop)/.075)
+      : host ? .132*bank*(1-ramp((-drop-.045)/.063)) : .029*bank;
+    position[lateral] += side * (sideBody*temple + dome*((host ? -.019 : .021)+.008*ridge));
+    position[3*i+1] += dome*(lift+.00064*ridge-1.11*side*side);
+    position[depth] += fore*dome*(.058+.016*ridge);
+    if (!bob) continue;
     if (drop <= .068) continue;
     const z = seated ? 2.156 - position[3*i] : position[3*i+2] - .099;
     const x = seated ? position[3*i+2] - .95 : position[3*i];

@@ -96,14 +96,23 @@ vec3 eyeSurface(inout vec3 pigment,vec3 world,vec3 N,vec3 V,vec3 L,vec2 tile,flo
   vec2 centre=eye-gaze;
   float press=.91*blink*(1.-smoothstep(.007,.055,abs(eye.x)));
   centre.y+=.0011-(eye.y-.0055)*press;
+  // Both captured lid margins are wider than the centre scan row.
+  // Remove its 0.3–0.9 mm inward dip from the optical coordinates only.
+  // The actual moving lid, its corners and the wet rim stay attached.
+  float ring=max(0.,1.-max(-eye.y*123.,eye.y*99.));
+  float inset=id==3.?.00283:id==2.?.00313:id==4.?.00157:.00132;
+  centre.x-=sign(uv.x-.5)*ring*inset*arc*(1.-blink);
+  centre.y+=min(.0049,eye.x*eye.x*8.6)*(1.-blink);
   // Resolve the iris roughly 3 mm behind the curved cornea. Restrict
   // parallax to the visible aperture so the adjacent brow and lash never
-  // inherit the pupil's displacement. The sign handles both mirrored rigs.
+  // inherit the pupil's displacement. The scan folds over the lid margin,
+  // so UV tangents jump at every ring. Use only their handedness, then
+  // construct a continuous corneal frame from the interpolated normal.
   float jac=sign(sx.x*sy.y-sy.x*sx.y);
-  vec3 uAxis=jac*(dx*sy.y-dy*sx.y);
-  vec3 vAxis=jac*(dy*sx.x-dx*sy.x);
-  uAxis*=inversesqrt(max(1e-23,dot(uAxis,uAxis)));
-  vAxis*=inversesqrt(max(1e-23,dot(vAxis,vAxis)));
+  vec3 uAxis=normalize(vec3(N.z,0.,-N.x)+vec3(1e-7,0.,0.));
+  vec3 vAxis=cross(N,uAxis);
+  uAxis*=sign(jac*dot(uAxis,dx*sy.y-dy*sx.y));
+  vAxis*=sign(jac*(dy.y*sx.x-dx.y*sy.x));
   vec2 slope=vec2(dot(V,uAxis),dot(V,vAxis));
   vec2 incidence=vec2(dot(L,uAxis),dot(L,vAxis));
   float nv=clamp(dot(N,V),0.,1.);
@@ -113,7 +122,7 @@ vec3 eyeSurface(inout vec3 pigment,vec3 world,vec3 N,vec3 V,vec3 L,vec2 tile,flo
   // either the caruncle or the wet film fixed over the lower eyelid.
   r+=.19*dot(slope,r)*slope;
   float radial=length(r);
-  float aa=clamp(22.*length(pixel),.047,.44);
+  float aa=clamp(22.*length(pixel),.075,.44);
   // Dim rooms dilate the pupil more than the exposed kitchen.
   // Keep the response coherent across the shaded iris.
   float size=(id==2.?.486:id==4.?.512:.552)-.043*clamp(dot(N,L),0.,1.);
@@ -258,8 +267,8 @@ vec3 eyeSurface(inout vec3 pigment,vec3 world,vec3 N,vec3 V,vec3 L,vec2 tile,flo
   vec2 sky=centre+vec2(.004,.006)-slope*.003;
   float pane=(1.-smoothstep(.009,.022,abs(sky.x)))*(1.-smoothstep(.003,.011,abs(sky.y)));
   // A darker divider cuts the shoji image across the upper cornea.
-  float frame=smoothstep(.0006,.0023+pixel.x,abs(sky.x+.007));
-  reflection+=vec3(.063,.093,.141)*pane*cornea*(.29+.71*frame)*(1.-.46*end);
+  float frame=smoothstep(.0007,.0038+pixel.x,abs(sky.x+.007));
+  reflection+=vec3(.059,.086,.128)*pane*cornea*(.56+.44*frame)*(1.-.46*end);
   // A meniscus collects a thin reflection below the pupil. The strip
   // follows the lower lid, so it doesn't slide with the iris.
   float water=1.-smoothstep(.0008,.0036+.36*pixel.y,abs(eye.y-bottom+.0017));

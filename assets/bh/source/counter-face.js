@@ -175,12 +175,21 @@ export const counterLight = `
 varying vec4 eyes;
 uniform sampler2D houseMap;
 uniform bool houseReady;
+// The bar host has a fixed portrait tile. Guests still share one draw,
+// so the tile remains interpolated and rounded on the two-seat mesh.
+float portraitTile(){
+#ifdef STAFF_TILE
+  return float(STAFF_TILE);
+#else
+  return floor(palette.z+.5);
+#endif
+}
 ${wetEye}
 // A small submalar sample from the same actor keeps the hand, ear and
 // neck in one colour family. Sample in rest space, never in camera space.
 vec3 complexionAt(vec3 base,vec3 rest){
   if(!houseReady)return base;
-  float id=floor(palette.z+.5);
+  float id=portraitTile();
   vec2 tile=vec2(mod(id,3.),floor(id/3.));
   vec2 uv=vec2(.357,.588)+.027*sin((rest.xy+rest.z*.37)*43.);
   vec3 cheek=texture2D(houseMap,(tile+uv)/vec2(3.,2.)).rgb;
@@ -192,7 +201,7 @@ ${skinResponse}
 vec3 headLight(vec3 q, vec3 world, vec3 N, vec3 V, vec3 L, vec3 gold, vec3 rim, float grain,float part,vec3 source){
   vec2 uv=palette.xy;
   // Interpolating an integer tile ID can land one ulp under 3 on mobile.
-  float id=floor(palette.z+.5);
+  float id=portraitTile();
   vec2 tile=vec2(mod(id,3.),floor(id/3.));
   vec3 pigment=texture2D(houseMap,(tile+clamp(uv,.007,.993))/vec2(3.,2.)).rgb;
   float face=(1.-smoothstep(.166,.307,abs(uv.x-.5)))*smoothstep(.217,.326,uv.y);
@@ -254,6 +263,7 @@ vec3 headLight(vec3 q, vec3 world, vec3 N, vec3 V, vec3 L, vec3 gold, vec3 rim, 
     c*=1.-socket*skin*upper*(id==0.?.059:.034);
     c+=socket*(.36+.64*skin)*(id==2.?.266:id==0.?.229:.183)*(.67+.33*lower)*
        sqrt(max(vec3(0.),c))*vec3(1.,.927,.854)*(1.-c);
+    #ifndef COUNTER_PAIR
     if(id==2. && abs(axis.y+.056)<.021 && abs(axis.x)<.093){
       // The pale eyebrows need to survive the warm light above the stove.
       float x=abs(uv.x-.5)-.126;
@@ -271,10 +281,11 @@ vec3 headLight(vec3 q, vec3 world, vec3 N, vec3 V, vec3 L, vec3 gold, vec3 rim, 
       c*=1.-brow*(.238+.062*fine*grain);
       c+=vec3(.014,.012,.009)*brow*fine*max(0.,-grain);
     }
+    #endif
     c+=reflection;
     c+=vec3(.026,.008,.004)*eyes.w*face;
     c+=rim*(.035+.061*temple)*flank*edge;
   }
-  return styleHair(c,pigment,uv,id,world,N,V,L,gold,rim,part,part==13.?eyes.xyz:vec3(0.));
+  return styleHair(c,pigment,uv,id,world,N,V,L,gold,rim,part,part==13.?eyes.xyz:vec3(0.),q);
 }
 `;

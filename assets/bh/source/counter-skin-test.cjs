@@ -7,7 +7,7 @@ const { readFileSync } = require("node:fs");
 const path = require("node:path");
 const assert = require("node:assert/strict");
 
-async function sample({ source, projection, pixels }) {
+async function sample({ source, projection, pixels, relief }) {
   const canvas = document.createElement("canvas");
   const size = 192;
   canvas.width = canvas.height = size;
@@ -74,14 +74,19 @@ async function sample({ source, projection, pixels }) {
   if (!gl.getProgramParameter(program, gl.LINK_STATUS))
     throw Error(gl.getProgramInfoLog(program));
   gl.useProgram(program);
-  const image = new Image();
-  image.src = "data:image/webp;base64," + pixels;
-  await image.decode();
-  gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
-  gl.generateMipmap(gl.TEXTURE_2D);
   gl.disable(gl.DITHER);
   const loc = (n) => gl.getUniformLocation(program, n);
+  for (const [unit, name, data] of [[0, "houseMap", pixels], [1, "captured", relief]]) {
+    const image = new Image();
+    image.src = "data:image/webp;base64," + data;
+    await image.decode();
+    gl.activeTexture(gl.TEXTURE0 + unit);
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    gl.uniform1i(loc(name), unit);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.generateMipmap(gl.TEXTURE_2D);
+  }
   function draw(role, lamp, detailed, n) {
     gl.uniform1f(loc("id"), role);
     gl.uniform1f(loc("side"), lamp);
@@ -137,7 +142,23 @@ async function sample({ source, projection, pixels }) {
     }
     const far = draw(i, .74, true, 12);
     const flat = draw(i, .74, false, 12);
-    results.push({ responsive, changed, lamps, hot, quiet: far.every((v,j) => v === flat[j]) });
+    // Enable the actual relief atlas and verify its registered layer
+    // independently of the face dye and authored per-sitter curvature.
+    gl.uniform1i(loc("scanned"), 1);
+    const close = draw(i, .74, true, size);
+    const again = draw(i, .74, true, size);
+    const distant = draw(i, .74, true, 12);
+    gl.uniform1i(loc("scanned"), 0);
+    if (again.some((v,j) => v !== close[j])) throw Error("Unstable skin relief");
+    if (distant.some((v,j) => v !== far[j])) throw Error("Distant skin relief did not fade");
+    let resolved = 0, clipped = 0;
+    for (let j = 0; j < key.length; j += 4) {
+      if (Math.abs(close[j] - key[j]) > 2) resolved++;
+      if (close[j] === 255) clipped++;
+    }
+    if (resolved < 500 || clipped >= 350)
+      throw Error("Invalid skin relief " + JSON.stringify({i, resolved, clipped}));
+    results.push({ responsive, changed, lamps, hot, resolved, clipped, quiet: far.every((v,j) => v === flat[j]) });
   }
   return results;
 }
@@ -157,9 +178,10 @@ async function sample({ source, projection, pixels }) {
   });
   try {
     const page = await browser.newPage();
+    const relief = readFileSync(path.join(__dirname, "..", "relief.webp")).toString("base64");
     for (const name of ["counter", "counter-small"]) {
       const pixels = readFileSync(path.join(__dirname,"..",name+".webp")).toString("base64");
-      const results = await page.evaluate(sample, { source: m.exports.skinResponse, projection: m.exports.headProjection, pixels });
+      const results = await page.evaluate(sample, { source: m.exports.skinResponse, projection: m.exports.headProjection, pixels, relief });
       console.log(name, results);
       for (const { changed, lamps, hot, quiet } of results) {
         assert(changed > 900 && lamps > 8000, "missing relief or direct light");

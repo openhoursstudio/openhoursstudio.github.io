@@ -92,12 +92,31 @@ vec3 roomSkin(vec3 pigment,vec2 uv,float id,vec2 tile,vec3 q,vec3 world,
     vec2 slopes=field.xy*(weight*1.70);
     cavity=weight*clamp(field.z,-.19,.15);
     if(scanned && fine>.22){
-      vec2 dermal=clamp((uv-vec2(.2,.24))*vec2(1.68,1.57),.004,.996);
-      vec3 pores=textureGrad(captured,dermal,ds,dt).rgb-.501961;
-      float keep=fine*face*(1.-.86*globe)*(.57+.22*pouch);
-      slopes+=pores.xy*vec2(keep,-keep);
-      foldDepth=keep*clamp(pores.z,-.117,.106);
-      pigment*=1.+foldDepth;
+      // Scan coordinates in the 160 mm plate: pupil centres +/-31 mm
+      // at row 60, mouth at row 115. Register to the animated landmarks
+      // (.125 from centre, rows .50 and .70) before taking the gradients.
+      const vec2 mm=vec2(248.,275.)/160.;
+      vec2 dermal=clamp(vec2(.5,.375)+(uv-.5)*mm,.004,.996);
+      vec3 pores=textureGrad(captured,dermal,ds*(.6*mm),dt*(.6*mm)).rgb-.501961;
+      float nearSkin=1.-smoothstep(.000029,.00025,area);
+      float depth=id==1.?.96:id==2.?.82:id==0.?.73:.63;
+      // The reference relief includes beard follicles. Limit their
+      // transfer around the philtrum and chin on clean-shaven roles.
+      float muzzle=smoothstep(.584,.69,v)*(1.-smoothstep(.064,.139,u));
+      float beard=id==1.?.32:id<2.5?.52:.85;
+      // Keep each sitter's own brow boundary across the glabella.
+      float brow=1.-smoothstep(.013,.072,abs(v-.433)+.19*u);
+      float keep=smoothstep(.22,1.,fine)*face*(1.-.94*globe)*(1.-.74*lip)
+                 *depth*(1.-beard*muzzle)*(1.-.84*brow);
+      // Subtract the broad relief that is already sculpted into the
+      // cheek. The blue channel also holds the fine reflectance map.
+      // A single, ~2 mm filtered tap separates fine lines and pigment
+      // from the relief under them. Reuse the same atlas on both tiers.
+      vec3 local=vec3(0.);
+      if(nearSkin>0.) local=(textureLod(captured,dermal,3.).rgb-.501961)*nearSkin;
+      slopes+=(pores.xy*(.84+.63*nearSkin)-.91*local.xy)*vec2(keep,-keep);
+      foldDepth=keep*clamp(pores.z*(1.+.71*nearSkin)-1.05*local.z,-.112,.078);
+      pigment*=1.+vec3(.53,.73,.77)*foldDepth+vec3(.22,-.13,-.25)*local.z*keep;
     }
     localN+=k*(U*slopes.x+D*slopes.y);
   }
@@ -113,12 +132,20 @@ vec3 roomSkin(vec3 pigment,vec2 uv,float id,vec2 tile,vec3 q,vec3 world,
   float under=1.-smoothstep(-.84,.12,n.y);
   // Soft paper key and a tall, cooler doorway. In the bar the lantern
   // is behind the pair, so the back of the room is a second light source.
+  #ifdef COUNTER_PAIR
+  const float roomID=1.;
+  const bool seated=true;
+  const float warm=1.123;
+  const vec3 panel=vec3(1.82,1.97,2.84);
+  #else
+  float roomID=id;
   bool seated=id==1.||id==3.;
   float warm=id>3.5?.917:id==0.?1.32:1.123;
   // Wide doorway opposite the table, side window by the stove, pale
   // return off the shaded wall in Kaede. These points stay in the rooms.
   vec3 panel=seated?vec3(1.82,1.97,2.84):id==2.?vec3(-1.3,1.28,1.94):
              id==4.?vec3(-1.41,1.16,1.033):vec3(3.62,1.91,1.27);
+  #endif
   vec3 F=normalize(panel-world);
   float fill=clamp(.08+.92*dot(n,F),0.,1.);
   // A tall softbox is bright only on the wall facing the service hatch.
@@ -151,7 +178,7 @@ vec3 roomSkin(vec3 pigment,vec2 uv,float id,vec2 tile,vec3 q,vec3 world,
   // Replace part of the constant ambient with indirect light from the
   // measured room. Keep saturation in dark skin and let the jaw shelter
   // the reflected highlight, especially underneath the eye.
-  vec3 room=interiorLight(n,id);
+  vec3 room=interiorLight(n,roomID);
   diffuse=max(vec3(.06),diffuse-vec3(.104,.098,.101)
     +room*vec3(.135,.137,.161)*(.92-.38*under-.28*socket));
   float angle=dot(L,V);
@@ -175,8 +202,8 @@ vec3 roomSkin(vec3 pigment,vec2 uv,float id,vec2 tile,vec3 q,vec3 world,
   // The deep bowl stays in shadow even when the head turns.
   float bowl=softSpot(vec2((u-.34)*57.,(v-.555)*21.))*pinna;
   soft-=.128*bowl;
-  vec3 dye=pigment*vec3(1.,1.-.036*pouch-.067*lip,1.-.045*pouch-.034*lip);
-  dye*=vec3(1.047,1.02,1.012)+vec3(.019,-.012,-.011)*malar;
+  vec3 dye=pigment*vec3(1.,1.-.032*pouch-.067*lip,1.-.034*pouch-.034*lip);
+  dye*=vec3(1.036,1.023,1.019)+vec3(.021,-.006,-.007)*malar;
   // Reduce flat fill at the lateral cheek without losing the warm edge.
   diffuse*=1.-.209*smoothstep(.092,.23,u)*face*(1.-.69*wrap);
   // The key-side door acts as a stripbox, the opposite cheek falls
@@ -198,12 +225,12 @@ vec3 roomSkin(vec3 pigment,vec2 uv,float id,vec2 tile,vec3 q,vec3 world,
   float veil=soft*(1.-.81*socket)*(1.-.48*chin);
   vec3 ray=reflect(-V,localN);
   float exponent=9.+oil*14.;
-  vec3 reflected=id==4.?cafeLights(ray,exponent):barLights(interiorNormal(ray,id),exponent);
+  vec3 reflected=roomID==4.?cafeLights(ray,exponent):barLights(interiorNormal(ray,roomID),exponent);
   c+=reflected*veil*(.052+.102*oil)*(.78+.73*edge);
   // Vary the width of the specular lobe with the fine pores. The smooth
   // crest beneath the outer eyelid receives the reflection of the door.
   float cheekFilm=smoothstep(.02,.13,u)*malar*(1.-trough);
-  float rough=clamp(.327-.146*oil*fine-.59*foldDepth-.115*cavity,.171,.46);
+  float rough=clamp(.347-.172*oil*fine-.72*foldDepth-.14*cavity,.182,.46);
   float main=(.004*areaLobe(h,.486)+(.0018+.0037*oil)*areaLobe(h,rough))*(1.-shadeKey);
   // Merge the broad doorway and damp cheek lobe at the cheekbone.
   float side=areaLobe(f,.337-.089*cheekFilm)*(.0026+.0034*oil+.0112*cheekFilm);

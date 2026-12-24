@@ -23,7 +23,19 @@ import { inFocus } from "./close-focus.mjs";
 // Staff are a single shared optional plate. Each room uploads just its own
 // half. Let frustum culling account for each aspect ratio. Keep the same clock
 // as the steam so an interrupted scroll can also stop at the threshold.
+// The bar has a dedicated light, glass and car pass. Share the other
+// program across the kitchen and café so a second driver pipeline does
+// not need to be created during the barista's first line.
 let kitchen;
+const station = `
+#ifdef STAFF_TILE
+const bool bar=true;
+const bool cafe=false;
+#else
+const bool bar=false;
+uniform bool cafe;
+#endif
+`;
 const vertex = `
 ${facial}
 ${makeup}
@@ -35,11 +47,10 @@ ${respiration}
 uniform vec4 motion, speech, attention, fixation;
 uniform vec4 pelvis,upperBody,leftStep,rightStep;
 uniform float phonation;
-uniform bool bar;
+${station}
 attribute vec2 rig;
 attribute vec4 tint;
 uniform float time,since;
-uniform bool cafe;
 varying vec4 textile;
 varying vec3 p,n,rest;
 flat varying float kind,bone;
@@ -213,11 +224,10 @@ ${counterLight}
 ${neckLight}
 ${roomReflection}
 ${castContact}
-uniform bool bar;
+${station}
 varying vec4 textile;
 varying vec3 p,n,rest;
 flat varying float kind,bone;
-uniform bool cafe;
 uniform sampler2D clothMap;
 ${traffic}
 void main(){
@@ -313,9 +323,11 @@ void main(){
       float bevel=max(1.-smoothstep(.09,.16,h),smoothstep(.94,.98,h));
       C=mix(crystal,C,.08+.66*bevel)+.145*edge;
     }
+  #ifdef SEPARATE_LOCKS
   }else if(kind==2.){
     C=locks(C,rest-vec3(0.,1.508,.099),N,V,L,counter,rim,grain);
     if(bone==8.) C=mix(C,vec3(.235,.126,.092),.336);
+  #endif
   }else{
     C*=light+vec3(1.,.815,.62)*key*.86;
     float grainY=rest.y+.27*rest.x;
@@ -336,13 +348,13 @@ void main(){
     }
     C+=edge*.18*rim+counter*fresnel*(kind==3.?.73:.061);
   }
-  C=roomGlint(C,p,N,V,palette.z,kind,palette.xy,eyes.z,car);
+  C=roomGlint(C,p,N,V,portraitTile(),kind,palette.xy,eyes.z,car);
   if(bar && car.y>0. && kind!=12.){
     // The same car crosses the paper screen, the sleeves and the glass.
     // Diffuse spill continues even when the narrow reflection misses us.
     C+=shaft(p)*(.16+.58*max(0.,N.x))*(1.-.51*C);
   }
-  C=castShadows(C,rest,palette.z,bone,kind);
+  C=castShadows(C,rest,portraitTile(),bone,kind);
   C=collarContact(C,rest,N,V,L,grain,bone,kind,palette.z);
   C*=((bone==3.||bone>=7.)?max(.77,textile.a):kind==10.?max(.936,textile.a):kind==13.?max(.79,textile.a):kind==1.?max(.86,textile.a):textile.a)*(.37+.63*smoothstep(.88,1.21,rest.y));
   float air=smoothstep(.84,5.,length(cameraPosition-p));
@@ -391,6 +403,7 @@ export function attendant(scene, time, grain, cafe) {
           ...layers.uniforms,
           ...body.uniforms,
           speech: cafe ? speaking.kaede : speaking.hotaru,
+          // contact-set samples the same station on the CPU for the grip.
           cafe: { value: cafe },
           bar: { value: false },
           clothMap: { value: grain },
@@ -449,7 +462,7 @@ export function bartender(scene, props, canvas, mount, host = plate("bartender")
       cast = new T.Mesh(
         geo,
         new T.ShaderMaterial({
-          defines: geo.userData.headDefines,
+          defines: { ...geo.userData.headDefines, STAFF_TILE: 0 },
           vertexShader: vertex,
           fragmentShader: fragment,
           uniforms: {
@@ -459,9 +472,9 @@ export function bartender(scene, props, canvas, mount, host = plate("bartender")
             ...layers.uniforms,
             ...body.uniforms,
             speech: speaking.bar,
-            time: clock,
             cafe: { value: false },
             bar: { value: true },
+            time: clock,
             clothMap: props.noise,
             car: props.car,
           },

@@ -178,6 +178,21 @@ function instrument({cuts, onset}) {
           .getEntriesByType("resource")
           .some((r) => r.name.endsWith("yokocho.mp3")),
     );
+    if (process.argv.includes("--cafe-first")) {
+      // Skip the ramen scene. A shared staff program must also work
+      // when the first scene to actually draw it is the café.
+      await p.waitForTimeout(1100);
+      await at(8.22);
+      await played(10,340);
+      const result = await p.evaluate(() => review);
+      assert.deepEqual(result.starts, [10]);
+      assert(result.frames[10] > 4);
+      const delta = result.firstPoseDeltaMs[10];
+      assert(Number.isFinite(delta) && Math.abs(delta) < 160, "Café first pose offset " + delta + " ms");
+      assert.deepEqual(errors.concat(result.errors), []);
+      console.log("Direct café", result.frames[10], "poses, first offset", delta, "ms");
+      return;
+    }
     await at(-0.4);
     await p.waitForTimeout(460);
     await at(-1.42);
@@ -198,6 +213,10 @@ function instrument({cuts, onset}) {
     assert.deepEqual(result.starts, [0, 3, 4, 5, 6, 1, 2, 7, 8, 9, 11, 10]);
     assert.ok(result.frames.every((n) => n >= 2));
     assert(result.firstPoseDeltaMs.every(Number.isFinite));
+    // A linked shader can still pay first-use costs inside a later room.
+    // Counting mouth frames alone misses the loss of an entire syllable.
+    for (const [i, delta] of result.firstPoseDeltaMs.entries())
+      assert(Math.abs(delta) < 160, "Cue " + i + " first pose offset " + delta + " ms");
     assert.ok(result.peaks.every((n) => n > 120));
     for (const k of ["guestA", "guestB", "motion", "torso"])
       assert.ok(result.moving[k] > 2, k);

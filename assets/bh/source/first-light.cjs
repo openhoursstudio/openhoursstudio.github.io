@@ -22,6 +22,36 @@ async function measure(browser, i) {
     if (m.type() === "error") errors.push(m.text().slice(0,200));
     if (m.type() === "warning") warnings.push(m.text().slice(0,200));
   });
+  // Opt in for cold shader measurements. Observe the app's own polls,
+  // never poll the GPU here or force a synchronous LINK_STATUS read.
+  if (process.env.BH_PROFILE_CAST === "1") await page.addInitScript(() => {
+    const proto = globalThis.WebGL2RenderingContext?.prototype;
+    const records = window.castPrograms = [];
+    if (!proto) return;
+    const tags = new WeakMap(), programs = new WeakMap();
+    const now = () => Math.round(performance.now());
+    for (const key of ["shaderSource","attachShader","linkProgram","getProgramParameter","useProgram"]) {
+      const delegate = proto[key];
+      proto[key] = function(handle, arg) {
+        if (!this.canvas.classList?.contains("paper-lights")) return delegate.apply(this, arguments);
+        if (key === "shaderSource") {
+          if (arg.includes("float phonation")) tags.set(handle, "staff");
+          if (arg.includes("guestA,guestB")) tags.set(handle, "pair");
+        }
+        if (key === "attachShader" && tags.has(arg)) programs.set(handle, { role: tags.get(arg) });
+        const rec = programs.get(handle);
+        if (rec && key === "linkProgram") {
+          rec.start = now();
+          records.push(rec);
+        }
+        const value = delegate.apply(this, arguments);
+        if (rec && key === "getProgramParameter" && arg === 0x91b1 && value)
+          rec.ready ??= now(); // COMPLETION_STATUS_KHR
+        if (rec && key === "useProgram") rec.used ??= now();
+        return value;
+      };
+    }
+  });
   await page.addInitScript((fast) => {
     const marks = window.shots = {};
     performance.setResourceTimingBufferSize(600);
@@ -79,6 +109,7 @@ async function measure(browser, i) {
       marks:{ fcp:Math.round(performance.getEntriesByName("first-contentful-paint")[0]?.startTime), ...shots },
       kbStreet:Math.round(total(shots.street)/1000), kbBar:Math.round(total(shots.bar)/1000),
       width:document.documentElement.scrollWidth,
+      castPrograms:window.castPrograms,
       maxTask:Math.max(...longFrames.map(v=>v[1]),0), longFrames, resources,
     };
   });

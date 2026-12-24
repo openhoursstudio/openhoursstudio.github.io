@@ -199,6 +199,28 @@ function labels() {
   tex.anisotropy = 4;
   return tex;
 }
+// The cabinet and bar draw to different scenes. Three links a separate
+// program for each, so avoid compiling the indoor glass and food paths
+// twice. Older artwork with additional surface IDs retains the full path.
+function cabinetOnly(ink) {
+  for (let i = 0; i < ink.length; i += 4) {
+    const tag = ink[i];
+    if (tag !== 0 && tag !== 3 && tag !== 7 && tag !== 10 && tag < 20) return false;
+  }
+  return true;
+}
+
+function surface(props, machine) {
+  return new T.ShaderMaterial({
+    defines: machine
+      ? { VENDING: 1, CABINET_ONLY: cabinetOnly(machine.attributes.ink.array) }
+      : {},
+    uniforms: { ...props },
+    vertexShader: vertex,
+    fragmentShader: fragment,
+  });
+}
+
 const vertex = `
 attribute vec4 ink;
 attribute vec3 visibilityField;
@@ -213,6 +235,7 @@ void main(){
    p=(modelMatrix*vec4(position,1.)).xyz;
    n=mat3(modelMatrix)*normal;
  }
+ #ifndef CABINET_ONLY
  // Hand-cut dashimaki. Each slice leans slightly differently, with a
  // scalloped upper edge. Carry its garnish through the same deformation.
  if(kind==15. || kind==16.){
@@ -233,6 +256,7 @@ void main(){
    float tilt=.12*sin(beerTap*16.)*exp(-2.35*beerTap);
    p.y+=amount*(tilt*(p.x-.62)+.0029*sin(1.257*beerTap));
  }
+ #endif
  gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
 }`;
 
@@ -244,15 +268,24 @@ flat varying float kind;
 uniform sampler2D noise,printMap,sumi;
 varying vec3 ambient;
 uniform float time,canChoice;
-uniform bool mirror,outside;
+uniform bool mirror;
+#ifdef VENDING
+const bool outside=true;
+#else
+const bool outside=false;
+#endif
+#ifndef CABINET_ONLY
 ${upholstery}
 ${barReturn}
 ${shojiHem}
 ${shojiRail}
+#endif
 float disk(vec2 v,float scale){return exp(-dot(v,v)*scale);}
 float strip(float x,float w){return 1.-smoothstep(w,w*1.6,abs(x));}
 ${optics}
+#ifndef VENDING
 ${traffic}
+#endif
 void main(){
  if(mirror && p.y<1.028)discard;
  vec3 N=normalize(n),V=normalize(cameraPosition-p),R=reflect(-V,N);
@@ -304,6 +337,7 @@ void main(){
      c+=vec3(.152,.081,.033)*strip(min(st.y,1.-st.y),.012)*grit;
    }
    c+=.07*reflection;
+ #ifndef CABINET_ONLY
  }else if(kind==1.){
    vec2 grain=mix(wood,wood.yx,step(.6,abs(N.y)));
    float fibre=texture2D(sumi,grain*vec2(.59,2.1)+rot*.034).a;
@@ -326,9 +360,11 @@ void main(){
      c+=vec3(.66,.294,.045)*strip(r-.056,.0034)*smoothstep(.017,.05,at.y)*dry;
      c+=wet*reflection*.37;
    }
+ #endif
  }else if(kind==3.){
    c=albedo*(.14*irradiance+reflection*1.36+vec3(.17)*edge+.11*rot);
    if(!outside && p.z>-.74 && p.y>1.) c+=albedo*roomLight(R,2.6)*.64;
+ #ifndef CABINET_ONLY
  }else if(kind==4.){
    if(shelf<.1 && !outside && !mirror)c=bottleGlass(N,V,distanceToEye);
    else {
@@ -398,9 +434,11 @@ void main(){
  }else if(kind==14.){
    float ribs=.81+.19*pow(abs(sin(atan(N.x,N.z)*16.)),4.);
    c=mix(vec3(.9,.22,.016),vec3(1.58,1.13,.62),exp(-abs(p.y-1.113)*28.))*ribs;
+ #endif
  }else if(kind==7. || kind==8.){
    c+=reflection*(kind==7.?.54:.19)+edge*.09;
    c*=.81+.38*grit;
+ #ifndef CABINET_ONLY
  }else if(kind==9. || (kind==11. && p.z>-.95 && abs(p.x)<3.)){
    float paper=texture2D(sumi,vec2(p.x+p.z,p.y)*vec2(2.4,1.71)).b;
    float ribs=.805+.112*sin(p.y*277.+paper*.86)+.084*paper;
@@ -411,9 +449,11 @@ void main(){
      float stamp=texture2D(printMap,(vec2(2.,0.)+clamp(uv,.005,.995))*.25).a;
      c*=1.-.86*stamp;
    }
+ #endif
  }else if(kind==10.){
    c=albedo*1.24;
    if(!outside && p.x< -3.5)c=vec3(.084,.42,.49)*(.48+.59*rot);
+ #ifndef CABINET_ONLY
  }else if(kind==11.){
    c=base*(shelf>.5?(.15+.87*hot):.44);
    if(shelf>.5 && p.z< -2.1){
@@ -458,8 +498,10 @@ void main(){
      float shape=.044-.025*smoothstep(.53,.69,shelfBand);
      c*=1.-.86*strip(bottle,shape)*(1.-smoothstep(.74,.82,shelfBand))*step(abs(bay),.28);
    }
+ #endif
  }
- if(!outside){
+ #ifndef VENDING
+ {
    float poolLight=exp(-lane*lane*5.);
    float bay=mod(p.x+.33,.66)-.33;
    c*=1.-.26*shelf*(1.-smoothstep(.01,.4,abs(abs(bay)-.33)));
@@ -502,7 +544,9 @@ void main(){
    if(p.y<.93 && p.z<.31) c+=glow*exp(-abs(p.y-.91)*9.)*.45*(.23+.77*poolLight);
    if(p.y>1.03 && p.y<1.46) c+=glow*.21*disk(p.xz-vec2(1.44,-.24),7.);
    if(kind==8.)c*=cushionContact(p);
- } else {
+ }
+ #else
+ {
    // Project the viewed point onto the vending cabinet's flat front glass.
    vec3 side=vec3(.286715,0.,-.958016),front=vec3(.958016,0.,.286715);
    vec3 d=p-vec3(-2.39,.148,2.72);
@@ -605,11 +649,12 @@ void main(){
    c*=.53+.47*ambient.x;
    c=mix(c,vec3(.014,.093,.122),smoothstep(3.,16.,distanceToEye));
  }
+ #endif
  gl_FragColor=vec4(c,1.);
- if(outside){
+ #ifdef VENDING
    gl_FragColor=sRGBTransferEOTF(gl_FragColor);
    #include <colorspace_fragment>
- }
+ #endif
 }`;
 
 const lacquer = `
@@ -789,14 +834,7 @@ export async function makeRoom(renderer, noise, sumi, plate) {
     cheers: { value: -1 },
     beerTap: { value: -1 },
   };
-  function surface(outside) {
-    return new T.ShaderMaterial({
-      uniforms: { ...props, outside: { value: outside } },
-      vertexShader: vertex,
-      fragmentShader: fragment,
-    });
-  }
-  const vending = new T.Mesh(machine, surface(true));
+  const vending = new T.Mesh(machine, surface(props, machine));
   vending.layers.enable(1);
   vending.layers.enable(2);
   dispenser(vending);
@@ -809,7 +847,7 @@ export async function makeRoom(renderer, noise, sumi, plate) {
   second.layers.set(1);
   const vp = new T.Matrix4(),
     look = new T.Vector3();
-  const material = surface(false);
+  const material = surface(props);
   const visibleStart = compactBackBar(opaque, reflectStart);
   const upper = new T.Mesh(opaque, material);
   upper.layers.enable(1);

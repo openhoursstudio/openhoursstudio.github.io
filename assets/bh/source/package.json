@@ -18,6 +18,7 @@
     "test:andon": "node model-transfer-test.mjs && node andon-test.cjs",
     "test:visibility": "node street-window-test.mjs",
     "test:drape": "node drape-test.cjs && node tailoring-test.cjs && node silk-test.cjs && node timber-scan-test.cjs && node collar-contact-test.cjs",
+    "test:programs": "node vending-surface-test.mjs --gpu && node actor-program-test.cjs",
     "test:portraits": "node portraits-test.mjs && node contours-test.mjs && node guide-charts-test.mjs && node focus-test.mjs",
     "test:late-cast": "node counter-entry-test.cjs && node stand-in-test.cjs && node late-cast.cjs",
     "test:night-voice": "node night-voice.cjs",
