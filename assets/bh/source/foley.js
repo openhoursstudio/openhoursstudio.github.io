@@ -1,5 +1,6 @@
 import lines from "./speech-cues.json";
 import { bedLoop, recording, picks } from "./shizuku";
+import { rainRoom, streetBus } from "./rain-room";
 import { casting, resetCast, voiceStart, voiceStop } from "./performance";
 // Stereo rain under the eaves with localized contact sounds. A single
 // Web Audio clock feeds this layer and the music. No camera-frame timers.
@@ -162,6 +163,7 @@ export function createFoley(ctx, destination, noise) {
   };
   const field = gain(1);
   field.connect(destination);
+  const street = streetBus(ctx, destination);
   // Quiet wall reflections in the narrow street. No feedback loop.
   for (const direction of [-1, 1]) {
     const delay = ctx.createDelay(0.1),
@@ -176,13 +178,13 @@ export function createFoley(ctx, destination, noise) {
       .connect(destination);
   }
   const live = new Set();
-  function send(source, amp, pan, time, length, shaper, offset) {
+  function send(source, amp, pan, time, length, shaper, offset, target = field) {
     const side = ctx.createStereoPanner();
     if (typeof pan === "number") side.pan.value = pan;
     else pan(side.pan);
     if (shaper) source.connect(shaper).connect(amp);
     else source.connect(amp);
-    amp.connect(side).connect(field);
+    amp.connect(side).connect(target);
     live.add(source);
     source.onended = () => {
       source.disconnect();
@@ -197,7 +199,7 @@ export function createFoley(ctx, destination, noise) {
       source.stop(time + length);
     }
   }
-  function hit(key, vol, pan = 0, pitch = 1, delay = 0) {
+  function hit(key, vol, pan = 0, pitch = 1, delay = 0, target) {
     if (live.size >= 28) return;
     const source = ctx.createBufferSource();
     source.buffer = samples[key];
@@ -208,9 +210,10 @@ export function createFoley(ctx, destination, noise) {
       pan,
       now() + delay,
       source.buffer.duration / source.playbackRate.value + 0.003,
+      undefined, undefined, target,
     );
   }
-  function air(freq, q, vol, attack, duration, pan, delay = 0, end = freq) {
+  function air(freq, q, vol, attack, duration, pan, delay = 0, end = freq, target) {
     if (live.size >= 28) return;
     const start = now() + delay,
       amp = gain(),
@@ -223,14 +226,14 @@ export function createFoley(ctx, destination, noise) {
     amp.gain.setValueAtTime(0, start);
     amp.gain.linearRampToValueAtTime(vol, start + attack);
     amp.gain.exponentialRampToValueAtTime(0.00003, start + duration);
-    send(n, amp, pan, start, duration + 0.01, band);
+    send(n, amp, pan, start, duration + 0.01, band, undefined, target);
   }
   // Stereo pavement wash, lower distant city murmur and close steam all
   // attenuate separately under cover. Unequal loop periods avoid fixed beats.
-  function bed(type, frequency, q, rate) {
+  function bed(type, frequency, q, rate, target = destination) {
     const level = gain(),
       band = shape(type, frequency, q);
-    band.connect(level).connect(destination);
+    band.connect(level).connect(target);
     for (const direction of [-1, 1]) {
       const src = ctx.createBufferSource(),
         side = ctx.createStereoPanner();
@@ -248,11 +251,7 @@ export function createFoley(ctx, destination, noise) {
       old = value;
     };
   }
-  // The awning masks the high end. Keep the stereo field and move the
-  // cutoff rather than panning a wall of noise through the visitor.
-  const behindGlass = shape("lowpass", 3450, .48);
-  behindGlass.connect(destination);
-  const eaves = bedLoop(ctx, behindGlass, "kosame");
+  const eaves = bedLoop(ctx, street.input, "kosame");
   let narrator;
   const spoken = new Set();
   const invitations = {
@@ -261,11 +260,11 @@ export function createFoley(ctx, destination, noise) {
   recording(ctx, "amayo").then(buf => { narrator = buf; });
   const regular = recording(ctx, "okyaku");
   let requestNo = 0, priorityUntil = 0;
-  const wet = bed("bandpass", 1580, 0.41, 0.81),
-    city = bed("lowpass", 503, 0.64, 0.53);
+  const wet = bed("bandpass", 1580, 0.41, 0.81, street.input),
+    city = bed("lowpass", 503, 0.64, 0.53, street.input);
   const kettle = bed("bandpass", 4770, 1.32, 1.08),
     rail = bed("bandpass", 617, 1.61, 0.71);
-  const engine = bed("lowpass", 143, 0.81, 0.39);
+  const engine = bed("lowpass", 143, 0.81, 0.39, street.input);
   let greetingAt = Infinity, lastScene = "",
     lastPaper = 0,
     nextDrop = 0,
@@ -366,8 +365,8 @@ export function createFoley(ctx, destination, noise) {
       pan.setValueAtTime(-sign * 0.9, t);
       pan.linearRampToValueAtTime(sign * 0.85, t + d * 0.8);
     };
-    air(895, 0.54, 0.097, d * 0.41, d, across, 0, 490);
-    air(2230, 0.84, 0.042, d * 0.39, d * 0.86, across, 0.105, 1740);
+    air(895, 0.54, 0.097, d * 0.41, d, across, 0, 490, street.input);
+    air(2230, 0.84, 0.042, d * 0.39, d * 0.86, across, 0.105, 1740, street.input);
     const motor = ctx.createOscillator(),
       amp = gain();
     const f = random(119, 143);
@@ -377,7 +376,7 @@ export function createFoley(ctx, destination, noise) {
     amp.gain.setValueAtTime(0, t);
     amp.gain.linearRampToValueAtTime(0.041, t + d * 0.42);
     amp.gain.exponentialRampToValueAtTime(0.0001, t + d);
-    send(motor, amp, across, t, d + 0.01);
+    send(motor, amp, across, t, d + 0.01, undefined, undefined, street.input);
   }
   let lastCue = -1;
   let voiceRoom = "",
@@ -562,9 +561,9 @@ export function createFoley(ctx, destination, noise) {
     const t = now();
     if (t - lastStrike < 0.146) return;
     lastStrike = t;
-    hit("canopy", random(0.004, 0.014), pan * 0.74, random(0.81, 1.66));
+    hit("canopy", random(0.004, 0.014), pan * 0.74, random(0.81, 1.66), 0, street.input);
     if (Math.random() < 0.66)
-      hit("drop", 0.009, pan * 0.59, random(1.37, 2.38), 0.019);
+      hit("drop", 0.009, pan * 0.59, random(1.37, 2.38), 0.019, street.input);
   }
   function tick(scene, { travel, position, hero, y, cinema }) {
     const t = now(),
@@ -578,12 +577,12 @@ export function createFoley(ctx, destination, noise) {
       recording(ctx, "shikii", "low").then(buffer => { shopReel = buffer; });
     }
     const step = Math.abs(y - lastY);
-    const street = lane ? 1 : 0;
+    street.set(rainRoom(scene, travel, position, cinema));
     const damp = 1 - smooth(position, 6, 21) * 0.73;
     const near = gate
       ? smooth(hero, 0.08, 0.68) * (1 - smooth(hero, 0.76, 0.98))
       : 0;
-    const exposure = gate ? (1 - smooth(hero, 0.7, 1)) * 0.82 : street * damp;
+    const exposure = gate ? (1 - smooth(hero, 0.7, 1)) * 0.82 : damp;
     const gust = 1 + 0.11 * Math.sin(t * 0.711) + 0.07 * Math.sin(t * 1.91);
     const flame =
       scene === "hotaru"
@@ -594,15 +593,14 @@ export function createFoley(ctx, destination, noise) {
             ? 0.65
             : 0;
     const outside = gate || lane;
-    if (arrived) behindGlass.frequency.setTargetAtTime(
-      lane ? 5250 : gate ? 3450 : 780, t, .19);
     const voiceDuck = activeSpeech.length || t < priorityUntil ? .44 : 1;
-    const recorded = eaves((outside ? .023 + .15 * exposure : flame || scene==="bar" ? .012 : 0)
-      * gust * voiceDuck, .32);
+    // Keep the weather running outside, including the offline bed. Only the
+    // shared street bus applies the distance and occlusion of each room.
+    const recorded = eaves((.023 + .15 * exposure) * gust * voiceDuck, .32);
     wet((recorded ? .00045 : .004) * exposure * gust * voiceDuck, .38);
-    city(outside ? 0.018 * gust : 0.004);
-    kettle(0.022 * flame + 0.0015 * exposure);
-    engine(outside ? 0.031 : scene === "bar" ? 0.020 : 0.006);
+    city(0.018 * gust);
+    kettle(0.022 * flame + (outside ? 0.0015 * exposure : 0));
+    engine(0.031);
     rail(friction * (1 - smooth(t - slideTime, 0.042, 0.154)), 0.025);
     if (arrived) {
       // Rendering can start the next welcome before this slower audio
@@ -643,7 +641,7 @@ export function createFoley(ctx, destination, noise) {
     lastPaper = hero;
     // Poisson-like intervals between large droplets; finer spray remains
     // audible underneath. Water on the silk has a lower, drum-like body.
-    if (t >= nextDrop && exposure > 0.04) {
+    if (outside && t >= nextDrop && exposure > 0.04) {
       const fabric =
         gate &&
         hero < 0.73 &&
@@ -658,6 +656,7 @@ export function createFoley(ctx, destination, noise) {
           (t - lastStrike > 0.38 ? 1 : 0.49),
         pan,
         random(0.59, 1.8),
+        0, street.input,
       );
       if (Math.random() < 0.44)
         hit(
@@ -666,6 +665,7 @@ export function createFoley(ctx, destination, noise) {
           pan * 0.89,
           random(1.03, 2.52),
           random(0.012, 0.076),
+          street.input,
         );
       nextDrop = t + random(0.20, 0.72) / (1 + 0.63 * near);
     }
@@ -681,9 +681,9 @@ export function createFoley(ctx, destination, noise) {
         foot = -foot;
         walked = 0;
         nextStep = t + 0.284;
-        hit("step", random(0.045, 0.063), 0.155 * foot, random(0.89, 1.06));
-        air(1020, 0.53, 0.035, 0.012, 0.162, 0.22 * foot, 0.021, 2470);
-        hit("drop", 0.018 * damp, 0.33 * foot, random(0.68, 1.32), 0.072);
+        hit("step", random(0.045, 0.063), 0.155 * foot, random(0.89, 1.06), 0, street.input);
+        air(1020, 0.53, 0.035, 0.012, 0.162, 0.22 * foot, 0.021, 2470, street.input);
+        hit("drop", 0.018 * damp, 0.33 * foot, random(0.68, 1.32), 0.072, street.input);
       }
     }
     lastY = y;
@@ -715,6 +715,7 @@ export function createFoley(ctx, destination, noise) {
     tick,
     speaking: () => activeSpeech.length > 0 || now() < priorityUntil,
     pause() {
+      street.reset();
       showLine();
       requestNo++; priorityUntil = 0;
       voiceRoom = "";

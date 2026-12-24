@@ -1,3 +1,4 @@
+import { openingHours } from "./akari";
 import { sampleTravel } from "./travel-filter.mjs";
 import { tsukimi } from "./tsukimi";
 import { renderCrane } from "./crane";
@@ -103,6 +104,7 @@ export function follow() {
     work = q("#work"),
     footer = q("footer");
   const reel = q(".final-reel");
+  const akari = openingHours();
   // Character boundaries are fixed for the two closing lines. Preserve each full
   // sentence for readers, selection and motion-free layouts.
   for (const line of reel.querySelectorAll("h2>span")) {
@@ -170,6 +172,7 @@ export function follow() {
       1200,
       bird.clientWidth * Math.min(devicePixelRatio, 2),
     );
+    akari.measure(sky.classList.contains("night-run"));
     lastPose = "";
     positions = chapters.map((n) =>
       n === work ? n.offsetTop : n.getBoundingClientRect().top + scrollY,
@@ -330,13 +333,14 @@ export function follow() {
     }
     const offstage = run > 0.848;
     if (copy.inert !== offstage) copy.inert = offstage;
-    // The vignette and both hands share the same instant, in either direction.
-    const clock = pinned ? phase(y, dawn - 0.62 * h, dawn + 0.57 * h) : 1;
+    // The clock reaches seven as the screens part. Use native scroll
+    // coordinates so reversing direction retraces the same path.
+    const clock = akari.follow(y);
     if (morning.dataset.clock !== String(clock)) {
       morning.dataset.clock = clock;
-      const iris = ease(phase(clock, 0.43, 1));
-      const face = 1 - ease(phase(clock, 0.43, 0.83));
-      const minutes = 60 * ease(phase(clock, 0, 0.68));
+      const iris = ease(phase(clock, 0.535, .927));
+      const face = 1 - ease(phase(clock, .426, .558));
+      const minutes = 60 * ease(phase(clock, 0, .426));
       morning.style.setProperty("--hour", 180 + minutes * 0.5 + "deg");
       morning.style.setProperty("--minute", minutes * 6 + "deg");
       morning.style.setProperty("--face", face);

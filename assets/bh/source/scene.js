@@ -71,28 +71,6 @@ function scrub() {
         { scale: 1.16, yPercent: 4 },
         { scale: 1, yPercent: -4, ease: "none", duration: 1 },
       );
-      gsap.from(".opening", {
-        y: 40,
-        opacity: 0.2,
-        ease: "power2.out",
-        scrollTrigger: {
-          trigger: ".opening",
-          start: "top 97%",
-          end: "top 67%",
-          scrub: true,
-        },
-      });
-      gsap.from("#days ol", {
-        y: 32,
-        opacity: 0.35,
-        ease: "power2.out",
-        scrollTrigger: {
-          trigger: "#days ol",
-          start: "top bottom",
-          end: "top 73%",
-          scrub: true,
-        },
-      });
       gsap.from(".shelf", {
         y: 34,
         opacity: 0.15,

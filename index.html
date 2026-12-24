@@ -95,7 +95,7 @@
     }, {signal:arrivals.signal});
     // opening motion modules
     const modules = ["shared-SXZQEXEX.js","shared-UTXKNFM4.js","shared-QA6ZRUG5.js"];
-    if (innerHeight > 660) modules.push(...["shared-OCJNBEWP.js","shared-KA46UEIU.js","shared-YM2M5Q3M.js","shared-LKXGHEGE.js","shared-3YIATV77.js","shared-5C7PIZJB.js","shared-W4G4BM3E.js"]);
+    if (innerHeight > 660) modules.push(...["shared-ULN3GPLI.js","shared-KA46UEIU.js","shared-YM2M5Q3M.js","shared-LKXGHEGE.js","shared-3YIATV77.js","shared-5C7PIZJB.js","shared-W4G4BM3E.js"]);
     for (const name of modules) {
       const module = document.createElement("link");
       module.rel = "modulepreload";
@@ -447,22 +447,76 @@ if (document.documentElement.dataset.dusk) {
  <div data-clocks><a data-tz="Asia/Tokyo" href="work/tori-to-sumi/index.html"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22"/><line class="h" x1="24" y1="24" x2="24" y2="12"/><line class="m" x1="24" y1="24" x2="24" y2="6"/></svg><span data-en="Tokyo">東京</span><time data-time></time></a><a data-tz="Europe/London" href="work/larkspur/index.html"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22"/><line class="h" x1="24" y1="24" x2="24" y2="12"/><line class="m" x1="24" y1="24" x2="24" y2="6"/></svg><span data-en="London">ロンドン</span><time data-time></time></a><a data-tz="Europe/Rome" href="work/fiordaliso/index.html"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22"/><line class="h" x1="24" y1="24" x2="24" y2="12"/><line class="m" x1="24" y1="24" x2="24" y2="6"/></svg><span data-en="Milan">ミラノ</span><time data-time></time></a><a data-tz="Europe/Amsterdam" href="work/fiets/index.html"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22"/><line class="h" x1="24" y1="24" x2="24" y2="12"/><line class="m" x1="24" y1="24" x2="24" y2="6"/></svg><span data-en="Amsterdam">アムステルダム</span><time data-time></time></a><a data-tz="Europe/Berlin" href="work/kuchen/index.html"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22"/><line class="h" x1="24" y1="24" x2="24" y2="12"/><line class="m" x1="24" y1="24" x2="24" y2="6"/></svg><span data-en="Berlin">ベルリン</span><time data-time></time></a><a data-tz="America/Toronto" href="work/brunch/index.html"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22"/><line class="h" x1="24" y1="24" x2="24" y2="12"/><line class="m" x1="24" y1="24" x2="24" y2="6"/></svg><span data-en="Toronto">トロント</span><time data-time></time></a></div>
 </section>
 <section id="process">
- <div class="daybreak"><div class="sunrise">
- <div class="lightwell" aria-hidden="true"></div><div class="dial" aria-hidden="true"><i></i><b></b></div>
- <div class="opening"><p class="label">05　/　TOKYO　 07:00</p>
- <h2 data-en="Morning comes.&lt;br&gt;Doors open." data-html>朝が来る。<br>のれんを、上げる。</h2>
- <p><span data-en="Your shop could be next. A typical website takes ten days from our first visit to launch.">次は、あなたのお店へ。初めての訪問からウェブサイト公開まで、目安は10日間です。</span></p>
- <a href="#days"><span data-en="See the ten days">制作の流れを見る</span>　↓</a></div></div>
- </div><div id="days"><ol><li><small>DAY　01</small><h3><span data-en="Visit">お店を訪問</span></h3><p><span data-en="We visit your shop, listen to your plans and show you examples from the same trade.">店内を見ながら、お客さまのことや、日々の仕事について伺います。</span></p></li><li><small>DAY　02–05</small><h3><span data-en="Photography &amp; design">写真撮影とデザイン</span></h3><p><span data-en="We photograph the shop, organize your menu and prices, then show you the first design.">お店で写真を撮り、メニューと価格を整理して、最初のデザインをお見せします。</span></p></li><li><small>DAY　06–09</small><h3><span data-en="Build &amp; test">制作と実機テスト</span></h3><p><span data-en="After one round of revisions, we test loading speed and navigation on real phones.">ご意見をもとに一度修正し、実際のスマホで表示と操作を確認します。</span></p></li><li><small>DAY　10</small><h3><span data-en="Launch &amp; care">公開とその後</span></h3><p><span data-en="Your website goes live, we update your Google Maps listing and you can opt into monthly care.">サイトを公開し、Googleマップの情報も更新。公開後は月額の保守も選べます。</span></p></li></ol>
+ <div class="daybreak">
+  <span id="morning" aria-hidden="true"></span>
+  <div class="sunrise">
+   <div class="lightwell" aria-hidden="true">
+    <img alt="" src="assets/bh/akari.webp" loading="lazy" decoding="async" fetchpriority="low" width="1672" height="941">
+    <div class="sunbeam"></div>
+   </div>
+   <div class="opening"><p class="label">05　/　TOKYO　 07:00</p>
+    <h2 data-en="Morning comes.&lt;br&gt;Doors open." data-html>朝が来る。<br>のれんを上げる。</h2>
+    <p><span data-en="Picture your own shop here. From our first visit to a live website, the journey usually takes ten days.">次は、あなたのお店へ。初めての訪問からウェブサイト公開まで、目安は10日間です。</span></p>
+    <a href="#days"><span data-en="Follow the ten days">制作の10日間をたどる</span><b aria-hidden="true">↓</b></a>
+   </div>
+   <div class="shoji" aria-hidden="true"><div><img loading="lazy" decoding="async" fetchpriority="low" src="assets/bh/akari-joinery.webp" alt="" width="1200" height="1200"></div><div><img loading="lazy" decoding="async" fetchpriority="low" src="assets/bh/akari-joinery.webp" alt="" width="1200" height="1200"></div></div>
+   <div class="dial" aria-hidden="true">
+    <svg viewBox="-150 -150 300 300" fill="currentColor">
+     <circle r="124" stroke="currentColor" stroke-width=".7" fill="none" opacity=".6"/>
+     <path id="akari-type" d="M-89 0a89 89 0 0 1 178 0" fill="none"/>
+     <text text-anchor="middle" font-size="10" letter-spacing="2.4"><textPath href="#akari-type" startOffset="50%">BEYOND HOURS</textPath></text>
+     <g font-size="15" text-anchor="middle"><text y="-105">12</text><text x="109" y="5">3</text><text y="115">6</text><text x="-109" y="5">9</text></g>
+     <path transform="translate(-16 36) scale(.5)" fill-rule="evenodd" d="M0 5 32 9 64 5 58 15 32 18 6 15ZM7 23H18L19 17 28 18 27 23H37L36 18 45 17 46 23H57L54 31H47L51 54H41L37 31H27L23 54H13L17 31H10Z"/>
+     <circle cy="56" r="3" fill="#ff6946"/>
+     <text y="80" font-size="9" text-anchor="middle" letter-spacing="2.6">TOKYO</text>
+    </svg>
+    <i></i><b></b>
+   </div>
+   <a class="knock" href="#morning"><span data-en="Open the shop">お店の戸を開ける</span><b aria-hidden="true">↓</b></a>
+  </div>
+ </div><div id="days">
+ <section class="akari-book" aria-labelledby="book-title">
+  <div class="book-leaf">
+   <div class="book-head"><h2 id="book-title"><span data-en="Ten days in the studio">制作の10日間</span></h2><i></i><small><span data-en="CAFÉ CONCEPT">喫茶店の制作例</span></small></div>
+   <ol>
+    <li>
+     <figure><div class="print"><img src="assets/bh/akari-days.webp" alt="" width="1254" height="1254" loading="lazy" fetchpriority="low" decoding="async"></div><figcaption><span data-en="A first conversation">初めての打ち合わせ</span><b> BH · 01 </b></figcaption></figure>
+     <div class="day-story"><small>DAY　01</small><h3><span data-en="Visit">お店を訪問</span></h3><p><span data-en="We visit your shop, listen to your plans and show you examples from the same trade.">店内を見ながら、お客さまのことや、日々の仕事について伺います。</span></p></div>
+    </li>
+    <li>
+     <figure><div class="print"><img src="assets/bh/akari-days.webp" alt="" width="1254" height="1254" loading="lazy" fetchpriority="low" decoding="async"></div><figcaption><span data-en="Inside the café">喫茶店での撮影</span><b> BH · 02 </b></figcaption></figure>
+     <div class="day-story"><small>DAY　02–05</small><h3><span data-en="Photography &amp; design">写真撮影とデザイン</span></h3><p><span data-en="We photograph the shop, organize your menu and prices, then show you the first design.">お店で写真を撮り、メニューと価格を整理して、最初のデザインをお見せします。</span></p></div>
+    </li>
+    <li>
+     <figure><div class="print"><img src="assets/bh/akari-days.webp" alt="" width="1254" height="1254" loading="lazy" fetchpriority="low" decoding="async"></div><figcaption><span data-en="On a real phone">スマホで最終確認</span><b> BH · 03 </b></figcaption></figure>
+     <div class="day-story"><small>DAY　06–09</small><h3><span data-en="Build &amp; test">制作と実機テスト</span></h3><p><span data-en="After one round of revisions, we test loading speed and navigation on real phones.">ご意見をもとに一度修正し、実際のスマホで表示と操作を確認します。</span></p></div>
+    </li>
+    <li>
+     <figure><div class="print"><img src="assets/bh/akari-days.webp" alt="" width="1254" height="1254" loading="lazy" fetchpriority="low" decoding="async"></div><figcaption><span data-en="Opening morning">開店の朝</span><b> BH · 04 </b></figcaption>
+      <a class="open-cafe" href="works/kaede-kettle/index.html"><span data-en="Explore a café demo">喫茶店のデモを見る</span><b aria-hidden="true">↗</b></a></figure>
+     <div class="day-story"><small>DAY　10</small><h3><span data-en="Launch &amp; care">公開とその後</span></h3><p><span data-en="Your website goes live, we update your Google Maps listing and you can opt into monthly care.">サイトを公開し、Googleマップの情報も更新。公開後は月額の保守も選べます。</span></p></div>
+    </li>
+   </ol>
+   <div class="book-select" role="group" aria-labelledby="book-title" hidden>
+    <button type="button" aria-pressed="true"><small>01</small><span data-en="Visit">訪問</span></button>
+    <button type="button" aria-pressed="false"><small>02–05</small><span data-en="Shoot">撮影</span></button>
+    <button type="button" aria-pressed="false"><small>06–09</small><span data-en="Build">制作</span></button>
+    <button type="button" aria-pressed="false"><small>10</small><span data-en="Launch">公開</span></button>
+    <i aria-hidden="true"></i>
+   </div>
+   <a class="book-skip" href="#studio"><span data-en="Studio services">サービス一覧へ</span> ↓</a>
+  </div>
+ </section>
+ <div class="atelier" id="studio">
  <div class="craft">
- <div><p class="label">BEYOND HOURS　/　STUDIO</p><h2><span data-en="One person from start to finish.">最初から最後まで、同じ担当者。</span></h2>
+ <div><p class="label">BEYOND HOURS　/　STUDIO</p><h2><span data-html data-en="One person from start to finish.">最初から最後まで、<wbr>同じ担当者。</span></h2>
  <p><span data-en="We take on a few shops at a time. The same person stays in touch from the photo shoot through to updates after launch.">小さなチームで、一度にお受けする件数を絞っています。撮影も、公開後のご相談も、同じ担当者が窓口です。</span></p>
  <a href="about/index.html"><span data-en="Meet the studio">私たちについて</span> ↗</a></div>
  <div id="services"><a href="services/index.html#websites"><span data-en="Mobile sites in Japanese and English">スマホ対応・日英サイト</span><b>↗</b></a><a href="services/index.html#google-maps"><span data-en="Google Maps and reviews">Googleマップ・口コミ</span><b>↗</b></a><a href="services/index.html#photos"><span data-en="On-site photography">店舗での写真撮影</span><b>↗</b></a><a href="services/index.html#line-order"><span data-en="LINE bookings, orders and messages">LINE予約・注文・問い合わせ</span><b>↗</b></a><a href="services/index.html#care"><span data-en="Monthly care and updates">月額保守・更新</span><b>↗</b></a><a href="services/index.html#prices"><span data-en="Pricing in yen">料金を見る</span><b>↗</b></a></div></div>
  <details class="pledge"><summary><span data-en="Our commitments and opening discount">お約束と初回割引について</span></summary>
  <p><span data-en="Your domain and files are yours to keep. One round of revisions before launch is included.">ドメインとファイルはお客さまのものです。公開前の修正は1回まで料金に含まれます。</span></p>
  <p><span data-en="The first five shops in each city get 20% off in exchange for honest feedback after launch. We confirm availability at your free consultation.">各都市の先着5店舗は、公開後の率直なご感想を条件に20%割引。空き状況は無料相談時にお伝えします。</span></p>
- <a href="faq/index.html"><span data-en="Read the FAQ">よくある質問</span> ↗</a></details></div>
+ <a href="faq/index.html"><span data-en="Read the FAQ">よくある質問</span> ↗</a></details></div></div>
 </section>
 </main>
 <footer id="contact">
