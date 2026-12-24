@@ -1,3 +1,4 @@
+import { sumire, joinSet, perform } from "./sumire";
 import { seasonChoice } from "./omakase";
 import * as T from "three/src/Three.js";
 
@@ -217,6 +218,8 @@ export function workshop(seed) {
     add(new T.TubeGeometry(curve, d, r, f), 0, 0, 0, c, k);
   }
   async function finish(idle, print, florist, bucketDepths) {
+    const layers = await sumire(florist).catch(() => null);
+    if (layers) joinSet(layers.props, p, n, st, cc, slot, ind);
     const geo = new T.BufferGeometry();
     for (const [name, items, count] of [
       ["position", p, 3],
@@ -232,7 +235,8 @@ export function workshop(seed) {
     const grain = worktopGrain();
     const sheet = new T.CanvasTexture(print);
     sheet.anisotropy = 4;
-    const time = { value: 0 };
+    const time = { value: 0 },
+      clock = { value: 0 };
     const playback = { value: new T.Vector2() };
     const scene = new T.Scene();
     scene.background = new T.Color(florist ? 0xad9073 : 0x100d0b);
@@ -241,6 +245,7 @@ export function workshop(seed) {
       vertexColors: true,
       defines: florist ? { FLORIST: 1 } : {},
       uniforms: {
+        clock,
         seasonChoice,
         time,
         playback,
@@ -255,7 +260,12 @@ export function workshop(seed) {
     });
     const mesh = new T.Mesh(geo, material);
     scene.add(mesh);
-    return { scene, pose: dolly(time, florist, playback) };
+    perform(layers, scene, florist, grain, clock);
+    scene.userData.duo = !!layers?.map;
+    return {
+      scene,
+      pose: dolly(time, florist, playback, clock, scene, !!layers?.map),
+    };
   }
   return { random, add, box, sign, cyl, vase, orb, pipe, finish };
 }
@@ -313,7 +323,7 @@ async function bake(p, ind, idle) {
 
 // One continuous logarithmic push, a shallow arc around the object and an
 // unbroken pullback. Keep the hero above captions on a narrow phone.
-function dolly(time, florist, playback) {
+function dolly(time, florist, playback, clock, scene, cast) {
   const dir = new T.Vector3(),
     subject = new T.Vector3(),
     right = new T.Vector3(),
@@ -322,9 +332,35 @@ function dolly(time, florist, playback) {
     v = Math.max(0, Math.min(1, v));
     return v * v * (3 - 2 * v);
   };
+  let last = 0,
+    detail = 0,
+    wide = 0,
+    lens;
   return (camera, t, mobile, elapsed = 0) => {
+    if (!lens?.isConnected)
+      lens = document.querySelector(
+        florist
+          ? '[data-example="bloom"] .shop-lens'
+          : '[data-example="vinyl"] .shop-lens',
+      );
+    const timing = 1 - ease((t - 0.505) / 0.199);
+    const auto = timing < 0.5 ? "yes" : "no";
+    if (lens && lens.dataset.close !== auto) lens.dataset.close = auto;
+    const target = lens?.dataset.detail === "yes" ? 1 : 0;
+    const reveal = lens?.dataset.detail === "no" ? 1 : 0;
+    const dt = Math.max(0, Math.min(0.15, elapsed - last));
+    last = elapsed;
+    detail +=
+      Math.sign(target - detail) *
+      Math.min(Math.abs(target - detail), dt / 0.91);
+    wide +=
+      Math.sign(reveal - wide) * Math.min(Math.abs(reveal - wide), dt / 0.91);
+    scene.userData.changingLens =
+      Math.abs(detail - target) + Math.abs(wide - reveal) > 0.0001;
+    clock.value = elapsed;
     // At 33⅓ rpm one turn takes 1.8 s. Only the paper label moves.
-    time.value = (elapsed % 1.8) * ((2 * Math.PI) / 1.8);
+    if (florist || document.body.dataset.sound === "on")
+      time.value = (time.value + dt * ((2 * Math.PI) / 1.8)) % (Math.PI * 2);
     if (!florist) {
       const state = document.body.dataset;
       playback.value.set(
@@ -332,6 +368,14 @@ function dolly(time, florist, playback) {
         state.sound === "on" ? 1 : 0,
       );
     }
+    // The pair is the focus at the named stop. Slide down to the
+    // counter on the next scroll, then ease back towards the street.
+    const portrait = cast
+      ? ease((t - 0.042) / 0.248) *
+        (timing + (1 - timing) * ease(wide) * (1 - ease((t - 0.797) / 0.19))) *
+        (1 - ease(detail))
+      : 0;
+    scene.userData.portrait = portrait;
     const enter = ease(t / 0.395),
       leave = ease((t - 0.675) / 0.325),
       f = enter - leave;
@@ -343,9 +387,9 @@ function dolly(time, florist, playback) {
     const height = mobile
       ? (florist ? 1.39 : 1.04) * Math.max(1, 0.425 / aspect)
       : Math.max(florist ? 0.925 : 0.54, (florist ? 1.3 : 1.06) / aspect);
-    const fov = 61 - 19 * f;
+    let fov = 61 - 19 * f;
     const depth = (0.5 * height) / Math.tan((fov * Math.PI) / 360);
-    const d =
+    let d =
       Math.exp(Math.log(3.76) * (1 - f) + Math.log(depth) * f) *
       (1 + 0.058 * Math.cos(9 * t) * f);
     dir.set(
@@ -362,6 +406,29 @@ function dolly(time, florist, playback) {
     );
     subject.addScaledVector(right, (mobile ? 0 : -0.178) * height * aspect * f);
     subject.addScaledVector(up, (mobile ? -0.223 : 0) * height * f);
+    if (portrait > 0) {
+      const pan = -0.12 + 0.22 * ease((t - 0.12) / 0.51);
+      const tilt = florist ? 0.223 : 0.184;
+      const scale = mobile
+        ? Math.max(1.79, 1.03 / aspect)
+        : Math.max(1.32, 2.14 / aspect);
+      const lens = mobile ? 42 : 36;
+      const distance = (scale * 0.5) / Math.tan((lens * Math.PI) / 360);
+      const x = 0.012 - (mobile ? 0 : 0.192) * aspect * scale;
+      const y = mobile ? 0.7 - 0.26 * scale : 0.444;
+      const z = florist ? -0.71 : -0.6;
+      subject.x += (x - subject.x) * portrait;
+      subject.y += (y - subject.y) * portrait;
+      subject.z += (z - subject.z) * portrait;
+      dir.x += (Math.sin(pan) * Math.cos(tilt) - dir.x) * portrait;
+      dir.y += (Math.sin(tilt) - dir.y) * portrait;
+      dir.z += (Math.cos(pan) * Math.cos(tilt) - dir.z) * portrait;
+      dir.normalize();
+      d = Math.exp(
+        Math.log(d) * (1 - portrait) + Math.log(distance) * portrait,
+      );
+      fov += (lens - fov) * portrait;
+    }
     camera.position.copy(subject).addScaledVector(dir, d);
     camera.lookAt(subject);
     camera.fov = fov;
@@ -369,13 +436,21 @@ function dolly(time, florist, playback) {
   };
 }
 const vertexShader = `
+ uniform float clock;
  attribute float kind;
  varying vec3 P,N,C;
  varying vec2 U;
  varying float K;
  void main(){
    P=position;N=normal;U=uv;C=color;K=kind;
-   gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+   #ifdef FLORIST
+    if(kind==21.){
+      float drop=clamp((1.50-P.y)/.70,0.,1.);
+      float air=sin(1.88*clock+P.x*1.14-.68*drop)+.29*sin(3.2*clock+P.x*3.1);
+      P.xz+=drop*drop*vec2(.0105,.0039)*air;
+    }
+   #endif
+   gl_Position=projectionMatrix*modelViewMatrix*vec4(P,1.);
  }`;
 const fragmentShader = `
  uniform sampler2D shadows,grain,sheet,reflected;
@@ -614,7 +689,8 @@ const fragmentShader = `
       }
     }
     vec3 color=paint*paint*(fill+key+bounce)*(.66+.39*fall)+highlight;
-    if(k>=10)color=paint*paint*(.44+.5*fall);
+    if(k>=10&&k<20)color=paint*paint*(.44+.5*fall);
+    if(k==21)color=paint*paint*(1.12+.85*abs(dot(n,l)))+vec3(.027,.032,.008);
     if(k==7){
       color*=.43+.412*shadow+.41*U.y;
       float dew=K-7.;
@@ -766,6 +842,19 @@ const fragmentShader = `
     if(k==8)color+=paint*paint;
     color+=vec3(.003,.005,.011)*smoothstep(1.,4.,length(cameraPosition-P));
    #endif
+   #ifndef FLORIST
+    vec2 tube=vec2(min(min(abs(P.x+.181),abs(P.x+.115)),min(abs(P.x-.019),abs(P.x-.085))),P.z+.272);
+    color+=vec3(.44,.106,.011)*exp(-17.*length(vec3(tube,P.y-.132)))*(.61+.39*n.y);
+    if(abs(P.y)<.001){
+      color*=.28+.72*smoothstep(.04,.067,length(P.xz-vec2(.531,.278)));
+      color*=1.-.86*footprint(P.xz-vec2(-.048,-.315),vec2(.194,.087),.021);
+      color*=1.-.67*footprint(P.xz-vec2(-.127,.371),vec2(.071,.021),.012);
+    }
+   #endif
+   if(P.z<-.96 && P.y<1.38){
+      float over=length(vec2((abs(P.x-.016)-.26)*3.76,(P.y-.42)*1.8));
+      color*=.68+.32*smoothstep(.37,1.32,over);
+   }
    if(k==1&&abs(P.y)<.001){
      float bloom=strip(r.x+.09,.26)*strip(r.y-.78,.42);
      color+=vec3(.056,.05,.033)*bloom*(.44+.56*shadow);

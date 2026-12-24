@@ -581,8 +581,9 @@ export async function enterAlley(stage) {
         atBar ||
         i === 2 ||
         i === 4 ||
-        i === 10 ||
-        (i === 8 && document.body.dataset.sound === "on"));
+        i === 6 ||
+        i === 8 ||
+        i === 10);
     if (still && !live) return;
     const secs = stamp ? Math.min(0.22, Math.max(0, (now - stamp) / 1000)) : 0;
     stamp = now;
@@ -663,7 +664,10 @@ export async function enterAlley(stage) {
       canvas.classList.add("painted");
       if (live && onStreet) friends.show(x);
       else friends.off();
-      wakeAfterPose(live, still, w);
+      // Only a deliberate change of lens needs display-rate updates.
+      // Return to the lower ambient cadence after it settles.
+      if (live && second.changingLens(i)) schedule();
+      else wakeAfterPose(live, still, w);
       return;
     }
     canvas.classList.remove("shop-still");

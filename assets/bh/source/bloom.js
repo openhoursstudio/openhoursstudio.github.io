@@ -43,9 +43,9 @@ function type() {
 }
 // Blossoms use cupped individual petals with a scalloped lip. The same
 // surface carries the backlight, veins and the shadow from its neighbours.
-function blade(leaf = false) {
-  const w = 4,
-    h = leaf ? 4 : 5;
+function blade(leaf = false, distant = false) {
+  const w = distant ? (leaf?3:2) : 4,
+    h = distant ? 3 : leaf ? 4 : 5;
   const geo = new T.PlaneGeometry(1, 1, w, h);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
@@ -88,7 +88,9 @@ export async function bloom(idle = () => Promise.resolve()) {
   const shapes = await counterStudy();
   const petal = shapes[3] || blade(),
     leaf = shapes[4] || blade(true);
-  const smallLeaf = blade(true);
+  // The cut flowers behind the counter subtend only a few pixels.
+  // Reserve the scalloped Blender surfaces for the wrapped bouquet.
+  const smallLeaf = blade(true,true), loosePetal = blade(false,true);
   const shape = new T.SphereGeometry(1, 5, 3);
   const orient = new T.Euler(0, 0, 0, "YXZ"),
     axis = new T.Quaternion(),
@@ -112,7 +114,7 @@ export async function bloom(idle = () => Promise.resolve()) {
       add(
         fine
           ? shapes[(i + Math.floor(Math.abs(tilt * 7))) % 3] || petal
-          : petal,
+          : loosePetal,
         x,
         y,
         z,
@@ -401,13 +403,13 @@ export async function bloom(idle = () => Promise.resolve()) {
     );
   }
   branch(-0.283, 0.524, -0.067, 10, 0.066);
-  branch(0.184, 0.586, -0.056, 11, 0.079);
+  branch(0.184, 0.499, -0.056, 11, 0.079);
   branch(0.273, 0.325, 0.025, 9, 0.048);
   for (let i = 0; i < 7; i++) {
     const m = 1 - i / 7;
     const x = 0.21 + 0.08 * m,
       z = -0.047 + 0.075 * m,
-      y = 0.492 + 0.112 * m;
+      y = 0.449 + 0.096 * m;
     pipe(
       [
         [0, 0.163, 0],

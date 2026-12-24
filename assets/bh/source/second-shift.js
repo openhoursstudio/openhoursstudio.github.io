@@ -190,6 +190,7 @@ export function secondShift(renderer, world, camera, canvas, invalidate) {
         }
         await compiled;
         sets[i] = room;
+        if(room.scene.userData.duo)canvas.dataset[key+"Duo"]="yes";
         canvas.dataset[key] = "ready";
         invalidate(i);
       } catch (err) {
@@ -301,5 +302,8 @@ export function secondShift(renderer, world, camera, canvas, invalidate) {
       );
     return true;
   }
-  return { prepare, paint, firstDoor };
+  return {
+    prepare, paint, firstDoor,
+    changingLens: i => (i===6||i===8) && !!sets[i]?.scene.userData.changingLens,
+  };
 }

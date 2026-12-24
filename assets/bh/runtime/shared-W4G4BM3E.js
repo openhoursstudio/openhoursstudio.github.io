@@ -1,4 +1,4 @@
-import{x}from"./shared-63BJBOTS.js";import{fa as w,xb as b}from"./shared-4WGKZ4YV.js";var p=`
+import{y as x}from"./shared-UTXKNFM4.js";import{fa as w,xb as b}from"./shared-4WGKZ4YV.js";var p=`
 float returnPatch(vec3 delta, vec3 normal, float radius){
   float inv=inversesqrt(dot(delta,delta)+radius*radius);
   float area=radius*inv;

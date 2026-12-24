@@ -1220,6 +1220,67 @@ shop's physical counterpart control colour and texture. */
   }
 }
 
+/* Two counter views. Leave the customers' faces and the audio toggle clear. */
+.walk .shop-lens { display:none; }
+.studio:where(:has(.paper-lights[data-bloom-duo="yes"]:not(.shop-still))) .walk.running [data-example="bloom"] .shop-lens,
+.studio:where(:has(.paper-lights[data-vinyl-duo="yes"]:not(.shop-still))) .walk.running [data-example="vinyl"] .shop-lens {
+  position:absolute;
+  z-index:2;
+  right:86px;
+  top:max(12px,env(safe-area-inset-top));
+  display:inline-flex;
+  align-items:center;
+  gap:8px;
+  min-height:46px;
+  font-size:14px;
+  font-weight:600;
+  color:#fff5e0;
+  background:#101a20e6;
+  border:1px solid #ffe6bf4f;
+  border-radius:28px;
+  box-shadow:inset 0 1px #fff2,0 5px 22px #01050b5e;
+  padding:0 15px 0 12px;
+}
+.shop-lens .back,
+.shop-lens:is([data-detail="yes"],[data-detail="auto"][data-close="yes"]) .inspect {display:none}
+.shop-lens:is([data-detail="yes"],[data-detail="auto"][data-close="yes"]) .back {display:inline}
+.shop-lens svg { width:20px;height:20px;color:#ffcb98; }
+@media(prefers-reduced-motion:no-preference) {
+  .play .shop-lens { transition:transform 150ms var(--ease),border-color 175ms var(--ease); }
+  .play .shop-lens:active { transform:scale(.966); }
+}
+@media (hover:hover) {
+  .studio .shop-lens:hover { border-color:#ffcb98; }
+}
+@media(max-width:939px) {
+  .walk.running [data-example]:is([data-example="bloom"],[data-example="vinyl"]) .regular {
+    inset:max(12px,env(safe-area-inset-top)) auto auto 4vw;
+  }
+  .walk.running [data-example]:is([data-example="bloom"],[data-example="vinyl"]) .advice {
+    min-height:44px;
+    font-size:12px;
+    padding:4px 11px 4px 5px;
+    gap:6px;
+  }
+  .studio .walk.running article[data-example] button.shop-lens {
+    top:max(12px,env(safe-area-inset-top));
+    right:68px;
+    min-height:46px;
+    font-size:12px;
+    padding:0 11px;
+    gap:5px;
+  }
+}
+@media(max-width:361px) {
+  .walk.running [data-example]:is([data-example="bloom"],[data-example="vinyl"]) .advice span {
+    position:absolute;
+    width:1px;
+    height:1px;
+    overflow:hidden;
+    clip-path:inset(50%);
+  }
+}
+
 /* Regulars and a tangible order pad. Keep the 3D focus reachable. */
 .walk .regular {
   position: absolute;

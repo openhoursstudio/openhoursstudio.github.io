@@ -222,6 +222,11 @@ export function takingLens(renderer) {
         renderer.render(set, camera);
         return;
       }
+      const portrait=set.userData.portrait;
+      if(portrait>0) {
+        focus=rack(focus,mark(camera,0,.718,index===6?-.749:-.639),portrait);
+        aperture+=(.57-aperture)*portrait;
+      }
       draw(set, camera, focus, aperture, index === 4);
     },
   };
