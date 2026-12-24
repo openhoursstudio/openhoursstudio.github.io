@@ -102,6 +102,15 @@ const code = buildSync({
       await p.evaluate(() => document.querySelector("canvas").remove());
       const clock = p.locator(".asagiri-clock span");
       const steps = p.locator(".asagiri-index button");
+      const seek = p.locator(".asagiri-index input");
+      if (mobile) await seek.tap();
+      else await seek.click();
+      await p.waitForFunction(() => {
+        const range = document.querySelector(".asagiri-index input");
+        return Math.abs(range.valueAsNumber - 500) < 10 &&
+          getComputedStyle(document.querySelector(".asagiri-glass")).opacity === "1";
+      });
+      assert.equal(await p.locator(".asagiri-route b").textContent(), await clock.textContent());
       await steps.last().focus();
       await p.keyboard.press("Enter");
       await p.waitForFunction(
@@ -117,6 +126,7 @@ const code = buildSync({
           document.querySelector(".asagiri-clock span").textContent === "00:00",
       );
       await p.evaluate(() => document.body.classList.remove("play"));
+      await seek.waitFor({ state: "hidden" });
       await steps.last().click();
       assert.equal(await clock.textContent(), "07:00");
       assert.equal(

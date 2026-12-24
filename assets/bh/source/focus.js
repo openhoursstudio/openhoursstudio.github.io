@@ -227,6 +227,12 @@ export function takingLens(renderer) {
         focus=rack(focus,mark(camera,0,.718,index===6?-.749:-.639),portrait);
         aperture+=(.57-aperture)*portrait;
       }
+      const peek=set.userData.exhibit;
+      if(peek>0) {
+        const d=index===6?mark(camera,.291,.15,-.018):mark(camera,.347,.032,.339);
+        focus=rack(focus,d,peek);
+        aperture+=(.71-aperture)*peek;
+      }
       draw(set, camera, focus, aperture, index === 4);
     },
   };

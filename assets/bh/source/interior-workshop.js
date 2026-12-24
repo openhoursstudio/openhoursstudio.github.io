@@ -335,6 +335,7 @@ function dolly(time, florist, playback, clock, scene, cast) {
   let last = 0,
     detail = 0,
     wide = 0,
+    showcase = 0,
     lens;
   return (camera, t, mobile, elapsed = 0) => {
     if (!lens?.isConnected)
@@ -355,8 +356,10 @@ function dolly(time, florist, playback, clock, scene, cast) {
       Math.min(Math.abs(target - detail), dt / 0.91);
     wide +=
       Math.sign(reveal - wide) * Math.min(Math.abs(reveal - wide), dt / 0.91);
+    const display = lens?.dataset.detail === "display" ? 1 : 0;
+    showcase += Math.sign(display - showcase) * Math.min(Math.abs(display - showcase), dt / 1.08);
     scene.userData.changingLens =
-      Math.abs(detail - target) + Math.abs(wide - reveal) > 0.0001;
+      Math.abs(showcase - display) + Math.abs(detail - target) + Math.abs(wide - reveal) > 0.0001;
     clock.value = elapsed;
     // At 33⅓ rpm one turn takes 1.8 s. Only the paper label moves.
     if (florist || document.body.dataset.sound === "on")
@@ -368,7 +371,7 @@ function dolly(time, florist, playback, clock, scene, cast) {
         state.sound === "on" ? 1 : 0,
       );
     }
-    // The pair is the focus at the named stop. Slide down to the
+    // The counter group is the focus at the named stop. Slide down to the
     // counter on the next scroll, then ease back towards the street.
     const portrait = cast
       ? ease((t - 0.042) / 0.248) *
@@ -409,13 +412,14 @@ function dolly(time, florist, playback, clock, scene, cast) {
     if (portrait > 0) {
       const pan = -0.12 + 0.22 * ease((t - 0.12) / 0.51);
       const tilt = florist ? 0.223 : 0.184;
+      const group = 1 - ease((t - 0.314) / 0.249);
       const scale = mobile
-        ? Math.max(1.79, 1.03 / aspect)
-        : Math.max(1.32, 2.14 / aspect);
+        ? Math.max(1.86, (1.33 + .07 * group) / aspect)
+        : Math.max(1.32, (2.12 + .22 * group) / aspect);
       const lens = mobile ? 42 : 36;
       const distance = (scale * 0.5) / Math.tan((lens * Math.PI) / 360);
-      const x = 0.012 - (mobile ? 0 : 0.192) * aspect * scale;
-      const y = mobile ? 0.7 - 0.26 * scale : 0.444;
+      const x = (mobile ? -.194 - .009*group : -.124 - .052*group - .192 * aspect * scale);
+      const y = mobile ? 0.7 - 0.233 * scale : 0.444;
       const z = florist ? -0.71 : -0.6;
       subject.x += (x - subject.x) * portrait;
       subject.y += (y - subject.y) * portrait;
@@ -428,6 +432,32 @@ function dolly(time, florist, playback, clock, scene, cast) {
         Math.log(d) * (1 - portrait) + Math.log(distance) * portrait,
       );
       fov += (lens - fov) * portrait;
+    }
+    // Pocket exhibit. Let the lens approach from over the counter,
+    // from above the turntable or just to the side of the bouquet.
+    const peek = ease(showcase) * ease((t-.052)/.12) * (1-ease((t-.833)/.155));
+    scene.userData.exhibit = peek;
+    if (peek > 0) {
+      const tilt = florist ? .284 : 1.013;
+      const pan = florist ? .371 : -.14;
+      const h = (mobile ? Math.max(florist ? .617 : .32, (florist ? .26 : .203)/aspect)
+        : Math.max(florist ? .417 : .192, (florist ? .497 : .31)/aspect));
+      const lens = florist ? 29 : 32;
+      const dist = .5*h / Math.tan(lens*Math.PI/360);
+      right.set(Math.cos(pan),0,-Math.sin(pan));
+      const tx = Math.sin(pan)*Math.cos(tilt), tz = Math.cos(pan)*Math.cos(tilt);
+      up.set(tx, Math.sin(tilt), tz).cross(right);
+      const ox = mobile ? 0 : -.178 * aspect * h;
+      const oy = mobile ? -.218*h : 0;
+      subject.x += ((florist ? .291:.347) + ox*right.x + oy*up.x - subject.x)*peek;
+      subject.y += ((florist ? .14:.019) + oy*up.y - subject.y)*peek;
+      subject.z += ((florist ? -.018:.339) + ox*right.z + oy*up.z - subject.z)*peek;
+      dir.x += (tx-dir.x)*peek;
+      dir.y += (Math.sin(tilt)-dir.y)*peek;
+      dir.z += (tz-dir.z)*peek;
+      dir.normalize();
+      d = Math.exp(Math.log(d)*(1-peek)+Math.log(dist)*peek);
+      fov += (lens-fov)*peek;
     }
     camera.position.copy(subject).addScaledVector(dir, d);
     camera.lookAt(subject);
@@ -444,6 +474,9 @@ const vertexShader = `
  void main(){
    P=position;N=normal;U=uv;C=color;K=kind;
    #ifdef FLORIST
+    if(length(P.xz-vec2(.291,-.018))<.122 && P.y<.343){
+      P.x+=smoothstep(.096,.30,P.y)*.0027*(sin(1.43*clock)+.31*sin(3.21*clock+13.*P.x));
+    }
     if(kind==21.){
       float drop=clamp((1.50-P.y)/.70,0.,1.);
       float air=sin(1.88*clock+P.x*1.14-.68*drop)+.29*sin(3.2*clock+P.x*3.1);
@@ -855,6 +888,37 @@ const fragmentShader = `
       float over=length(vec2((abs(P.x-.016)-.26)*3.76,(P.y-.42)*1.8));
       color*=.68+.32*smoothstep(.37,1.32,over);
    }
+   // Under-shelf strips lift the glaze, sleeve edges and labels.
+   #ifdef FLORIST
+    vec3 rack=vec3(abs(P.x)-1.12,P.y-.66,P.z+1.443);
+    float spill=exp(-length(rack*vec3(2.84,5.,6.)));
+    color+=spill*(.093+paint*paint*1.93)*vec3(.99,.672,.4);
+    vec3 plum=vec3(P.x-.291,P.y-.153,P.z+.018);
+    color+=exp(-length(plum)*10.)*paint*paint*vec3(.41,.364,.26);
+    if(abs(P.y)<.001){
+      color*=1.-.81*footprint(vec2(abs(P.x)-.291,P.z+(P.x>0. ? .018:.107)),vec2(.073,.063),.022);
+    }
+   #else
+    vec3 rack=vec3(abs(P.x)-.664,P.y-.599,P.z+1.097);
+    float spill=exp(-length(rack*vec3(4.,7.,6.)));
+    color+=spill*(.052+paint*paint*1.11)*vec3(.96,.694,.443);
+    vec2 deck=P.xz-vec2(.347,.339);
+    if (P.y>.037 && P.y<.041 && length(deck)<.05){
+      // Catchlight moving over the tape hubs, phase locked to playback.
+      vec2 q=vec2(.98979*deck.x+.14251*deck.y,.98979*deck.y-.14251*deck.x)-vec2(.01,-.005);
+      vec2 hub=vec2(abs(q.x)-.021,q.y);
+      float r=length(hub);
+      float fin=cos(6.*(atan(hub.y,hub.x)+sign(q.x)*time));
+      float gear=smoothstep(.002,.003,r)*(1.-smoothstep(.006,.007,r))*smoothstep(.15,.55,fin);
+      color*=1.-.68*gear;
+      color+=vec3(.07,.12,.19)*strip(q.y-.29*q.x-.003,.005);
+    }
+    if(abs(P.y)<.001){
+      color*=1.-.87*footprint(vec2(deck.x+.142*deck.y,deck.y-.142*deck.x),vec2(.064,.042),.012);
+    }else{
+      color+=exp(-length(vec3(deck,P.y-.022))*16.)*(paint*paint*vec3(.78,1.08,1.54)+vec3(.015,.026,.046));
+    }
+   #endif
    if(k==1&&abs(P.y)<.001){
      float bloom=strip(r.x+.09,.26)*strip(r.y-.78,.42);
      color+=vec3(.056,.05,.033)*bloom*(.44+.56*shadow);

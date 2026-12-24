@@ -14,10 +14,10 @@ async function request(path) {
   if (!res.ok) throw Error("Unavailable shop layer");
   return res;
 }
-async function texture() {
+async function texture(extra = false) {
   const img = new Image();
   img.decoding = "async";
-  img.src = folder + ".webp";
+  img.src = folder + (extra ? "-guests.webp" : ".webp");
   let timer;
   try {
     await Promise.race([
@@ -26,7 +26,7 @@ async function texture() {
         timer = setTimeout(() => reject(Error("Portrait timeout")), 6000);
       }),
     ]);
-    if (img.width !== 1254 || img.height !== 1254)
+    if (img.width !== (extra ? 1024 : 1254) || img.height !== (extra ? 512 : 1254))
       throw Error("Invalid portrait");
     const tex = new T.Texture(img);
     tex.needsUpdate = true;
@@ -49,7 +49,7 @@ export function readSumire(bytes) {
       !count ||
       !size ||
       count > 65535 ||
-      size > 144000 ||
+      size > 156000 ||
       size % 3 ||
       offset + 18 * count + 2 * size > bytes.byteLength
     )
@@ -71,7 +71,7 @@ export function readSumire(bytes) {
       if (
         (moving && !role[i]) ||
         (!moving && role[i]) ||
-        role[i] > 4 ||
+        role[i] > 6 ||
         kind[i] > 34
       )
         throw Error("Invalid room role");
@@ -88,7 +88,7 @@ export function readSumire(bytes) {
   return list;
 }
 async function layer(name) {
-  const res = await request(folder + "-" + name + ".bin");
+  const res = await request(folder + "-" + name + ".bin?v=tsumugi");
   const stream = res.body.pipeThrough(new DecompressionStream("gzip"));
   return readSumire(await new Response(stream).arrayBuffer());
 }
@@ -97,7 +97,7 @@ export async function sumire(florist) {
   if (typeof DecompressionStream === "undefined") return null;
   const [[props, actors], map] = await Promise.all([
     layer(florist ? "bloom" : "vinyl"),
-    (atlas ??= texture().catch(() => {
+    (atlas ??= Promise.all([texture(), texture(true)]).catch(() => {
       atlas = null;
       return null;
     })),
@@ -138,14 +138,15 @@ export function perform(layers, scene, florist, grain, clock) {
     uniforms: {
       clock,
       florist: { value: florist ? 1 : 0 },
-      atlas: { value: layers.map },
+      atlas: { value: layers.map[0] },
+      aisle: { value: layers.map[1] },
       grain: { value: grain },
     },
     vertexShader,
     fragmentShader,
   });
   const duo = new T.Mesh(geo, mat);
-  duo.name = florist ? "Aoi & Ren" : "Shigeru & Mio";
+  duo.name = florist ? "Yuri, Aoi & Ren" : "Itsuki, Shigeru & Mio";
   scene.add(duo);
 }
 
@@ -154,7 +155,8 @@ const vertexShader = `
  uniform float clock, florist;
  varying vec3 P,C,N,rest;
  varying vec2 U;
- varying float K,occlusion;
+ varying float K,occlusion,extra;
+ varying vec3 localPos;
  mat2 turn(float t){
    float c=cos(t),s=sin(t);
    return mat2(c,s,-s,c);
@@ -163,12 +165,15 @@ const vertexShader = `
    return 1.-smoothstep(0.,width,abs(t));
  }
  void main(){
-   float guest=mod(role-1.,2.);
+   extra=step(4.5,role);
+   float guest=mod(role-1.,2.)*(1.-extra);
    float signX=1.-guest*2.;
    float woman=abs(florist-guest);
    vec3 pivot=vec3(-.235+.5*guest,.758-.072*woman,-.72-.11*florist);
+   if(extra>.5) pivot=mix(vec3(-.713,.769,-.80),vec3(-.693,.673,-1.092),florist);
    vec3 p=position-pivot,n=normal;
-   float t=clock+.86*florist;
+   localPos=p;
+   float t=clock+.86*florist+extra*3.32;
    float minute=mod(t,9.8);
    float greet=smoothstep(.15,1.58,minute)-smoothstep(2.24,3.98,minute);
    float reply=smoothstep(3.,4.57,minute)-smoothstep(6.76,8.52,minute);
@@ -178,17 +183,33 @@ const vertexShader = `
    float look=(.7+.3*guest)*greet+(.86-.39*guest)*reply;
    float pitch=.024+.102*answer+.117*offer+.13*(1.-look)+.021*sin(t*2.35);
    float yaw=-signX*(.347*look-.025+.046*sin(t*1.52+guest));
+   // C1/C2 rotation sits behind the jaw. Visitors follow the clerk
+   // before dropping their gaze towards the countertop.
+   pitch=.76*pitch+.016*sin(t*1.07);
+   yaw*=.74;
+   if(extra>.5){
+     yaw=-.034-.155*reply+.035*sin(1.48*t);
+     pitch=.124+.069*greet-.12*reply+.03*sin(t*1.95);
+   }
    vec3 pivotLocal=vec3(0.,-.084,-.014);
-   float head=step(2.5,role);
-   float neck=kind==26.?smoothstep(-.167,-.06,p.y):0.;
+   float head=step(2.5,role)-float(role==5.);
+   float neck=kind==26.?smoothstep(-.151,-.071,p.y)*(1.-smoothstep(.059,.092,length(p.xz))):0.;
    float w=max(head,neck);
    float blink=pulse(mod(t+guest*1.42,3.81+.35*guest)-1.96,.144);
+   if(kind==30.){
+      // XYZ smile displacement from the actual shape key, 20 microns
+      // per code. A lifted cheek subtly narrows the orbit.
+      p+=(color*255.-128.)*.00002*(.24*breath+.76*mix(greet,reply,guest));
+   }
    if(kind==33.){
      // The hinged upper lid covers the cornea. Retract under the brow
      // when open, with zero travel at either canthus.
      float travel=blink*color.g*color.r;
-     p.y-=.0177*travel;
-     p.z+=mix(-.012,.0036,smoothstep(.01,.45,blink))+.0015*travel;
+     float b=extra>.5?mix(.31,.453,florist):mix(.30,-.46,guest);
+     float reach=mix(-.01278,.00383,smoothstep(.01,.45,blink))+.00165*travel;
+     vec2 hinge=turn(.021+.034*guest)*vec2(-.01741*travel,reach);
+     p.y+=hinge.x;
+     p.xz+=vec2(sin(b),cos(b))*hinge.y;
    }
    if(kind==34.){
       p.x+=.0015*sin(t*2.9+p.y*49.+p.x*33.)*smoothstep(.033,.12,p.y);
@@ -205,20 +226,24 @@ const vertexShader = `
    float settle=.003*breath-.005*answer;
    float carry=smoothstep(-.15,.18,position.y);
    p+=carry*vec3(shift,settle,.006*breath+.012*offer);
-   if(kind==27.||kind==28.){
-     p+=normal*carry*.0014*sin(position.y*26.-t*1.63+guest)*sin(position.x*37.);
+   if((kind==27.||kind==28.)&&uv.x+uv.y>0.){
+     // Pin seams at both ends of a continuous cycle. No cloth simulation
+     // or vertex-buffer writes during playback on a phone.
+     float fold=mix(uv.y,uv.x,.5+.5*breath);
+     p+=normal*((fold-.5)*.008);
    }
    P=p+pivot;C=color;N=n;U=uv;K=kind;rest=position;
-   occlusion=.54*smoothstep(-.181,-.091,p.y)*(1.-smoothstep(-.079,-.048,p.y))*(1.-smoothstep(.049,.084,p.z));
+   occlusion=.61*smoothstep(-.192,-.109,p.y)*(1.-smoothstep(-.085,-.055,p.y))*(1.-smoothstep(.029,.086,p.z));
    gl_Position=projectionMatrix*modelViewMatrix*vec4(P,1.);
  }`;
 
 const fragmentShader = `
- uniform sampler2D atlas,grain;
+ uniform sampler2D atlas,aisle,grain;
  uniform float florist;
  varying vec3 P,C,N,rest;
  varying vec2 U;
- varying float K,occlusion;
+ varying float K,occlusion,extra;
+ varying vec3 localPos;
  float sat(float x){return clamp(x,0.,1.);}
  void main(){
    vec3 v=normalize(cameraPosition-P);
@@ -233,29 +258,49 @@ const fragmentShader = `
    vec3 light=mix(vec3(.182,.176,.208),vec3(.296,.322,.346),florist)*(1.+.27*n.y);
    light+=mix(vec3(1.16,.71,.46),vec3(.992,.845,.69),florist)*wrap;
    light+=vec3(1.,.51,.224)*sat(dot(n,rim))*(.19+edge*1.6);
+   // Back wall practicals separate dark hair from the shelf in Onkei.
+   vec3 window=normalize(vec3(-1.27,1.3,-.03)-P);
+   float bounce=sat(dot(n,window));
+   vec3 soft=mix(vec3(.25,.135,.066),vec3(.132,.172,.204),florist);
+   light+=soft*(.6+.42*extra)*bounce;
+   light+=vec3(.36,.199,.085)*sat(dot(n,normalize(vec3(-.81,1.26,-1.56)-P)))*(.23+.82*edge);
    vec3 base=C;
    vec2 weave=vec2(rest.x+.61*rest.z,rest.y+rest.z*.35);
    float fibre=texture2D(grain,weave*1.86).r-.5;
    vec3 accent=vec3(0.);
    if(k==30||k==33||k==34){
-     base=texture2D(atlas,U).rgb;
+     base=extra>.5?texture2D(aisle,U).rgb:texture2D(atlas,U).rgb;
      if(k==33){
        // A narrow lash line closes with the lower edge of the moving lid.
        float line=smoothstep(.88,.996,C.r)*smoothstep(.06,.45,C.g);
        base*=1.-.72*line;
      }
      if(k==34){
-       base*=.86;
-       accent+=vec3(.098,.074,.057)*pow(sat(dot(normalize(key+v),n)),18.);
+       base*=.92;
+       float strand=pow(sat(dot(normalize(key+v),n)),18.);
+       accent+=vec3(.031,.024,.021)*strand+vec3(.019,.016,.012)*edge;
      }else{
        // The portrait carries local contrast. Diffuse bounce lifts the
        // eye socket without removing the shadow below the jaw.
-       light=mix(light,vec3(1.,.96,.935),.29);
-       accent+=vec3(.046,.036,.03)*pow(sat(dot(normalize(key+v),n)),34.);
-       accent+=vec3(.086,.024,.01)*edge*sat(dot(-key,n));
+       light=mix(light,vec3(.862,.837,.809),.26);
+       // Small glints on the cornea stay tied to the shop lights. Attenuate
+       // the wet layer on the upper lid and diffuse the temple highlights.
+       float wet=(1.-smoothstep(.001,.008,abs(localPos.y+.002)))*step(.043,localPos.z);
+       float lip=(1.-smoothstep(.003,.011,abs(localPos.y+.076)))*smoothstep(.061,.091,localPos.z);
+       float noh=sat(dot(normalize(key+v),n));
+       float sheen=pow(noh,32.);
+       float glint=pow(sat(dot(normalize(window+v),n)),112.);
+       accent+=vec3(.035,.025,.02)*sheen*(.8+lip);
+       accent+=vec3(.061,.064,.071)*glint*(.12+wet);
+       accent+=vec3(.104,.031,.013)*edge*sat(dot(-key,n));
+       light+=vec3(.043,.029,.019)*sat(-n.y)*(1.-edge);
+       base*=1.+.041*fibre;
      }
    }else if(k==26){
-     light*=vec3(1.08,1.09,1.13);
+     light=mix(light,vec3(.88,.81,.76),.19);
+     accent+=vec3(.07,.022,.013)*edge*sat(dot(-key,n));
+     // Cast shadow of the chin, softly broken up along the collarbone.
+     light*=1.-.36*smoothstep(-.216,-.117,localPos.y)*(1.-smoothstep(-.094,-.055,localPos.y));
      base*=vec3(1.01,1.048,1.064);
      base*=1.+.078*fibre;
    }else if(k==27||k==28||k==29){
@@ -263,7 +308,9 @@ const fragmentShader = `
      float seam=sin(dot(weave,vec2(23.,114.))+.68*sin(rest.x*31.+rest.y*14.));
      base*=1.-.076*seam*seam*(1.-smoothstep(.17,.61,rest.y));
      base*=.95+.235*fibre+.044*sin(twill)*(1.-smoothstep(.7,3.8,fwidth(twill)));
-     accent+=vec3(.086,.076,.056)*edge;
+     float rough=sin(55.*rest.y+7.7*sin(rest.z*15.3+rest.x*6.6));
+     base*=.968+.048*rough*(1.-smoothstep(-.31,-.168,localPos.y));
+     accent+=vec3(.062,.049,.038)*edge;
      if(k==29)accent+=vec3(.106,.066,.044)*pow(sat(dot(normalize(key+v),n)),12.);
    }else if(k==2||k==32){
      accent+=vec3(.92,.74,.578)*pow(sat(dot(normalize(key+v),n)),34.);
@@ -271,6 +318,7 @@ const fragmentShader = `
    float hue=length(vec3(rest.x-.043,rest.y-.168,rest.z+.336));
    light+=vec3(.43,.16,.03)*exp(-hue*4.4)*(1.-florist);
    vec3 c=(base*base*light+accent)*(1.-occlusion);
+   c*=1.+.14*extra;
    c*=.77+.23*smoothstep(-.02,.29,rest.y);
    c=mix(c,.53+.47*(1.-exp(-2.12766*max(c-.53,vec3(.0)))),step(vec3(.53),c));
    gl_FragColor=vec4(c,1.);

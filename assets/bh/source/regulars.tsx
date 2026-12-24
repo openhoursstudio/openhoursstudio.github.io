@@ -63,7 +63,7 @@ function ShopLens({
   l: (ja: string, en: string) => string;
 }) {
   const button = useRef<HTMLButtonElement>(null);
-  const [detail, set] = useState<boolean | null>(null);
+  const [detail, set] = useState<boolean | "display" | null>(null);
   useEffect(() => {
     const article = button.current?.closest("article");
     if (!article) return;
@@ -89,13 +89,14 @@ function ShopLens({
     document.dispatchEvent(new Event("bh-merchandise"));
   }, [detail]);
   return (
+    <div className="shop-optics">
     <button
       className="shop-lens"
-      data-detail={detail == null ? "auto" : detail ? "yes" : "no"}
+      data-detail={detail == null ? "auto" : detail === "display" ? "display" : detail ? "yes" : "no"}
       ref={button}
       type="button"
       onClick={() =>
-        set((v) => !(v ?? button.current?.dataset.close === "yes"))
+        set((v) => v === "display" || !(v ?? button.current?.dataset.close === "yes"))
       }
     >
       <svg
@@ -106,20 +107,29 @@ function ShopLens({
         strokeWidth="1.55"
         strokeLinecap="round"
       >
-        {detail ? (
+        {detail === true ? (
           <path d="M7 3v4H3m14 0h-4V3m0 14v-4h4M3 13h4v4" />
         ) : (
           <path d="M3 7V3h4m6 0h4v4m0 6v4h-4m-6 0H3v-4" />
         )}
         <circle cx="10" cy="10" r="2" fill="currentColor" stroke="none" />
       </svg>
-      <span className="back">{l("店内に戻る", "See the shop")}</span>
+      <span className="back">{l("店内へ", "Shop")}</span>
       <span className="inspect">
         {shop === "bloom"
-          ? l("花束を見る", "See bouquet")
-          : l("レコードを見る", "See record")}
+          ? l("花束", "Bouquet")
+          : l("レコード", "Record")}
       </span>
     </button>
+    <button className="shop-display" type="button" aria-pressed={detail === "display"}
+      onClick={() => set((v) => v === "display" ? false : "display")}>
+      <svg viewBox="0 0 22 22" fill="none" stroke="currentColor" strokeWidth="1.55" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        {shop === "bloom" ? <path d="M5 15h12l-2 4H7l-2-4Zm6 0c0-5-3-7-6-8m5 5c1-3 4-5 7-5M9 10l1-6m4 5 1-4M2 5c3-2 5-1 5 2-2 1-4 0-5-2Zm15 2c1-3 3-3 4-2 0 2-1 3-4 2" />
+          : <path d="M2 5h18v13H2ZM5 18l2-4h8l2 4M8 11a2 2 0 1 1 0-4h6a2 2 0 1 1 0 4H8Zm0 0a2 2 0 0 0 0-4m6 0a2 2 0 0 0 0 4" />}
+      </svg>
+      {detail === "display" ? l("店内へ", "Shop") : shop === "bloom" ? l("梅の盆栽", "Bonsai") : l("カセット", "Player")}
+    </button>
+    </div>
   );
 }
 

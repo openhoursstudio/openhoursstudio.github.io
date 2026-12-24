@@ -44,8 +44,8 @@ function type() {
 // Blossoms use cupped individual petals with a scalloped lip. The same
 // surface carries the backlight, veins and the shadow from its neighbours.
 function blade(leaf = false, distant = false) {
-  const w = distant ? (leaf?3:2) : 4,
-    h = distant ? 3 : leaf ? 4 : 5;
+  const w = distant ? 2 : 4,
+    h = distant ? (leaf ? 3 : 2) : leaf ? 4 : 5;
   const geo = new T.PlaneGeometry(1, 1, w, h);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
@@ -112,7 +112,9 @@ export async function bloom(idle = () => Promise.resolve()) {
       );
       orient.setFromQuaternion(twist.premultiply(axis));
       add(
-        fine
+        // Innermost whorl is occluded by overlapping petals. Keep its
+        // curvature but use the lighter surface below the stamen cluster.
+        fine && i < 21
           ? shapes[(i + Math.floor(Math.abs(tilt * 7))) % 3] || petal
           : loosePetal,
         x,
@@ -176,7 +178,7 @@ export async function bloom(idle = () => Promise.resolve()) {
       0.0019,
       color,
       0,
-      5,
+      3,
       4,
     );
     for (let i = 0; i < n; i++) {
@@ -301,7 +303,7 @@ export async function bloom(idle = () => Promise.resolve()) {
     const z = back ? -1.51 : -0.24 + random() * 0.31;
     if (!back) bucketDepths[2 * (i % 4) + (x > 0 ? 1 : 0)] = z;
     const h = 0.14 + random() * 0.19;
-    const facets = back ? 12 : 24;
+    const facets = back ? 8 : 16;
     vase(
       x,
       0.001,
@@ -328,7 +330,7 @@ export async function bloom(idle = () => Promise.resolve()) {
       const height = h + 0.088 + random() * 0.156;
       const e = height - h;
       add(
-        back ? smallLeaf : leaf,
+        smallLeaf,
         x + dx * 0.53,
         h * 0.8,
         z + dz * 0.53,
@@ -382,7 +384,7 @@ export async function bloom(idle = () => Promise.resolve()) {
     ],
     0x286955,
     3,
-    56,
+    44,
   );
   for (const [r, y] of [
     [0.094, 0.139],

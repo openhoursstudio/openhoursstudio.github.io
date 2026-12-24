@@ -75,7 +75,7 @@ async function test(browser, width, lang, broken) {
   await seek(6);
   await wait("[data-bloom=ready][data-vinyl=ready]");
   if (!broken) {
-    assert.equal(assets.length, 3);
+    assert.equal(assets.length, 4);
     await wait("[data-bloom-duo=yes][data-vinyl-duo=yes]");
   }
   for (const [shop, at] of [
@@ -110,7 +110,7 @@ async function test(browser, width, lang, broken) {
     if (broken) continue;
     await shoot("people");
     const rects = await page.evaluate((sel) => {
-      const list = [sel + ".shop-lens", sel + ".advice", ".bh-score"].map((s) =>
+      const list = [sel + ".shop-optics", sel + ".advice", ".bh-score"].map((s) =>
         document.querySelector(s).getBoundingClientRect(),
       );
       const overlap = list.some((r, i) =>
@@ -137,8 +137,15 @@ async function test(browser, width, lang, broken) {
     await page.waitForTimeout(690);
     const ticks = await page.evaluate(() => new Set(actorMotion).size);
     assert.ok(ticks >= 2, "Animation must continue at rest while muted");
+    const show = page.locator(sel + ".shop-display");
+    await show.click({timeout:3000});
+    await page.waitForTimeout(1450);
+    assert.equal(await show.getAttribute("aria-pressed"), "true");
+    assert.equal(await lens.getAttribute("data-detail"), "display");
+    await shoot("exhibit");
     await lens.click({ timeout: 3000 });
     await page.waitForTimeout(1400);
+    assert.equal(await show.getAttribute("aria-pressed"), "false");
     assert.equal(await lens.getAttribute("data-detail"), "yes");
     await shoot("detail");
     await lens.click({ timeout: 3000 });
@@ -153,7 +160,7 @@ async function test(browser, width, lang, broken) {
     assert.equal(await choice.getAttribute("aria-pressed"), "true");
     assert.equal(await lens.getAttribute("data-detail"), "yes");
     await shoot("choice");
-    console.log(shop, width, lang, ticks, "idle poses, both lenses, choice OK");
+    console.log(shop, width, lang, ticks, "idle poses, portrait, display, main product, choice OK");
   }
   assert.deepEqual(issues, []);
   console.log("Passed", width, lang, broken ? "without layers" : "complete");

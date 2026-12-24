@@ -1,4 +1,5 @@
 import { morningReel } from "./asagiri";
+import { StationSeal } from "./eki";
 import { createRoot } from "react-dom/client";
 import { useEffect, useState } from "react";
 import { Card, CardContent } from "./lib/affect-card";
@@ -21,9 +22,15 @@ function Case({ project, lang, motion }) {
   const [show, setShow] = useState(false);
   const { slug, image, title, category } = project;
   const page = "work/" + slug + "/index.html";
+  const night = slug === "hotaru";
   return (
     <Card as="article" className="case">
       <CardContent>
+        <div className="eki-strip" aria-hidden="true">
+          <span>{night ? "01" : "02"}　/　{night ? "OSAKA" : "KYOTO"}</span>
+          <i />
+          <span>{night ? "00:00" : "07:00"} JST</span>
+        </div>
         <TiltCard max={motion ? 7 : 0} className="tilt" glare={motion}>
           <div className="cover" data-preview={show}>
             <a href={page} tabIndex={-1} aria-label={title[lang]}>
@@ -103,6 +110,7 @@ function Case({ project, lang, motion }) {
           </div>
         </TiltCard>
         <div className="caption">
+          <StationSeal night={night} mark={"eki-" + slug} />
           <div>
             <small>
               {category[lang]}　/　{lang ? "Concept" : "コンセプト"}

@@ -46,6 +46,30 @@ document.addEventListener("motion", refresh);
 document.addEventListener("visibilitychange", refresh);
 const cases = document.getElementById("cases");
 if (cases) {
+  // On a direct link the browser may resolve #work against the still
+  // layout before the walk takes its final scroll height. Only maintain
+  // this anchor on first navigation, and stop at the very first gesture.
+  const navigation = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming;
+  const walk = document.querySelector(".walk");
+  const work = document.querySelector("#work");
+  if (work && walk && location.hash === "#work" && navigation?.type === "navigate") {
+    const control = new AbortController();
+    const settle = new ResizeObserver(() => {
+      if (!control.signal.aborted && location.hash === "#work" &&
+          Math.abs(work.getBoundingClientRect().top) > 2)
+        work.scrollIntoView({ block: "start", behavior: "instant" });
+    });
+    const release = () => {
+      control.abort();
+      settle.disconnect();
+    };
+    for (const name of ["wheel","touchstart","pointerdown","keydown","hashchange","pagehide"])
+      window.addEventListener(name, release, { signal: control.signal, passive: true });
+    settle.observe(walk);
+    const flight = document.querySelector(".flight");
+    if (flight) settle.observe(flight);
+    setTimeout(release, 4400);
+  }
   const preload = new IntersectionObserver(
     ([entry]) => {
       if (!entry.isIntersecting) return;

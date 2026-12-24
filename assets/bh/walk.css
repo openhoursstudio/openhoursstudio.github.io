@@ -1220,17 +1220,17 @@ shop's physical counterpart control colour and texture. */
   }
 }
 
-/* Two counter views. Leave the customers' faces and the audio toggle clear. */
-.walk .shop-lens { display:none; }
-.studio:where(:has(.paper-lights[data-bloom-duo="yes"]:not(.shop-still))) .walk.running [data-example="bloom"] .shop-lens,
-.studio:where(:has(.paper-lights[data-vinyl-duo="yes"]:not(.shop-still))) .walk.running [data-example="vinyl"] .shop-lens {
+/* Three counter views. Leave the customers' faces and the audio toggle clear. */
+.walk .shop-optics { display:none; }
+.studio:where(:has(.paper-lights[data-bloom-duo="yes"]:not(.shop-still))) .walk.running [data-example="bloom"] .shop-optics,
+.studio:where(:has(.paper-lights[data-vinyl-duo="yes"]:not(.shop-still))) .walk.running [data-example="vinyl"] .shop-optics {
   position:absolute;
   z-index:2;
   right:86px;
   top:max(12px,env(safe-area-inset-top));
   display:inline-flex;
   align-items:center;
-  gap:8px;
+  gap:0;
   min-height:46px;
   font-size:14px;
   font-weight:600;
@@ -1239,18 +1239,35 @@ shop's physical counterpart control colour and texture. */
   border:1px solid #ffe6bf4f;
   border-radius:28px;
   box-shadow:inset 0 1px #fff2,0 5px 22px #01050b5e;
-  padding:0 15px 0 12px;
+  overflow:hidden;
 }
+.walk .shop-optics button {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:6px;
+  min-height:44px;
+  padding:0 14px;
+  border:0;
+  background:transparent;
+  font:inherit;
+  color:inherit;
+  border-radius:24px;
+}
+.walk .shop-optics button:focus-visible {outline-offset:-4px}
+.walk .shop-optics button[aria-pressed=true],
+.walk .shop-optics .shop-lens:is([data-detail=yes],[data-detail=auto][data-close=yes]) {background:#ffe5bd21}
+.shop-optics svg {width:20px;height:20px;color:#ffcb98;flex-shrink:0}
 .shop-lens .back,
 .shop-lens:is([data-detail="yes"],[data-detail="auto"][data-close="yes"]) .inspect {display:none}
 .shop-lens:is([data-detail="yes"],[data-detail="auto"][data-close="yes"]) .back {display:inline}
-.shop-lens svg { width:20px;height:20px;color:#ffcb98; }
+
 @media(prefers-reduced-motion:no-preference) {
-  .play .shop-lens { transition:transform 150ms var(--ease),border-color 175ms var(--ease); }
-  .play .shop-lens:active { transform:scale(.966); }
+  .play .shop-optics button { transition:transform 150ms var(--ease),background-color 175ms var(--ease); }
+  .play .shop-optics button:active { transform:scale(.966); }
 }
 @media (hover:hover) {
-  .studio .shop-lens:hover { border-color:#ffcb98; }
+  .studio .shop-optics button:hover { color:#ffcb98; }
 }
 @media(max-width:939px) {
   .walk.running [data-example]:is([data-example="bloom"],[data-example="vinyl"]) .regular {
@@ -1262,16 +1279,27 @@ shop's physical counterpart control colour and texture. */
     padding:4px 11px 4px 5px;
     gap:6px;
   }
-  .studio .walk.running article[data-example] button.shop-lens {
+  .studio .walk.running article[data-example] div.shop-optics {
     top:max(12px,env(safe-area-inset-top));
     right:68px;
     min-height:46px;
     font-size:12px;
-    padding:0 11px;
+    padding:0;
     gap:5px;
   }
 }
-@media(max-width:361px) {
+@media(max-width:560px) {
+  .walk .shop-optics button { padding:0 10px; gap:4px; }
+  .walk .shop-optics svg {width:17px;height:17px}
+}
+@media(max-width:444px) {
+  .walk.running article[data-example]:is([data-example="bloom"],[data-example="vinyl"]) .regular .advice {padding:5px;width:44px;justify-content:center}
+}
+@media(max-width:355px) {
+  .walk .shop-optics button {padding:0 7px;min-width:76px}
+  .walk .shop-optics svg {display:none}
+}
+@media(max-width:444px) {
   .walk.running [data-example]:is([data-example="bloom"],[data-example="vinyl"]) .advice span {
     position:absolute;
     width:1px;

@@ -14,7 +14,7 @@
   font-variant-numeric: tabular-nums;
 }
 .studio.play .asagiri {
-  height: 245svh;
+  height: 272svh;
 }
 .asagiri-stage {
   position: sticky;
@@ -85,9 +85,19 @@
   height: 100%;
   display: block;
 }
+.asagiri-glass {
+  position: absolute;
+  inset: -2% max(14px, 3.2vw) auto;
+  height: 81%;
+  border: 1px solid #ffc89c80;
+  border-radius: clamp(22px, 5vw, 84px);
+  box-shadow: inset 0 0 0 8px #081120e0, inset 0 0 0 9px #ffae8040,
+    inset 0 0 9vw #020a10da, 0 0 0 100vmax #050e16;
+  background: linear-gradient(115deg, transparent 10%, #fff8cc12 10.1% 13%, transparent 13.1% 14%,#fff5b810 14.1% 16%, transparent 16.1% 79%, #fff6d610 79.1% 88%,transparent 88.1%);
+}
 .asagiri-route {
   position: absolute;
-  top: max(86%, calc(50% + 15svh));
+  top: max(88%, calc(50% + 15svh));
   left: 50%;
   translate: -50% 0;
   display: flex;
@@ -110,6 +120,15 @@
   height: 1px;
   position: relative;
   background: #ffcd8e9c;
+}
+.asagiri-route b {
+  position: absolute;
+  left: 50%;
+  bottom: .65em;
+  transform: translateX(-50%);
+  font: 500 clamp(13px,1.18vw,21px)/1.2 Code, monospace;
+  letter-spacing: .12em;
+  color: #ffbd74;
 }
 .asagiri-route i::before,
 .asagiri-route i::after {
@@ -277,6 +296,7 @@
   color: #ffb774;
 }
 .asagiri-index div {
+  position: relative;
   height: 1px;
   background: #fff3d850;
   flex: 1;
@@ -287,6 +307,39 @@
   transform-origin: left center;
   height: 2px;
   box-shadow: 0 0 14px #ff875063;
+}
+.asagiri-index input {
+  appearance: none;
+  -webkit-appearance: none;
+  position: absolute;
+  inset: -22px -9px auto;
+  width: calc(100% + 18px);
+  height: 44px;
+  padding: 0;
+  margin: 0;
+  border: none;
+  background: transparent;
+  cursor: ew-resize;
+  touch-action: pan-y;
+  border-radius: 6px;
+}
+.asagiri-index input:active { cursor: grabbing; }
+.asagiri-index input::-webkit-slider-thumb {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 18px;
+  height: 18px;
+  border: 1px solid #ffc38c75;
+  border-radius: 100%;
+  background: radial-gradient(circle,#fff6d2 0 24%,#f9824e 30%,#693021 45%,#221818);
+  box-shadow: 0 0 12px #fb743d75;
+}
+.asagiri-index input::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border: 1px solid #ffc38c75;
+  border-radius: 100%;
+  background: radial-gradient(circle,#fff6d2 0 24%,#f9824e 30%,#693021 45%,#221818);
 }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .play .asagiri-copy a b {
@@ -364,5 +417,260 @@
   }
   .asagiri-index {
     bottom: 1%;
+  }
+}
+
+/* The first train leaves a pair of stamped photographic tickets. */
+#work .work > .label {
+  color: #ffbc91;
+  letter-spacing: .16em;
+}
+#work .work > h2 {
+  font: 500 clamp(31px, 4.65vw, 91px)/1.2 Georgia, "Yu Mincho", "Hiragino Mincho ProN", serif;
+  letter-spacing: -.038em;
+  margin-top: .38em;
+  text-wrap: balance;
+}
+.studio #work .work {
+  background: radial-gradient(ellipse at 32% 95%, #652c211f, transparent 34%), #030c11;
+}
+#cases article.case {
+  --ink: #af2f1e;
+  --stock: #f5e4c4;
+  --slant: -1.2deg;
+  container-type: inline-size;
+  background: none;
+}
+#cases .case:nth-child(2) {
+  --ink: #135c57;
+  --stock: #e1e9db;
+  --slant: 1.2deg;
+}
+#cases .ui-crd__body {
+  position: relative;
+  padding-inline: 3.2%;
+  color: #1d2223;
+  font-variant-numeric: tabular-nums;
+  background-color: var(--stock);
+  background-image:
+    repeating-linear-gradient(45deg, transparent 0 2px,#462a0810 2px 3px),
+    linear-gradient(120deg,#fff3, transparent 30%, #692e070a 70%,#ffe8be22);
+  border-radius: 6px;
+  /* The split is at the boundary between the photo and the ticket stub. */
+  -webkit-mask: radial-gradient(circle 9px at 0 calc(100% - var(--tear)), transparent 94%, #000 100%) left / 51% 100% no-repeat,
+    radial-gradient(circle 9px at 100% calc(100% - var(--tear)), transparent 94%, #000 100%) right / 51% 100% no-repeat;
+  mask: radial-gradient(circle 9px at 0 calc(100% - var(--tear)), transparent 94%, #000 100%) left / 51% 100% no-repeat,
+    radial-gradient(circle 9px at 100% calc(100% - var(--tear)), transparent 94%, #000 100%) right / 51% 100% no-repeat;
+  --tear: 102px;
+  --tear: clamp(88px, 21cqi, 162px);
+}
+#cases .case .tilt { border-radius: 2px; }
+#cases .cover { aspect-ratio: 1.84; }
+#cases .mockups {
+  transition: opacity .32s ease-out;
+  clip-path: none;
+  opacity: 0;
+}
+#cases [data-preview="true"] .mockups { opacity: 1; }
+#cases .mockups img {
+  translate: 0;
+  transform: translateY(9%);
+  transition: transform .43s var(--ease);
+}
+#cases [data-preview="true"] .mockups img { transform: none; }
+#cases .wide-shot { width: 65%; }
+#cases .thin-shot { width: 17%; right: 12%; top: 11%; }
+#cases .switch-art { right: 2.5%; bottom: 5%; border-radius: 4px; }
+#cases .switch-art:focus-visible { outline-offset: -4px; }
+.eki-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5%;
+  min-height: 34px;
+  color: var(--ink);
+  font: 500 11px/1 Code,monospace;
+  font-size: clamp(10px,2.4cqi,16px);
+  height: 8.5cqi;
+  letter-spacing: .13em;
+}
+.eki-strip i {
+  height: 5px;
+  flex: 1;
+  background: linear-gradient(currentColor,currentColor) center / 100% 1px no-repeat,
+    radial-gradient(circle at 50% 50%,currentColor 45%,transparent 55%) left center/5px 5px no-repeat,
+    radial-gradient(circle at 50% 50%,currentColor 45%,transparent 55%) right center/5px 5px no-repeat;
+}
+#cases .caption {
+  margin-top: 3.4%;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  gap: 4.5%;
+  height: var(--tear);
+  border-bottom: none;
+  border-top: 1px dashed #3d362789;
+}
+#cases .caption > div { flex: 1; }
+#cases .caption small {
+  color: #463f32;
+  font: 500 12px/1.35 Space,"Yu Gothic",sans-serif;
+  font-size: clamp(10px,2.6cqi,17px);
+}
+#cases .caption h3 {
+  font: 600 21px/1.15 Georgia,"Yu Mincho","Hiragino Mincho ProN",serif;
+  font-size: clamp(18px,5.6cqi,42px);
+  margin: 4px 0 0;
+  letter-spacing: -.04em;
+}
+#cases .caption a { min-height: 32px; }
+#cases .caption a:focus-visible { outline-color: var(--ink); }
+#cases .caption a::before { content:""; position:absolute; inset:0; }
+#cases .caption a svg { width: 1em; height: 1em; }
+#cases .caption .eki-seal {
+  width: 18.5%;
+  height: auto;
+  transform: rotate(-12deg);
+}
+#cases .case:nth-child(2) .eki-seal { transform: rotate(9deg); }
+#cases .caption svg, #cases .caption a:hover { color: var(--ink); }
+#cases .caption a:active { scale: .98; }
+@media (prefers-reduced-motion: reduce) {
+  #cases .mockups, #cases .mockups img, #cases .cover-shot { transition: none; }
+}
+@media (max-width: 760px) {
+  .asagiri { margin-bottom: 90px; }
+  #work .work > h2 { font-size: clamp(26px,8.5vw,47px); }
+  #work .work > h2 span { display: block; }
+  #cases .caption small { letter-spacing: -.05em; }
+  #cases .caption h3 { margin-top: 0; }
+  #cases .switch-art { padding: 0 10px; }
+}
+@media (max-width: 540px) {
+  .asagiri-glass {
+    margin-inline: calc((540px - 100vw)/2);
+    inset-block: -18% auto;
+    height: 97%;
+  }
+}
+/* Quiet before daybreak. Enamel rings and a stitched bench frame the
+   river crossing. The compartment is part of the window's zoom layer. */
+.asa-coach {
+  position: absolute;
+  inset: 0 -12vw;
+  --strap: clamp(68px, 12svh, 146px);
+  --ring: clamp(32px, 5svh, 58px);
+  --brass: linear-gradient(#382627,#896647 14%,#f1c587 21%,#8d5840 39%,#473331 64%,#21171d 85%,#b6875d);
+}
+.asa-coach::before,.asa-coach::after {
+  content: "";
+  position: absolute;
+  inset-inline:0;
+  pointer-events:none;
+}
+.asa-coach::before {
+  bottom:100%;
+  height:56svh;
+  background:
+    linear-gradient(90deg, transparent 26%,#ffb2860d 26.1%,#431b140d 26.3%,transparent 26.7% 72%,#fcbe8412 72.1%, transparent 72.3%),
+    radial-gradient(ellipse at 50% 100%,#7a412446 0%, transparent 62%),
+    linear-gradient(0deg,#070d15,#1f2229 19%,#050e16 59%);
+}
+.asa-coach::after {
+  top:calc(100% + 15px);
+  height:50svh;
+  background:
+    linear-gradient(0deg,#050e16 4%, transparent 52%),
+    repeating-linear-gradient(90deg, transparent 0 73px,#ffc28608 74px,#0002 76px),
+    radial-gradient(ellipse at 50% -23%,#56382890,transparent 58%),
+    linear-gradient(#241f22,#0b131c 12%,#101924 35%,#050e16 74%);
+}
+.asa-seat {
+  position:absolute;
+  z-index:1;
+  top:100%;
+  width:100%;
+  height:9px;
+  margin-top:9px;
+  background:var(--brass);
+  box-shadow:0 6px 12px #080305bd;
+}
+.asa-seat::before {
+  content:"";
+  display:block;
+  margin-top:max(18svh,128px);
+  height:26svh;
+  background:
+    linear-gradient(180deg,#ae5b3e50,transparent 16%,#050e16 70%),
+    repeating-linear-gradient(90deg,#09070a99 1px,#ffa99118 3px,transparent 6px 76px,#13070744 80px),
+    repeating-linear-gradient(38deg,#f3906206 0 2px,#541e2123 2px 4px),#331f25;
+  border-top: 2px solid #bc815c80;
+  box-shadow:0 -4px 14px #0005;
+  mask-image:linear-gradient(black 38%, transparent 74%);
+}
+.asa-bar {
+  position:absolute;
+  z-index:2;
+  bottom:calc(100% + var(--strap) - 18px);
+  width:100%;
+  height:8px;
+  background:var(--brass);
+  box-shadow:0 4px 7px #05090ede;
+}
+.asa-grip {
+  position:absolute;
+  top:-5px;
+  left:calc(12vw + 11%);
+  width:13px;
+  height:calc(var(--strap) - var(--ring) + 10px);
+  border-radius:4px;
+  background:
+    radial-gradient(circle at center 10px,#e6c58e 1px,#49312b 2px,transparent 3px),
+    radial-gradient(circle at center calc(100% - 9px),#b78461 1px,#321f1b 2px,transparent 3px),
+    linear-gradient(90deg,#c9895f,#79503c 20%,#3b2425 86%,#af704f);
+  transform-origin:50% 8px;
+  box-shadow:0 4px 7px #0008;
+}
+.asa-grip:nth-child(2) {left:auto;right:calc(12vw + 11%);}
+.asa-grip::after {
+  content:"";
+  position:absolute;
+  height:var(--ring);
+  width:var(--ring);
+  left:50%;
+  top:calc(100% - 2px);
+  translate:-50% 0;
+  border-radius:50%;
+  border:6px solid #d5bda0;
+  border-bottom-color:#b99270;
+  border-top-color:#f5d6a5;
+  box-shadow:inset 0 1px #44261b, 0 1px 2px #190904,0 6px 9px #07040380;
+}
+@media(min-aspect-ratio: 1/1){
+  .asa-coach{--strap:clamp(42px,8svh,89px);--ring:clamp(26px,4.4svh,52px)}
+  .asa-seat::before {margin-top:max(16svh,112px)}
+}
+@media(max-height:600px){.asa-bar,.asa-seat::before{display:none}}
+@keyframes eki-place {
+  from { transform: perspective(1050px) translateY(50px) rotateX(10deg) rotateZ(var(--slant)); }
+  to { transform: perspective(1050px) translateY(0) rotateX(0) rotateZ(0); }
+}
+@keyframes eki-press {
+  from { opacity:0; scale:1.55; }
+  68% { opacity:1; scale:.955; }
+  to { opacity:1; scale:1; }
+}
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion:no-preference) {
+    .play #cases article:not(:focus-within) {
+      animation: eki-place linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 75%;
+    }
+    .play #cases article:not(:focus-within) .eki-seal {
+      animation: eki-press linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 17%;
+    }
   }
 }
