@@ -680,8 +680,15 @@ export async function enterAlley(stage) {
     else friends.off();
     wakeAfterPose(live && !preparing, still, w);
   }
+  function onAmbientFrame(now) {
+    frame = 0;
+    // Scroll and idle can request the same display frame. The camera gets
+    // priority. Keep one wake-up if layout finishes without a pose change.
+    if (stage.travelPending) return schedule();
+    draw(now);
+  }
   function schedule() {
-    if (!frame) frame = requestAnimationFrame(draw);
+    if (!frame) frame = requestAnimationFrame(onAmbientFrame);
   }
   canvas.addEventListener("webglcontextlost", (e) => {
     e.preventDefault();
@@ -726,8 +733,11 @@ export async function enterAlley(stage) {
       ); /* Keep the plate on devices without the model decoder. */
     });
 
-  stage.addEventListener("travel", () => {
-    if (!frame) draw(performance.now());
+  stage.addEventListener("travel", (event) => {
+    // thread.render already runs inside requestAnimationFrame. Draw here
+    // rather than adding a frame of latency at every threshold.
+    if (frame) cancelAnimationFrame(frame);
+    draw(event.detail ?? performance.now());
   });
   window.addEventListener("resize", schedule);
   document.addEventListener("visibilitychange", schedule);

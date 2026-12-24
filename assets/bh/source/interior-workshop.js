@@ -2,6 +2,25 @@ import { sumire, joinSet, perform } from "./sumire";
 import { seasonChoice } from "./omakase";
 import * as T from "three/src/Three.js";
 
+// Request each optional relief only as its room is assembled. If the file
+// is missing or slow, the canvas painter still supplies the original inks.
+export async function paperRelief(name) {
+  const image = new Image();
+  image.decoding = "async";
+  image.src = "assets/bh/" + name + "-press.webp";
+  let timer;
+  try {
+    return await Promise.race([
+      image.decode().then(() => image),
+      new Promise(resolve => { timer = setTimeout(() => resolve(null), 1200); }),
+    ]);
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 // R holds diffuse fibres and mineral flecks. G holds broken hairline scores
 // left by objects sliding on a polished worktop. Both interiors share the
 // same RG texture, with independent density and orientation per substrate.
@@ -128,7 +147,10 @@ function reflectedRoom(florist) {
 
 // Coordinates are metres, origin on the shop counter. Store ink as sRGB;
 // lighting is applied to linearised values in one shader and one opaque draw.
-export function workshop(seed) {
+export function workshop(seed, florist) {
+  // Start the portrait and geometry streams alongside the print. Optional
+  // paper art must not delay the cast or compete with its first GPU draw.
+  const ensemble = sumire(florist).catch(() => null);
   const random = () =>
     (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
   const p = [],
@@ -217,8 +239,8 @@ export function workshop(seed) {
     const curve = new T.CatmullRomCurve3(path.map((q) => new T.Vector3(...q)));
     add(new T.TubeGeometry(curve, d, r, f), 0, 0, 0, c, k);
   }
-  async function finish(idle, print, florist, bucketDepths) {
-    const layers = await sumire(florist).catch(() => null);
+  async function finish(idle, print, bucketDepths) {
+    const layers = await ensemble;
     if (layers) joinSet(layers.props, p, n, st, cc, slot, ind);
     const geo = new T.BufferGeometry();
     for (const [name, items, count] of [
@@ -660,6 +682,13 @@ const fragmentShader = `
      #ifndef FLORIST
       if(k==10)coord.y*=.852;
       if(k==14)coord.y=.873+.108*coord.y;
+      // 13 is the current selection on the listening stand. Fixed sleeves
+      // on the shelf use 13.1–13.3. All three are on the same print sheet.
+      if(k==13){
+        float pick=floor((K-13.)*10.+.5)-1.;
+        if(pick<0.)pick=playback.x;
+        coord=(coord*.992+.004+vec2(mod(pick,2.),1.-floor(pick*.5)))*.5;
+      }
      #endif
      vec2 tile=vec2(mod(float(k),2.),floor(mod(float(k)-10.,4.)*.5));
      paint=texture2D(sheet,(tile+coord)*.5).rgb;
@@ -858,7 +887,7 @@ const fragmentShader = `
       float run=abs(K-float(k));
       float worn=run*(.18+.82*edge)*(.29*sleeve+.85*strip(margin,.014));
       color=mix(color,vec3(.52,.46,.39),worn);
-      color=mix(color,color.brg,run*1.52);
+      if(k==12)color=mix(color,color.brg,run*1.52);
     }
     if(k==10){
       color=paint*paint*vec3(1.83,1.37,1.01)*(.61+.39*strip(U.x-.5,.53));

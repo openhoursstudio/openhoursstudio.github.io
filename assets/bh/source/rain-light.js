@@ -1,3 +1,4 @@
+import { primeDraw } from "./first-draw";
 import { timberScan } from "./timber-scan";
 import { glazing } from "./glazing";
 import { gardenShade, streetShade } from "./street-shadow";
@@ -627,9 +628,20 @@ export function wetStreet(
       renderer.setRenderTarget(previous);
     }
   }
-  async function install(group) {
+  async function install(group, visitor) {
     const camera = await firstFrame;
     await light(group, camera);
+    // A view from the previous block still clips the entire caller.
+    // Aim the preparation pass at their own window so the first visible
+    // vertex program doesn't run halfway through the ramen doorway.
+    if (visitor) {
+      const probe = camera.clone();
+      const {x,z} = visitor.position;
+      probe.position.set(0, 1.49, z + 1.2);
+      probe.lookAt(x, 1.32, z);
+      probe.layers.set(0);
+      primeDraw(renderer, visitor, probe, optics.film);
+    }
     scene.add(...group.children);
   }
   let bar, earlyLight;

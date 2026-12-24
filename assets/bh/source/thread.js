@@ -1,7 +1,7 @@
 import { sampleTravel } from "./travel-filter.mjs";
 import { tsukimi } from "./tsukimi";
 import { renderCrane } from "./crane";
-import { positionInWalk, last } from "./route";
+import { positionInWalk, last, barPull } from "./route";
 const clamp = (t) => Math.max(0, Math.min(1, t));
 const phase = (n, a, b) => clamp((n - a) / (b - a));
 const ease = (t) => t * t * (3 - 2 * t);
@@ -175,6 +175,10 @@ export function follow() {
       n === work ? n.offsetTop : n.getBoundingClientRect().top + scrollY,
     );
     const vista = q(".vista");
+    // Native sticky constrains the image to its parent, so extend only
+    // that parent. Never try to cancel compositor scrolling in JS.
+    sky.style.setProperty("--carry",
+      Math.max(0, positions[4] - positions[2] + vista.offsetHeight) + "px");
     const rect = bird.getBoundingClientRect(),
       top = vista.getBoundingClientRect().top;
     craneX = rect.left + rect.width / 2;
@@ -209,6 +213,7 @@ export function follow() {
   );
   function render(now) {
     frame = 0;
+    street.travelPending = false;
     if (dirty) layout();
     const y = Math.max(0, scrollY),
       max = document.documentElement.scrollHeight - h;
@@ -233,7 +238,7 @@ export function follow() {
     let at = y;
     if (
       motion && pinned && sampled >= 0 &&
-      ((y > s && y < f - extent) || (y > doors && y < g) || (y > end && now < wheelUntil))
+      ((y > s && y < g) || (y > end && now < wheelUntil))
     ) {
       at = sampleTravel(y, sampled, now - previousTick, h, now < wheelUntil);
       if (at !== y) update();
@@ -244,12 +249,8 @@ export function follow() {
       ? Math.max(-1, Math.min(last, ((at - doors) * last) / (g - doors)))
       : -1;
     const units = pinned ? phase(at, s, f - extent) * 10.245 : 0;
-    const after = pinned
-      ? Math.max(0, Math.min(y - f + extent, g - f + extent))
-      : 0;
-    const pan = after > 0 ? "translate3d(0," + after + "px,0)" : "";
-    if (vista.style.transform !== pan) vista.style.transform = pan;
-    const run = units + (y > doors && y < g ? after + at - y : after) / h;
+    const after = pinned ? Math.max(0, Math.min(at, g) - f + extent) : 0;
+    const run = units + after / extent;
     const shift = (a, b) => ease(phase(run, a, b));
     const alley = shift(0.583, 0.875),
       releaseBird = shift(0.67, 1.33),
@@ -319,11 +320,13 @@ export function follow() {
       street.dataset.walk !== String(second)
     ) {
       sky.dataset.run = run;
-      street.dataset.travel = travel;
+      street.dataset.travel = after && at < doors
+        ? barPull(after / (doors - f + extent), (doors - f + extent) / extent)
+        : travel;
       street.dataset.walk = second;
       for (const [name, value] of Object.entries(vars))
         sky.style.setProperty(name, value);
-      street.dispatchEvent(new Event("travel"));
+      street.dispatchEvent(new CustomEvent("travel", { detail: now }));
     }
     const offstage = run > 0.848;
     if (copy.inert !== offstage) copy.inert = offstage;
@@ -568,7 +571,12 @@ export function follow() {
     carry(link, scrollY, positions[1]);
   });
   function update() {
-    if (!frame) frame = requestAnimationFrame(render);
+    if (!frame) {
+      // The ambient WebGL loop must never draw the old pose just
+      // before this frame's scroll callback updates the camera.
+      street.travelPending = true;
+      frame = requestAnimationFrame(render);
+    }
   }
   function refresh() {
     dirty = true;

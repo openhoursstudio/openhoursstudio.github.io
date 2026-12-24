@@ -886,7 +886,16 @@ export async function district(scene, renderer) {
         const ready = name==='amagasa'
           ? add(group, raw[0], shadow.uniforms, haze, raw[1], raw[2])
           : add(group, raw, shadow.uniforms, haze);
-        if (ready) await world.install(group);
+        if (ready) {
+          // The walker's visibility hook draws zero triangles before
+          // the crossing. Prime its buffers without starting its gait.
+          let probe;
+          if (name === "amagasa") {
+            const walker = group.children[0];
+            probe = new T.Mesh(walker.geometry, walker.material);
+          }
+          await world.install(group, probe);
+        }
         renderer.domElement.dataset[name] = ready ? "ready" : "base";
         if (ready && (name === "uwakai" || name === "nokiba"))
           shadow.invalidate();

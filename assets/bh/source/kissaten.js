@@ -829,7 +829,7 @@ function focusPlane(scene, room, start, end, laptop, phone) {
   function forget() {
     cache = null;
   }
-  return (t, mobile, opening, handset) => {
+  function rack(t, mobile, opening, handset) {
     // Device-specific index spans share the room and GPU material. Switching
     // from a narrow window to a wide window never fetches a second interior.
     const first = handset ? laptop : 0;
@@ -840,7 +840,8 @@ function focusPlane(scene, room, start, end, laptop, phone) {
     key = t < 0.45 ? t - 1 - Math.floor(room.material.uniforms.time.value * 15) : t;
     active = !mobile && !coarse.matches;
     paper.material.uniforms.opening.value = opening;
-  };
+  }
+  return {rack, rearSet: () => active ? set : null};
 }
 
 function wisps(grain, clock) {
@@ -926,7 +927,7 @@ export async function kissaten(idle = () => Promise.resolve()) {
       fragmentShader: fragment,
     }),
   );
-  const rackWindow = focusPlane(scene, room, start, end, laptop, phone);
+  const {rack: rackWindow, rearSet} = focusPlane(scene, room, start, end, laptop, phone);
   const steam = wisps(grain, clock);
   scene.add(room, steam);
   const subject = new T.Vector3(),
@@ -984,5 +985,6 @@ export async function kissaten(idle = () => Promise.resolve()) {
     camera.updateProjectionMatrix();
     steam.visible = t < 0.83;
   }
-  return { scene, pose };
+  // Only the wide shot needs a linear-target program behind the display.
+  return { scene, pose, rearSet };
 }

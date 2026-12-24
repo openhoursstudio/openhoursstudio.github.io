@@ -1,3 +1,4 @@
+import { primeDraw } from "./first-draw";
 import { decodeMesh } from "./kumiko.mjs";
 import { canChoice } from "./omakase";
 import { barReturn, candleReturn } from "./shop-light";
@@ -921,6 +922,11 @@ export async function makeRoom(renderer, noise, sumi, plate) {
       if (!preview.material.uniforms.host.value) firstGuests = preview;
       room.add(preview);
       await linked;
+      const probe = camera.clone();
+      probe.position.set(1.77, 1.65, 3.55);
+      probe.lookAt(1.98, 1.44, .42);
+      probe.layers.set(0);
+      primeDraw(renderer, actor, probe, plate);
       room.add(actor);
     } finally {
       room.remove(preview);

@@ -62,7 +62,7 @@ async function woodwork() {
   return g;
 }
 
-export async function makeDoor(renderer, grain, world) {
+export async function makeDoor(renderer, grain, world, probe) {
   const mesh = await woodwork();
   const scene = new T.Scene(),
     size = new T.Vector2();
@@ -225,18 +225,19 @@ export async function makeDoor(renderer, grain, world) {
   const door = new T.Mesh(mesh, material);
   const ray = new T.Vector3();
   scene.add(door);
-  function cue(slide, z) {
+  await renderer.compileAsync(scene, probe);
+  function cue(slide, z, side, shop) {
     renderer.domElement.dataset.slider = slide.toFixed(3);
     document.dispatchEvent(
-      new CustomEvent("slider", { detail: { slide, z } }),
+      new CustomEvent("slider", { detail: { slide, z, side, shop } }),
     );
   }
   return {
-    capture(camera, [side, z], t) {
+    capture(camera, [side, z, , , shop], t) {
       // Once the opening encloses the entire frustum, the room already
       // fills the framebuffer. Skip its copy, the street, mirror and jamb.
       if (clearsDoor(camera, side, z, t, ray)) {
-        cue(1, z);
+        cue(1, z, side, shop);
         return false;
       }
       renderer.getDrawingBufferSize(size);
@@ -255,7 +256,7 @@ export async function makeDoor(renderer, grain, world) {
     },
     // Start opening at arm's length. At the seam the frustum fits
     // inside the doorway and the grab matches the full frame exactly.
-    paint(camera, [side, z, color, stain], t, sun) {
+    paint(camera, [side, z, color, stain, shop], t, sun) {
       door.rotation.y = (-side * Math.PI) / 2;
       door.position.set(2.435 * side, 0, z);
       uniforms.tone.value.set(color);
@@ -268,7 +269,7 @@ export async function makeDoor(renderer, grain, world) {
         ? 0
         : Math.min(2.2, size.x * 0.0028, size.y * 0.0028) *
           (1 - fade(t, 0.23, 0.74));
-      cue(slide, z);
+      cue(slide, z, side, shop);
       uniforms.sun.value = sun;
       uniforms.seconds.value = world?.living?.time ?? 0;
       uniforms.rain.value = 1 - (world?.living?.afterRain ?? 0);

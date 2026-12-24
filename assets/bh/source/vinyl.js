@@ -1,8 +1,8 @@
 import * as T from "three/src/Three.js";
 import { counterStudy } from "./counter-study";
-import { workshop } from "./interior-workshop";
+import { paperRelief, workshop } from "./interior-workshop";
 
-function type() {
+function type(art) {
   const c = document.createElement("canvas");
   c.width = c.height = 1536;
   const g = c.getContext("2d");
@@ -74,37 +74,50 @@ function type() {
   g.fillRect(0, 512, 512, 70);
   say(114, 556, "ONKEI", 40, "#e8cf99", "serif");
   say(342, 555, "DIRECT DRIVE   •   33⅓", 19, "#d1c9ad");
-  // Two local album sleeves. Every mark is original.
-  for (let i = 0; i < 2; i++) {
-    const x = i * 512;
-    g.fillStyle = i ? "#c5471b" : "#0f272c";
-    g.fillRect(x, 0, 512, 512);
-    g.strokeStyle = i ? "#fdb23c" : "#ffd07c";
-    for (let j = 0; j < 13; j++) {
+  // The shop sign, also used on the listening guide below the turntable.
+  g.fillStyle = "#0f272c";
+  g.fillRect(0, 0, 512, 512);
+  g.strokeStyle = "#ffd07c";
+  for (let j = 0; j < 13; j++) {
+    g.beginPath();
+    g.arc(192 + 7 * j, 237 - j * 4, 169 - j * 8, 0, 6.29);
+    g.stroke();
+  }
+  say(256, 389, "ONKEI", 88, "#f8eaca", "serif");
+  g.fillStyle = "#f5c769";
+  g.fillRect(8, 0, 62, 512);
+  for (const [j, glyph] of [..."音景レコード"].entries())
+    say(40, 59 + j * 51, glyph, 40, "#291a11", "serif");
+  say(39, 482, "A/01", 15, "#291a11");
+  say(256, 451, "R E C O R D S", 24, "#f8eaca");
+  // Cycles reliefs share the same 384 px crop with the track selector.
+  for (const [i, title] of ["東京の雨", "紙の月", "始発"].entries()) {
+    const x = 512 + (i % 2) * 256, y = Math.floor(i / 2) * 256;
+    if (art) {
+      const side = art.naturalHeight;
+      g.drawImage(art, side * i, 0, side, side, x, y, 256, 256);
+    } else {
+      g.fillStyle = ["#de5e32", "#28415b", "#529986"][i];
+      g.fillRect(x, y, 256, 256);
+      g.fillStyle = ["#ffc864", "#ffeaca", "#f8b585"][i];
       g.beginPath();
-      g.arc(x + 192 + 7 * j, 237 - j * 4, 169 - j * 8, 0, 6.29);
-      g.stroke();
+      g.arc(x + 146, y + 100, 70, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = "#13232f";
+      g.fillRect(x, y + 151, 256, 105);
+      g.fillStyle = "#f2dfa9";
+      g.fillRect(x + 10, y, 37, 256);
     }
-    say(x + 256, 389, i ? "音景" : "ONKEI", 88, "#f8eaca", "serif");
-    // Narrow obi strip with the shop's reissue catalogue number.
-    g.fillStyle = i ? "#10272c" : "#f5c769";
-    g.fillRect(x + 8, 0, 62, 512);
-    for (const [j, glyph] of [...(i ? "東京夜景" : "音景レコード")].entries())
-      say(x + 40, 59 + j * 51, glyph, 40, i ? "#fbeac4" : "#291a11", "serif");
-    say(x + 39, 482, i ? "B/02" : "A/01", 15, i ? "#fbeac4" : "#291a11");
-    say(
-      x + 256,
-      451,
-      i ? "L I S T E N I N G   R O O M" : "R E C O R D S",
-      24,
-      "#f8eaca",
-    );
+    for (const [j, glyph] of [...title].entries())
+      say(x + 27, y + 36 + j * 36, glyph, 28, "#162435", "serif");
+    say(x + 145, y + 241, "O N K   ·   0 0 " + (i + 1), 17, "#ffefdb");
   }
   return c;
 }
 export async function vinyl(idle = () => Promise.resolve()) {
+  const relief = paperRelief("onkei");
   const study = counterStudy();
-  const kit = workshop(397);
+  const kit = workshop(397, false);
   const { add, box, sign, cyl, pipe, vase, orb, random } = kit;
   const walnut = 0x8c4a26,
     brass = 0xc58b49,
@@ -136,7 +149,7 @@ export async function vinyl(idle = () => Promise.resolve()) {
           -1.22,
           0.342,
           0.342,
-          ((i + j) % 2 ? 12 : 13) + 0.04 * (3 + i + (j % 3)),
+          13.1 + ((3 + i + 2 * j) % 3) * .1,
           -0.09,
         );
     }
@@ -189,7 +202,7 @@ export async function vinyl(idle = () => Promise.resolve()) {
     for(let i=-3;i<=3;i++){
       const x=i*.523;
       box(x,y+.18,-1.096,.338,.336,.014,iron,0,-.165);
-      sign(x,y+.18,-1.086,.329,.329,((i+j)%2?12:13)+.043*(i+3),-.165);
+      sign(x,y+.18,-1.086,.329,.329,13.1 + ((i+j+3)%3)*.1,-.165);
     }
   }
   // Staff picks in small brass clips, with hand-written Japanese obi
@@ -215,7 +228,7 @@ export async function vinyl(idle = () => Promise.resolve()) {
     cyl(x, 0.094, -0.378, 0.005, 0.174, brass, 2, 14);
     box(x, 0.149, -0.364, 0.216, 0.011, 0.036, brass, 2);
     box(x, 0.302, -0.39, 0.31, 0.31, 0.035, iron, 1, -0.143);
-    sign(x, 0.302, -0.37, 0.306, 0.306, s === 1 ? 12.12 : 13.32, -0.143);
+    sign(x, 0.302, -0.37, 0.306, 0.306, s === 1 ? 13.3 : 13, -0.143);
   }
   // Twelve-inch sleeves stacked beside the monitoring deck.
   for (const s of [-1, 1]) {
@@ -239,7 +252,7 @@ export async function vinyl(idle = () => Promise.resolve()) {
         0.127,
         0.321,
         0.321,
-        (i % 2 ? 12 : 13) + (s === 1 ? 0.35 : 0.04),
+        13.1 + ((i + 1 + s) % 3) * .1,
         -half,
         tilt,
       );
@@ -252,7 +265,7 @@ export async function vinyl(idle = () => Promise.resolve()) {
       const z = -0.158 + j * 0.014;
       box(bx, 0.238, z, 0.313, 0.309, 0.007, j % 3 ? 0x785848 : cream, 5, a);
       if (j === 22)
-        sign(bx, 0.238, z + 0.005, 0.309, 0.305, s === 1 ? 12.21 : 13.25, a);
+        sign(bx, 0.238, z + 0.005, 0.309, 0.305, s === 1 ? 13.1 : 13.2, a);
     }
   }
   box(0.41, 0.069, -0.066, 0.328, 0.13, 0.35, walnut, 1);
@@ -529,5 +542,5 @@ export async function vinyl(idle = () => Promise.resolve()) {
     2,
     7,
   );
-  return kit.finish(idle, type(), false);
+  return kit.finish(idle, type(await relief));
 }

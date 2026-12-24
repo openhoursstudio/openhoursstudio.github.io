@@ -112,6 +112,16 @@ summary:focus-visible {
   min-height: 6300px;
   z-index: 1;
 }
+.vista-track {
+  display: contents;
+}
+/* Let the scrolling compositor own pinning, including when a shop takes
+   a frame longer to draw. The track extends underneath the two siblings
+   without moving their anchor positions or changing the intro duration. */
+.studio.play .night-run .vista-track {
+  display: block;
+  height: calc(100% + var(--carry, 0px));
+}
 .studio.play .night-run .vista {
   height: 100svh;
   min-height: 660px;

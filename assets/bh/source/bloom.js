@@ -1,8 +1,8 @@
 import * as T from "three/src/Three.js";
 import { counterStudy } from "./counter-study";
-import { workshop } from "./interior-workshop";
+import { paperRelief, workshop } from "./interior-workshop";
 
-function type() {
+function type(art) {
   const c = document.createElement("canvas");
   c.width = c.height = 1024;
   const g = c.getContext("2d");
@@ -10,12 +10,17 @@ function type() {
   g.fillRect(0, 0, 1024, 1024);
   g.fillStyle = "#234733";
   g.fillRect(0, 512, 512, 512);
+  if (art) {
+    const side = art.naturalHeight;
+    g.drawImage(art, 0, 0, side, side, 0, 512, 512, 512);
+    g.drawImage(art, side, 0, side, side, 512, 0, 512, 512);
+  }
   g.textAlign = "center";
   g.fillStyle = "#f4e3ba";
   g.font = "bold 130px serif";
-  g.fillText("花日和", 256, 823);
-  g.font = "36px serif";
-  g.fillText("H A N A B I Y O R I", 256, 908);
+  g.fillText("花日和", 256, 796);
+  g.font = "32px serif";
+  g.fillText("H A N A B I Y O R I", 256, 864);
   g.fillStyle = "#146049";
   g.font = "bold 115px serif";
   g.fillText("花日和", 256, 251);
@@ -24,6 +29,7 @@ function type() {
   g.strokeStyle = "#bf8d40";
   g.lineWidth = 7;
   g.strokeRect(17, 17, 478, 478);
+  if (art) return c;
   for (let i = 0; i < 28; i++) {
     const a = i * 2.39,
       x = 767 + 132 * Math.cos(a),
@@ -76,7 +82,8 @@ function blade(leaf = false, distant = false) {
   return geo;
 }
 export async function bloom(idle = () => Promise.resolve()) {
-  const kit = workshop(101);
+  const relief = paperRelief("hana");
+  const kit = workshop(101, true);
   const { box, sign, cyl, pipe, vase, add, random } = kit;
   const oak = 0xa4734b,
     iron = 0x30443f,
@@ -529,5 +536,5 @@ export async function bloom(idle = () => Promise.resolve()) {
   }
   cyl(0.277, 0.009, 0.137, 0.007, 0.006, bronze, 2, 18);
   box(0.277, 0.012, 0.137, 0.009, 0.001, 0.001, iron, 0, 0, 0.72);
-  return kit.finish(idle, type(), true, bucketDepths);
+  return kit.finish(idle, type(await relief), bucketDepths);
 }

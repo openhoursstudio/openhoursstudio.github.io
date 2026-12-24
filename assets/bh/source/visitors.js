@@ -303,7 +303,7 @@ export function streetVisitors(scene, shared, haze, target, install) {
                   : payload.near,
           );
         };
-        if (install) await install(new T.Group().add(figure));
+        if (install) await install(new T.Group().add(figure), figure);
         else scene.add(figure);
         shared.bystanders.value.setComponent(i, 1);
         state[name] = "tinted";

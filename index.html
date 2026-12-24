@@ -94,8 +94,8 @@
       if (!document.body.classList.contains("play")) approach();
     }, {signal:arrivals.signal});
     // opening motion modules
-    const modules = ["shared-7VPNASVR.js","shared-UTXKNFM4.js","shared-QA6ZRUG5.js"];
-    if (innerHeight > 660) modules.push(...["shared-H2P6HN3Q.js","shared-KA46UEIU.js","shared-YM2M5Q3M.js","shared-LKXGHEGE.js","shared-3YIATV77.js","shared-5C7PIZJB.js","shared-W4G4BM3E.js"]);
+    const modules = ["shared-SXZQEXEX.js","shared-UTXKNFM4.js","shared-QA6ZRUG5.js"];
+    if (innerHeight > 660) modules.push(...["shared-OCJNBEWP.js","shared-KA46UEIU.js","shared-YM2M5Q3M.js","shared-LKXGHEGE.js","shared-3YIATV77.js","shared-5C7PIZJB.js","shared-W4G4BM3E.js"]);
     for (const name of modules) {
       const module = document.createElement("link");
       module.rel = "modulepreload";
@@ -119,7 +119,7 @@
 <link rel="icon" href="assets/bh/torii.svg">
 <!-- first-frame modules -->
 <link rel="modulepreload" href="assets/bh/runtime/scene.js">
-<link rel="modulepreload" href="assets/bh/runtime/shared-K2MT5EZJ.js">
+<link rel="modulepreload" href="assets/bh/runtime/shared-355NJL67.js">
 <link rel="modulepreload" href="assets/bh/runtime/shared-ZYLOECWV.js">
 <link rel="modulepreload" href="assets/bh/runtime/shared-4WGKZ4YV.js">
 <link rel="modulepreload" href="assets/bh/runtime/shared-UMM5QLAE.js">
@@ -222,6 +222,7 @@ if (document.documentElement.dataset.dusk) {
 </section>
 
 <section class="flight" id="next">
+ <div class="vista-track">
  <div class="vista">
  <div class="horizon" aria-hidden="true"></div>
  <div class="passage">
@@ -245,6 +246,7 @@ if (document.documentElement.dataset.dusk) {
  </div>
  </div>
  <div class="bird-stage" aria-hidden="true"><div class="orbit"></div><canvas id="crane"></canvas></div>
+ </div>
  </div>
 </section>
 <section class="feature" id="product">

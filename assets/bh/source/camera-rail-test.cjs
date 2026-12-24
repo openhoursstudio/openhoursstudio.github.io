@@ -62,7 +62,7 @@ for (const mobile of [false, true]) {
   for(let i=0;i<=1000;i++){
     filmCamera(eye, .955999*i/1000, mobile);
     assert(Math.abs(eye.position.y-1.49) < 1e-8, "level approach");
-    assert(Math.abs(eye.rotation.x) <= .054, "keep a steady horizon");
+    assert(Math.abs(eye.rotation.x) < 1e-8, "fixed horizon for the entire approach");
   }
   filmCamera(eye,.501,mobile);
   const plane = new Vector3(.075, 0, -1.58);
@@ -87,6 +87,7 @@ for (let i = 0; i < 5; i++) {
     follow(keys,laneTime(t),eye);
     assert(Math.abs(eye.position.y-1.49)<1e-8, "level between shops");
     assert(Math.abs(eye.rotation.x)<1e-8,"no bob or pitch between shops");
+    assert(Math.abs(eye.fov-60)<1e-8, 'no lens breathing on the street');
   });
   assert(turn < .8 * before.lanes[i]);
   for (const t of [0, 1]) {

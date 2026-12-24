@@ -24,6 +24,18 @@ export const streetTime = (x) => 0.24 + 0.029 * x;
 export const shot = (x) => cuts.reduce((n, edge) => n + (x >= edge), 0);
 export const phaseAt = (x, i) => unit(x, cuts[i - 1] ?? 0, cuts[i] ?? last);
 
+// The glass, the Open Hours example and the first shop are one pullback.
+// Match d(lens)/d(scroll) at both joins. Previously the shot hit its last
+// key before #walk, waited ~0.73 screens, then replayed the same move.
+export const barExit = t => 2.13 - .14 * (1 - t) ** 2;
+export function barPull(u, screens) {
+  const start = (10.245 - .583) / 5.65;
+  const left = Math.min(.61, screens / 5.65);
+  const right = Math.min(.5, screens * .28 / cuts[0]);
+  return start + (barExit(0) - start) * u * u * (3 - 2 * u)
+    + u * (1 - u) * (left * (1 - u) - right * u);
+}
+
 export function menuTime(t) {
   if (t < 0.145) {
     // Integrate a smooth velocity ramp through the master's bow.

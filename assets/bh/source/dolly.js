@@ -77,13 +77,11 @@ function makePath(keys) {
         ])
       : keys,
   );
-  // A single, shallow tilt toward the paving. Avoid the old sequence
-  // of small pitch reversals when passing signs and the red umbrella.
-  // Sightline and water marker meet at both responsive focal lengths.
+  // Lock the optical horizon as well as the lens height while outside.
+  // Paving remains visible in the lower half without pitching the camera.
   if (span < 1 && start === 0) {
     for (const knot of knots) {
-      const u = Math.max(0, Math.min(1, (knot[0] - .19) / .62));
-      knot[5] = -.053 * Math.sin(Math.PI * u) ** 2;
+      knot[5] = 0;
     }
   }
   const path = new Float64Array((samples + 1) * stride);

@@ -10,6 +10,20 @@ const smooth = (x, a, b) => {
   return t * t * (3 - 2 * t);
 };
 
+// shikii.mp3, 24 kHz mono. Offset, duration (including silent guards), gain.
+// The shop windows hold ice, a hot pan, china, wrapping paper, sleeves and a pour.
+const doorstep = {
+  open: [0, 1, .14],
+  close: [1, .8, .14],
+  bell: [1.8, 1.6, .045],
+  bar: [3.4, .9, .13],
+  hotaru: [4.3, 1.8, .13],
+  kaede: [6.1, .6, .16],
+  bloom: [6.7, 1.3, .18],
+  vinyl: [8, 1, .17],
+  kissaten: [9, 2.4, .14],
+};
+
 // Synthesize a small set of impact responses once, then vary pitch, position
 // and amplitude. Each mode is a damped oscillator with its own decay time.
 function contacts(ctx) {
@@ -162,7 +176,7 @@ export function createFoley(ctx, destination, noise) {
       .connect(destination);
   }
   const live = new Set();
-  function send(source, amp, pan, time, length, shaper) {
+  function send(source, amp, pan, time, length, shaper, offset) {
     const side = ctx.createStereoPanner();
     if (typeof pan === "number") side.pan.value = pan;
     else pan(side.pan);
@@ -177,8 +191,11 @@ export function createFoley(ctx, destination, noise) {
       side.disconnect();
       live.delete(source);
     };
-    source.start(time, source.loop ? random(0, noise.duration) : 0);
-    source.stop(time + length);
+    if (offset != null) source.start(time, offset, length);
+    else {
+      source.start(time, source.loop ? random(0, noise.duration) : 0);
+      source.stop(time + length);
+    }
   }
   function hit(key, vol, pan = 0, pitch = 1, delay = 0) {
     if (live.size >= 28) return;
@@ -262,35 +279,76 @@ export function createFoley(ctx, destination, noise) {
     lastBell = -10,
     slideTime = -10,
     friction = 0;
-  function door({ slide, z }) {
+  let loadingShops = false, shopReel, nearby;
+  const heard = new Map();
+  function detail(key, pan, end, cooldown, speed = 1) {
+    const t = now();
+    if (!shopReel || !doorstep[key] || live.size >= 28 ||
+        t - (heard.get(key) ?? -10) < cooldown) return;
+    heard.set(key, t);
+    const [offset, length, level] = doorstep[key];
+    const source = ctx.createBufferSource();
+    source.buffer = shopReel;
+    source.playbackRate.value = speed;
+    const amp = gain(level * (activeSpeech.length || t < priorityUntil ? .35 : 1));
+    send(source, amp, p => {
+      p.setValueAtTime(pan, t);
+      p.linearRampToValueAtTime(end, t + length / speed);
+    }, t, length, shape("lowpass", 6800, .45), offset);
+    return { amp, until: t + length / speed };
+  }
+  function door({ slide, z, side = 1, shop }) {
+    if (document.hidden || ctx.state !== "running") return;
     const t = now();
     const prev = lastDoor;
     lastDoor = { slide, z, t };
+    // A quick retreat or jump to another door should bury the counter sound.
+    if (nearby && (prev?.z !== z || slide < .53)) {
+      if (nearby.until > t) nearby.amp.gain.setTargetAtTime(0, t, .055);
+      nearby = null;
+    }
     if (!prev || prev.z !== z || t - prev.t > 0.38) return;
     const delta = slide - prev.slide;
     if (Math.abs(delta) < 0.0008) return;
     const opening = delta > 0;
     const speed = clamp((Math.abs(delta) / Math.max(0.016, t - prev.t)) * 0.34);
-    friction = 0.036 + 0.106 * speed;
+    friction = (0.036 + 0.106 * speed) * (shopReel ? .45 : 1);
     slideTime = t;
+    const crossed = mark => opening ? prev.slide <= mark && slide > mark
+      : prev.slide >= mark && slide < mark;
+    if (shopReel) {
+      if (crossed(opening ? .09 : .33)) {
+        const from = side * .06, to = side * .34;
+        detail(opening ? "open" : "close", opening ? from : to,
+          opening ? to : from, .8, .91 + .2 * speed);
+      }
+      if (opening && crossed(.72) && shop) {
+        const sound = detail(shop, side * .32, side * .12, 6);
+        if (sound) nearby = sound;
+      }
+    }
     // The stop thuds on contact, even for an interrupted reverse scrub.
     if (
       t - lastLatch > 0.19 &&
-      ((opening && slide > 0.97 && prev.slide <= 0.97) ||
-        (!opening && slide < 0.03 && prev.slide >= 0.03))
+      crossed(opening ? .97 : .03)
     ) {
       lastLatch = t;
       hit(
         "latch",
-        0.104 + speed * 0.048,
+        (0.104 + speed * 0.048) * (shopReel ? .46 : 1),
         opening ? 0.38 : -0.09,
         opening ? 0.91 : 1.04,
       );
-      hit("click", 0.048, -0.22, 1.3, 0.039);
+      if (!shopReel) hit("click", 0.048, -0.22, 1.3, 0.039);
     }
-    if (opening && slide > 0.34 && prev.slide <= 0.34 && t - lastBell > 1.3) {
+    if (opening && crossed(.34) && t - lastBell > 1.3) {
       lastBell = t;
       const pitch = 1 + 0.1 * Math.sin(z * 1.57);
+      if (shopReel) {
+        if (shop === "kaede" || shop === "bloom" || shop === "kissaten")
+          detail("bell", side * .27, side * .19, 2.4, pitch);
+        return;
+      }
       hit("bell", 0.065, 0.36, pitch);
       hit("bell", 0.028, 0.24, pitch * 0.995, 0.113);
     }
@@ -513,6 +571,12 @@ export function createFoley(ctx, destination, noise) {
       lane = scene === "lane",
       gate = scene === "gate",
       arrived = lastScene !== scene;
+    // Defer this optional reel until the opt-in visitor starts the walk.
+    // Decoding never replays a crossing that has already passed.
+    if (!loadingShops && cinema && (lane || doorstep[scene] || (gate && hero > .55))) {
+      loadingShops = true;
+      recording(ctx, "shikii", "low").then(buffer => { shopReel = buffer; });
+    }
     const step = Math.abs(y - lastY);
     const street = lane ? 1 : 0;
     const damp = 1 - smooth(position, 6, 21) * 0.73;
@@ -549,7 +613,7 @@ export function createFoley(ctx, destination, noise) {
         priorityUntil = 0;
         lastVoice = -10;
       }
-      nextDetail = t + random(0.46, 1.52);
+      nextDetail = Math.max(t, nearby?.until ?? 0) + random(0.46, 1.52);
       walked = 0;
     }
     if (
@@ -659,9 +723,11 @@ export function createFoley(ctx, destination, noise) {
       lastVoice = -10;
       lastScene = "";
       lastDoor = null;
+      nearby = null;
       friction = 0;
       lastPass = -10;
-      for (const src of live) src.stop(now() + 0.115);
+      for (const src of live)
+        src.stop(now() + (shopReel && src.buffer === shopReel ? 0 : .115));
     },
   };
 }

@@ -17,15 +17,16 @@ const load = new Function(
 const flush = () => new Promise(resolve => setImmediate(resolve));
 const near = (a, b) => assert(Math.abs(a - b) < 1e-6, a + " vs " + b);
 
-function fixture() {
+function fixture(missingShops = false) {
   const document = { hidden: false, dispatchEvent() {} };
-  const requests = [], starts = [];
+  const requests = [], starts = [], details = [];
   let release;
   const reel = new Promise(resolve => { release = resolve; });
   const m = { exports: {} };
   load(m, m.exports, document, { now: () => 1000 }, async (url, opts) => {
     const name = url.split("/").pop();
     requests.push([name, opts.priority]);
+    if (missingShops && name === "shikii.mp3") return { ok: false };
     if (name === "yokocho.mp3") await reel;
     return { ok: true, arrayBuffer: async () => ({ name, duration: 22 }) };
   });
@@ -37,7 +38,9 @@ function fixture() {
     connect: out => out, disconnect() {},
     gain: param(), frequency: param(), delayTime: param(), Q: param(),
     playbackRate: param(), pan: param(),
-    start(t, offset) {
+    start(t, offset, duration) {
+      if (this.buffer?.name === "shikii.mp3")
+        details.push({ offset, duration, node: this });
       if (this.buffer?.name !== "yokocho.mp3") return;
       const id = lines.findIndex(([at]) => Math.abs(at - .05 - offset) < 1e-6);
       starts.push({ id, t, node: this });
@@ -58,10 +61,50 @@ function fixture() {
     m.exports.act(kind, ctx.currentTime);
     player.cue(kind);
   };
-  return { ...m.exports, ctx, player, starts, requests, release, cue, document };
+  return { ...m.exports, ctx, player, starts, details, requests, release, cue, document };
+}
+
+async function checkShopSounds() {
+  const camera = { cinema: true, position: -1, travel: .5, hero: 0, y: 0 };
+  for (const [shop, offset] of Object.entries({
+    bar: 3.4, hotaru: 4.3, kaede: 6.1, bloom: 6.7, vinyl: 8, kissaten: 9,
+  })) {
+    const f = fixture();
+    const slide = n => {
+      f.ctx.currentTime += .04;
+      f.player.door({ slide: n, z: -7, side: -1, shop });
+    };
+    const requests = () => f.requests.filter(([name]) => name === "shikii.mp3");
+    f.player.tick("gate", camera);
+    assert.deepEqual(requests(), []);
+    f.player.tick("lane", camera);
+    slide(0); slide(1);
+    await flush();
+    assert.deepEqual(f.details, [], "no replay on late decode");
+    f.player.tick("lane", camera);
+    assert.deepEqual(requests(), [["shikii.mp3", "low"]]);
+    f.ctx.currentTime += 2;
+    for (const n of [0, .12, .5, .82, 1, .7, .82, .25, 0, .15, .55, 1, 0]) slide(n);
+    const bell = ["kaede", "bloom", "kissaten"].includes(shop);
+    assert.deepEqual(f.details.map(x => x.offset),
+      bell ? [0, 1.8, offset, 1] : [0, offset, 1], shop);
+    assert(f.details.every(x => x.duration > 0 && x.offset + x.duration <= 11.4));
+    f.player.pause();
+    assert(f.details.every(x => x.node.stopAt === f.ctx.currentTime));
+    f.document.hidden = true;
+    f.ctx.currentTime += 10;
+    slide(0); slide(1);
+    assert.equal(f.details.length, bell ? 4 : 3);
+  }
+  const offline = fixture(true);
+  offline.player.tick("lane", camera);
+  await flush();
+  for (const slide of [0, .5, 1]) offline.player.door({ slide, z: -2, shop: "bar" });
+  assert.deepEqual(offline.details, []);
 }
 
 (async () => {
+  await checkShopSounds();
   const a = fixture();
   assert.deepEqual(a.requests[0], ["yokocho.mp3", "high"]);
   // The reel finishes decoding mid-bow. The greeting must still land at
@@ -121,5 +164,5 @@ function fixture() {
   c.articulate(8, .016);
   assert.equal(c.tableLine.id, -1);
   assert(!c.inDialogue());
-  console.log("Cue timing, cold decode, cancellation, output jitter, frame projection and pause passed");
+  console.log("Speech timing, six shop entrances, reversal, cold decode, cancellation, jitter and pause passed");
 })().catch(err => { console.error(err); process.exitCode = 1; });

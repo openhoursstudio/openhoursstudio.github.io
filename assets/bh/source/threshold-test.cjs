@@ -4,7 +4,8 @@ const build = require("esbuild").buildSync({
   stdin: {
     resolveDir: __dirname,
     contents: `
-      export {doors,lanes,throughDoor,barDoorTime} from "./second-shift";
+      export {cuts, last, barPull, barExit} from "./route";
+      export {doors,lanes,throughDoor,barDoorTime,carryInside,sillEnter,sillLeave,glassTime} from "./second-shift";
       export {follow,filmCamera} from "./dolly";
       export {clearsDoor} from "./door";
       export {PerspectiveCamera,Vector3} from "three/src/Three.js";
@@ -87,6 +88,31 @@ for (const mobile of [false, true]) {
       }
       count++;
     }
+  }
+}
+// The zoom and forward motion must cross each cut with a matching,
+// nonzero derivative. Without the interior extension both used to vanish.
+const {cuts, last, barPull, barExit, carryInside, sillEnter, sillLeave, glassTime} = lib.exports;
+for (let i=0; i<cuts.length; ++i) {
+  const exit=i%2===0, index=exit?i:i+1;
+  const span=(cuts[index]??last)-(cuts[index-1]??0);
+  const duration=exit?sillLeave*(cuts[i+1]-cuts[i]):sillEnter*(cuts[i]-cuts[i-1]);
+  const delta=1e-5;
+  const outer=room.clone(), inner=room.clone();
+  const amount=1-delta/duration;
+  const external=throughDoor(outer,street,doors[index/2],amount);
+  const internal=carryInside(inner,index,exit?1-delta/span:delta/span);
+  assert(external > 0 && Math.abs(external+internal)<1e-10);
+  assert(inner.fov < room.fov && Math.abs(inner.fov+outer.fov-2*room.fov)<1e-9);
+}
+for (const screens of [2.4,3.1,3.45]) {
+  const end=barPull(1,screens);
+  assert(Math.abs(end-barExit(0))<1e-9);
+  for (let k=1;k<=1000;k++) {
+    const t=k/1000;
+    assert(barPull(t,screens) > barPull(t-.001,screens));
+    assert(barExit(t) > barExit(t-.001));
+    assert(glassTime(t) > glassTime(t-.001) && glassTime(t)<=1);
   }
 }
 // An ultrawide lens with the same eye position still sees the frame.

@@ -51,6 +51,19 @@ export function Side({ index }: { index: number }) {
   );
 }
 
+// Leave the original vector sleeve visible during decode, on a missing
+// print, and until the shop or the regular’s pick actually comes into view.
+function showPress(image: SVGImageElement | null) {
+  if (!image || typeof IntersectionObserver === "undefined") return;
+  const observer = new IntersectionObserver(([entry]) => {
+    if (!entry.isIntersecting) return;
+    observer.disconnect();
+    image.setAttribute("href", "assets/bh/onkei-press.webp");
+  });
+  observer.observe(image.ownerSVGElement!);
+  return () => observer.disconnect();
+}
+
 export function Jacket({ index }: { index: number }) {
   return (
     <svg viewBox="0 0 100 100" className="jacket" aria-hidden="true">
@@ -86,6 +99,13 @@ export function Jacket({ index }: { index: number }) {
         />
       ))}
       <rect x="4" width="15" height="100" fill="#f2dfa9" />
+      <image
+        ref={showPress}
+        x={-100 * index}
+        width="300"
+        height="100"
+        onError={(event) => event.currentTarget.removeAttribute("href")}
+      />
       {Array.from(["東京の雨", "紙の月", "始発"][index]).map((t, i) => (
         <text
           key={i}
