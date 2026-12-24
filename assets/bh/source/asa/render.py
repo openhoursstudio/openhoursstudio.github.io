@@ -7,6 +7,7 @@ import numpy as np
 from numba import njit, prange
 from PIL import Image, ImageFilter
 from scipy import ndimage as ndi
+from cyclist import ride
 from keeper import keeper
 from noren import noren
 from sunlight import daylight, sky, motes
@@ -18,7 +19,8 @@ shop = np.array(Image.open('shop.webp').convert('RGB'))
 original = np.ascontiguousarray(plate[:height,left:left+width])
 
 @njit(cache=True)
-def draw(xyz,uv,brightness,texture,depth,color):
+def draw(xyz,uv,brightness,texture,depth,color,left=880):
+    height,width = depth.shape[0]//2, depth.shape[1]//2
     # Triangular barycentric interpolation, depth tested at 2x2 subpixels.
     rows,cols = xyz.shape[:2]
     for j in range(rows-1):
@@ -49,6 +51,8 @@ def draw(xyz,uv,brightness,texture,depth,color):
                         u = c*uv[v0,v1,0]+a*uv[j+1,i,0]+b*uv[j,i+1,0]-left-.5
                         v = c*uv[v0,v1,1]+a*uv[j+1,i,1]+b*uv[j,i+1,1]-.5
                         m = c*brightness[v0,v1]+a*brightness[j+1,i]+b*brightness[j,i+1]
+                        u = min(texture.shape[1]-1.001,max(0.,u))
+                        v = min(texture.shape[0]-1.001,max(0.,v))
                         l,r = int(u),int(v)
                         u-=l; v-=r
                         for q in range(3):
@@ -149,6 +153,7 @@ class Shot:
         # Backlit guard hairs sway a fraction of a turn behind the chignon.
         bun = next(g for n,g,_ in keeper(t) if n=='Chignon')
         strands(out,t,bun)
+        ride(out,t)
         daylight(out,self.sun,self.dust,t)
         return out
 

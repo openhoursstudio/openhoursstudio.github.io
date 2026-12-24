@@ -451,14 +451,39 @@ if (document.documentElement.dataset.dusk) {
   <span id="morning" aria-hidden="true"></span>
   <div class="sunrise">
    <div class="lightwell" aria-hidden="true">
+    <div class="dawn-track">
     <img alt="" src="assets/bh/akari.webp" loading="lazy" decoding="async" fetchpriority="low" width="1672" height="941">
     <video data-src="assets/bh/asa.mp4" data-mobile="assets/bh/asa-mobile.mp4" width="1672" height="940" muted playsinline loop preload="none" disablepictureinpicture disableremoteplayback tabindex="-1"></video>
+    </div>
     <div class="sunbeam"></div>
    </div>
    <div class="opening"><p class="label">05　/　TOKYO　 07:00</p>
     <h2 data-en="Morning comes.&lt;br&gt;Doors open." data-html>朝が来る。<br>のれんを上げる。</h2>
     <p><span data-en="Picture your own shop here. From our first visit to a live website, the journey usually takes ten days.">次は、あなたのお店へ。初めての訪問からウェブサイト公開まで、目安は10日間です。</span></p>
     <a href="#days"><span data-en="Follow the ten days">制作の10日間をたどる</span><b aria-hidden="true">↓</b></a>
+   </div>
+   <div class="kissa" hidden>
+    <button class="lane-cue" type="button" hidden><span data-en="To the shop">店先へ</span><b aria-hidden="true">→</b></button>
+    <button type="button" class="noren-handle" aria-expanded="false" aria-controls="first-cup" disabled>
+     <i aria-hidden="true"><svg width="29" height="22" viewBox="0 0 29 22" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"><path d="M7 6l-5 5 5 5M22 6l5 5-5 5M10 11H2m17 0h8M14.5 4v14"/></svg></i>
+     <span data-en="Part the curtain">のれんをくぐる</span>
+    </button>
+    <div class="brew" id="first-cup" role="region" aria-labelledby="brew-title" inert>
+     <div class="brew-shot">
+      <img class="brew-still" alt="銅のポットから朝のコーヒーを注ぐ店主" data-en-alt="The owner pours the first coffee from a copper pot" data-src="assets/bh/ichiban.webp" width="1288" height="736">
+      <video class="first-pour" data-src="assets/bh/ichiban.mp4" data-mobile="assets/bh/ichiban-mobile.mp4" muted playsinline preload="none" aria-hidden="true" tabindex="-1" disablepictureinpicture disableremoteplayback></video>
+     </div>
+     <button type="button" class="brew-close"><b aria-hidden="true">←</b><span data-en="Back to the lane">路地に戻る</span></button>
+     <div class="brew-card">
+      <p class="brew-time"><i></i> TOKYO　 /　 07:03</p>
+      <h2 id="brew-title" data-en="The first cup.">朝の一杯。</h2>
+      <div class="pour-foot">
+       <p class="brew-word" data-en="Before the first guest arrives.">最初のお客さまを迎える、その前に。</p>
+       <button type="button" class="brew-replay" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10a8.6 8.6 0 1 1 1.4 7M4 4v6h6"/></svg><span data-en="Watch again">もう一度見る</span></button>
+      </div>
+     </div>
+    </div>
+    <canvas class="noren-sweep" aria-hidden="true" hidden></canvas>
    </div>
    <div class="shoji" aria-hidden="true"><div><img loading="lazy" decoding="async" fetchpriority="low" src="assets/bh/akari-joinery.webp" alt="" width="1200" height="1200"></div><div><img loading="lazy" decoding="async" fetchpriority="low" src="assets/bh/akari-joinery.webp" alt="" width="1200" height="1200"></div></div>
    <div class="dial" aria-hidden="true">

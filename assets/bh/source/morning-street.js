@@ -1,5 +1,6 @@
 import { recording } from "./shizuku";
 import { streetBus } from "./rain-room";
+import { firstCoffee } from "./ichiban-sound";
 
 // asagao.mp3 is one stereo reel. The first 1.7 s hold a cedar screen.
 // Matching handles on both sides of the 22 s loop keep MP3 padding,
@@ -12,6 +13,7 @@ const ease = x => {
 const silent = { gain: 0, hz: 840, pan: 0, narrow: .75 };
 
 export function morningStreet(ctx, destination) {
+  const coffee = firstCoffee(ctx, destination);
   let clip, pending = false, bed, door, previous;
   let rest = Infinity, offset = begin, started, lastSlide = -Infinity;
 
@@ -57,6 +59,7 @@ export function morningStreet(ctx, destination) {
     source.start(t, .05, 1.65);
   }
   function tick(view, duck = 1) {
+    coffee?.tick(view);
     const t = ctx.currentTime;
     if (view && !pending) {
       // The score calls tick only after opt-in. Decode on approach, never
@@ -99,6 +102,7 @@ export function morningStreet(ctx, destination) {
     previous = view.moving ? { gap, time: t } : undefined;
   }
   function pause() {
+    coffee?.pause();
     previous = undefined;
     const t = ctx.currentTime;
     hush(t);

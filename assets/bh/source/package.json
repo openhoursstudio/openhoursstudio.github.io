@@ -13,6 +13,7 @@
     "test:performance": "node performance-test.cjs && node speech-window-test.cjs && node gesture-test.cjs && node gait-test.cjs && node counter-motion-test.cjs && node counter-eyes-test.cjs && node counter-mouth-test.cjs && node hand-detail-test.cjs && node highball-grip-test.mjs && node counter-skin-test.cjs && node room-reflection-test.cjs && node counter-expression-test.cjs && node contact-set-test.cjs && node cast-contact-test.cjs && node respiration-test.cjs && node seat-balance-test.cjs && node eyelines-test.cjs && node aizuchi-test.cjs && node wet-surface-test.cjs && node shop-light-test.cjs && node street-irradiance-test.cjs && node glazing-test.cjs && node shop-shadow-test.cjs",
     "test:visitors": "node visitors-test.mjs && node street-curves-test.mjs && node street-eyes-test.cjs && node crossing-test.mjs && node passing-test.mjs && node raglan-test.cjs && node sleeve-motion-test.cjs && node street-hands-test.mjs --gpu && node phone-rig-test.mjs && node ame-finish-test.cjs && node aruki-test.mjs && node matsuri-test.mjs && node crease-test.cjs",
     "test:asagiri": "node asagiri-test.cjs",
+    "test:kissa": "node ichiban-sound-test.cjs && node cup-audio-test.cjs && node kissa-test.cjs",
     "test:asa": "node morning-street-test.cjs --chrome && node asa-test.cjs",
     "test:akari": "node rain-room-test.cjs && node speech-window-test.cjs && node akari-test.cjs",
     "test:rain": "node rain-trip.cjs",

@@ -1,3 +1,5 @@
+import { firstCup } from "./kissa";
+
 // A single scroll clock drives the joinery and the studio contact sheet.
 // No wheel handlers or scroll snapping. With motion off this is a normal list.
 const clamp = x => Math.max(0, Math.min(1, x));
@@ -25,7 +27,7 @@ function morningFilm(video) {
       video.src = matchMedia("(max-width: 760px), (pointer: coarse)").matches
         ? video.dataset.mobile : video.dataset.src;
     }
-    if (!inFrame || !open) {
+    if (!inFrame || !open || video.closest("[data-brewing]")) {
       video.pause();
       cover();
     } else if (video.paused) {
@@ -62,6 +64,7 @@ function morningFilm(video) {
     inFrame = entries[entries.length-1].intersectionRatio >= .01;
     sync();
   }, {threshold:.01}).observe(video);
+  document.addEventListener("bh:lane", sync);
   document.addEventListener("motion", sync);
   document.addEventListener("visibilitychange", sync);
   window.addEventListener("pageshow", sync);
@@ -78,7 +81,9 @@ export function openingHours() {
   const book = document.querySelector(".akari-book");
   if (!section || !book) return {measure() {},follow: () => 1};
   const intro = section.querySelector(".opening");
-  const film = morningFilm(section.querySelector(".lightwell video"));
+  const street = section.querySelector(".lightwell video");
+  const film = morningFilm(street);
+  const cafe = firstCup(section,street);
   const knock = section.querySelector(".knock");
   const leaf = book.querySelector(".book-leaf");
   const strip = book.querySelector(".book-select");
@@ -155,7 +160,21 @@ export function openingHours() {
       jump(target(j), true);
     });
   });
-  let width, landscape, viewing = false, shopTop, shopHeight;
+  let width, landscape, viewing = false, shopTop, shopHeight, rotation;
+  function preserveShop() {
+    // The street and the contact sheet resize in separate observer frames.
+    // Re-anchor only during this turn. Any navigation cancels immediately.
+    rotation?.abort();
+    const turn = rotation = untilInteraction();
+    const anchor = section.querySelector("#morning");
+    function seat() {
+      if (turn.signal.aborted) return;
+      if (Math.abs(anchor.getBoundingClientRect().top)>1)
+        anchor.scrollIntoView({behavior:"instant"});
+    }
+    requestAnimationFrame(()=>requestAnimationFrame(seat));
+    setTimeout(()=>{seat();turn.abort()},460);
+  }
   function measure(pinned) {
     // When the street unpins on a landscape phone, its height can shrink
     // by thousands of pixels. Preserve the open shop through that reflow.
@@ -170,7 +189,9 @@ export function openingHours() {
     const h = section.querySelector(".sunrise").offsetHeight;
     shopTop = first;
     shopHeight = h;
-    if (turned || (landing && !landing.signal.aborted && location.hash === "#morning")) {
+    if (turned) preserveShop();
+    if ((rotation && !rotation.signal.aborted) ||
+        (landing && !landing.signal.aborted && location.hash === "#morning")) {
       jump(first + (enabled ? .92*h : 0), true);
     }
     first -= .62*h;
@@ -198,9 +219,11 @@ export function openingHours() {
         y >= shopTop - .13 * shopHeight && y < shopTop + shopHeight * .42;
     }
     film(clock > .51); // The first sliver of daylight arrives at .535.
+    const brewing = cafe((rotation && !rotation.signal.aborted) ||
+      (clock>.85 && y >= shopTop - shopHeight*.36 && y < shopTop + shopHeight * (enabled ? 1.65 : .68)));
     if (!enabled) return clock;
     if (knock.inert !== (clock > .48)) knock.inert = clock > .48;
-    const pending = clock < .765 && !intro.contains(document.activeElement);
+    const pending = brewing || (clock < .765 && !intro.contains(document.activeElement));
     if (intro.inert !== pending) intro.inert = pending;
     const p = clamp((y-start)/span);
     if (prev === p) return clock;
