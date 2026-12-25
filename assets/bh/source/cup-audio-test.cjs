@@ -19,9 +19,19 @@ function sounds() {
   };
   AudioBufferSourceNode.prototype.start=function(...args) {
     if(clips.has(this.buffer)) {
-      const fx={at:document.querySelector(".first-pour").currentTime, offset:args[1],ended:false};
+      const latency=Math.min(.18,(this.context.baseLatency||0)+(this.context.outputLatency||0));
+      const fx={at:document.querySelector(".first-pour").currentTime, offset:args[1],latency,ended:false};
       window.effects.push(fx);
       this.addEventListener("ended",()=>fx.ended=true);
+      // Independent cross-check of the output sample estimate. This is
+      // not a microphone or a measurement of a phone's speaker delay.
+      if (fx.offset>=1) window.cupClock=()=>{
+        const stamp=this.context.getOutputTimestamp?.();
+        const video=document.querySelector(".first-pour");
+        if (!stamp?.performanceTime || fx.ended || video.paused || video.seeking) return;
+        const now=stamp.contextTime+(performance.now()-stamp.performanceTime)/1000;
+        return (now-args[0])*this.playbackRate.value+fx.offset-1-video.currentTime;
+      };
     }
     return start.apply(this,args);
   };
@@ -43,12 +53,30 @@ function sounds() {
     await page.locator(".noren-handle:enabled").tap();
     await page.waitForFunction(()=>effects.some(f=>f.offset>=1));
     await page.waitForFunction(()=>document.querySelector(".first-pour").currentTime>2);
+    const drift=await page.evaluate(()=>window.cupClock?.());
+    if (Number.isFinite(drift)) {
+      console.log("Estimated output minus media time during pour (ms)",Math.round(drift*1000));
+      assert(Math.abs(drift)<.1,"output estimate should follow the pour");
+    }
+    const film=page.locator(".first-pour");
+    await film.evaluate(v=>v.pause());
+    await page.waitForFunction(()=>effects.every(f=>f.ended));
+    const pausedAt=await film.evaluate(v=>v.currentTime);
+    const before=await page.evaluate(()=>effects.length);
+    await film.evaluate(v=>v.play());
+    await page.waitForFunction(n=>effects.length>n,before);
+    assert(await page.evaluate(t=>effects.at(-1).offset>=1+t,pausedAt));
+    await page.locator(".bh-score").tap();
+    await page.waitForFunction(()=>effects.every(f=>f.ended));
+    const mutedAt=await film.evaluate(v=>v.currentTime);
+    await page.locator(".bh-score").tap();
+    await page.waitForFunction(t=>effects.at(-1).offset>=1+t && !effects.at(-1).ended,mutedAt);
     const fx=await page.evaluate(()=>effects);
     assert.equal(fx.filter(f=>f.offset===0).length,1);
-    assert(fx.filter(f=>f.offset>=1).every(f=>Math.abs(f.offset-1-f.at)<.04));
+    assert(fx.filter(f=>f.offset>=1).every(f=>Math.abs(f.offset-1-f.at-f.latency)<.04));
     await page.locator(".brew-close").tap();
     await page.waitForFunction(()=>effects.every(f=>f.ended));
     assert.equal(requests,1);
-    console.log("OK one opted-in stereo reel, curtain cue, pour follows video and stops on close",fx);
+    console.log("OK one opted-in reel and curtain cue, latency-adjusted playback, pause, unmute and close",fx);
   } finally {await b.close()}
 })().catch(err=>{console.error(err); process.exitCode=1});

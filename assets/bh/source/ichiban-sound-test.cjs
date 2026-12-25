@@ -10,7 +10,9 @@ const entrance = {moving:true, remaining:1, aperture:1};
 
 function fixture(offline=false) {
   const mod = {}, requests = [], starts = [];
-  const film = {currentTime:0, paused:false, readyState:4, playbackRate:1};
+  const film = Object.assign(new EventTarget(), {
+    currentTime:0, paused:false, readyState:4, playbackRate:1
+  });
   const section = {
     brewing:false,
     querySelector: name => name === ".first-pour" && film,
@@ -25,17 +27,17 @@ function fixture(offline=false) {
     start(t, offset, length) { starts.push({node:this, offset, length}); },
     stop(at) { this.stopAt = at; },
   });
-  const ctx = {
+  const ctx = Object.assign(new EventTarget(), {
     currentTime: 3, state:"running",
     createBufferSource:node, createGain:node, decodeAudioData:async value=>value,
-  };
+  });
   new Function("module","document","fetch",source)(mod,doc,async url=>{
     requests.push(url);
     return {ok:!offline, arrayBuffer:async()=>({duration:10.2})};
   });
   const audio = mod.exports.firstCoffee(ctx, node());
   function gesture(detail) {
-    section.brewing = detail === "open";
+    section.brewing = detail !== "close";
     doc.dispatchEvent(new CustomEvent("bh:brew",{detail}));
   }
   function step(seconds, view=entrance) {
@@ -95,16 +97,20 @@ function fixture(offline=false) {
   assert.equal(starts.at(-1).node.stopAt,ctx.currentTime);
   const count=starts.length;
   doc.hidden=false;
-  step(.1);
+  step(.01);
+  assert.equal(starts.length,count,"wait for output after tab restoration");
+  step(.09);
+  assert.equal(starts.length,count+1);
+  assert.equal(starts.at(-1).offset,1+film.currentTime,"resume from video, never replay the cloth");
+  gesture("close");
+  const afterClose=starts.length;
   doc.reduced=true;
   step(.1,{...entrance,moving:false});
-  gesture("open");
   doc.reduced=false;
   step(.1);
   audio.tick();
-  gesture("open");
   step(.2);
-  assert.equal(starts.length,count,"no replay on unmute, reduced motion or return");
+  assert.equal(starts.length,afterClose,"no replay on reduced motion or return after close");
   assert.equal(requests.length,1);
   const landscape={...entrance,moving:false,approach:0};
   step(.5,landscape);
@@ -112,7 +118,7 @@ function fixture(offline=false) {
   film.currentTime=9;
   gesture("open");
   step(.05,landscape);
-  assert.equal(starts.length,count+1,"landscape cloth");
+  assert.equal(starts.length,afterClose+1,"landscape cloth");
   film.ended=false;
   film.currentTime=0;
   step(.05,landscape);
@@ -120,7 +126,7 @@ function fixture(offline=false) {
   step(9,landscape);
   film.currentTime=0;
   step(.05,landscape);
-  assert.equal(starts.length,count+2,"no automatic replay");
+  assert.equal(starts.length,afterClose+2,"no automatic replay");
   for(const offline of [true,false]){
     const f=fixture(offline);
     f.step(.01);
@@ -128,7 +134,51 @@ function fixture(offline=false) {
     f.step(1.2);
     await flush();
     f.step(.1);
-    assert.equal(f.starts.length,0,"no late accents or offline replay");
+    assert.equal(f.starts.length,offline ? 0 : 1);
+    if (!offline) assert.equal(f.starts[0].offset,1+f.film.currentTime,
+      "slow decode joins the moving shot, never plays a late curtain");
   }
-  console.log("Ichiban: opt-in, curtain, media sync, stalls, close, pause, scroll, reduced motion and cold decode passed");
+  // The graph can be created after opening the curtain with sound off.
+  const f=fixture(), events=[];
+  f.doc.documentElement={hasAttribute:key=>key==="data-cup-check"};
+  f.doc.addEventListener("bh:cup-clock",e=>events.push(e.detail));
+  f.ctx.baseLatency=.01;
+  f.ctx.outputLatency=.048;
+  f.gesture("open");
+  f.step(1.7);
+  await flush();
+  f.step(.1);
+  assert.equal(f.starts.length,1);
+  assert.equal(f.starts[0].offset,1+(f.film.currentTime+.058));
+  assert.equal(events[0].offset,f.starts[0].offset);
+  assert.equal(events[0].drift,null);
+  f.ctx.state="interrupted";
+  f.ctx.dispatchEvent(new Event("statechange"));
+  assert.equal(f.starts[0].node.stopAt,f.ctx.currentTime);
+  f.film.currentTime+=.8;
+  f.ctx.state="running";
+  f.ctx.dispatchEvent(new Event("statechange"));
+  assert.equal(f.starts.length,1,"frozen context after resume cannot schedule stale audio");
+  f.step(.09);
+  assert.equal(f.starts[1].offset,1+(f.film.currentTime+.058));
+  f.film.readyState=2;
+  f.film.dispatchEvent(new Event("waiting"));
+  assert(f.starts[1].node.stopAt,"event immediately mutes buffering film");
+  f.step(.2);
+  f.film.readyState=4;
+  f.film.dispatchEvent(new Event("playing"));
+  assert.equal(f.starts.length,3);
+  f.film.currentTime+=.1;
+  f.step(.1);
+  assert(Math.abs(events.at(-1).drift+.1)<1e-6,"resync a 100ms slip");
+  f.gesture("replay");
+  f.film.currentTime=0;
+  f.step(.1);
+  assert.equal(f.starts.length,5,"replay only starts the coffee");
+  assert(f.starts.every(s=>s.offset>=1));
+  f.audio.pause();
+  f.film.dispatchEvent(new Event("playing"));
+  f.ctx.dispatchEvent(new Event("statechange"));
+  assert.equal(f.starts.length,5,"no listeners left when muted");
+  console.log("Ichiban: opt-in, curtain, replay, output latency, media sync, stalls, close, interruptions, reduced motion and cold decode passed");
 })().catch(err=>{console.error(err); process.exitCode=1;});

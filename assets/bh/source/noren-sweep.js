@@ -1,9 +1,10 @@
-// A passing hem at the lens, projected in short strips. No new WebGL
-// context and no animation loop while the camera is inside or outside.
+// Cache two dyed, stitched panels on approach. Only their transforms change
+// as we duck underneath. Repainting hundreds of strips each frame can take
+// longer than the sound cue itself on a software compositing path.
 const clamp = x => Math.max(0, Math.min(1, x));
 const ease = x => { x=clamp(x); return x*x*(3-2*x); };
 
-function dye(aspect) {
+function dye(aspect, dir) {
   const tile = document.createElement("canvas");
   tile.width=384; tile.height=512;
   const g=tile.getContext("2d");
@@ -30,103 +31,117 @@ function dye(aspect) {
   g.strokeStyle="#ffbf7759";
   g.strokeRect(10,10,364,489);
   g.setLineDash([]);
+  g.save();
   g.translate(192,285);
   g.scale(Math.min(1,1/aspect),Math.min(1,aspect));
   g.translate(-192,-285);
-  g.strokeStyle=g.fillStyle="#f1d4a9";
-  g.lineWidth=3.5;
-  g.beginPath();
-  g.arc(192,285,87,0,Math.PI*2);
-  g.stroke();
-  g.fill(new Path2D("M119 285l28-20 23 10 16 26-40-26z M155 277l38 30-12 30z M181 275l35-55-15 76z M191 310l69-28-63 40-12 16z M208 297l46-12-47 4z"));
+  if(dir>0) {
+    g.strokeStyle=g.fillStyle="#f1d4a9";
+    g.lineWidth=3.5;
+    g.beginPath();
+    g.arc(192,285,87,0,Math.PI*2);
+    g.stroke();
+    g.fill(new Path2D("M119 285l28-20 23 10 16 26-40-26z M155 277l38 30-12 30z M181 275l35-55-15 76z M191 310l69-28-63 40-12 16z M208 297l46-12-47 4z"));
+  }
+  g.restore();
+  // Broad irregular pleats, narrower at the cord. Keep the seal on
+  // the shop side of the seam, as in the preceding frame.
+  const light=g.createLinearGradient(0,0,384,dir*22);
+  for(let i=0;i<=64;i++) {
+    const u=i/64, a=u*16.8+dir*.84;
+    const value=.255+.206*Math.cos(a)+.082*Math.cos(a*2.15+.6)+.036*Math.sin(7*a);
+    light.addColorStop(u,"rgba(29,3,0,"+clamp(value)+")");
+  }
+  g.fillStyle=light;
+  g.fillRect(0,0,384,512);
+  const x=dir>0?0:384;
+  const edge=g.createLinearGradient(x,0,x+dir*27,0);
+  edge.addColorStop(0,"#230404bc");
+  edge.addColorStop(.14,"#ee7d451e");
+  edge.addColorStop(.38,"#3006026b");
+  edge.addColorStop(1,"#30060200");
+  g.fillStyle=edge;
+  g.fillRect(0,0,384,512);
   return tile;
 }
 
-export function crossing(canvas) {
-  let screen, cotton, aspect, tween, fraction=0, side=1;
-  function prepare() {
-    if (!canvas.hidden) return;
-    canvas.hidden=false;
-    const rect=canvas.getBoundingClientRect();
-    const scale=Math.min(1.5, 1160 / Math.max(rect.width,rect.height));
-    canvas.width=Math.max(2,Math.round(rect.width*scale));
-    canvas.height=Math.max(2,Math.round(rect.height*scale));
-    screen=canvas.getContext("2d");
-    const ratio=canvas.width*.548*512/(canvas.height*1.06*384);
-    if (screen && ratio!==aspect) {
-      aspect=ratio;
-      cotton=dye(aspect);
-    }
+export function crossing(layer) {
+  let panels=[], ratio=0, fraction=0, side=1, runs=[], tick, returning;
+  function warm() {
+    if(!layer.hidden) return;
+    const {clientWidth:w,clientHeight:h}=layer.parentElement;
+    if(!w || !h) return;
+    const next=Math.round(100*w*.60*512/(h*1.12*384))/100;
+    if(next===ratio) return;
+    ratio=next;
+    panels=[dye(ratio,-1),dye(ratio,1)];
+    layer.replaceChildren(...panels);
   }
-  function paint(p) {
-    fraction=clamp(p);
-    prepare();
-    if (!screen) return;
-    const w=canvas.width, h=canvas.height;
-    const near=ease(fraction/.32), lift=ease((fraction-.37)/.63);
-    const center=w*(.5+.11*side*Math.sin(lift*Math.PI));
-    screen.clearRect(0,0,w,h);
-    // Cloth falls in front of lens, then two pinned banks spread apart.
-    // Forward travel bends the edges out faster than the shoulders.
-    for(const dir of [-1,1]) {
-      const advance=lift*(1.15-.15*lift);
-      const hem=(near*1.14-.09)*h;
-      const top=(.08*w*advance + .57*w*advance**2);
-      const foot=(.64*w*Math.sin(advance*Math.PI/2));
-      const breadth=w*(.548-.19*advance);
-      const slices=Math.min(152,Math.ceil(w/4)), du=breadth/slices;
-      const bottom=u=>{
-        const wave=u*12.566 + dir*.63 + fraction*2.7;
-        return hem-h*((u-.3)**2*.059+(Math.sin(wave)+.37*Math.sin(wave*2.5))*.008+(1-u)**2*lift*.31);
-      };
-      for(let j=0;j<slices;j++) {
-        const u=j/slices, wave=u*12.566 + dir*.63 + fraction*2.7;
-        const z=Math.sin(wave)+.37*Math.sin(wave*2.5);
-        const falloff=(1-u)**2;
-        const x1=center+dir*(top+j*du-2);
-        const x2=center+dir*(foot+j*du-2+z*falloff*lift*w*.036);
-        const end=bottom(u);
-        if(end<=0) continue;
-        const endX=Math.min(1,u+1/slices);
-        const shade=.29+.21*Math.cos(wave)+.08*Math.sin(2.5*wave)+.11*advance;
-        screen.save();
-        screen.setTransform(dir,(bottom(endX)-end)/du,(x2-x1)/end,1,x1,0);
-        const width=du+1.12;
-        screen.drawImage(cotton,u*384,0,(endX-u)*384,512,0,end-h*1.06,width,h*1.06);
-        screen.fillStyle="rgba(31,2,0,"+clamp(shade)+")";
-        screen.fillRect(0,0,width,end);
-        screen.restore();
-      }
-    }
+
+  // The nearer hem leads the other one slightly. At the cut both
+  // panels cover the lens, including the seam and the corners.
+  function pose(p,dir) {
+    const down=ease(p/.32), lift=ease((p-.37)/(dir===side ? .55 : .63));
+    const turn=Math.sin(lift*Math.PI), tug=Math.sin(down*Math.PI);
+    const x=dir*(105*lift-1.6)+side*(tug*5+turn*6);
+    const y=-101*(1-down)-3*turn;
+    const angle=dir*(tug*2.8+turn*9);
+    return 'translate3d('+x+'%,'+y+'%,0) skewX('+angle+'deg) scaleX('+(1-.32*lift)+')';
+  }
+  function stop() {
+    cancelAnimationFrame(tick);
+    for(const run of runs) run.cancel();
+    runs=[];
+    returning=false;
   }
   function clear(){
-    cancelAnimationFrame(tween);
-    canvas.hidden=true;
-    canvas.width=canvas.height=1;
+    stop();
+    layer.hidden=true;
     fraction=0;
+    side=1;
   }
-  function move(to,covered,done) {
-    cancelAnimationFrame(tween);
+  function move(to,covered,done,speed=0) {
+    stop();
     const start=fraction;
-    let last, progress=0, switched=false;
-    function run(now) {
-      if(last===undefined) last=now;
-      progress=clamp(progress+Math.min(now-last,55)/(to ? 785*(1-start) : 164));
-      last=now;
-      const u=to ? 1-(1-progress)**1.17 : (1-progress)**3;
-      paint(to ? start+(1-start)*u : start*u);
-      if(to && !switched && fraction>=.32){switched=true; covered()}
-      if(progress<1) tween=requestAnimationFrame(run);
-      else {clear();done()}
+    if(!start && !to) return clear();
+    warm();
+    if(!panels.length || !layer.animate) {clear();covered?.();done();return}
+    const duration=to ? (778-Math.min(120,speed*105))*(1-start) : 164;
+    const value=u=>to ? start+(1-start)*(1-(1-u)**1.17) : start*(1-u)**3;
+    let switched=false;
+    layer.hidden=false;
+    returning=!to;
+    runs=panels.map((panel,i)=>{
+      const steps=to ? 42 : 10;
+      return panel.animate(Array.from({length:steps+1},(_,k)=>({transform:pose(value(k/steps),i?1:-1)})),
+        {duration,fill:"both",easing:"linear"});
+    });
+    function update(){
+      fraction=value(clamp((runs[0].currentTime||0)/duration));
+      if(to && !switched && fraction>=.32){switched=true;covered()}
+      if(runs[0].playState==="finished" || runs[0].currentTime>=duration) {
+        clear();
+        done();
+      } else tick=requestAnimationFrame(update);
     }
-    tween=requestAnimationFrame(run);
+    tick=requestAnimationFrame(update);
   }
   return {
-    clear, move,
+    clear, warm, move,
+    catchReturn() {
+      if(!returning) return 0;
+      const distance=fraction/.296*90*side;
+      stop();
+      panels.forEach((p,i)=>p.style.transform=pose(fraction,i?1:-1));
+      return distance;
+    },
     drag(x) {
-      cancelAnimationFrame(tween);
+      stop();
+      warm();
       side=Math.sign(x)||1;
-      paint(.296*Math.min(1,Math.abs(x)/90));
+      fraction=.296*Math.min(1,Math.abs(x)/90);
+      panels.forEach((p,i)=>p.style.transform=pose(fraction,i?1:-1));
+      layer.hidden=false;
     }
   };
 }

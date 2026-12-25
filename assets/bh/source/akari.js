@@ -1,4 +1,5 @@
 import { firstCup } from "./kissa";
+import { recoverVideo } from "./morning-media";
 
 // A single scroll clock drives the joinery and the studio contact sheet.
 // No wheel handlers or scroll snapping. With motion off this is a normal list.
@@ -9,6 +10,7 @@ const smooth = x => { x = clamp(x); return x*x*(3-2*x); };
 // then let the native decoder run on its own clock while the shop is open.
 function morningFilm(video) {
   if (!video || !window.IntersectionObserver || !video.canPlayType("video/mp4")) return () => {};
+  recoverVideo(video);
   const connection = navigator.connection;
   let near = false, inFrame = false, open = false, stalled;
   const cover = () => video.classList.remove("live");
@@ -111,7 +113,16 @@ export function openingHours() {
       if (!landing.signal.aborted && location.hash === "#morning") {
         section.querySelector("#morning").scrollIntoView({behavior:"instant"});
       }
-      landing.abort();
+      // Delayed fonts and lazy scenes can change the street height after
+      // window.load. Allow two more layout passes, never after user input.
+      const seat=()=>{
+        if(landing.signal.aborted || location.hash!=="#morning") return;
+        const target=section.querySelector("#morning");
+        if(Math.abs(target.getBoundingClientRect().top)>1)
+          target.scrollIntoView({behavior:"instant"});
+      };
+      setTimeout(seat,600);
+      setTimeout(()=>{seat();landing.abort()},1800);
     }));
     if (document.readyState === "complete") settle();
     else window.addEventListener("load",settle,{once:true,signal:landing.signal});

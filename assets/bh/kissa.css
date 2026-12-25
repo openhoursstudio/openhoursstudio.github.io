@@ -37,6 +37,14 @@
 .kissa .noren-sweep {
   position:absolute; width:100%; height:100%; inset:0; z-index:3; pointer-events:none;
 }
+.noren-sweep { overflow:hidden; contain:strict; }
+.noren-sweep canvas {
+  display:block; position:absolute; top:-6%; width:60%; height:112%;
+  max-width:none; transform-origin:50% 0; pointer-events:none;
+  box-shadow:0 12px 24px #17080470;
+}
+.noren-sweep canvas:first-child { right:50%; transform-origin:100% 0; }
+.noren-sweep canvas:last-child { left:50%; transform-origin:0 0; }
 .play .daybreak .lightwell:after,.play .daybreak .opening {
   transition:opacity .5s cubic-bezier(.22,1,.36,1);
 }
@@ -49,13 +57,22 @@
   position:absolute; inset:0; overflow:hidden; background:#160e0a; color:#fff4db;
   z-index:1; visibility:hidden; opacity:0;
 }
+.brew.entering { visibility:visible; pointer-events:none; }
 .brew.inside { visibility:visible; opacity:1; }
+/* Retire the other layers only after the seam covers the whole lens.
+   Keep the lane in layout so its observer can resume it on the way out. */
+.daybreak:has(.brew.inside) :is(.lightwell,.opening) { visibility:hidden; }
+.brew-shot:has(.first-pour.visible) .brew-still {
+  visibility:hidden; transition:visibility 0s .12s;
+}
 .brew-shot { position:absolute; inset:0; overflow:hidden; }
 .brew-shot :is(img,video) {
   display:block; position:absolute; inset:0;
   width:100%; height:100%; object-fit:cover; object-position:50% 58%;
 }
 .brew-shot video { opacity:0; max-width:none; }
+.brew-shot .brew-still { max-width:none; }
+.play .brew-shot video { transition:opacity .1s linear; }
 .brew-shot video.visible { opacity:1; }
 .brew-shot:after {
   content:""; position:absolute; inset:0; pointer-events:none;
@@ -99,4 +116,52 @@
   .brew-shot { height: min(105svh,100%); }
   .brew-shot:after { background:linear-gradient(0deg,#160e0a,transparent 15%); }
   .brew-card { bottom:7%; }
+}
+
+/* Local playback sheet, requested only on the device-check URL. */
+.cup-check {
+  position:absolute; z-index:2; top:43%; left:50%; translate:-50% -50%;
+  width:min(312px,90%); padding:15px 19px 16px; pointer-events:auto;
+  border:1px solid #facb8f5c; border-radius:17px; color:#fff5e3;
+  box-shadow:0 10px 38px #21110350; background:#22140ef7; line-height:1.55;
+  font-size:13px; font-variant-numeric:tabular-nums;
+}
+.cup-check strong { font-size:15px; color:#ffcb91; }
+.cup-check dl { display:grid; grid-template-columns:1fr auto; margin:9px 0 0; gap:3px 4px; }
+.cup-check dd { margin:0; text-align:right; }
+.cup-check button { position:absolute; top:4px; right:4px; width:44px; height:44px; font-size:22px; }
+.cup-check button:active { scale:.96; }
+@media(max-height:500px) { .cup-check { top:50%; } }
+
+/* Short web views: keep the spout, caption and replay in the same shot.
+   The lane remains the same height when entering, so scrollY stays put. */
+@media(max-height:660px) and (min-aspect-ratio: 6/5) {
+  .daybreak .sunrise { height:100svh; min-height:310px; padding-block:63px 9px; align-items:center; }
+  .daybreak .lightwell :is(img,video) { top:0; height:100%; object-position:65% 24%; mask-image:none; }
+  .daybreak .lightwell:after { background:linear-gradient(90deg,#0d0e0ef0, #14110ee6 15%, #21151196 39%, transparent 62%); }
+  .studio .daybreak .opening { width:52%; }
+  .studio #process .opening h2 { font-size:clamp(23px,7.8svh,40px); margin-block:7px; }
+  :lang(en) .studio #process .opening h2 { font-size:clamp(29px,9svh,45px); }
+  #process .opening p:not(.label) { font-size:clamp(12px,3.55svh,15px); line-height:1.55; }
+  #process .opening a { margin-top:4px; font-size:13px; }
+  .brew-shot { top:0; height:100%; }
+  .brew-shot :is(img,video) { object-position:48% 66%; }
+  .brew-shot:after { background:linear-gradient(28deg,#140a06eb 2%,#190c0794 28%,transparent 56%); }
+  .brew-card { top:auto; bottom:max(6%,env(safe-area-inset-bottom)); width:auto; right:auto; }
+  .studio #process .brew-card h2 { font-size:clamp(27px,8.5svh,44px); margin:4px 0 0; }
+  .brew-close { top:clamp(64px,18svh,84px); }
+  .brew-close,.brew-replay { font-size:13px; }
+  .brew-time { font-size:10px; }
+  .brew-word { max-width:36vw; text-wrap:balance; }
+  .studio .brew-word { font-size:clamp(12px,1.9vw,14px); }
+  .cup-check { left:53%; top:53%; width:min(278px,56%); }
+}
+@media(max-height:660px) and (max-aspect-ratio: 4/5) {
+  .daybreak .sunrise { height:100svh; min-height:545px; padding-bottom:max(16px,4svh); }
+  .studio #process .opening h2 { font-size:clamp(25px,4.6svh,31px); margin-block:7px; }
+  :lang(en) .studio #process .opening h2 { font-size:clamp(32px,5.6svh,39px); }
+  #process .opening p:not(.label) { font-size:13px; line-height:1.5; }
+  #process .opening a { margin-top:4px; }
+  .brew-card { top:70%; }
+  .studio #process .brew-card h2 { font-size:32px; }
 }

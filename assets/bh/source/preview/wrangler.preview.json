@@ -1,0 +1,20 @@
+{
+  "name": "bh-motion-c31bcfb8864c",
+  "compatibility_date": "2025-06-01",
+  "main": "./media-range.mjs",
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": {
+    "directory": "./public",
+    "not_found_handling": "404-page",
+    "binding": "ASSETS",
+    "run_worker_first": [
+      "/assets/bh/asa.mp4",
+      "/assets/bh/asa-mobile.mp4",
+      "/assets/bh/ichiban.mp4",
+      "/assets/bh/ichiban-mobile.mp4",
+      "/assets/bh/ichiban.mp3",
+      "/assets/bh/asagao.mp3"
+    ]
+  }
+}

@@ -1,4 +1,5 @@
 import { crossing } from "./noren-sweep";
+import { recoverVideo } from "./morning-media";
 
 const canMove = () => document.body.classList.contains("play") &&
   !navigator.connection?.saveData && !matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -95,12 +96,29 @@ export function firstCup(section, street) {
   const intro=el(".opening"), room=el(".brew"), pour=el(".first-pour");
   const back=el(".brew-close"), replay=el(".brew-replay"), still=el(".brew-still");
   const frame=el(".brew-shot");
-  let push;
+  recoverVideo(pour);
+  if(new URLSearchParams(location.search).get("cupcheck")==="1") {
+    import("./cup-check").then(({inspect})=>inspect(room,pour,el(".noren-sweep")))
+      .catch(()=>{}); // The film also works if this optional module is offline.
+  }
+  let push, attempt=0, frameRequest, watchdog;
+  function poster(source) {
+    if(still.getAttribute("src")!==source) still.src=source;
+  }
+  function prepareOpening() {
+    if(!exposed || open || !canMove()) return;
+    cloth.warm();
+    poster(still.dataset.first);
+  }
   // On a phone the same shot starts on the wrist, travels along the
   // spout and comes to rest with the little crane centred on the cup.
   function followPour() {
     push?.cancel();
-    const w=frame.clientWidth, h=frame.clientHeight;
+    push=null;
+    // The poster is frame zero. The same crop on both layers avoids
+    // cutting from a full cup back to the kettle on a cold connection.
+    const w=frame.clientWidth,h=frame.clientHeight;
+    still.style.width=still.style.transform="";
     const over=Math.max(0,Math.round(h*1.75)-w);
     if(!over || !canMove() || !pour.animate) {
       pour.style.width="";
@@ -108,13 +126,18 @@ export function firstCup(section, street) {
     }
     pour.style.width=w+over+"px";
     const start=Math.min(over*.5,Math.max(0,over*.5-w*.39));
+    if(still.getAttribute("src")===still.dataset.first) {
+      still.style.width=pour.style.width;
+      still.style.transform="translate3d("+(-start)+"px,0,0)";
+    }
     push=pour.animate([
       {transform:"translate3d("+(-start)+"px,0,0)",offset:0,easing:"cubic-bezier(.44,.02,.22,.99)"},
       {transform:"translate3d("+(-over*.453)+"px,0,0)",offset:.54,easing:"ease-out"},
       {transform:"translate3d("+(-over*.5)+"px,0,0)"}
     ],{duration:7900,fill:"both"});
     push.currentTime=pour.currentTime*1000;
-    if(pour.paused) push.pause();
+    if(pour.paused || pour.readyState<3 || pour.seeking) push.pause();
+    else push.playbackRate=pour.playbackRate;
   }
   const cloth=crossing(el(".noren-sweep"));
   const outside=framing(section,street,handle,skip);
@@ -133,43 +156,73 @@ export function firstCup(section, street) {
     room.classList.add("served");
     replay.hidden=!canMove();
   }
+  function invalidate() {
+    attempt++;
+    clearTimeout(watchdog);
+    if(frameRequest!=null) pour.cancelVideoFrameCallback?.(frameRequest);
+    frameRequest=null;
+  }
   function showStill() {
+    invalidate();
+    push?.cancel();
+    still.style.width=still.style.transform="";
     pour.pause();
     pour.classList.remove("visible");
-    if(!still.hasAttribute("src")) still.src=still.dataset.src;
+    poster(still.dataset.src);
     finish();
   }
+  function playNow() {
+    const id=attempt;
+    // Must run in the tap / release handler, before any decode promise.
+    pour.play().catch(e=>{
+      if(open && attempt===id && !held && e.name!=="AbortError")showStill();
+    });
+    guardPlayback();
+  }
+  function guardPlayback(){
+    clearTimeout(watchdog);
+    const id=attempt, stamp=pour.currentTime;
+    watchdog=setTimeout(()=>{
+      if(open && attempt===id && !held && !pour.ended &&
+          (pour.readyState<2 || pour.currentTime<=stamp+.01)) showStill();
+    },14500);
+  }
   function run() {
+    invalidate();
     room.classList.remove("served");
     replay.hidden=true;
     if(!canMove() || !pour.canPlayType("video/mp4")) return showStill();
-    if(!pour.hasAttribute("src")) {
+    poster(still.dataset.first);
+    pour.classList.remove("visible");
+    if(!pour.hasAttribute("src") || pour.error) {
       pour.muted=true;
       pour.src=matchMedia("(max-width:760px), (pointer:coarse)").matches ?
         pour.dataset.mobile : pour.dataset.src;
     } else if(pour.readyState>0) pour.currentTime=0;
-    pour.play().catch(e=>{if(open && e.name!=="AbortError")showStill()});
+    followPour();
+    playNow();
   }
   function reveal() {
     if(!open) return;
     intro.inert=true;
     handle.disabled=true;
     room.inert=false;
+    room.classList.remove("entering");
     room.classList.add("inside");
     back.focus({preventScroll:true});
   }
-  function enter(instant=false) {
+  function enter(instant=false,speed=0) {
     if(open || !exposed) return;
     outside.settle();
     open=true;
     pauseLane();
     handle.setAttribute("aria-expanded","true");
     signal("open");
-    if(!still.hasAttribute("src")) still.src=still.dataset.src;
+    room.classList.add("entering");
     run();
     if(instant || !canMove()) {cloth.clear();reveal();return}
     effect=true;
-    cloth.move(1,reveal,()=>{effect=false});
+    cloth.move(1,reveal,()=>{effect=false},speed);
   }
   function close(focus=true) {
     gesture=null;
@@ -177,12 +230,13 @@ export function firstCup(section, street) {
     effect=false;
     if(!open) return;
     open=false;
+    invalidate();
     held=false;
     if(focus)signal("close");
     pour.pause();
     push?.cancel();
     room.inert=true;
-    room.classList.remove("inside");
+    room.classList.remove("entering","inside");
     pour.classList.remove("visible");
     section.removeAttribute("data-brewing");
     intro.inert=!exposed;
@@ -192,21 +246,43 @@ export function firstCup(section, street) {
     if(focus && exposed) handle.focus({preventScroll:true});
   }
   new ResizeObserver(()=>{if(open)followPour()}).observe(frame);
-  pour.addEventListener("waiting",()=>push?.pause());
-  pour.addEventListener("pause",()=>push?.pause());
-  pour.addEventListener("playing",()=>{
-    if(open) {
-      followPour();
-      pour.classList.add("visible");
-    }
-    else pour.pause();
+  pour.addEventListener("waiting",()=>{
+    push?.pause();
+    if(open && !held)guardPlayback();
   });
+  pour.addEventListener("pause",()=>push?.pause());
+  function showFrame() {
+    if(!open || pour.paused || pour.seeking || pour.readyState<2) return;
+    clearTimeout(watchdog);
+    pour.classList.add("visible");
+  }
+  pour.addEventListener("playing",()=>{
+    if(!open || held || document.hidden) return pour.pause();
+    followPour();
+    const id=attempt;
+    if(pour.requestVideoFrameCallback) {
+      frameRequest=pour.requestVideoFrameCallback(()=>{if(id===attempt)showFrame()});
+    } else showFrame();
+  });
+  // Some inline players coalesce playing after quick pauses or seeks.
+  pour.addEventListener("timeupdate",()=>{
+    if(open && !pour.paused && !pour.seeking && pour.currentTime>0) {
+      if(!pour.classList.contains("visible")) showFrame();
+      if(push && pour.readyState>=3 && pour.currentTime<7.9 &&
+          (push.playState==="paused" || Math.abs(push.currentTime-pour.currentTime*1000)>64)) {
+        push.currentTime=pour.currentTime*1000;
+        push.play();
+      }
+    }
+  });
+  pour.addEventListener("seeking",()=>push?.pause());
+  pour.addEventListener("ratechange",()=>{if(push) push.playbackRate=pour.playbackRate});
   pour.addEventListener("ended",finish);
   pour.addEventListener("error",()=>{if(open)showStill()});
   replay.addEventListener("click",()=>{
     if(!open) return;
     back.focus({preventScroll:true});
-    signal("open");
+    signal("replay");
     run();
   });
   back.addEventListener("click",()=>close());
@@ -214,21 +290,33 @@ export function firstCup(section, street) {
     if(event.key==="Escape" && open){event.preventDefault();close()}
   });
   document.addEventListener("motion",()=>{if(open)close(false)});
-  document.addEventListener("visibilitychange",()=>{
-    if(!open)return;
-    if(document.hidden) {
-      held=!pour.paused;
-      pour.pause();
-      if(effect) {cloth.clear();effect=false;reveal()}
-    } else if(held && exposed && canMove()) {
+  // LINE can background the web view without unloading the document.
+  // Never overwrite the resume intent on a second pagehide / visibilitychange.
+  function suspend(){
+    gesture=null;
+    cloth.clear();
+    if(!open) return;
+    held=held || (!pour.ended && !room.classList.contains("served") && canMove());
+    invalidate();
+    pour.pause();
+    if(effect){effect=false;reveal()}
+  }
+  function resume(){
+    if(!document.hidden && open && held && exposed && canMove()){
       held=false;
-      pour.play().catch(()=>{if(open)showStill()});
+      playNow();
     }
-  });
+  }
+  document.addEventListener("visibilitychange",()=>document.hidden ? suspend() : resume());
+  window.addEventListener("pagehide",suspend);
+  window.addEventListener("pageshow",resume);
+  handle.addEventListener("keydown",()=>{skipClick=false});
   handle.addEventListener("pointerdown",e=>{
     if(!e.isPrimary || e.button!==0 || open)return;
     skipClick=false;
-    gesture={id:e.pointerId,x:e.clientX,y:e.clientY,time:e.timeStamp};
+    const carry=cloth.catchReturn();
+    gesture={id:e.pointerId,x:e.clientX,y:e.clientY,carry,
+      last:e.clientX, stamp:e.timeStamp, speed:0};
     handle.setPointerCapture(e.pointerId);
   });
   handle.addEventListener("pointermove",e=>{
@@ -236,25 +324,30 @@ export function firstCup(section, street) {
     const dx=e.clientX-gesture.x, dy=e.clientY-gesture.y;
     if(!gesture.pull) {
       if(Math.abs(dx)+Math.abs(dy)<7)return;
-      if(Math.abs(dy)>Math.abs(dx)){gesture=null;skipClick=true;return}
+      if(Math.abs(dy)>Math.abs(dx)){gesture=null;skipClick=true;cloth.clear();return}
       gesture.pull=true;
     }
-    if(canMove())cloth.drag(dx);
+    const dt=e.timeStamp-gesture.stamp;
+    if(dt>0) gesture.speed=(e.clientX-gesture.last)/dt;
+    gesture.stamp=e.timeStamp;
+    gesture.last=e.clientX;
+    if(canMove())cloth.drag(dx+gesture.carry);
   });
   function release(e) {
     if(!gesture || gesture.id!==e.pointerId)return;
     const g=gesture;
     gesture=null;
-    if(!g.pull)return;
+    if(!g.pull) {if(g.carry)cloth.clear();return}
     skipClick=true;
-    const dx=Math.abs(e.clientX-g.x);
-    if(e.type==="pointerup" && (dx>45 || (dx>22 && dx/(e.timeStamp-g.time)>.56)))enter();
+    const dx=e.clientX-g.x;
+    const speed=e.timeStamp-g.stamp>80 ? 0 : Math.max(0,Math.sign(dx)*g.speed);
+    if(e.type==="pointerup" && (Math.abs(dx)>45 || (Math.abs(dx)>22 && speed>.56)))enter(false,speed);
     else if(canMove())cloth.move(0,null,()=>{});
     else cloth.clear();
   }
   for(const name of ["pointerup","pointercancel","lostpointercapture"])handle.addEventListener(name,release);
   handle.addEventListener("click",e=>{
-    if(!skipClick || !e.detail)enter(!e.detail);
+    if(!skipClick)enter(!e.detail);
     skipClick=false;
   });
   return visible=>{
@@ -262,6 +355,7 @@ export function firstCup(section, street) {
       exposed=visible;
       if(!visible) close(false);
       outside.enable(visible);
+      if(visible) requestAnimationFrame(prepareOpening);
     }
     return open;
   };
