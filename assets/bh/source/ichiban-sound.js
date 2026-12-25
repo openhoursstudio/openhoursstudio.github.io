@@ -44,7 +44,7 @@ function outputClock(ctx) {
 }
 
 // Single stereo reel: cotton at 0–.86, then the nine-second film at 1.
-// The stream and ceramic contact are cut to film times 1.20–5.85 and 7.60.
+// Flow 1.25–4.58, last drop 4.70, ceramic contact 7.60 (film seconds).
 export function firstCoffee(ctx, destination) {
   const section = document.querySelector?.(".daybreak");
   if (!section) return;

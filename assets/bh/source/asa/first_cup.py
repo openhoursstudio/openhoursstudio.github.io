@@ -9,7 +9,8 @@ from pathlib import Path
 import numpy as np
 from numba import njit,prange
 from PIL import Image
-from copper import pose, surfaces, tip, motion, ramp
+from copper import pose, surfaces, motion, ramp
+from coffee import START, STEADY, EASE_OFF, STOP, LAND, level, volume, drip, jet
 from render import draw
 from math import sin,cos,pi,sqrt,exp
 
@@ -39,13 +40,11 @@ def mix(out,y,x,r,g,b,alpha):
         out[y,x,k] = min(255.,max(0.,out[y,x,k]*(1-alpha)+target*alpha+.5))
 
 @njit(cache=True)
-def pool(out,t,x0):
-    # Two ellipses: projected fluid and the inside rim. The near wall of
-    # stoneware occludes the jet and the lower part of the rising surface.
-    flow = ease(t,1.34,1.89)*(1-ease(t,5.86,6.35))
-    fill = max(0.,min(1.,(t-1.3)/4.78))
-    y0 = 539.5+57*(1-fill)**1.72
-    wake=flow+.63*(1-flow)*ease(t,4.87,5.87)*exp(-max(0.,t-6.1)*1.25)
+def pool(out,t,x0,fill,y0):
+    # Clip both the surface and its last rings to the porcelain rim.
+    flow = ease(t,START,STEADY)*(1-ease(t,EASE_OFF,STOP))
+    wake = flow+.62*(1-flow)*ease(t,3.8,EASE_OFF)*exp(-max(0.,t-STOP)*1.95)
+    since = t-LAND
     for j in range(499,564):
         for i in range(632,1013):
             disk=((i-822)/187)**2+((j-531)/29)**2
@@ -55,6 +54,10 @@ def pool(out,t,x0):
             d=sqrt(u*u+v*v)
             phase= .147*d-16.5*t+1.6*sin(.06*u+t*4)+.94*cos(.05*v-t*4.15)
             wave=(sin(phase)+.28*sin(phase*1.93))*wake
+            if 0 <= since < 1.24:
+                # One decaying capillary ring at the final impact point.
+                front=(d-170*since)/12.
+                wave+=.89*cos(1.86*front)*exp(-.48*front*front-2.85*since)
             h=y0+wave*1.27
             top=((i-822)/190)**2+((j-h)/29.)**2
             if top>1.08:continue
@@ -89,26 +92,13 @@ def pool(out,t,x0):
                 mix(out,j,i,68+108*k,29+81*k,9+46*k,a*(1-ease(q,.96,1.4)))
 
 @njit(cache=True)
-def pour(out,t,x,y):
-    # Tabulate travel time from the moving spout. Mass conservation narrows
-    # the stream as velocity increases. Resolve the last drop independently.
-    deflect = 7+3.7*sin(t*3)
-    level=539.5+57*(1-min(1.,max(0.,(t-1.3)/4.78)))**1.72
-    pool(out,t, x + deflect if t<6.12 else 822)
-    for j in range(int(y)-3,int(min(561.,level+3))):
-        if j<0:continue
-        d=max(0.,j-y)
-        velocity=sqrt(1+2*9.81*d/2300.)
-        age=(velocity-1)*.177
-        born=t-age
-        strength=ease(born,1.14,1.39)*(1-ease(born,5.62,5.92))
-        last = max(0.,1.-abs(born-5.978)/.0052)
-        if strength+last<.02:continue
-        radius=(1.9+4.75*strength)*sqrt(strength/velocity)+4.22*sqrt(last)
-        radius *= .58+.42*ease(d,0.,15.)
-        w=sin(39*born+t*3)+.45*sin(63*born+3)
-        peak=x+age*deflect*1.12/.14 + w*age*5.2 + 2.45*(1-exp(-d*.062))
-        radius*=1+.077*w
+def thread(out,t,x,y,radius_at,noise,born_at):
+    # One sample per scan line. The foreground wall masks the stream.
+    for n in range(len(x)):
+        j=int(y[n])
+        radius=radius_at[n]
+        if radius<.22 or j<0 or j>=561:continue
+        peak,w,born=x[n],noise[n],born_at[n]
         for i in range(int(peak)-13,int(peak)+14):
             if i<0 or i>=out.shape[1]:continue
             u=(i-peak)/radius
@@ -116,7 +106,31 @@ def pour(out,t,x,y):
             shade=25+74*(1-abs(u))**2+32*u*u+7*w
             hi=exp(-((u+.58+w*.056)/.175)**2)*(124+41*sin(42*born)) + exp(-((u-.71)/.093)**2)*77
             r=shade*1.57+hi
-            mix(out,j,i,r,shade*.58+hi*.95,shade*.18+hi*.72,(1-ease(abs(u),.81,1.18))*ease(j-y,-4,2))
+            mix(out,j,i,r,shade*.58+hi*.95,shade*.18+hi*.72,(1-ease(abs(u),.81,1.18))*ease(j-y[0],-4,2))
+
+@njit(cache=True)
+def bead(out,x,y,r):
+    if not r:return
+    for j in range(int(y)-7,int(y)+8):
+        for i in range(int(x)-4,int(x)+5):
+            u,v=(i-x)/r,(j-y)/(r*1.69)
+            q=u*u+v*v
+            if q>1.3:continue
+            light=140*exp(-13*((u+.48)**2+(v+.32)**2))+38*q
+            mix(out,j,i,98+light,38+light,11+light*.85,1-ease(q,.76,1.3))
+
+
+def pour(out,t):
+    # Always draw the surface, even after the spout has left the frame.
+    end=drip(t)
+    contact=drip(LAND)[0]
+    if t<STOP:
+        stream=jet(t)
+        contact+=(stream[0][-1]-contact)*(1-ramp(t,EASE_OFF,STOP))
+    pool(out,t,contact,volume(t),level(t))
+    if t<STOP:thread(out,t,*stream)
+    bead(out,*end)
+
 
 @njit(cache=True,parallel=True)
 def finish(out,t):
@@ -169,8 +183,7 @@ class Cup:
                 draw(xyz,g,m,self.tex,self.depth,self.color,0)
             film(out,self.depth,self.color,t)
         if t>=1.12:
-            x,y,_=tip(t)
-            pour(out,t,x,y)
+            pour(out,t)
             finish(out,t)
         # 9% motorized dolly towards the crema, focal point held at the lip.
         k=1+.095*ramp(t,2.1,8.94)
@@ -182,10 +195,10 @@ if __name__=='__main__':
     c=Cup()
     if dest.suffix!='.mp4':
         dest.mkdir(exist_ok=True,parents=True)
-        for t in (0,1.33,2.85,4.8,5.57,6.12,6.75,7.15,8.95):
+        for t in (0,1.33,2.85,3.95,4.3,4.45,4.55,4.63,4.7,4.8,5.3,6.12,6.75,7.15,8.95):
             f=c.frame(t)
             f.resize((737,421)).save(dest/f'cup{t}.jpg',quality=94)
-            if t==5.57:f.crop((578,239,1112,609)).save(dest/'glass.png')
+            if t==4.3:f.crop((578,239,1112,609)).save(dest/'glass.png')
     else:
         mobile=dest.stem.endswith('-mobile')
         scale='1152:658' if mobile else '1484:848'

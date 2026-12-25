@@ -8,7 +8,8 @@ import bpy
 import numpy as np
 root=Path(__file__).parent.resolve()
 sys.path.insert(0,str(root))
-from copper import pose, surfaces, tip, ramp
+from copper import pose, surfaces, ramp
+from coffee import START, EASE_OFF, STOP, LAND, jet, drip, level
 
 output=Path(sys.argv[sys.argv.index('--')+1]).resolve()
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -32,12 +33,13 @@ for f in [1,64,100,150,180,210,240,270]:
     lens.location=(-.014*(1-1/k),-.12*(1-1/k),5)
     cam.keyframe_insert(data_path="ortho_scale",frame=f)
     lens.keyframe_insert(data_path="location",frame=f)
-for f,tag in [(1,'Lift'),(37,'Pour'),(152,'Bloom'),(176,'Release'),(184,'Last drop'),(229,'Rest')]:
-    sc.timeline_markers.new(tag,frame=f)
+for t,tag in [(0,'Lift'),(START,'Pour'),(EASE_OFF,'Tilt back'),(STOP,'Stream ends'),
+              (LAND,'Last drop'),(7.6,'Rest')]:
+    sc.timeline_markers.new(tag,frame=1+round(t*30))
 
 def material(name,color=None):
     m=bpy.data.materials.new(name)
-    m.use_nodes=True
+    if bpy.app.version < (5,0,0):m.use_nodes=True
     nodes=m.node_tree.nodes
     nodes.clear()
     sh=nodes.new('ShaderNodeEmission')
@@ -78,22 +80,36 @@ paint=material('pour.webp')
 brew=material('Coffee',(.1,.022,.005))
 
 def flow(t):
-    x,y,_=tip(t)
-    v=np.linspace(0,1,44)[:,None]
+    x,y,r,_,_=jet(t,84)
     u=np.linspace(-math.pi/2,math.pi/2,15)[None,:]
-    r=6*np.array([ramp(t-k*.135,1.14,1.4)*(1-ramp(t-k*.135,5.62,5.92)) for k in v[:,0]])[:,None]
-    r*=(.73+.27*np.sin(v*math.pi))
-    return np.stack((x+10*v+r*np.sin(u),y+(551-y)*v+u*0,5+r*np.cos(u)),axis=-1)
+    return np.stack((x[:,None]+r[:,None]*np.sin(u), y[:,None]+0*u,
+                     5+r[:,None]*np.cos(u)),axis=-1)
 
-for name,g in [*surfaces(),('Coffee jet',flow(3.75))]:
-    liquid=name=='Coffee jet'
-    ob=surface(name,g,brew if liquid else paint)
+def bead(t):
+    x,y,r=drip(t)
+    v=np.linspace(-math.pi/2,math.pi/2,14)[:,None]
+    u=np.linspace(-math.pi,math.pi,19)[None,:]
+    return np.stack((x+r*np.cos(v)*np.sin(u),y+1.69*r*np.sin(v)+0*u,
+                     5+r*np.cos(v)*np.cos(u)),axis=-1)
+
+def surface_level(t):
+    # Project the pool behind the near edge of the ceramic.
+    a=np.linspace(-math.pi/2,math.pi/2,96)[:,None]
+    front=531+29*np.cos(a)
+    back=np.minimum(front,level(t)-29*np.cos(a))
+    y=back+(front-back)*np.linspace(0,1,6)[None,:]
+    return np.stack((822+187*np.sin(a)+0*y,y,0*y),axis=-1)
+
+fluids={'Coffee jet':flow,'Last bead':bead,'Pool':surface_level}
+for name,g in [*surfaces(),*((key,fn(3.75)) for key,fn in fluids.items())]:
+    sample=fluids.get(name)
+    ob=surface(name,g,brew if sample else paint)
     ob.shape_key_add(name='Basis')
     keys=ob.data.shape_keys
     keys.use_relative=False
-    for i in range(0,271,3 if liquid else 6):
+    for i in range(0,271,1 if sample else 3):
         block=ob.shape_key_add(name='Frame %03d'%(1+i),from_mix=False)
-        field=flow(i/30) if liquid else pose(g,i/30,name=='Linen')
+        field=sample(i/30) if sample else pose(g,i/30,name=='Linen')
         block.data.foreach_set('co',xyz(field).ravel())
         block.interpolation='KEY_LINEAR'
     for f,j in [(1,1),(271,-1)]:
@@ -105,7 +121,7 @@ for name,g in [*surfaces(),('Coffee jet',flow(3.75))]:
                 for curve in bag.fcurves:
                     for k in curve.keyframe_points:k.interpolation='LINEAR'
 
-sc.frame_set(134)
+sc.frame_set(124)
 for area in bpy.context.screen.areas:
     if area.type=='VIEW_3D':
         v=area.spaces.active

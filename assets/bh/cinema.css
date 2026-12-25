@@ -1,16 +1,18 @@
 /* Layout remains readable before enhancement and with motion disabled. */
 .skip {
   position: fixed;
-  left: var(--pad);
-  top: 10px;
+  left: max(var(--pad), calc(env(safe-area-inset-left, 0px) + 10px));
+  top: calc(env(safe-area-inset-top, 0px) + 10px);
   z-index: 20;
   background: var(--paper);
   color: var(--black);
   padding: 10px;
-  transform: translateY(-160%);
 }
-.skip:focus {
-  transform: none;
+/* Safari can expose fixed content above the viewport behind its toolbar.
+   Clip the link in place so Tab can still reveal and activate it. */
+.skip:not(:focus) {
+  clip-path: inset(50%);
+  pointer-events: none;
 }
 .studio h1 b {
   display: block;

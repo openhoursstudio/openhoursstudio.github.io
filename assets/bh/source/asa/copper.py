@@ -10,11 +10,11 @@ def ramp(x,lo,hi):
 
 def motion(t):
     pour = ramp(t,.10,1.52)
-    straighten = ramp(t,5.52,6.37)
-    away = ramp(t,5.95,7.88)
+    straighten = ramp(t,4.14,5.05)
+    away = ramp(t,4.80,7.62)
     dx = (-24*(1-pour) + 10*sin(3.1*t)*pour + 8*sin(t*1.6) - 960*away)
     dy = (-34*(1-pour) + 3*sin(2.6*t) - 100*straighten + 260*away)
-    tilt = -.132 + .167*pour + .046*ramp(t,1.6,5.8) - .39*straighten
+    tilt = -.132 + .167*pour + .046*ramp(t,1.6,4.25) - .39*straighten
     yaw = .022*sin(t*2.35)
     return dx,dy,tilt,yaw
 
