@@ -1,0 +1,4006 @@
+import{a as N,b as bt}from"./shared-YM2M5Q3M.js";import{a as yt,c as xt}from"./shared-LKXGHEGE.js";import{H as Ze,M as C,O as Vt,c as wt,h as zt,i as A,l as ne,s as K,t as ve,u as qe,v as kt}from"./shared-UTXKNFM4.js";import{d as E,f as D}from"./shared-ZYLOECWV.js";import{a as ae}from"./shared-QA6ZRUG5.js";import{Ja as Zt,fa as pe,ha as qt,hc as re,i as O,la as Q,na as ue,o as pt,v as ut,yb as gt,z as vt}from"./shared-4WGKZ4YV.js";function Lo(e){let t=6800;for(let{duration:a,responseEnd:o}of e)o&&Number.isFinite(a)&&(t=Math.max(t,Math.ceil(a*2+1600)));return Math.min(t,22e3)}async function It(e){let t=["wagasa.bin","plaza-mobile.webp","plaza.webp","stone.webp","shop-atlas.webp","plaza-mobile.avif","plaza.avif","shop-atlas.avif"].flatMap(o=>performance.getEntriesByName(new URL("assets/bh/"+o,document.baseURI).href,"resource")),a=globalThis.AbortSignal?.timeout?.(Lo(t));try{return await fetch(e,{signal:a})}catch(o){if(!(o instanceof TypeError)||a?.aborted||navigator.onLine===!1)throw o;return fetch(e,{signal:a})}}function Mt(e){let a=[],o=new E,i=e.index.array,r=new kt,n=new D;for(let s=0;s<i.length;s+=288){let l=new zt;for(let h=s;h<Math.min(i.length,s+288);h++)o.fromBufferAttribute(e.attributes.position,i[h]),l.expandByPoint(o);a.push(l.expandByScalar(.1))}return(s,l,h)=>{if(s.isPerspectiveCamera&&h>l){r.setFromProjectionMatrix(n.multiplyMatrices(s.projectionMatrix,s.matrixWorldInverse));let d=Math.floor(l/288),m=Math.floor((h-1)/288);for(;d<=m&&!r.intersectsBox(a[d]);)d++;for(;m>=d&&!r.intersectsBox(a[m]);)m--;l=Math.min(h,Math.max(l,d*288)),h=Math.min(h,(m+1)*288)}e.setDrawRange(l,h-l)}}var la=`
+uniform highp sampler3D spillLight;
+vec3 indirect(vec3 p,vec3 n){
+  vec3 grid=(p+vec3(.212,.167,.208)*n+vec3(2.76,-.17,32.))/vec3(.46,.56,.45);
+  vec3 uvw=(clamp(grid,vec3(0.),vec3(12.,8.,96.))+.5)/vec3(13.,9.,97.);
+  bool directional=textureSize(spillLight,0).z==194;
+  uvw.z*=directional?.5:1.;
+  vec4 field=textureLod(spillLight,uvw,0.);
+  vec3 incident=field.rgb*field.rgb*.5131;
+  float facing=1., openAir=1.;
+  if(directional){
+    vec4 lobe=textureLod(spillLight,uvw+vec3(0.,0.,.5),0.);
+    // First angular moment of the incident field, cosine-convolved.
+    // Limit the negative lobe in deep recesses and grazing light.
+    vec3 axis=(lobe.xyz-vec3(128./255.))*(255./128.);
+    facing=clamp(1.+1.58*dot(axis,n),.205,2.13);
+    openAir=lobe.a;
+  }
+  float occlusion=mix(.38,1.,openAir);
+  float sky=field.a*max(0.,.42+.57*n.y);
+  vec3 overcast=mix(vec3(.011,.039,.064),vec3(.34,.164,.094),dawn*dawn);
+  vec3 returnLight=incident*facing*(1.39-.57*dawn);
+  return occlusion*(returnLight+sky*overcast);
+}
+`,ca=`
+vec3 windowImage(vec3 p,vec3 ray,float moisture,float rim){
+  float side=sign(p.x);
+  float across=-ray.x*side;
+  float t=(abs(p.x)+2.48)/max(.185,across);
+  vec2 q=p.zy+t*ray.zy;
+  float fog=smoothstep(.14,.37,across)*(1.-smoothstep(11.,26.,t));
+  float blur=.034+.010*t+.074*moisture;
+  float bay=q.x-(side>0.?8.:8.68);
+  float frame=abs(fract(bay/3.85+.5)-.5)*3.85;
+  float grid=abs(fract(bay/.308+.5)-.5)*.308;
+  float aperture=(1.-smoothstep(1.38-blur,1.42+blur,frame))*
+     (1.-smoothstep(.565-blur,.61+blur,abs(q.y-1.41)));
+  float shade=1.-.64*(1.-smoothstep(.016,.034+.66*blur,grid))*
+                         (1.-smoothstep(.094,.23,blur));
+  float box=abs(fract((bay-.91)/3.85+.5)-.5)*3.85;
+  float red=(1.-smoothstep(.0,.235+blur,box))*
+            (1.-smoothstep(.23,.7+blur,abs(q.y-2.77)));
+  float blue=1.-smoothstep(.0,.334+blur,abs(q.y-3.54));
+  vec3 light=vec3(1.,.399,.138)*aperture*shade*.38
+            +vec3(.89,.079,.02)*red+vec3(.17,.573,.69)*blue*.36;
+  return fog*(.19+.86*rim)*light*(1.-.5*moisture);
+}
+`;var ge=new Map,ie=new Map;function pa(){for(let e of["sumi","roji","spill"])ie.has(e)||ie.set(e,Be(e));return Promise.all(ie.values())}function De(e){if(ie.has(e)){let t=ie.get(e);return ie.delete(e),t}return e!=="kanpai"&&e!=="chef"?Be(e):(ge.has(e)||ge.set(e,Be(e).then(t=>(t||ge.delete(e),t))),ge.get(e))}async function Be(e){if(!window.DecompressionStream)return null;try{let t=await It("assets/bh/"+e+".bin");if(!t.ok)throw Error(t.status);let a=await new Response(t.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();return e==="roji"?yt(a):a}catch(t){return console.warn("Base materials only",e,t),null}}function va(e){let t=e?.byteLength===11349*8,a=t||e?.byteLength===11349*4,o=a?new Uint8Array(e):new Uint8Array([0,0,0,112]),i=new wt(o,a?13:1,a?9:1,t?194:a?97:1);return i.minFilter=i.magFilter=Q,i.needsUpdate=!0,i}function qa(e){let t=xt(e),a=t?320:1,o=t||new Uint8Array([128,128,112,139]),i=new ve(o,a,a);return i.wrapS=i.wrapT=pe,i.generateMipmaps=!0,i.minFilter=ue,i.magFilter=Q,i.needsUpdate=!0,i}function Za(e,t,a,o){if(!t||t.byteLength<8)return!1;let i=new DataView(t),r=i.getUint32(0,!0),n=i.getUint32(4,!0);if(t.byteLength!==8+r*13+n*6||r>65535)return!1;let s=new ne,l=new Float32Array(r*3),h=new Int8Array(r*3),d=new Uint8Array(r*4);for(let q=0,b=8;q<r;q++,b+=13){for(let y=0;y<3;y++)l[q*3+y]=i.getInt16(b+2*y,!0)/(y===2?960:y===1?5e3:8e3),h[q*3+y]=i.getInt8(b+6+y);for(let y=0;y<4;y++)d[q*4+y]=i.getUint8(b+9+y)}let m=new Uint16Array(n*3);for(let q=0;q<m.length;q++)m[q]=i.getUint16(8+r*13+2*q,!0);s.setIndex(new A(m,1)),s.setAttribute("position",new A(l,3)),s.setAttribute("normal",new A(h,3,!0)),s.setAttribute("finish",new A(d,4,!0));let f=new C({side:O,uniforms:a,vertexShader:`
+ attribute vec4 finish;
+ varying vec3 p,N;
+ varying vec4 pigment;
+ void main(){
+   p=position;N=normal;pigment=finish;
+   gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);
+ }`,fragmentShader:o+`
+ varying vec3 p,N;
+ varying vec4 pigment;
+ void main(){
+    vec3 n=normalize(N),v=normalize(cameraPosition-p);
+    if(dot(n,v)<0.)n=-n;
+    vec3 r=reflect(-v,n);
+    float side=sign(p.x);
+    vec3 key=normalize(vec3(-.25*side,1.,.34));
+    float warmth=clamp(1.-.33*abs(abs(p.x)-2.36),.12,1.);
+    vec3 lamp=vec3(.39,.69,.79)+vec3(1.,.31,.064)*warmth;
+    float shade=visibility(p+.01*n);
+    vec3 fill=vec3(.073,.22,.33)+vec3(.24,.23,.18)*dawn;
+    float edge=pow(1.-clamp(dot(n,v),0.,1.),3.);
+    float paper=smoothstep(.18,.37,pigment.r-pigment.b);
+    vec3 c=pigment.rgb*pigment.rgb*(fill*.52+lamp*(.16+.63*max(0.,dot(n,key)))*(.38+.5*shade));
+    c+=vec3(.039,.174,.256)*edge*(1.-paper);
+    float metal=pigment.a*pigment.a;
+    float strip=exp(-19.*abs(r.y-.3))+.42*exp(-47.*abs(r.z-.61));
+    c+=metal*.52*(vec3(.35,.67,1.)*pow(max(0.,dot(r,key)),14.)+vec3(1.,.38,.096)*strip);
+    c+=edge*mix(vec3(.029,.086,.129),vec3(.29,.48,.56),metal)*(.26+.52*shade);
+    vec3 diff=indirect(p,n);
+    c+=diff*(.014+pigment.rgb*(.42+.3*max(n.y,0.)));
+    c*=.21+.79*smoothstep(.036,.27,p.y);
+    // Catch the first sunlight over the ridge without bleaching the rail.
+    if(p.z< -29.){
+       float hot=exp(-abs(p.x-.3)*2.1);
+       c*=.14+.27*max(0.,n.y)+.08*edge;
+       c+=vec3(.56,.143,.029)*dawn*hot*(.06+.56*edge);
+       float field=smoothstep(30.87,31.72,-p.z);
+       c=mix(c,vec3(.164,.084,.057),field*.47*dawn);
+    }
+    gl_FragColor=vec4(mist(c,p),1.);
+    #include <colorspace_fragment>
+ }`}),c=new K(s,f);c.layers.enable(2),e.add(c);let u=Array.from({length:44},(q,b)=>{let y=0;for(;y<m.length&&l[3*m[y]+2]>9-b;)y+=3;return y}),p=Mt(s);c.onBeforeRender=(q,b,y)=>{let x=y.isOrthographicCamera?0:u[Math.max(0,Math.min(43,Math.floor(4-y.position.z)))],V=y.isOrthographicCamera?m.length:u[Math.min(43,Math.ceil(27-y.position.z))];p(y,x,V)};let v=new ne;for(let q in s.attributes)v.setAttribute(q,s.attributes[q]);let g=[];for(let q=0;q<m.length;q+=3){let b=m[q]*3;if(l[b+1]<.026)continue;let y=0;for(let x=0;x<3;x++){let V=l[m[q+1]*3+x]-l[b+x],k=l[m[q+2]*3+x]-l[b+x];y+=V*V+k*k}y>.013&&l[b+2]>-13&&g.push(m[q],m[q+1],m[q+2])}v.setIndex(g);let Z=new K(v,f);return Z.layers.set(1),e.add(Z),!0}var Ge=`
+uniform sampler2D fogMap;
+vec2 advect(vec2 u) {return texture2D(fogMap,u/256.).rg-.5;}
+vec2 eddy(vec2 q,float angle) {
+  float spin=angle*exp(-dot(q,q)*2.15);
+  float s=sin(spin),c=cos(spin);
+  return vec2(c*q.x-s*q.y,s*q.x+c*q.y);
+}
+float cloud(vec2 uv,float time,float seed){
+  float h=uv.y;
+  float x=uv.x-.5;
+  float lift=time*(.477+.053*sin(seed));
+  float wake=h*.89+.24*h*h-lift;
+  float roll=smoothstep(.09,.68,h);
+  vec2 swing=advect(vec2(wake*3.75,time*.28)+seed);
+  x-=h*(.116*sin(7.21*wake+seed)+.233*swing.y);
+  vec2 air=vec2(x*5.61,wake*4.41)+seed;
+  vec2 jitter=advect(air*.71+vec2(.22*time,0.));
+  float wave=.53+.47*sin(2.17*time+seed-3.*h);
+  vec2 folded=eddy(jitter+vec2(x*2.08,.177),2.52*roll);
+  vec2 curl=advect(air+folded*1.64);
+  vec2 shear=advect(air*2.92+1.3*curl+.7*folded);
+  float fine=advect(air*6.38+1.6*shear).x;
+  float twist=(.064+.164*roll)*(folded.x+.73*curl.x+.31*shear.y+.133*fine);
+  float span=.037+.091*roll+.022*wave;
+  float primary=(x+twist+.032*sin(8.66*wake+seed))/span;
+  float secondary=(x-.71*twist-.089-.03*wave+.05*swing.y)/span;
+  float braid=(x+twist*.69+.108+curl.x*.1)/span;
+  float gas=.76*exp(-primary*primary*2.4)+.31*exp(-secondary*secondary*1.7)+.26*exp(-braid*braid*3.);
+  float broken=.43+.79*curl.y+.32*shear.x+.13*fine;
+  gas*=.23+smoothstep(.02,.81,broken);
+  gas*=smoothstep(.013,.108,h)*(1.-smoothstep(.16,.982,h));
+  return gas*(1.-smoothstep(.373,.5,abs(uv.x-.5)));
+}`,Ke;function Pe(){if(Ke)return Ke;let e=new Uint8Array(256*256*2),t=437302;for(let o=0;o<e.length;o++)t=Math.imul(t,1664525)+1013904223,e[o]=t>>>24;let a=new ve(e,256,256,Zt);return a.wrapS=a.wrapT=pe,a.minFilter=ue,a.magFilter=Q,a.generateMipmaps=!0,a.needsUpdate=!0,Ke=a}function ba(e,t,a,o){let i=new qe(new Ze(1,1),new C({uniforms:{time:e,fogMap:{value:Pe()},tint:{value:new E(...a)},density:{value:o}},depthWrite:!1,transparent:!0,vertexShader:`
+    varying vec2 st;
+    varying float seed;
+    void main(){
+      st=uv;
+      seed=11.317*float(gl_InstanceID)+.47;
+      gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);
+    }`,fragmentShader:`
+    varying vec2 st;
+    varying float seed;
+    uniform vec3 tint;
+    uniform float density, time;
+    ${Ge}
+    void main(){
+      gl_FragColor=vec4(tint,clamp(cloud(st,time,seed)*density,0.,.64));
+    }`}),t.length);return t.forEach(([r,n,s,l,h],d)=>i.setMatrixAt(d,new D().makeScale(l,h,1).setPosition(r,n+h/2,s))),i}var ye=(e,t,a)=>{let o=Math.min(1,Math.max(0,(e-t)/(a-t)));return o*o*(3-2*o)};function xa(e,t,a){if(!t?.visible)return e.fill(0);let o=t.material.uniforms.exchange.value;for(let i=0;i<2;++i){let r=a-.102*i,n=ye(r,0,.48)*(1-ye(r,1.48,2.34)),s=o[i]*(1-n)*(.157+o[2+i]),l=Math.cos(s),h=Math.sin(s);e[i]=.047*(1-l)+.119*h,e[2+i]=.119*(1-l)-.047*h}}var wa=`
+uniform bool occupied;
+uniform vec4 seatTiltA,seatTiltB;
+float cushionContact(vec3 p) {
+  // Only the final two oxblood cushions are occupied. The contact is
+  // wider under the pelvis than at the gap between the departing thighs.
+  if(!occupied || p.x<1.13 || p.y<.69 || p.y>.766)return 1.;
+  bool other=p.x>1.804;
+  vec2 q=p.xz-(other?vec2(2.255,.975):vec2(1.353,.94));
+  if(other)q.x=-q.x;
+  // The centre of pressure moves even though the seated root is fixed.
+  // Bias occlusion toward the compressed thigh before the torso follows.
+  vec2 load=other?seatTiltB.xy:seatTiltA.xy;
+  q-=vec2(.31,.42)*load;
+  float weight=clamp(dot(q,load)*18.,-.13,.13);
+  float edge=1.-smoothstep(.092,.204,
+    length(vec2(q.x-.048,max(0.,abs(q.y+.31*q.x)-.028))));
+  float fall=smoothstep(.711,.763,p.y);
+  return 1.-(.067+(.462+weight)*edge)*fall;
+}
+`,za=`
+uniform bool occupied;
+uniform vec4 hands;
+float cover(vec2 p,vec2 radius) {
+  vec2 d=p/radius;
+  return 1.-smoothstep(.078,1.,dot(d,d));
+}
+float woodContact(vec3 p) {
+  if(!occupied || p.x<1.29 || p.x>2.33 || p.z<.273)return 1.;
+  bool other=p.x>1.804;
+  vec2 q=other ? vec2(2.255-p.x,p.z-.975) : p.xz-vec2(1.353,.94);
+  float h=other?hands.y:hands.x;
+  q.y-=(other?hands.w:hands.z)*smoothstep(.135,.3,q.x);
+  // Tangential pressure from the sleeve. Taper towards the wrist.
+  vec2 sleeve=q-vec2(.178,-.456);
+  sleeve.y+=.49*sleeve.x;
+  float forearm=cover(sleeve,vec2(.17,.091))*.395;
+  float lift=clamp(h*18.,0.,1.);
+  vec2 palm=q-vec2(.284,-.495);
+  float hand=cover(palm,vec2(.123,.071)+.052*lift)*(.42-.235*lift);
+  // The distal contact softens into the penumbra as the hand lifts.
+  vec2 tips=q-vec2(.347,-.498);
+  float finger=cover(tips,vec2(.029,.051)+.035*lift)*(.53-.48*lift);
+  return 1.-max(forearm,max(hand,finger));
+}
+`;function ka(e,t){let a={value:new Float32Array(4)},o;function i(){o||=e.getObjectByName(t);let r=a.value;if(!o?.visible){r[3]=0;return}let n=o.material.uniforms,s=n.bar.value,l=n.time.value*(n.cafe.value?.94:1),h=n.since.value,d=ye(h,0,.256)*(1-ye(h,1.63,2.24)),m=n.upperBody.value,f=n.pelvis.value,c=(1-d)*(.67+.33*Math.sin(l*1.73)),u=l*(s?4.26:6.26),p=.033+.012*Math.sin(1.86*l+.26*Math.sin(1.07*l))+n.motion.value.x-.031*d,v=o.rotation.y+m[2],g=s?1.099:1.084,Z=.319+(g-.9)*Math.sin(p),q=(s?.031:0)+f[0]+m[1]+.226*.023*c*Math.sin(u)+(1.24-g)*m[3];r[0]=o.position.x+q*Math.cos(v)+Z*Math.sin(v),r[1]=o.position.z+f[2]+Z*Math.cos(v)-q*Math.sin(v),r[2]=o.position.y+g+f[1]+.008*c*Math.cos(u)-.319*Math.sin(p)+.0042*n.phonation.value,r[3]=1}return{uniform:a,pose:i}}var Va=`
+uniform vec4 vessel;
+float passShade(vec3 p,vec2 slope,float width){
+  if(vessel.w<.5 || abs(p.x-vessel.x)>1.)return 1.;
+  float gap=max(.0,vessel.z-p.y);
+  vec2 q=p.xz-vessel.xy;
+  vec2 d=q-slope*gap;
+  float spread=width+.64*gap;
+  float penumbra=1.-smoothstep(.06,1.,dot(d,d)/(spread*spread));
+  float footprint=1.-smoothstep(.0,1.,dot(q,q)/(spread*spread));
+  return 1.-(.38*penumbra+.31*footprint)/(1.+5.*gap);
+}
+`;function xe(){let e=new Float32Array(4),t=new Float32Array(4),a={value:new Float32Array(4)},o,i,r;function n(l,h,d,m,f,c){let u=Math.exp(-f*h),p=u*Math.cos(c*h),v=u*Math.sin(c*h)/c,g=f*f+c*c;for(let Z=l;Z<l+2;Z++){let q=(Z===l?d:m)/h,b=-2*f*q/g,y=e[Z]-b,x=t[Z]-q;e[Z]=b+p*y+v*(x+f*y),t[Z]=q+p*x-v*(g*y+f*x),a.value[Z]=Math.tanh(3.2*e[Z])}}function s(l,h,d){if(l===o)return;let m=l-o;m>0&&m<.23?(n(0,m,h-i,d-r,13,19),n(2,m,h-i,d-r,7.4,12.5)):(e.fill(0),t.fill(0),a.value.fill(0)),o=l,i=h,r=d}return{pose:s,output:a}}function Oe(e){let t=xe();return e.uniforms.combA=e.uniforms.combB=t.output,(a,o)=>{let i=e.uniforms.attention.value,r=e.uniforms.upperBody.value;t.pose(a,i[1]+r[2]+o.z,i[0]+o.y+o.x)}}function Rt(e,t,a,o){let i=new Uint8Array(o);for(let r=0;r<a;++r){let n=e.getUint8(8+r*16+15)>>1;i[r]=n*2+(n>>6)}for(let r=0;r<t.extra;++r){let n=t.end+4*r,s=t.view.getUint16(n,!0),l=t.view.getUint16(n+2,!0);i[a+r]=i[s]+i[l]+1>>1}return i}var we=`
+attribute float bindMix;
+// Rotation about the sternoclavicular joint. Local axes are lateral,
+// up and forward for all five actors. The angular excursions are
+// small (< 6 degrees). Use the second-order form to preserve volume.
+void girdle(inout vec3 q, inout vec3 normal0, vec2 reach) {
+  float side = sign(q.x);
+  vec3 omega = vec3(0.,-side*reach.y,side*reach.x)*bindMix;
+  vec3 radius = q-vec3(.034*side,1.305,.069);
+  vec3 d = cross(omega,radius), b = cross(omega,normal0);
+  q += d+.5*cross(omega,d);
+  normal0 += b+.5*cross(omega,b);
+}
+`;var ze=`
+vec3 headRay(vec3 delta,vec3 angles){
+  delta.xz=delta.xz*turn(-angles.y);
+  delta.yz=delta.yz*turn(angles.x);
+  delta.xy=delta.xy*turn(angles.z);
+  return delta;
+}
+`,Wt=`
+// Cone visibility over two soft occluders in millimetres: the ridge/tip and
+// the supraorbital arch. The projected penumbra grows with separation.
+// Registration values measured from the packed heads at v=.57 and v=.43.
+// The eyes of the two shorter heads sit 8 mm below Kei's in this frame.
+float portraitShade(vec3 q,vec3 dir,float id,float socket){
+  vec3 tip=id==0.?vec3(0.,-23.,104.):id==1.?vec3(1.,-36.,109.):
+           id==2.?vec3(0.,-32.,109.):id==3.?vec3(-2.,-41.,107.):vec3(-1.,-38.,106.);
+  vec3 toTip=tip-1000.*q;
+  float lightDist=max(0.,dot(toTip,dir));
+  vec3 miss=toTip-dir*lightDist;
+  float cone=id==4.?.59:id==2.?.34:.235;
+  float span=9.+lightDist*cone;
+  float coverage=1.-smoothstep(.054,1.,dot(miss,miss)/(span*span));
+  float nose=coverage*smoothstep(5.,17.,lightDist)*(1.-smoothstep(26.,62.,lightDist));
+  float brow=socket*smoothstep(.06,.82,dir.y);
+  return clamp(.64*nose+.54*brow,0.,.82);
+}
+// A shorter path in the blue channel keeps the far side of the nose
+// warm. Approximate diffusion remains local to the direct light.
+vec3 tissueKey(float shade){
+  return vec3(1.)-vec3(.64,.87,.967)*shade;
+}
+`;var le=`
+uniform vec3 car;
+vec3 windowLight(vec3 world){
+  float dz=(world.z-car.x)*car.z;
+  float dv=world.y-1.09;
+  float head=exp(-3.*dz*dz-6.7*dv*dv);
+  head+=.5*exp(-5.*(dz+.66)*(dz+.66)-9.*dv*dv);
+  float tail=exp(-1.91*(dz+3.65)*(dz+3.65)-8.*(dv-.13)*(dv-.13));
+  float broad=exp(-.51*dz*dz-1.65*dv*dv);
+  return car.y*(vec3(.69,.9,1.)*(head+.52*broad)+vec3(1.34,.095,.019)*tail);
+}
+vec3 shaft(vec3 p){
+  float reach=3.62-p.x;
+  // Project the moving source through the lattice, then soften the shadow
+  // with distance from the screen. Narrow slats alternate with wide posts.
+  float z=mix(p.z,car.x,reach/(reach+2.7));
+  float post=abs(mod(z+1.85,.93)-.465);
+  float bars=abs(mod(z+1.85,.2325)-.11625);
+  float grid=smoothstep(.03,.13,post)*(.38+.62*smoothstep(.012,.077,bars));
+  float ray=(p.z-car.x)*car.z-.63*reach;
+  return car.y*exp(-ray*ray*.88)*grid*vec3(.34,.69,1.)/(1.+.62*reach);
+}
+`;function Ja(e){let t=new qe(new Ze(1,1,11,7),new C({uniforms:{time:e.time,roomTime:e.guestTime,fogMap:{value:Pe()},noise:e.noise,printMap:e.printMap,car:e.car},transparent:!0,depthWrite:!1,blending:pt,blendSrc:ut,blendDst:vt,vertexShader:`
+      uniform float time;
+      uniform float roomTime;
+      varying vec2 st;
+      varying vec3 world;
+      varying float seed,shade;
+      flat varying int kind;
+      void main(){
+        st=uv;
+        int i=gl_InstanceID;
+        kind=i<7?0:(i<10?1:2);
+        seed=float(i)*1.714;
+        world=instanceMatrix[3].xyz;
+        shade=1.;
+        float clock=(time-1.)*23.;
+        if(kind==0){
+          // Keep the headers fixed. A travelling gust reaches each panel
+          // a little later and only the lower corners are free to twist.
+          float drop=1.-uv.y;
+          float freeEdge=drop*drop;
+          float wave=clock*2.7-float(i)*.78-2.85*drop;
+          float wind=(.5+.5*sin(wave))*(.84+.16*sin(clock*1.6));
+          float arch=uv.x*12.566+.69*sin(2.4*drop+seed)+wind*1.46*drop;
+          float billow=freeEdge*(.056+.185*wind+.047*sin(arch+wave));
+          world.z+=position.x*.907+.033*freeEdge*sin(wave);
+          world.x-=billow+.034*sin(arch);
+          world.y-=drop*.816-billow*.34+.023*drop*cos(arch);
+          shade=.71+.22*cos(arch)+.151*sin(arch)+.22*wind*drop;
+        }else if(kind==1){
+          float h=uv.y;
+          float drift=roomTime*1.73+seed;
+          float bend=.028*h*sin(5.3*h-drift)+.015*h*cos(9.*h-drift*1.25);
+          world.y+=h*.283;
+          world.x+=bend+.046*h*h;
+          world.z+=.022*sin(h*5.+drift)*h;
+          world+=vec3(viewMatrix[0][0],0.,viewMatrix[2][0])*position.x*(.363+.078*h);
+        }else{
+          world+=vec3(viewMatrix[0][0],0.,viewMatrix[2][0])*position.x*1.11;
+          world.y+=position.y;
+        }
+        gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
+      }`,fragmentShader:`
+      uniform float time;
+      uniform float roomTime;
+      uniform sampler2D noise,printMap;
+      varying vec2 st;
+      varying vec3 world;
+      varying float seed,shade;
+      flat varying int kind;
+      ${le}
+      ${Ge}
+      void main(){
+        if(kind==0){
+          vec2 uv=st-.5;
+          float fibres=texture2D(noise,st*vec2(4.,.7)).r;
+          vec3 dye=vec3(.033,.092,.146)*(.78+fibres*.61);
+          float seam=1.-smoothstep(.006,.013,abs(st.y-.062));
+          float band=1.-smoothstep(.002,.006,abs(st.y-.085));
+          // Warm ivory ink on indigo cotton, cut with a fine red binding.
+          vec2 printUV=uv*vec2(1.81,1.63)+.5;
+          float ink=texture2D(printMap,(vec2(2.,0.)+clamp(printUV,.006,.994))*.25).a;
+          // Seigaiha wave rows between the larger printed seals.
+          vec2 coords=st*vec2(5.,9.);
+          coords.x+=.5*mod(floor(coords.y),2.);
+          vec2 tile=fract(coords)-vec2(.5,.0);
+          float r=length(tile*vec2(1.,.43));
+          float arcs=1.-smoothstep(.013,.034,abs(mod(r,.114)-.057));
+          float fade=1.-smoothstep(.033,.13,fwidth(r));
+          dye+=vec3(.039,.079,.094)*arcs*fade*(1.-smoothstep(.4,.51,r));
+          ink*=mod(floor(seed/1.714+.5),2.)<.5?.96:.0;
+          vec3 c=mix(dye,vec3(.93,.758,.504),ink*.84);
+          c+=vec3(.85,.21,.067)*seam+.5*band;
+          c+=vec3(.37,.072,.013)*pow(st.x,5.);
+          c+=vec3(.045,.15,.28)*pow(1.-st.x,3.);
+          c*=shade*(.31+.69*smoothstep(.0,.56,1.-st.y));
+          gl_FragColor=vec4(c+windowLight(world)*.32,1.);
+        }else if(kind==1){
+          float opacity=.52*cloud(st,roomTime*.87,seed);
+          vec3 tint=mix(vec3(1.,.775,.509),vec3(.789,.886,1.),st.y);
+          gl_FragColor=vec4(tint*opacity,opacity*.67);
+        }else{
+          float fall=1.-st.y;
+          float offset=(st.x-.5)/(.12+.37*fall);
+          float beam=exp(-offset*offset*2.7)*smoothstep(.0,.11,fall)*(1.-smoothstep(.17,1.,fall));
+          float mist=texture2D(noise,vec2(.27,.44)*st+vec2(seed+time*.43,-time*.86)).r;
+          gl_FragColor=vec4(vec3(1.,.51,.19)*beam*(.051+.143*mist),0.);
+        }
+      }`}),15);for(let a=0;a<7;a++)t.setMatrixAt(a,new D().makeTranslation(3.355,2.911,-1.85+.93*a));[.255,-1.37,1.454].forEach((a,o)=>t.setMatrixAt(7+o,new D().makeTranslation(a,1.082,.21)));for(let a=0;a<5;a++)t.setMatrixAt(a+10,new D().makeTranslation((a-2)*1.32,1.28+.095*(a%2),-.43));return t.frustumCulled=!1,t}var ke=`
+varying vec3 blocker;
+void chinAnchor(vec3 throatPoint,vec3 angles,float jaw){
+  vec3 chin=vec3(0.,1.416-.01*jaw,.155);
+  vec3 unitN=vec3(0.,0.,1.);
+  neckBend(chin,unitN,angles,false,0.,0.);
+  blocker=chin-throatPoint;
+}
+`,Jt=`
+// Follow the moving cloth across the top lip, or the end of the stirrer.
+// Solve the relative offset before both hands receive the same inclination.
+vec3 workingPoint(bool mixing,float power,float pulse){
+  vec2 point=mixing?vec2(.022,.32):vec2(-.034,.351);
+  vec2 elbow=vec2(-.196,.093);
+  point=elbow+turn((mixing?.066:.124)*power*sin(pulse))*(point-elbow);
+  if(mixing)point.y+=power*.016*cos(pulse);
+  // Inverse of the other wrist in its own frame.
+  elbow.x=.196;
+  point=elbow+turn(.023*power*sin(pulse))*(point-elbow);
+  return vec3(point.x,mixing?1.22:1.161,point.y);
+}
+`,Ve=`
+varying vec3 blocker;
+// Five palm wraps, each packed in a cell with repeated angular margins.
+// TextureGrad uses the local derivative of atan, so the reverse seam never
+// samples a neighbouring scan, even on a very small glass.
+float palmShade(vec2 radial,float height,float id){
+  if(!houseReady)return 0.;
+  vec2 dx=dFdx(radial),dy=dFdy(radial);
+  float radius2=dot(radial,radial);
+  vec2 tangent=vec2(radial.y,-radial.x)/max(radius2,.0002);
+  float u=atan(radial.x,radial.y+.000001)*.15915494+.5;
+  vec2 panel=vec2(mod(id,2.)*128.,floor(id*.5)*84.);
+  vec2 st=vec2(u,clamp(.5-height/.114,.0,1.));
+  const vec2 unit=vec2(116./2304.,74./1024.);
+  vec2 px=unit*vec2(.15915494*dot(tangent,dx),-dFdx(height)/.114);
+  vec2 py=unit*vec2(.15915494*dot(tangent,dy),-dFdy(height)/.114);
+  vec2 a=(vec2(2054.,773.)+panel)/vec2(2304.,1024.);
+  float spread=max(dot(px,px),dot(py,py));
+  float mask=textureGrad(houseMap,a+st*unit,px,py).g;
+  float fade=1.-smoothstep(.043,.057,abs(height));
+  return fade*(1.-smoothstep(.000035,.00017,spread))*clamp((mask-.506)*3.38,0.,1.);
+}
+// The crease holds less cool indirect light than the exposed side.
+vec3 shadePocket(vec3 c,float w){
+  return c*(vec3(1.)-vec3(.59,.675,.713)*clamp(w,0.,.93));
+}
+vec3 cupShadow(vec3 c,vec3 rest,float role){
+  float id=floor(role+.5);
+  bool guest=id==1.||id==3.;
+  bool bar=id==0.;
+  vec3 q=rest-(guest?vec3(.377,1.167,.177):bar?vec3(.031,1.16,.318):vec3(0.,1.122,.319));
+  float core=palmShade(q.xz,q.y,id);
+  // Exclude the handle, watch and wrist hardware on the same joint.
+  float radius=guest?.037:bar?.047:id==2.?.085:.049;
+  float dist=length(q.xz);
+  float shell=1.-smoothstep(radius+.002,radius+.013,dist);
+  float shade=core*shell*(guest?1.22:1.08);
+  if(!guest){
+    vec2 tip=blocker.xz*(bar?vec2(112.,67.):vec2(21.,17.));
+    float dark=1.-smoothstep(.005,.059,max(blocker.y,0.));
+    float cloth=exp(-dot(tip,tip))*dark;
+    float inner=(1.-smoothstep(radius*.48,radius,dist))*smoothstep(.002,.024,q.y);
+    shade+=.64*cloth+.31*inner;
+  }
+  return shadePocket(c,shade);
+}
+vec3 castShadows(vec3 c,vec3 rest,float id,float bone,float kind){
+  // A single defined return value also keeps the ANGLE D3D backend from
+  // generating an uninitialised temporary for the derivative path.
+  vec3 result=c;
+  if(bone==5. && (kind==4.||kind==6.||kind==0.)){
+    result=cupShadow(c,rest,id);
+  }else if(bone==1. && kind==1.){
+    // When the chin dips, its shadow shortens across the throat and
+    // follows a turn towards the door instead of darkening the whole neck.
+    vec3 q=blocker*vec3(10.4,13.3,7.9);
+    float jaw=1.-smoothstep(.23,1.61,dot(q,q));
+    result=shadePocket(c,.49*jaw);
+  }else if(bone==1. && (kind==0.||kind==5.)){
+    // The bar's elevated key is slightly to the left of the bartender.
+    // Broad contact with the moving forearm, never a hard painted patch.
+    vec3 v=blocker;
+    float height=max(.0,v.z);
+    vec2 diff=v.xy+height*vec2(id==4.?.39:-.24,-.41);
+    vec2 size=vec2(.072,.045)+vec2(.37,.35)*height;
+    vec2 d=diff/size;
+    float reach=smoothstep(.0,.042,height)*(1.-smoothstep(.19,.325,height));
+    result=shadePocket(c,.47*reach*exp(-1.31*dot(d,d)));
+  }else if(bone==4. && kind==1. && id==0.){
+    // Distance to the stirring shaft between the fingers, in metres.
+    float t=clamp((rest.y-1.202)/.167,0.,1.);
+    vec2 q=rest.xz-mix(vec2(.039,.319),vec2(-.094,.323),t);
+    result=shadePocket(c,.58*(1.-smoothstep(.003,.019,length(q))));
+  }
+  return result;
+}
+`;var Nt=(e,t,a)=>{let o=Math.max(0,Math.min(1,(e-t)/(a-t)));return o*o*(3-2*o)},j=(e,t,a,o,i)=>Nt(e,t,a)-Nt(e,o,i),Ie=()=>({value:new Float32Array(4)});function Lt(e){let t=Ie(),a=Ie();return{uniforms:{attention:t,fixation:a},sample(o,i,r,n){let s=t.value,l=a.value,h=(o+(e?1.21:r?5.364:8.581))%14.61,d=j(i,.078,e?.369:.421,r?1.89:1.68,2.52),m=j(i,.011,.107,r?1.82:1.58,1.949),f=j(h,6.04,6.81,7.93,8.688)*(1-d),c=j(h,5.87,6.01,7.74,7.9)*(1-d),u=j(h,2.29,2.478,2.97,3.51),p=r?-.21:e?.26:.18,v=.29+(e?.06:0)+.023*Math.sin(1.388*o)+.055*u;s[0]=v*(1-d-f)+.026*f-.033*j(i,1.29,1.487,1.61,1.924),s[1]=(.034*Math.sin(o*1.615)+.071*u)*(1-d)+p*f-.237*Math.sin(Math.PI*n),s[2]=d,s[3]=j(h,9.35,9.57,9.64,10.08)*(1-d),l[0]=.0038*(c-f)*Math.sign(p)+.0018*(j(h,2.118,2.22,2.88,3.054)-u),l[1]=86e-5*(1-m)-.00156*(m-d)-.0012*(c-f),l[2]=m-d,l[3]=.023*Math.sin(.817*o+p)+.016*f-.029*d}}}function Ft(){let e=Ie(),t=Ie();return{uniforms:{seatA:e,seatB:t},sample(a){for(let o=0;o<2;++o){let i=((a+o*6.73)%13.46+13.46)%13.46,r=j(i,5.48,5.578,6.554,6.73),n=j(i,5.615,6.104,6.71,7.13),s=j(i,7.12,7.77,10.05,11.19),l=(o?t:e).value;l[0]=.21*n+.025*s,l[1]=.18*n-.051*s,l[2]=.1*(r-n),l[3]=.01*j(i,6.19,6.402,6.454,6.864)}}}}var Me=`
+varying vec2 throat;
+// Anatomical frame: Y up, Z forward, +X to the actor's left. Pitch is
+// positive down, yaw positive toward +X. Rotate a rigid head about the
+// translated atlas vertebra. Interpolate angles, never scaled positions,
+// to keep cross-section area through the turn toward the customer.
+void neckBend(inout vec3 v,inout vec3 N,vec3 angle,bool skin,float lift,float voice){
+  vec3 high=vec3(0.,1.466,.088);
+  vec3 low=vec3(0.,1.349,.058);
+  float h=skin?smoothstep(1.350,1.466,v.y):1.;
+  float arc=skin?smoothstep(1.348,1.453,v.y):1.;
+  float tension=angle.y;
+  vec3 bend=angle*vec3(.365,.33,.385);
+  // The short lower arc makes the head travel as the chin dips. Never
+  // swing the head around the body's origin or the tip of the nose.
+  vec3 base=high-low;
+  vec3 swing=cross(bend,base);
+  vec3 carry=swing+.5*cross(bend,swing);
+  vec3 pivot=skin?mix(low,high,clamp((v.y-low.y)/(high.y-low.y),0.,1.)):high;
+  v-=pivot;
+  if(skin){
+    float front=smoothstep(.01,.041,v.z);
+    float root=1.-smoothstep(.008,.024,abs(abs(v.x)-.024-.218*(pivot.y-1.354)));
+    float band=front*root*clamp(-v.x*tension*29.,0.,1.);
+    float adam=1.-smoothstep(.004,.022,length(vec2(v.x,pivot.y-(1.38+.009*lift))));
+    float rise=front*adam*(lift+.21*voice);
+    v.y+=.005*rise;
+    v.z+=.0028*rise;
+    v+=N*.0028*band;
+    N.y+=.163*rise-.092*band;
+    throat=vec2(band,rise);
+    // The lower spine absorbs part of the twist before the skull turns.
+    // Weight clavicle, cervical spine and atlas separately. Rotate one
+    // radius, avoiding a blend of two off-axis positions that pinches
+    // the jaw. Both terminal rings still follow their parent exactly.
+    float spine=smoothstep(1.349,1.400,pivot.y);
+    float atlas=smoothstep(1.394,1.460,pivot.y);
+    float guided=spine-atlas;
+    float pitch=h*h*(2.-h);
+    float mid=4.*h*(1.-h);
+    vec3 rotation=vec3(.36,.48,.41)*guided+atlas;
+    angle*=mix(vec3(pitch,h,h),rotation,.72);
+    // Leading sternal head tightens on the contralateral side. The
+    // nape lengthens on a bow and gathers when the actor looks up.
+    float nape=(1.-smoothstep(-.044,-.011,v.z))*mid;
+    v.y+=nape*angle.x*.012;
+    // Carry the occipital slope into a bow without stretching the
+    // front. The moving tendon rounds off where it seats at the ear.
+    v.z-=nape*(.0028+.011*max(0.,angle.x));
+    float sternum=mid*smoothstep(.011,.042,abs(v.x));
+    v.x+=sternum*sign(v.x)*(.0013*band+.0016*abs(angle.y));
+    N.x+=sternum*sign(v.x)*(.075*band-.045*nape);
+    v.x+=.0016*mid*angle.y;
+    N.z-=.045*band;
+    N.y+=.18*nape*angle.x;
+  }
+  mat2 roll=turn(angle.z),flex=turn(angle.x),yaw=turn(-angle.y);
+  v.xy=roll*v.xy;N.xy=roll*N.xy;
+  v.yz=flex*v.yz;N.yz=flex*N.yz;
+  v.xz=yaw*v.xz;N.xz=yaw*N.xz;
+  v+=pivot+arc*carry;
+}
+`,Ye=`
+varying vec2 throat;
+vec3 throatLight(vec3 base,vec3 N,vec3 V,vec3 L,vec3 rim,vec3 q,float grain){
+  float lean=q.y-1.39;
+  float under=smoothstep(1.378,1.436,q.y);
+  // The sternomastoid heads travel from behind each ear to the sternum.
+  // Parameterise the ridge in both depth and height so it reads in
+  // profile. Only the side under tension picks up the raised edge.
+  float front=smoothstep(.048,.121,q.z);
+  float sidePlane=smoothstep(.009,.048,abs(q.x));
+  float muscle=q.z-.106+.48*lean+.003*throat.x;
+  float band=sidePlane*smoothstep(.02,.056,q.z);
+  float h=(1.-smoothstep(.003,.024,abs(muscle)))*band;
+  float recess=(1.-smoothstep(.001,.027,abs(muscle+.02)))*band;
+  // A shallow, curved flexion fold softens towards the nape. The
+  // larynx rises within the fold independently during a swallow.
+  float crease=lean+.007+.98*q.x*q.x-.004*throat.y+.0006*(grain-.5);
+  float groove=1.-smoothstep(.0005,.0031,abs(crease));
+  float roll=1.-smoothstep(.0007,.0061,abs(crease-.0036));
+  float edge=max(0.,1.-abs(dot(N,V)));
+  edge*=edge*edge;
+  float collar=smoothstep(-.061,-.012,lean);
+  float wrap=smoothstep(-.63,1.,dot(N,L));
+  vec3 c=base*(vec3(.576,.552,.604)+vec3(.44,.309,.217)*wrap+rim*edge*.184);
+  c+=vec3(.051,.023,.017)*throat.x+vec3(.046,.027,.016)*throat.y;
+  float contact=smoothstep(1.37,1.432,q.y)*smoothstep(-.067,.018,q.z);
+  float rear=smoothstep(.007,.099,-q.z+.051);
+  vec3 side=vec3(.215,.177,.13)*max(0.,dot(N,vec3(.31,.2,.875)))*(.54+.73*rear);
+  c+=base*side;
+  c*=mix(vec3(1.),vec3(.74,.683,.66),contact*(1.-.52*rear));
+  c+=base*vec3(.074,.061,.052)*rear*(1.-.714*under);
+  float tissue=.93+.23*smoothstep(.015,.06,abs(q.x));
+  c+=base*vec3(.218,.205,.193)*(.87+.38*rear)*tissue;
+  c+=vec3(.046,.031,.02)*wrap*(1.-.83*under);
+  float rimWrap=smoothstep(-.54,.91,dot(N,L)+.32*edge);
+  float softness=(1.-.57*under)*(.53+.47*front);
+  float fold=softness*(.034*roll-.083*groove);
+  float ridge=(.129+.074*rimWrap)*h-.149*recess;
+  // Broad bounce from the shoulder and lamp around the angle of the
+  // jaw. Keep the throat recessed so the animated chin still occludes it.
+  float back=1.-smoothstep(.011,.111,q.z);
+  float fill=(.65+.35*rimWrap)*back*(.54+.46*under);
+  c+=base*vec3(.229,.201,.19)*fill;
+  c+=vec3(.029,.018,.011)*front*rimWrap*(1.-under);
+  // A curved shadow follows the underside of the mandible. Keep the
+  // lower reflected band visible on the side facing the doorway.
+  float wrapJaw=lean+.27*(q.z-.067)+1.41*q.x*q.x+.004*throat.x;
+  float shade=smoothstep(.002,.045,wrapJaw)*(.12+.186*front);
+  float scatter=(1.-smoothstep(-.008,.027,wrapJaw))*(.5+.5*wrap);
+  // Occlusion from the jaw widens towards the ear. Keep the lit
+  // sternomastoid against the softer underside of the chin.
+  float bevel=q.y-1.395-.63*(.11-q.z)-.15*abs(q.x);
+  float occluded=smoothstep(-.039,.018,bevel)*smoothstep(.069,.118,q.z);
+  c*=vec3(1.)-occluded*vec3(.245,.29,.306);
+  c=c*(1.-shade)+base*vec3(.121,.107,.098)*scatter;
+  // Light grazes the two oblique tendons. As the chin comes down
+  // the central throat falls into the soft shadow just below the jaw.
+  float hollow=smoothstep(.015,.060,abs(q.x))*(1.-smoothstep(.066,.083,abs(q.x)));
+  float chinCover=smoothstep(.002,.043,lean+.30*(q.z-.084)+.008*throat.y);
+  float spine=1.-smoothstep(.006,.026,abs(abs(q.x)-.022-.46*lean));
+  c+=base*vec3(.076,.048,.036)*hollow*rimWrap;
+  c*=1.+.069*spine*front*rimWrap-.166*chinCover*(.31+.69*front);
+  // Material-space strip running obliquely from each mastoid process
+  // towards the clavicle. Keep the centre beneath the chin in penumbra
+  // while either side receives the cooler return from the doorway.
+  float arc=abs(q.x)-.026-.46*lean;
+  float muscleLine=1.-smoothstep(.002,.021,abs(arc+.005*throat.x));
+  float furrow=1.-smoothstep(.0,.016,abs(arc+.011));
+  float projection=smoothstep(.014,.056,abs(q.x));
+  float openSide=projection*(.51+.49*wrap);
+  float bounce=smoothstep(-.044,.004,lean+.48*abs(q.x))*
+               (1.-smoothstep(.008,.05,lean-.47*abs(q.x)));
+  float collarContact=1.-smoothstep(-.04,-.017,lean+.16*abs(q.x));
+  c*=1.-.117*collarContact+.098*openSide+.076*muscleLine-.068*furrow;
+  c+=base*vec3(.128,.156,.186)*openSide*bounce;
+  c+=base*vec3(.085,.041,.039)*bounce*(.74+.26*muscleLine);
+  // From below the ear to the root of the neck the tendon separates
+  // the cooler light from the door and reflected light off the shirt.
+  // Widen contact towards the nape, but retain a soft warm penumbra
+  // beneath the chin. The same millimetre chart bends with the head.
+  float turn=clamp(.46-.52*N.x+.18*N.y,.0,1.);
+  float bend=lean+.44*(q.z-.106)-1.78*q.x*q.x;
+  float jaw=smoothstep(-.014,.045,bend);
+  float tissueEdge=front*(1.-smoothstep(.007,.032,abs(bend-.011)));
+  float bandLight=(.122*muscleLine-.090*furrow)*bounce;
+  // The cut behind the ear faces away from the practical. Carry a
+  // narrow, cool return down to the trapezius with no rim on the chin.
+  float mastoid=smoothstep(.018,.056,abs(q.x))*(1.-smoothstep(.064,.12,q.z));
+  c*=1.+bandLight-.169*jaw+.047*tissueEdge-.163*mastoid*under;
+  c+=vec3(.018,.026,.031)*mastoid*edge;
+  c+=base*vec3(.092,.127,.179)*turn*(.21+.79*openSide);
+  c+=base*vec3(.082,.036,.027)*tissueEdge;
+  // Carry the reflected collar colour through the softer tissue below
+  // the chin. Attenuate the reference cheek's excess red and soften the
+  // horizontal fold as its projected width approaches one pixel.
+  float resolved=1.-smoothstep(.0016,.0048,fwidth(crease));
+  c*=vec3(.935,1.039,1.076)+vec3(.019,.026,.053)*under;
+  return c*(.768+.189*collar+ridge+.75*fold*resolved-.083*under)*(.844+.312*grain);
+}
+`;var Tt=`
+vec3 livingSkin(vec3 c,vec2 uv,float id,float footprint,vec3 n,vec3 v,vec3 l,
+                float visibility,float cavity){
+  float resolve=1.-smoothstep(.000041,.00034,footprint);
+  if(resolve*visibility<=.001)return c;
+  float x=abs(uv.x-.5),y=uv.y;
+  float nose=softSpot(vec2(31.*x,14.*(y-.544)));
+  float cheek=softSpot(vec2(9.7*(x-.152),18.*(y-.588+.23*(x-.15))));
+  float brow=softSpot(vec2(11.*(x-.119),58.*(y-.426+.37*x*x)));
+  float mouth=1.-smoothstep(.033,.087,x);
+  float lower=mouth*softSpot(vec2(14.*x,131.*(y-.713+.56*x*x)));
+  float contour=smoothstep(.143,.239,x)+smoothstep(.75,.856,y);
+  // Fine folded skin is attached to the measured relief. Avoid hard
+  // cell boundaries and procedural black pinholes next to a highlight.
+  float fine=1.-smoothstep(.000012,.000086,footprint);
+  float rough=fine*clamp(-cavity*1.7,-.06,.16);
+  // The orbital fold runs under the lower lid before fanning out into
+  // the temple. The two sides have slightly different arcs and heights.
+  float mature=id==1.?1.:id==2.?.83:id==0.?.48:.31;
+  float side=uv.x-.5;
+  float arch=y-.54+1.91*(x-.122)*(x-.122)+.012*side+.011*cavity;
+  float orbit=softSpot(vec2((x-.14)*13.,arch*155.));
+  float edge=softSpot(vec2((x-.14)*14.,(arch-.007)*185.));
+  // Extinction and pigment vary by region. Preserve highlights and avoid
+  // lighting the sclera, inner lip and loose hair as if they were skin.
+  float cosine=clamp(dot(n,l),0.,1.);
+  vec3 colour=vec3(.037,-.047,-.054)*cheek+vec3(.013,-.012,-.022)*nose;
+  colour-=vec3(.082,.097,.106)*contour;
+  colour+=vec3(.03,.066,.071)*(min(0.,cavity)*3.);
+  // Broad melanin variation and fine pores move with the scan. Separate
+  // colour from relief so pigment survives when grazed by a side light.
+  float speckle=clamp(7.5*cavity-.32*rough,-1.,1.);
+  float blush=cheek+.38*nose;
+  colour+=vec3(.034,.012,.008)*speckle*blush;
+  vec3 base=c*(1.+colour-.19*rough-.079*brow+
+    mature*fine*(.072*edge-.146*orbit)*vec3(.7,.93,1.));
+  // Velvet at the cheek edge. The red terminator travels with the key
+  // on the far plane of the face without lightening the shadowed nostril.
+  float nv=clamp(dot(n,v),.0,1.);
+  float wrap=(1.-nv)*(1.-nv)*cheek;
+  base+=vec3(.031,.018,.012)*wrap;
+  base*=1.-vec3(.079,.108,.122)*(1.-cosine)*blush;
+  base+=vec3(.021,.004,.002)*cheek*(1.-smoothstep(.0,.47,abs(dot(n,l))));
+  // A satin lip with a glossier centre and subtle vertical furrows.
+  float cupid=mouth*softSpot(vec2(x*15.,(y-.69+.004-.19*abs(x-.022))*112.));
+  base*=1.+vec3(.05,-.109,-.087)*(lower+.75*cupid);
+  // A damp compact lobe across the cheek and bridge. Fine furrows interrupt
+  // the lower-lip edge. Both respond to the environment, never the clock.
+  vec3 h=normalize(v+l+vec3(.0001));
+  float incidence=max(0.,dot(n,h));
+  float lobe=incidence*incidence;
+  lobe*=lobe;lobe*=lobe;lobe*=lobe;lobe*=lobe;
+  float gloss=lobe*lobe;
+  float film=.26+.94*cheek+.76*nose;
+  float ridges=clamp(1.+fine*(cavity*5.2-rough),.51,1.31);
+  float glimmer=clamp(.87+2.4*cavity-.88*rough,.35,1.24)*(.012*lobe+.066*gloss)*film;
+  base+=vec3(1.,.945,.858)*glimmer*(.26+.74*cosine);
+  base+=vec3(.089,.062,.047)*lower*ridges*(.22+.78*cosine);
+  return mix(c,base,resolve*visibility);
+}
+`;var Xa=`
+vec3 streetBounce(vec3 n) {
+  return max(vec3(.04), vec3(1.27603,0.92757,0.65060)
+    +vec3(-0.23767,-0.13430,-0.03098)*n.x
+    +vec3(0.41305,0.30516,0.26200)*n.y
+    +vec3(-1.24406,-0.82642,-0.45756)*n.z
+    +vec3(-0.07180,-0.02331,0.03653)*(n.x*n.y)
+    +vec3(-0.56309,-0.37093,-0.20889)*(n.y*n.z)
+    +vec3(-0.38447,-0.28964,-0.20788)*(n.z*n.x)
+    +vec3(-0.26762,-0.17767,-0.10153)*(n.x*n.x-n.z*n.z)
+    +vec3(-0.29122,-0.20909,-0.14594)*(3.*n.y*n.y-1.));
+}
+vec3 streetLights(vec3 r,float power) {
+  return vec3(0.37483,0.25190,0.15169)*pow(max(0.,dot(r,vec3(-0.62589,0.27286,-0.73062))),power)
+    +vec3(0.49199,0.34589,0.23080)*pow(max(0.,dot(r,vec3(0.45439,0.26308,-0.85107))),power);
+}`,Xt=`
+vec3 barBounce(vec3 n) {
+  return max(vec3(.04), vec3(1.30056,0.92339,0.52891)
+    +vec3(0.06490,0.04952,0.03893)*n.x
+    +vec3(0.77593,0.61645,0.38995)*n.y
+    +vec3(0.77518,0.59134,0.34137)*n.z
+    +vec3(-0.12649,-0.09452,-0.05251)*(n.x*n.y)
+    +vec3(0.61643,0.47021,0.27081)*(n.y*n.z)
+    +vec3(-0.02358,-0.00936,0.00024)*(n.z*n.x)
+    +vec3(0.12726,0.09971,0.07152)*(n.x*n.x-n.z*n.z)
+    +vec3(-0.14802,-0.12014,-0.07770)*(3.*n.y*n.y-1.));
+}
+vec3 barLights(vec3 r,float power) {
+  return vec3(0.42818,0.32618,0.19696)*pow(max(0.,dot(r,vec3(-0.72884,0.48398,0.48431))),power)
+    +vec3(0.36505,0.28256,0.16558)*pow(max(0.,dot(r,vec3(0.63983,0.40207,0.65495))),power);
+}`,At=`
+vec3 cafeBounce(vec3 n) {
+  return max(vec3(.04), vec3(1.01402,0.99777,0.98021)
+    +vec3(-0.20975,-0.23405,-0.28491)*n.x
+    +vec3(0.69376,0.72642,0.78548)*n.y
+    +vec3(-0.20802,-0.22764,-0.30932)*n.z
+    +vec3(-0.18553,-0.19507,-0.21467)*(n.x*n.y)
+    +vec3(-0.14158,-0.15115,-0.17297)*(n.y*n.z)
+    +vec3(0.28117,0.28862,0.30830)*(n.z*n.x)
+    +vec3(-0.07383,-0.07182,-0.07426)*(n.x*n.x-n.z*n.z)
+    +vec3(0.05161,0.04515,0.04070)*(3.*n.y*n.y-1.));
+}
+vec3 cafeLights(vec3 r,float power) {
+  return vec3(0.18719,0.19467,0.21315)*pow(max(0.,dot(r,vec3(-0.42260,0.54335,-0.72538))),power)
+    +vec3(0.05708,0.05447,0.04184)*pow(max(0.,dot(r,vec3(0.32499,0.08543,0.94185))),power);
+}`;var St=`
+${Wt}
+${Tt}
+${Xt}
+${At}
+// Partially occlude the dome with the key-side divider. Kitchen faces its
+// serving hatch; the guests and host face the two sides of the same bar.
+vec3 interiorNormal(vec3 n,float id){
+  return id==2.?vec3(-n.z,n.y,n.x):n;
+}
+vec3 interiorLight(vec3 n,float id){
+  return id==4.?cafeBounce(n):barBounce(interiorNormal(n,id));
+}
+float areaLobe(float nh, float width) {
+  float a=width*width;
+  float d=1.-nh*nh*(1.-a);
+  return a/max(.001,d*d);
+}
+// A wider reflection on joints, a sharper one on the arched nail bed.
+// Both are modulated by the same warm lamp and do not slide over the grip.
+vec3 handFinish(vec3 skin,vec3 ink,vec3 N,vec3 V,vec3 L,vec2 tissue){
+  float plate=max(0.,tissue.x);
+  float pad=clamp(-tissue.x,0.,1.);
+  float ridge=max(0.,tissue.y);
+  float fog=clamp(dot(N,vec3(.34,.63,.70))+.28,0.,1.);
+  float lamp=clamp(dot(N,L)+.18,0.,1.);
+  vec3 H=normalize(L+V+vec3(.0001));
+  float nh=clamp(dot(H,N),0.,1.);
+  float satin=areaLobe(nh,.41)*.011;
+  float varnish=.009*areaLobe(nh,.19);
+  float edge=1.-abs(dot(N,V));
+  vec3 lit=mix(skin,ink*vec3(.96,.801,.763),.51*plate);
+  lit*=1.-.11*plate*max(0.,-tissue.y);
+  float lightWrap=.58+.42*lamp;
+  float knuckle=smoothstep(.49,.96,pad);
+  float crease=1.-smoothstep(.014,.101,abs(pad-.684));
+  float fine=1.-smoothstep(.068,.233,fwidth(pad));
+  lit*=1.-.045*fine*crease-.067*knuckle;
+  lit+=vec3(.053,.016,.009)*ridge*lightWrap;
+  lit+=vec3(.067,.018,.013)*pad*(.42+.64*edge);
+  lit+=vec3(1.,.843,.718)*(satin*(.52+ridge*.34)+plate*varnish)*lamp;
+  return lit+vec3(.027,.023,.017)*fog*(.45+edge+plate);
+}
+// A thin, curved rim admits more warm light than the cheek or brow.
+// uv is the registered scan chart, including the mirrored seat. This is
+// an optical thickness approximation, not a screen-space blur or a second
+// head pass. Use the low-frequency normal so pores cannot alias the light.
+vec3 transmittedSkin(vec2 uv,float id,vec3 N,vec3 V,vec3 key,vec3 rear,
+                     float visibility,float lip,float bowl,vec3 dye){
+  float u=abs(uv.x-.5),v=uv.y;
+  // In the exposed HSRD heads the helix sits 80\u201389 mm off the median
+  // plane. Scans with a bob instead have opaque hair over those cells.
+  float helix=float(id<2.5)*softSpot(vec2((u-.351)*28.,(v-.545)*10.7));
+  float wing=softSpot(vec2((u-.047)*54.,(v-.607)*52.));
+  // Leave the sclera and the split between lip margins unlit.
+  vec2 socket=vec2((u-.125)*16.8,(v-.5)*46.);
+  float lid=softSpot(vec2((u-.125)*17.,(v-.509)*27.))
+          *smoothstep(.97,1.88,dot(socket,socket));
+  float vermilion=lip*smoothstep(.002,.011,abs(v-.7));
+  float cheek=softSpot(vec2((u-.153)*10.,(v-.581)*17.));
+  float tissue=clamp(helix*(1.-.85*bowl)+.56*wing+.39*vermilion+.36*lid+.18*cheek,0.,1.);
+  // Approximate attenuation for a short path in cartilage vs. a longer
+  // path through the alar rim. Longer paths attenuate green and blue first.
+  float chord=1.-clamp(dot(N,V),0.,1.);
+  float path=1.77-1.09*tissue-.31*chord;
+  vec3 attenuation=exp2(-vec3(.69,2.38,3.54)*path);
+  // A rear practical and the lamp at the station are independent.
+  // Transmission follows the moving normals and the incident direction.
+  float lamp=clamp(.19-.81*dot(N,key),0.,1.)*visibility;
+  float wall=clamp(.14-.86*dot(N,rear),0.,1.);
+  float back=lamp*(.36-.32*dot(key,V))+wall*(.22-.19*dot(rear,V));
+  return attenuation*tissue*back*(.27+.54*chord)*(.22+.78*dye);
+}
+vec3 roomSkin(vec3 pigment,vec2 uv,float id,vec2 tile,vec3 q,vec3 world,
+              vec3 N,vec3 V,vec3 L,vec3 gold,vec3 rim,vec3 source){
+  vec2 st=(uv-vec2(.2,.25))/.6;
+  vec2 ds=dFdx(st),dt=dFdy(st);
+  vec3 dx=dFdx(world),dy=dFdy(world);
+  float area=max(dot(ds,ds),dot(dt,dt));
+  float fine=1.-smoothstep(.00048,.0024,area);
+  float u=abs(uv.x-.5),v=uv.y;
+  // A solid cap lies well inside all five photographed hairlines.
+  // Leave the fringe and temples in the skin pass so their opacity has
+  // a correctly shaded bed. Gradients above remain defined across quads.
+  if(v<.111 || (u>.387 && v<.325)) return pigment;
+  float inset=min(min(st.x,1.-st.x),min(st.y,1.-st.y));
+  float face=smoothstep(.004,.082,inset);
+  float socket=softSpot((vec2(u,v)-vec2(.125,.494))*vec2(15.,23.));
+  float pouch=softSpot((vec2(u,v)-vec2(.133,.574))*vec2(11.,16.));
+  float bridge=softSpot((vec2(u,v)-vec2(.0,.574))*vec2(21.,8.));
+  float forehead=softSpot((vec2(u,v)-vec2(.05,.36))*vec2(8.,14.));
+  float aperture=1.-smoothstep(.046,.083,u);
+  float lip=aperture*(1.-smoothstep(.009,.033,abs(v-.701)+.09*u));
+  float water=lip*softSpot(vec2(u*12.,(v-.714)*135.));
+  float pinna=softSpot(vec2((u-.311)*24.,(v-.54)*11.))*float(id<2.5);
+  float thin=pinna+.26*lip+.16*pouch;
+  float cavity=0.,foldDepth=0.;
+  vec3 localN=N;
+  if(houseReady && face>.0 && fine>.0){
+    const vec2 scale=vec2(1./9.,1./4.);
+    vec2 anchor=(vec2(2.,1.)+tile/vec2(3.,2.))/vec2(3.,2.);
+    vec3 field=textureGrad(houseMap,anchor+clamp(st,.035,.965)*scale,
+                           ds*scale,dt*scale).rgb-.501961;
+    vec3 s=cross(dy,N),t=cross(N,dx);
+    vec3 U=s*ds.x+t*dt.x, D=s*ds.y+t*dt.y;
+    float k=sign(dot(dx,s))*inversesqrt(max(max(dot(U,U),dot(D,D)),1e-22));
+    // Retain large contours from the animated mesh. Shut off depth in
+    // the opening between the eyelids and across the split lip seam.
+    // Keep the captured fine structure under the lash and across the
+    // cheek. Suppress those slopes over the exposed eye itself.
+    vec2 orbit=vec2(u-.125,v-.5)*vec2(17.5,47.);
+    float globe=1.-smoothstep(.54,1.34,dot(orbit,orbit));
+    float weight=fine*face*(1.-.90*globe-.081*socket)*(1.-.66*lip);
+    // Combine the scan and fine tissue slopes in one tangent frame.
+    // Normalise only after layering the lip ridge in world space.
+    vec2 slopes=field.xy*(weight*1.70);
+    cavity=weight*clamp(field.z,-.19,.15);
+    if(scanned && fine>.22){
+      // Scan coordinates in the 160 mm plate: pupil centres +/-31 mm
+      // at row 60, mouth at row 115. Register to the animated landmarks
+      // (.125 from centre, rows .50 and .70) before taking the gradients.
+      const vec2 mm=vec2(248.,275.)/160.;
+      vec2 dermal=clamp(vec2(.5,.375)+(uv-.5)*mm,.004,.996);
+      vec3 pores=textureGrad(captured,dermal,ds*(.6*mm),dt*(.6*mm)).rgb-.501961;
+      float nearSkin=1.-smoothstep(.000029,.00025,area);
+      float depth=id==1.?.96:id==2.?.82:id==0.?.73:.63;
+      // The reference relief includes beard follicles. Limit their
+      // transfer around the philtrum and chin on clean-shaven roles.
+      float muzzle=smoothstep(.584,.69,v)*(1.-smoothstep(.064,.139,u));
+      float beard=id==1.?.32:id<2.5?.52:.85;
+      // Keep each sitter's own brow boundary across the glabella.
+      float brow=1.-smoothstep(.013,.072,abs(v-.433)+.19*u);
+      float keep=smoothstep(.22,1.,fine)*face*(1.-.94*globe)*(1.-.74*lip)
+                 *depth*(1.-beard*muzzle)*(1.-.84*brow);
+      // Subtract the broad relief that is already sculpted into the
+      // cheek. The blue channel also holds the fine reflectance map.
+      // A single, ~2 mm filtered tap separates fine lines and pigment
+      // from the relief under them. Reuse the same atlas on both tiers.
+      vec3 local=vec3(0.);
+      if(nearSkin>0.) local=(textureLod(captured,dermal,3.).rgb-.501961)*nearSkin;
+      slopes+=(pores.xy*(.84+.63*nearSkin)-.91*local.xy)*vec2(keep,-keep);
+      foldDepth=keep*clamp(pores.z*(1.+.71*nearSkin)-1.05*local.z,-.112,.078);
+      pigment*=1.+vec3(.53,.73,.77)*foldDepth+vec3(.22,-.13,-.25)*local.z*keep;
+    }
+    localN+=k*(U*slopes.x+D*slopes.y);
+  }
+  // Skin above the lip and the lip itself break the same reflection in
+  // different directions. The small wet line belongs to the lower lip.
+  localN.y+=lip*.23*clamp((.703-v)*84.,-1.,1.);
+  localN=normalize(localN);
+  vec3 n=normalize(mix(N,localN,.69));
+  float nl=dot(n,L),nv=clamp(dot(n,V),0.,1.);
+  float edge=1.-nv;
+  float chin=smoothstep(.732,.874,v);
+  float nape=smoothstep(.156,.298,u)*smoothstep(.577,.767,v);
+  float under=1.-smoothstep(-.84,.12,n.y);
+  // Soft paper key and a tall, cooler doorway. In the bar the lantern
+  // is behind the pair, so the back of the room is a second light source.
+  #ifdef COUNTER_PAIR
+  const float roomID=1.;
+  const bool seated=true;
+  const float warm=1.123;
+  const vec3 panel=vec3(1.82,1.97,2.84);
+  #else
+  float roomID=id;
+  bool seated=id==1.||id==3.;
+  float warm=id>3.5?.917:id==0.?1.32:1.123;
+  // Wide doorway opposite the table, side window by the stove, pale
+  // return off the shaded wall in Kaede. These points stay in the rooms.
+  vec3 panel=seated?vec3(1.82,1.97,2.84):id==2.?vec3(-1.3,1.28,1.94):
+             id==4.?vec3(-1.41,1.16,1.033):vec3(3.62,1.91,1.27);
+  #endif
+  vec3 F=normalize(panel-world);
+  float fill=clamp(.08+.92*dot(n,F),0.,1.);
+  // A tall softbox is bright only on the wall facing the service hatch.
+  // Model the broad turnover onto the far cheek without a view-locked
+  // vignette. The head moves through this light, the camera does not.
+  float door=clamp(.5+.5*dot(n,vec3(-.84,.522,.142)),0.,1.);
+  float crown=clamp(.4+.6*n.y,0.,1.);
+  vec3 key=mix(vec3(1.,.875,.768),gold,id==4.?.06:.16);
+  float shadeKey=portraitShade(q,normalize(source),id,socket);
+  vec3 direct=key*tissueKey(shadeKey);
+  // A cream reflector under the cheek is the top of the counter. Vary
+  // the return with the distance from the chin to the illuminated wood.
+  float clearance=max(.0,world.y-(id==4.?0.:1.03));
+  float returned=.052+.119/(1.+clearance*clearance*6.2);
+  float philtrum=1.-smoothstep(.017,.052,abs(v-.647)+.38*u);
+  float crease=smoothstep(.613,.685,v)*(1.-smoothstep(.69,.764,v))*
+               (1.-smoothstep(.001,.034,abs(u-.084+.18*(.68-v))));
+  vec3 rad=vec3(.39,.242,.178)+vec3(.24,.113,.06)*thin;
+  vec3 wrap=clamp((nl+rad)/(1.+rad),0.,1.);
+  vec3 diffuse=vec3(.08,.095,.132)+vec3(.038,.044,.046)*crown
+    +vec3(.81,.928,1.11)*fill*(seated?.496:id==0.?.264:.169)
+    +direct*wrap*(1.09*warm)+returned*gold*(.27+.63*under);
+  // Light through the shoji falls off quickly over the nose and lip.
+  // Keep the fill in the penumbra, where reflected skin tone survives.
+  diffuse+=vec3(.214,.304,.431)*door*door*(1.-.76*socket);
+  // Skin receives a broad backlight from the shelves and shoji. This is
+  // diffuse contour, so it stays still as the camera moves past.
+  float back=max(.0,dot(n,vec3(-.54,.393,-.742)));
+  diffuse+=vec3(.246,.219,.174)*back*back;
+  // Replace part of the constant ambient with indirect light from the
+  // measured room. Keep saturation in dark skin and let the jaw shelter
+  // the reflected highlight, especially underneath the eye.
+  vec3 room=interiorLight(n,roomID);
+  diffuse=max(vec3(.06),diffuse-vec3(.104,.098,.101)
+    +room*vec3(.135,.137,.161)*(.92-.38*under-.28*socket));
+  float red=smoothstep(-.56,.13,nl)*(1.-smoothstep(.05,.59,nl));
+  float soft=clamp(1.-.031*socket-.141*chin-.073*under+.73*cavity-.145*nape,.52,1.13);
+  // Delicate occlusion at the infraorbital groove and under the
+  // masseter. The light-facing edge on the cheek remains a broad lobe.
+  float trough=softSpot(vec2((u-.102)*21.,(v-.544+.18*(u-.102))*58.));
+  float malar=softSpot(vec2((u-.15)*11.,(v-.591+.18*(u-.15))*17.));
+  float jawLine=smoothstep(.717,.827,v+.26*(u-.1))*(1.-smoothstep(.146,.24,u));
+  // The inframalar hollow turns away from both the window and the key.
+  // Keep the lip margin and the cheek ridge distinct even on a small face.
+  float hollow=softSpot(vec2((u-.151)*13.,(v-.673-.29*(.133-u))*20.));
+  // The lower lip overhangs the chin. Shade its crease with the same
+  // lamp as the lip film and keep the corners clear of the moving seam.
+  float labial=softSpot(vec2(u*19.,(v-.74+.73*u*u)*98.));
+  soft*=1.-.072*philtrum-.076*crease-.055*trough-.115*jawLine*under;
+  soft+=.072*malar*max(0.,nl)-.123*hollow*(1.-.53*fill)-.122*labial;
+  // A rim of cartilage around the ear catches the opposite practical.
+  // The deep bowl stays in shadow even when the head turns.
+  float bowl=softSpot(vec2((u-.34)*57.,(v-.555)*21.))*pinna;
+  soft-=.128*bowl;
+  vec3 dye=pigment*vec3(1.,1.-.032*pouch-.067*lip,1.-.034*pouch-.034*lip);
+  dye*=vec3(1.036,1.023,1.019)+vec3(.021,-.006,-.007)*malar;
+  // Reduce flat fill at the lateral cheek without losing the warm edge.
+  diffuse*=1.-.209*smoothstep(.092,.23,u)*face*(1.-.69*wrap);
+  // The key-side door acts as a stripbox, the opposite cheek falls
+  // towards the wall. Preserve natural scan detail in that penumbra.
+  diffuse*=vec3(.779,.798,.861)+vec3(.317,.291,.263)*fill;
+  // Epidermis reflects the small frequencies. Beneath it the red channel
+  // spreads across fine wrinkles more readily than the blue. Reuse the
+  // resolved scan field, already filtered down at phone scale.
+  float scatter=clamp(dot(N,L)-nl,-.24,.24);
+  vec3 c=dye*dye*(diffuse*soft*soft+face*vec3(.47,.154,.059)*scatter*direct);
+  c*=1.+vec3(.42,.81,.87)*foldDepth;
+  c+=vec3(1.,.249,.134)*dye*(.024*red);
+  // Wide matte lobe + narrow oil lobe. Integrated source size limits
+  // the peak at grazing incidence and when the face is only a few pixels.
+  float oil=clamp(.74*bridge+.37*forehead+.29*pouch+.98*water-.59*socket,0.,1.);
+  float h=clamp(dot(localN,normalize(V+L+vec3(.0001))),0.,1.);
+  float f=clamp(dot(localN,normalize(V+F)),0.,1.);
+  float veil=soft*(1.-.81*socket)*(1.-.48*chin);
+  vec3 ray=reflect(-V,localN);
+  float exponent=9.+oil*14.;
+  vec3 reflected=roomID==4.?cafeLights(ray,exponent):barLights(interiorNormal(ray,roomID),exponent);
+  c+=reflected*veil*(.052+.102*oil)*(.78+.73*edge);
+  // Vary the width of the specular lobe with the fine pores. The smooth
+  // crest beneath the outer eyelid receives the reflection of the door.
+  float cheekFilm=smoothstep(.02,.13,u)*malar*(1.-trough);
+  float rough=clamp(.347-.172*oil*fine-.72*foldDepth-.14*cavity,.182,.46);
+  float main=(.004*areaLobe(h,.486)+(.0018+.0037*oil)*areaLobe(h,rough))*(1.-shadeKey);
+  // Merge the broad doorway and damp cheek lobe at the cheekbone.
+  float side=areaLobe(f,.337-.089*cheekFilm)*(.0026+.0034*oil+.0112*cheekFilm);
+  c+=veil*(mix(vec3(1.),key,.56)*main*smoothstep(-.09,.59,nl)
+        +vec3(.829,.898,1.)*side*fill);
+  // The bar shelf is a line source above the far cheek. Preserve its
+  // narrow amber edge where the contour leaves the field of the doorway.
+  vec3 shelf=normalize(vec3(0.,id==4.?1.16:2.04,-1.86)-world);
+  // Warm spill is tied to the face, independent of the camera rig.
+  c+=transmittedSkin(uv,id,N,V,L,shelf,1.-shadeKey,lip,bowl,dye);
+  float nearRim=max(.0,dot(shelf,n));
+  c+=vec3(.29,.169,.108)*nearRim*edge*(.48+.52*veil);
+  c+=rim*.043*edge*edge*smoothstep(-.47,.71,n.x)*(.7+.3*veil);
+  vec2 medial=vec2(u-.125,v-.5)*vec2(16.7,44.);
+  float tissueMask=face*smoothstep(.73,1.44,dot(medial,medial));
+  c=livingSkin(c,uv,id,area,localN,V,L,tissueMask,cavity);
+  // Compress only highlights. Retain the measured shadows on dark skin.
+  // A soft shoulder on the practical keeps the colour of the key.
+  // Leave the lower two thirds open to the scanned tonal variation.
+  vec3 hot=max(vec3(0.),c-vec3(.513,.541,.569));
+  c-=hot*hot/(vec3(.45,.414,.395)+hot);
+  return sqrt(max(c,vec3(0.)));
+}
+`;var jt=`
+attribute vec3 guide;
+uniform vec4 combA,combB;
+void settleHair(inout vec3 q,inout vec3 N,float role,float clockSec,vec4 mood){
+  if(guide.z<=0.)return;
+  float t=guide.y, phase=guide.z*6.2831853;
+  float bob=step(2.5,role);
+  float longEnd=bob*smoothstep(.39,.65,palette.y);
+  float flex=t*t*(.00111+.00256*longEnd);
+  // Phase and compliance are shared by both edges of a ribbon. The
+  // exposed locks lag the part with a delay increasing down the shaft.
+  float seed=fract(guide.z*91.73);
+  float offset=phase+.37*role;
+  float gust=.71*sin(1.74*clockSec+.67*role-.72*t)
+    +.29*sin(3.21*clockSec+offset-.86*t);
+  float fine=sin((2.32+.94*seed)*clockSec+phase-1.11*t);
+  vec4 load=role==3.?combB:combA;
+  // Both sides of a ribbon share the same lag. Short temple hairs
+  // follow the faster mode. Long ends retain the slower mode after a nod.
+  float loose=step(139.5/255.,guide.z);
+  float sweep=clamp(.06+.29*seed+.384*longEnd+.21*t+.077*loose,0.,1.);
+  vec2 inertia=mix(load.xy,load.zw,sweep);
+  float exposed=.69+.31*smoothstep(.037,.072,abs(q.x));
+  #ifdef STREET_HAIR
+    gust*=1.24;
+  #endif
+  vec3 fall=vec3(.59*gust+.183*fine,-.12+.071*fine,.24*mood.z-.28*gust);
+  // Rotational inertia about the head centre. A turn carries the two
+  // temples in opposite depth directions. Travel on the slower mode
+  // moves towards the tips while the root remains exactly pinned.
+  vec3 radial=normalize(q+vec3(0.,0.,.013));
+  vec3 arc=cross(vec3(-inertia.y,inertia.x,0.),radial);
+  vec2 recoil=(load.zw-load.xy)*seed*(t-.325);
+  float mobility=(.82+.39*seed+.22*loose)*exposed;
+  fall.xz+=mobility*(inertia*vec2(.72,.67)+.94*arc.xz+.66*recoil);
+  fall.y+=.36*mobility*arc.y;
+  // A free tip can lift out of its bed, but a turn toward the head
+  // should let it slide over the scalp rather than disappear inside.
+  fall-=.81*min(.0,dot(radial,fall))*radial;
+  // Ease the response limit instead of hard clipping it against the hood.
+  fall*=inversesqrt(1.+.38*dot(fall,fall));
+  // Pull the airborne tufts down into the bed at the crown. A touch of
+  // lift towards the tips keeps dark fibres visible against dark roots.
+  float arch=4.*t*(1.-t);
+  // Fine flyaways follow the outside of the cut. Seat their arches closer
+  // to the crown, then break the outline in groups near the free ends.
+  float tipLift=loose*(seed-.41)*t*t*(.00136+.00063*longEnd);
+  // The wide, short guides sit several millimetres above the scanned
+  // temples. Draw those arches in more than the finer overlying strands.
+  float shortLock=1.-max(bob,loose);
+  float bed=arch*(.00213+.00119*shortLock+(.00067-.00043*shortLock)*cos(phase));
+  q+=flex*fall+radial*((.00042-.00193*shortLock)*t*t+tipLift-bed);
+  N=normalize(mix(N,radial,.25)+t*(.056*fall+.037*arc));
+}
+`,Ht=`
+// Continuous rest-space noise. Interpolating adjoining roots keeps each
+// clump coherent down its length without the cadence of a sine comb.
+vec3 rootVariation(vec3 cell){
+  vec3 p=fract(cell*vec3(.1031,.11369,.13787));
+  p*=p+33.33;
+  return 2.*fract((p+p)*p)-1.;
+}
+vec3 combTexture(float s,float footprint,float wave,float phase){
+  vec3 count=vec3(71.,179.,488.);
+  vec3 x=count*s+phase+vec3(.14,.39,.67)*wave;
+  vec3 cell=floor(x), blend=fract(x);
+  blend=blend*blend*(3.-2.*blend);
+  vec3 noise=mix(rootVariation(cell),rootVariation(cell+1.),blend);
+  return noise*(1.-smoothstep(vec3(.32),vec3(.97),count*footprint));
+}
+vec3 styleHair(vec3 c,vec3 pigment,vec2 uv,float id,vec3 world,vec3 N,
+               vec3 V,vec3 L,vec3 gold,vec3 rim,float part,vec3 card,vec3 head){
+  vec2 vertical=vec2(dFdx(uv.y),dFdy(uv.y));
+  vec3 px=dFdx(world),py=dFdy(world);
+  vec2 ribbon=vec2(dFdx(card.x),dFdy(card.x));
+  bool lock=part==13.,bob=id>2.5,grey=id==1.||id==2.;
+  float u=uv.x-.5,x=abs(u),v=uv.y;
+  // Follow the hairline of each actor. Exclude the eyes, ears and cheeks.
+  float hairline;
+  if(bob){
+    // Match the temple landmarks in fitFringe. Kaede has an exposed
+    // right temple, Nao's centre split falls softly towards both ears.
+    float z=abs(u-(id==3.?-.026:.078));
+    float edge=id==3.?mix(.24,.219,step(0.,u)):
+                         mix(.271,.296,step(0.,u))+.018*step(0.,u)*smoothstep(.36,.58,v);
+    hairline=id==3.?.235+.118*smoothstep(.04,.211,z)+.017*smoothstep(-.02,.024,u):
+                    .177+.052*smoothstep(.025,.147,z)+.129*smoothstep(.117,.228,-u)+.051*smoothstep(.212,.265,u);
+    hairline=mix(hairline,.745,smoothstep(edge-.044,edge+.005,x));
+    hairline+=.078*smoothstep(.29,.41,x);
+  }else{
+    float crown=id<.5?.231:id==1.?.249+.035*(1.-smoothstep(.028,.103,abs(u+.016))):
+                      .274-.118*u-.057*smoothstep(.103,.202,-u)-.019*smoothstep(.107,.184,u);
+    crown+=.005*sin(34.*u+id);
+    float fade=id<.5?.273:.259;
+    hairline=mix(crown,id<.5?.303:.446,smoothstep(fade-.021,fade+.035,x));
+    hairline+=(id<.5?.312:.218)*smoothstep(.364,.437,x);
+  }
+  // Comb in the scan's rest chart. Take derivatives before the coverage
+  // branch so a quad straddling the hairline still has a valid tangent.
+  float front=(1.-smoothstep(.15,.36,x))*(1.-smoothstep(.15,.44,v));
+  float split=id==3.?-.026:id==4.?.078:0.;
+  float sweep=grey?(id==1.?1.17:-1.38):(2.*smoothstep(-.043,.043,u-split)-1.)*(bob?.84:.21);
+  // Carry the sweep past the ends of the silver fringes. If its weight
+  // falls too early the comb reverses just above the forehead.
+  float bend=grey?(1.-smoothstep(.15,.36,x))*sweep:front*sweep;
+  vec2 turns=vec2(37.*u+v*13.+id,71.*u-v*19.);
+  float wave=dot(sin(turns),vec2(1.,.43));
+  float curl=id<.5?.009:grey?.0027:.0022;
+  // Keep the azimuth of each fibre through the curved underside.
+  // Projecting a planar coordinate onto the convex bob closed the
+  // isolines into concentric rings behind the ear. Replace the scanned
+  // collar pigment, keeping one continuous comb from roots to tips.
+  float hem=bob?smoothstep(id==4.&&u>0.?.244:.203,.297,x+.005*wave)*
+                 smoothstep(.315,.494,v):0.;
+
+  float down=v-.175;
+  // Bound displacement to 0.079 UV so the field stays monotonic
+  // through either temple even on the more sharply swept crop.
+  float span=grey?down*inversesqrt(1.+160.*down*down):down;
+  float s=u-bend*span+curl*wave;
+  float dx=dFdx(s),dy=dFdy(s);
+  if(!lock && v>=hairline+.057 && hem<=0.)return c;
+  float footprint=length(vec2(dx,dy));
+  vec3 textureTone=combTexture(s,footprint,wave,id*5.2)*(1.-vec3(.69,.31,.06)*hem);
+  float group=textureTone.x;
+  // The host wears a coiled crop. Break up its vertical highlights
+  // with short clusters, filtering both dimensions on a receding head.
+  #ifndef COUNTER_PAIR
+  if(id<.5){
+    float pitch=max(footprint,length(vertical));
+    float keep=1.-smoothstep(.003,.012,pitch);
+    vec2 loop=vec2(u*385.,v*311.)+wave*2.8+1.79*textureTone.xy;
+    float coil=sin(loop.x+2.03*sin(loop.y))*.6+.4*cos(loop.y+.97*sin(loop.x));
+    group=mix(group,.53*textureTone.x+.62*coil,keep);
+    textureTone.yz+=vec2(.48,.27)*coil*keep;
+  }
+  #endif
+  // Root-to-tip card coordinates are independent of the scanned atlas.
+  // Use them for the fibre direction, not the direction of a paint seam.
+  bool guided=lock&&card.z>0.;
+  bool fringe=guided&&card.z>139.5/255.;
+  float width=length(ribbon);
+  if(guided){dx=ribbon.x;dy=ribbon.y;}
+  // Project into the tangent plane of the smooth normal so a flat guide
+  // does not reflect a different stripe on each of its two triangles.
+  vec3 raw=px*dy-py*dx;
+  raw-=N*dot(raw,N);
+  vec3 T=raw*inversesqrt(max(1.e-19,dot(raw,raw)));
+  if(T.y>.0)T=-T;
+  // Two incommensurate widths and independent pixel filters. Thin fibres
+  // merge into the photographic scalp as the camera leaves the counter.
+  float strand=dot(textureTone.yz,vec2(.72,.58));
+  float taper=1.;
+  float body=1.;
+  if(guided){
+    float seed=6.2831853*card.z*(fringe?4.81:1.83);
+    float drift=sin(5.1*card.y+seed);
+    float arc=card.x+.065*drift+.034*sin(11.*card.y+seed);
+    vec2 pitch=vec2(10.2,22.8);
+    vec2 lines=sin(arc*pitch+seed+vec2(.37*drift,.83*drift));
+    lines*=1.-smoothstep(vec2(.8),vec2(3.),pitch*width);
+    float crest=1.-abs(2.*card.x-1.);
+    float tip=smoothstep(.22,.93,card.y);
+    body=smoothstep(.0,.49,crest+.21*lines.y)*(1.-.81*smoothstep(.57,1.,card.y));
+    float resolved=1.-smoothstep(.17,.62,width);
+    taper=mix(.86,.66+.34*crest,resolved)*(.86+.21*tip);
+    strand=.66*dot(lines,vec2(.67,.33))+.34*strand;
+    group=.4*group+.39*sin(seed)+.21*drift;
+  }
+  float lengthwise=smoothstep(.027,.13,v);
+  float tone=.925+(.143*group+.51*strand)*(.58+.42*lengthwise);
+  // Align the cuticle shine to the much finer underlying comb, including
+  // broad cards whose two sides straddle a lock. Pixel integration fades
+  // these broken highlights before a strand becomes a bright speck.
+  float hairGrain=.24*textureTone.x+.51*textureTone.y+.61*textureTone.z;
+  tone*=1.+.129*hairGrain;
+  // Individual translucent wisps break up the skin boundary. Use the
+  // photographed pigment to gate the dark fringe on the two bobs.
+  float border=v-hairline-.011*group-.024*strand;
+  float density=lock?1.:max(.93*hem,1.-smoothstep(-.046,.018,border));
+  float veil=lock?0.:smoothstep(-.051,-.006,border)*(1.-smoothstep(-.006,.032,border));
+  if(density+veil<=0.)return c;
+  vec3 H=normalize(L+V+vec3(.0001));
+  float tilt=dot(H,T)+.044*group+.018*strand;
+  // White cuticle reflection, then a wider, dye-filtered internal bounce
+  // displaced towards the roots. Both follow the same fibres.
+  vec2 lobe=tilt+dot(H,N)*vec2(.139,-.224);
+  vec2 gloss=max(vec2(0.),1.-lobe*lobe);
+  gloss*=gloss;gloss*=gloss;gloss*=gloss;
+  float primary=gloss.x*gloss.x;
+  primary*=primary;
+  float key=smoothstep(-.37,.92,dot(N,L));
+  float edge=clamp(1.-abs(dot(N,V)),0.,1.);
+  float crown=smoothstep(-.1,.82,N.y);
+  // Keep the shape of the captured highlights but separate the cool,
+  // inky bob from the roasted chestnut side part and two silver crops.
+  vec3 tint=id==3.?vec3(.59,.646,.693):id==4.?vec3(.747,.704,.69):
+            id==2.?vec3(.79,.759,.771):grey?vec3(.826,.819,.833):vec3(.84,.827,.812);
+  vec3 dye=pigment*tint;
+  float protective=bob?smoothstep(.25,.61,pigment.r):0.;
+  if(bob){
+    vec3 shaft=id==4.?vec3(.187,.114,.08):vec3(.079,.067,.068);
+    // Replace pale scalp bleed at the part with a fine pigmented root
+    // shadow while keeping the split translucent along its outer edge.
+    float partBed=front*(1.-smoothstep(-.058,.01,border));
+    dye=mix(dye,shaft,lock?.91*protective:.31*partBed+.48*protective*veil);
+    // At the cut edge the capture runs sideways onto the collar. Carry
+    // the comb down across that seam and round the tips under the jaw.
+    float thread=.837+.106*group+.314*strand;
+    vec3 nape=shaft*thread*(.87+.34*edge)+rim*(.014+.031*edge)*thread;
+    dye=mix(dye,nape,hem);
+    c=mix(c,nape,hem);
+  }else if(grey){
+    // Preserve the photographed roots, ease the compressed highlights at
+    // the crown into the finer swept comb instead of repeating a wave.
+    float parting=(1.-smoothstep(.19,.317,x))*(1.-smoothstep(-.051,.023,border));
+    vec3 ash=vec3(.286,.279,.273)*(1.+.29*strand+.14*group);
+    dye=mix(dye,ash,.71*parting);
+    c=mix(c,ash,.61*parting);
+  }
+  vec3 base=dye*(vec3(.36,.375,.426)+(.156+.54*key)*gold+rim*.17*crown);
+  float polish=id==3.?.86:id==4.?.93:grey?.66:.51;
+  vec3 sheen=mix(vec3(1.),gold,.29)*(.008+.139*primary*polish);
+  sheen+=gold*(.039+.103*dye)*gloss.y;
+  sheen*=.29+.71*key;
+  sheen+=rim*(.043+.087*gloss.y)*edge*edge*(.51+.49*crown);
+  // The long practical above the bar rolls across the part as the head
+  // turns. Shift and roughen the strip along combed groups instead of
+  // outlining the triangular edges of individual guides.
+  float lamp=reflect(-V,N).y+.054*group+.026*strand;
+  float strip=smoothstep(.47,.862,lamp)*(1.-smoothstep(.86,1.036,lamp));
+  float breakup=1.+.31*group+.39*strand;
+  sheen+=mix(vec3(1.),gold,.38)*breakup*(strip*.12*polish+.03*crown*edge);
+  // A damp continuous band sits beneath the sharp individual fibres.
+  // Fade the band at the part rather than painting across the forehead.
+  sheen*=(.76+.14*key)*(.73+.27*lengthwise)*(1.-.39*hem);
+  if(lock){
+    float back=smoothstep(.05,.76,-dot(L,V));
+    float spread=max(0.,1.-abs(dot(T,L)));
+    // Keep opaque flyaways close to the scanned scalp tone while
+    // retaining transmission under backlighting.
+    sheen*=.88+.1*crown;
+    sheen+=gold*(.008+.089*back)*spread*(.64+.36*edge);
+    sheen*=taper;
+    tone=mix(tone,1.,.18);
+  }
+  float close=1.-smoothstep(.003,.011,footprint);
+  float wisp=veil*close*(.58+.38*group+.29*strand);
+  // At a grazing angle the footprint can exceed the width of the
+  // entire guide. Merge the glint into the photographed underlayer
+  // instead of leaving a sequence of bright dots along the silhouette.
+  float cover=guided?mix(.82,.45,smoothstep(.29,1.18,width)):.96;
+  // Soften the line where broad hair ribbons intersect the photographic
+  // scalp. A broad highlight should continue across adjacent guides.
+  if(guided && bob && !fringe){
+    float side=1.-abs(2.*card.x-1.);
+    float lift=smoothstep(.064,.41,card.y)*(1.-smoothstep(.78,1.,card.y));
+    cover*=.62+.23*smoothstep(.06,.69,side)+.11*lift;
+    sheen*=.74+.14*lift;
+  }
+  if(guided && !fringe){
+    float opacity=grey?.39:bob?.65:.72;
+    cover*=mix(opacity,.98,body);
+    // Pale hair has a broad transmission lobe, so black guide edges
+    // must not turn into dark radial streaks on the crown.
+    if(grey){
+      // Silver guide cards must not look like pale strips of paper.
+      // Let the ash roots show through and tint the overlapping side
+      // fibres with the cool shoji, with a warmer lobe at the tips.
+      vec3 silver=id==2.?vec3(.554,.527,.512):vec3(.421,.405,.396);
+      vec3 lamp=vec3(.412,.434,.486)+gold*(.14+.47*key);
+      vec3 fibre=silver*lamp*(.93+.26*strand+.12*group);
+      // Attenuate the exposed edge of frontal cards. The matte bed is
+      // continuous at the scalp, the highlight belongs to the centre.
+      float temple=smoothstep(.096,.264,x)*(1.-smoothstep(.31,.44,v));
+      float bed=max(front,temple);
+      // The short cuts show pale scalp texels along a turning card.
+      // Compress those bright seams towards the local root shade.
+      c=mix(c,min(c,fibre),.92*bed);
+      base=mix(base,fibre,.51*bed);
+      cover*=.43+.46*body;
+      sheen*=.81+.19*body;
+    }
+    // Keep shading across every card continuous at the moving roots.
+    // Avoid flashes of bright forehead where a lock turns under.
+    float softRoot=smoothstep(.06,.28,card.y);
+    sheen*=mix(.45,.97,softRoot)*(.68+.32*body);
+    // Each guide samples the matching skin at its terminal ring. Unify
+    // the two surfaces at the very tip without alpha sorting.
+    cover*=1.-.56*smoothstep(.71,1.,card.y);
+  }
+  if(fringe){
+    // Integrate the two edges against a pixel. Sample the same patch of
+    // the resting scan as the strand crosses the forehead. This softens
+    // the transition without sorting or a second transparent draw.
+    vec2 sides=clamp(.5+vec2(card.x,1.-card.x)/max(.003,width),0.,1.);
+    float overlap=sides.x+sides.y-1.;
+    float mass=overlap*(1.-.56*smoothstep(.47,1.,card.y));
+    // A ribbon is opaque. Reconstruct the photographic bed at each
+    // side, preserving its contrast through a central group of fibres.
+    float splitFibre=smoothstep(.13,.41,min(card.x,1.-card.x)+.146*strand);
+    mass*=.47+.53*splitFibre;
+    vec3 root=bob?(id==3.?vec3(.139,.105,.095):vec3(.212,.137,.103)):
+                   grey?vec3(.416,.38,.355):vec3(.093,.066,.053);
+    vec3 shaft=root*(vec3(.39,.387,.42)+(.24+.61*key)*gold);
+    base=mix(base,shaft,bob?.66:.39);
+    // At a curled tip the atlas can show a pale neck texel where the
+    // strand has turned over. Keep the line's shadow even at subpixel
+    // coverage instead of leaving light pins on the underside.
+    if(bob){
+      float collar=smoothstep(.4,.51,v)*smoothstep(.211,.289,x);
+      c=mix(c,min(c,shaft+.016),collar);
+    }
+    if(grey){
+      c=mix(c,min(c,shaft+.04),.69);
+      sheen*=.49+.32*mass;
+    }
+    cover=mass*(.56+.14*strand);
+  }
+  // A soft warm reflection from the counter catches the returning tips.
+  // Pigment and highlight share the filtered comb, even at grazing angles.
+  vec3 bounce=(gold*.029+rim*.021)*(.89+.41*group+.49*strand);
+  vec3 result=mix(c,(base+sheen)*tone,density*cover);
+  result+=bounce*(hem*(.61+.39*edge));
+  // A single broad anisotropic highlight from the shoji. The tangent
+  // varies along the hair, but the falloff spans neighbouring guides.
+  float fall=dot(N,V);
+  vec3 windowHalf=normalize(V+vec3(-.64,.76,.22));
+  float sweepLight=dot(N,windowHalf);
+  // An elongated shoji reflection is brightest when the half vector
+  // crosses the fibres. The offset varies with the direction of each
+  // clump and broadens to a soft sheen at phone-sized footprints.
+  float crossFibre=dot(T,windowHalf)+.106*sweepLight+.082*group+.036*strand;
+  float roll=1.-smoothstep(.035,.43+.19*(1.-close),abs(crossFibre));
+  float band=smoothstep(.39,.92,sweepLight+.058*hairGrain);
+  band*=mix(.53,1.98,roll);
+  float breakUp=clamp(.53+.33*hairGrain+.41*strand+.17*group,.0,1.32);
+  float energy=(id==0.?.069:grey?.066:.157)*(.49+.51*key);
+  vec3 shine=mix(vec3(.615,.784,1.),gold,.187);
+  float cuticle=guided?(.38+.62*body)*smoothstep(.0,.23,card.y):1.;
+  result+=shine*energy*density*band*breakUp*cuticle;
+  // Tint light leaking through the curled ends, keeping the skin clear.
+  float flank=smoothstep(.14,.37,x)*(1.-smoothstep(.76,.91,v));
+  result+=gold*.067*flank*breakUp*edge*density*(.48+.52*abs(fall));
+  // The finest hairs blend over warm skin at the temple. Fade their
+  // footprint smoothly as the counter moves away from the visitor.
+  return result*(1.-wisp*(grey?.083:.237));
+}
+// Both street and counter use the original cylindrical chart. Keep
+// the short call for street shaders without a head-space varying.
+vec3 styleHair(vec3 c,vec3 pigment,vec2 uv,float id,vec3 world,vec3 N,
+               vec3 V,vec3 L,vec3 gold,vec3 rim,float part,vec3 card){
+  return styleHair(c,pigment,uv,id,world,N,V,L,gold,rim,part,card,
+                   vec3(0.));
+}
+`;var Et=`
+vec4 moveLids(inout vec3 shift,inout vec3 n,vec2 uv,float id,vec4 mood,vec2 look){
+  float x=abs(abs(uv.x-.5)-.125);
+  float y=uv.y-.5;
+  // A smile gathers the cheek under the lower lid. It must not trigger
+  // the same downward sweep as a blink. The tiny bilateral offset tapers
+  // at both ends, so both margins always meet at the recorded blink peak.
+  float side=sign(uv.x-.5);
+  float squint=clamp(.29*mood.y+.038*mood.w,0.,.34);
+  float phase=mood.x*(1.-mood.x);
+  float blink=clamp(mix(squint,1.,mood.x)+side*.078*phase,0.,1.);
+  vec2 target=clamp(look,vec2(-.0105,-.0055),vec2(.0105,.0055));
+  if(x<.055 && abs(y)<.06){
+    float envelope=1.-smoothstep(.004,.055,x);
+    float strip=1.-smoothstep(.011,.057,abs(y));
+    float lid=envelope*strip;
+    float roll=lid*blink;
+    // Finish the last fraction of a millimetre without collapsing
+    // the upper and lower triangles onto the same point.
+    float compression=id<.5?.241:id<1.5?.285:id<2.5?.267:.260;
+    #ifdef FITTED_ORBIT
+    // Narrower eyes have a shorter lower-lid rise under the cheek
+    // corrective. Carry that margin a fraction of a millimetre farther.
+    compression+=id==1.?.012:id==2.?.009:.0;
+    float lowerLift=id==1.?.000145:id==2.?.000096:.0;
+    shift.y+=lowerLift*roll*clamp(y*101.,0.,1.);
+    #endif
+    // Upper margin sweeps about three times as far as the lower one.
+    // Let the globe bulge under the lids halfway through the downstroke.
+    float hover=4.*blink*(1.-blink);
+    // Above the lash the skin unfurls over the globe. Extending the
+    // compressed centre strip past the margins also collapses the crease.
+    float hinge=clamp(y,-.00825,.01025);
+    shift.y+=compression*(hinge-.0055)*roll-.059*target.y*lid*(1.-blink);
+    shift.z+=.00108*roll+.00074*lid*hover;
+    // Share the displacement with the infraorbital skin. Keep the lid
+    // margin calibration at full closure. The crease softens as the skin
+    // stretches over the globe and reforms when the gaze settles.
+    float gather=squint*(1.-mood.x)*envelope;
+    float bag=smoothstep(-.006,.011,y)*(1.-smoothstep(.013,.044,y));
+    float crease=smoothstep(-.046,-.025,y)*(1.-smoothstep(-.025,-.01,y));
+    shift.y+=.00288*gather*bag-.00061*blink*envelope*crease;
+    shift.z+=.00218*gather*bag-.00039*(1.-blink)*envelope*crease;
+    n.y+=roll*(hinge-.0055)*4.85+.16*gather*bag+.061*crease*roll;
+    #ifdef FITTED_ORBIT
+    // Let the raised apex recede as the two lips of the eyelid meet.
+    // The fitted central strip is already straight across the iris.
+    float depth=clamp(y*108.,-1.,1.);
+    shift.z-=.00025*roll*(1.-depth*depth);
+    #else
+    // Upper and middle ring correction relative to the lower margin.
+    // Taper towards the crease. Don't move the inner and outer canthi.
+    vec4 fit=id<.5?vec4(-.45,-1.20,.17,-.12):
+             id<1.5?vec4(.04,.0,.5,.71):
+             id<2.5?vec4(-1.04,-2.63,.34,.04):
+             id<3.5?vec4(.33,.67,.79,1.04):vec4(.17,.17,.58,.54);
+    float a=smoothstep(-.019,-.008,y)*(1.-smoothstep(-.008,0.,y));
+    float b=smoothstep(-.008,0.,y)*(1.-smoothstep(0.,.01,y));
+    // Project the central row between both moving edges. Different
+    // corneal heights otherwise let it overtake the upper lid on closure.
+    float ridge=id<.5?.071:id<1.5?.395:id<2.5?.217:id<3.5?.153:.085;
+    shift.y-=.001*ridge*b*roll;
+    vec2 correction=fit.xy*a+fit.zw*b;
+    shift.xz+=.001*roll*vec2(sign(uv.x-.5),1.)*correction;
+    #endif
+  }
+  return vec4(target,blink,mood.w);
+}
+`,Ct=`
+vec3 eyeSurface(inout vec3 pigment,vec3 world,vec3 N,vec3 V,vec3 L,vec2 tile,float id){
+  vec2 uv=palette.xy;
+  vec2 eye=uv-vec2(uv.x<.5?.375:.625,.5);
+  // Project the actual lamp into the scan's tangent frame. The sign of
+  // the Jacobian matters for Nao's reflected seat and the two doorways.
+  vec2 sx=dFdx(uv),sy=dFdy(uv);
+  vec3 dx=dFdx(world),dy=dFdy(world);
+  if(abs(eye.x)>=.055||abs(eye.y)>=.044)return vec3(0.);
+  const vec2 atlas=vec2(1./3.,1./2.);
+  vec2 pixel=min(abs(sx)+abs(sy),vec2(.014));
+  float blink=eyes.z;
+  // The canthus nearest the nose sits slightly lower. Measure each
+  // opening in the original scan chart, then follow the two margins
+  // towards one shared arc. Negative x is nasal on both sides.
+  float x=eye.x*sign(uv.x-.5)/.055;
+  float end=abs(x);
+  float corner=1.-smoothstep(.743,1.,end);
+  float arc=1.-end*end;
+  float tilt=-x*(id==0.?.0049:id==3.?.0042:.0027);
+  float low=tilt+arc*(id==3.?.0123:id==2.?.012:id==4.?.016:.0151);
+  float high=tilt-arc*(id==2.?.0097:id==3.?.0135:id==4.?.015:.0121);
+  high+=arc*(.0017*x-.0032*(1.-smoothstep(.0,.45,abs(x+.39))));
+  low-=arc*.0026*x;
+  // Most travel is already in the animated mesh. Reduce the remaining
+  // chart-space sweep while the projected globe is still visible.
+  float spread=blink/(1.+.86*(1.-blink)*arc);
+  float seam=tilt+.009*arc;
+  float top=mix(high,seam,spread),bottom=mix(low,seam,spread);
+  float broad=.00125+.57*pixel.y;
+  float upper=eye.y-top,lower=bottom-eye.y;
+  float wet=smoothstep(-broad,broad,min(upper,lower))*corner*
+            smoothstep(.0,.0016+pixel.y,bottom-top);
+  // Hold the pupil fixed in the socket as tissue slides over it.
+  vec2 gaze=eyes.xy*(1.-smoothstep(.68,.97,blink));
+  vec2 centre=eye-gaze;
+  float press=.91*blink*(1.-smoothstep(.007,.055,abs(eye.x)));
+  centre.y+=.0011-(eye.y-.0055)*press;
+  #ifndef FITTED_ORBIT
+  // Both captured lid margins are wider than the centre scan row.
+  // Remove its 0.3\u20130.9 mm inward dip from the optical coordinates only.
+  // The actual moving lid, its corners and the wet rim stay attached.
+  float ring=max(0.,1.-max(-eye.y*123.,eye.y*99.));
+  float inset=id==3.?.00283:id==2.?.00313:id==4.?.00157:.00132;
+  centre.x-=sign(uv.x-.5)*ring*inset*arc*(1.-blink);
+  centre.y+=min(.0049,eye.x*eye.x*8.6)*(1.-blink);
+  #endif
+  // Resolve the iris roughly 3 mm behind the curved cornea. Restrict
+  // parallax to the visible aperture so the adjacent brow and lash never
+  // inherit the pupil's displacement. The scan folds over the lid margin,
+  // so UV tangents jump at every ring. Use only their handedness, then
+  // construct a continuous corneal frame from the interpolated normal.
+  float jac=sign(sx.x*sy.y-sy.x*sx.y);
+  vec3 uAxis=normalize(vec3(N.z,0.,-N.x)+vec3(1e-7,0.,0.));
+  vec3 vAxis=cross(N,uAxis);
+  uAxis*=sign(jac*dot(uAxis,dx*sy.y-dy*sx.y));
+  vAxis*=sign(jac*(dy.y*sx.x-dx.y*sy.x));
+  vec2 slope=vec2(dot(V,uAxis),dot(V,vAxis));
+  vec2 incidence=vec2(dot(L,uAxis),dot(L,vAxis));
+  float nv=clamp(dot(N,V),0.,1.);
+  vec2 bend=.749*slope*inversesqrt(max(.43,1.-.561*dot(slope,slope)));
+  vec2 r=(centre-.0035*bend*arc)*vec2(45.,49.);
+  // Keep the pupil elliptical along a receding gaze, without distorting
+  // either the caruncle or the wet film fixed over the lower eyelid.
+  r+=.19*dot(slope,r)*slope;
+  float radial=length(r);
+  float aa=clamp(22.*length(pixel),.075,.44);
+  // Dim rooms dilate the pupil more than the exposed kitchen.
+  // Keep the response coherent across the shaded iris.
+  float size=(id==2.?.486:id==4.?.512:.552)-.043*clamp(dot(N,L),0.,1.);
+  float pupil=1.-smoothstep(size-aa,size+aa,radial);
+  float limbus=smoothstep(.762-aa,.978+aa*.39,radial);
+  float cornea=1.-smoothstep(.985-aa,1.015+aa,radial);
+  if(houseReady){
+    // Continue actual per-actor skin over the old iris and liner. Use
+    // adjacent lid skin clear of the brow, with continuous falloff on
+    // every edge. No extra texture lookup on an open eye.
+    float retreat=id==3.?.029:.021;
+    float cap=smoothstep(max(-.043,high-retreat),high-.005,eye.y)*
+              (1.-smoothstep(low+.003,low+.017,eye.y))*corner;
+    // At full closure the corners need the skin of the adjacent
+    // orbit too, especially the photographed inner tear duct.
+    float closure=smoothstep(.35,.86,blink);
+    float blend=(1.-smoothstep(.022,.043,abs(eye.y)))*
+                (1.-smoothstep(.79,1.,end));
+    float cover=max(cap*smoothstep(.086,.504,blink),blend*closure);
+    if(id==3.){
+      // Carry the photographed liner through the outer corner without
+      // stretching its dark edge vertically over a closing lid.
+      float wing=smoothstep(.58,.83,x)*(1.-smoothstep(.858,1.,x));
+      cover=max(cover,wing*closure*(1.-smoothstep(.009,.026,abs(eye.y+.011))));
+    }
+    if(cover>0.){
+      // The short hair on Kei and Hotaru's brows projects into
+      // the upper patch. Continue the infraorbital skin there.
+      float field=(id==1.||id==2.)?.559:id==3.?.456:.46;
+      vec2 lash=vec2(uv.x+.004*sign(eye.x)*arc,field+.27*eye.y-.003*arc);
+      vec3 silk=textureGrad(houseMap,(tile+lash)*atlas,
+                 sx*vec2(.333333,.18),sy*vec2(.333333,.18)).rgb;
+      float glow=1.-smoothstep(.0,.015,abs(upper+.008));
+      float fold=1.-smoothstep(.0,.0045+pixel.y,abs(upper+.013-.005*blink));
+      float hood=1.-smoothstep(.001,.006+pixel.y,abs(eye.y+.020*arc-.006*end));
+      float roll=mix(.915+.11*glow-.08*fold,.86+.14*arc-.13*hood,closure);
+      pigment=mix(pigment,silk*(roll-.067*end),cover);
+    }
+    // The top lid casts a soft occlusion band on the globe. Retain
+    // a rose tint beside the tear duct and a dark, irregular limbal rim.
+    float shade=smoothstep(-.002,.013,upper);
+    float duct=smoothstep(.48,.95,end);
+    vec3 sclera=mix(vec3(.663,.659,.653),vec3(.527,.368,.335),duct);
+    // The nasal fold reddens the medial crescent. At the opposite edge
+    // the sclera turns away and picks up shadow from the outer canthus.
+    float fold=smoothstep(.38,.92,-x);
+    sclera*=vec3(1.,1.-.14*fold,1.-.16*fold)*(1.-.21*end*end);
+    float convex=1.-smoothstep(.15,.94,abs(x-.17*incidence.x));
+    sclera+=vec3(.077,.071,.061)*convex*shade;
+    // Continue a fine, warm lid over the static baked irises. In profile
+    // the old iris reached several texels below the moving meniscus.
+    // Use the nearby pigment, not a constant strip of skin.
+    float margin=1.-smoothstep(.0008,.0088+.32*pixel.y,abs(lower+.0023));
+    float warmth=margin*corner*(1.-smoothstep(.06,.48,blink));
+    vec3 foldTint=id==0.?vec3(.387,.234,.176):id==3.?vec3(.625,.437,.393):
+                     vec3(.638,.433,.351);
+    pigment=mix(pigment,foldTint,warmth*(id==3.?.86:.48));
+    vec3 crypt=id==1.?vec3(.273,.187,.134):id==2.?vec3(.234,.139,.086):
+      id==3.?vec3(.208,.124,.079):id==4.?vec3(.243,.15,.091):vec3(.197,.112,.064);
+    float fibres=1.;
+    if(aa<.26 && radial>.17 && radial<1.18){
+      // Double the iris direction in complex space to split radial
+      // sectors without atan or a high-frequency angular seam. The two
+      // bands dissolve as soon as the iris is a few pixels wide.
+      vec2 dir=r/radial;
+      vec2 d2=vec2(dir.x*dir.x-dir.y*dir.y,2.*dir.x*dir.y);
+      vec2 d4=vec2(d2.x*d2.x-d2.y*d2.y,2.*d2.x*d2.y);
+      vec2 d8=vec2(d4.x*d4.x-d4.y*d4.y,2.*d4.x*d4.y);
+      float weave=2.*d8.x*d8.y*(.23*radial+.05)+.145*d8.x;
+      fibres+=weave*(1.-smoothstep(.054,.21,aa));
+    }
+    // The upper lid shades the iris. The opposite crescent picks up
+    // transmitted light, broken into sectors by the radial fibres.
+    float crescent=clamp(-dot(r,incidence)+.16,0.,1.);
+    float collar=1.-smoothstep(.015,.09+aa,abs(radial-size-.135));
+    float light=clamp(.24+.78*dot(N,L),0.,1.);
+    vec3 stroma=crypt*(.702+.32*shade+1.08*crescent*light)*fibres;
+    stroma+=vec3(.052,.031,.011)*(.78*collar+1.-smoothstep(.44,.67,radial));
+    stroma+=vec3(.073,.046,.017)*shade*max(.0,r.y)*fibres;
+    stroma=mix(stroma,vec3(.067,.043,.033),limbus);
+    vec3 globe=mix(sclera,mix(stroma,vec3(.025,.018,.022),pupil),cornea);
+    globe*=(.51+.49*shade)*(1.-.144*duct);
+    // In the last part of a blink the projected opening is narrower
+    // than a pixel. Shadow from the lid falls on the white of the
+    // eye before occlusion, removing the bright line between lashes.
+    float closeShade=smoothstep(.58,.956,blink);
+    globe=mix(globe,globe*vec3(.40,.33,.29),closeShade);
+    pigment=mix(pigment,globe,wet);
+  }else pigment*=1.-.74*wet;
+  // A tapered lash and a fine raised rim move as one boundary. Both
+  // edges converge on the same curve and remain pinned at the corners.
+  float weight=1.-smoothstep(.67,1.,end);
+  // The centre rings occupy less than a pixel when closed. Spread
+  // the lash over both sides of that compressed area in UV space.
+  float meet=smoothstep(.58,.988,blink)*arc;
+  float width=.0043+.61*pixel.y+.0056*meet;
+  float lash=1.-smoothstep(.00053+.0064*meet,width+.0064*meet,
+                           abs(upper+.00091+.0042*meet));
+  float ridge=1.-smoothstep(.0,.0037+.65*pixel.y,abs(upper+.0056));
+  float ledge=1.-smoothstep(.0,.0031+.51*pixel.y,abs(lower+.00185));
+  float strength=(.345+.095*spread+(id==3.?.166:.0))*(1.-.29*smoothstep(.007,.013,pixel.y));
+  // A sparse upper row follows the moving rim. The outer hairs fan
+  // away from the nose, becoming a single soft line below pixel size.
+  float spreadOut=smoothstep(-.57,.48,x);
+  float span=(id==3.?.0123:.0083)*(.57+.43*spreadOut);
+  float taper=1.-smoothstep(.001,span+pixel.y,abs(upper+.002));
+  float pitch=eye.x+sign(uv.x-.5)*upper*(.21+.89*spreadOut);
+  float visible=1.-smoothstep(.0011,.0039,pixel.x);
+  float fibre=sin(1084.*pitch+1.6*sin(193.*pitch+id));
+  float comb=smoothstep(.02,.91,fibre)*visible;
+  float fine=taper*(.6+.4*spreadOut)*(.08+.27*comb)*(1.-blink);
+  pigment*=1.+weight*(.061*ridge-strength*lash-.083*ledge*(1.-blink)-fine);
+  vec3 H=normalize(V+L+N*.0001);
+  vec2 pin=vec2(dot(H,uAxis),dot(H,vAxis));
+  pin=vec2(-.0032,-.0031)+clamp(pin,-.72,.72)*vec2(.009,.004);
+  vec2 delta=centre-pin;
+  // A vertically elongated practical above the eyes reads even on a
+  // dark iris. Preserve the illuminated area across pixel footprints.
+  vec2 radius=vec2(.0031,.00306)+.329*pixel;
+  vec2 point=delta/radius;
+  // Elliptical hot centre surrounded by a broader paper-lantern reflection.
+  float radius2=dot(point,point);
+  // One analytic footprint for the lantern's hot core and penumbra.
+  float bloom=1./(1.+radius2*.86);
+  float shine=bloom*bloom*(.239+1.79*bloom);
+  // A cool, tall reflection from the window moves with the viewer.
+  // Keep its direction independent of the warm key in the other bay.
+  vec2 second=(centre+vec2(.009,.004)-slope*.007)/radius*vec2(1.42,.65);
+  // A narrow luminous mullion against the broader reflected opening.
+  // Filter the edges with the existing pixel footprint.
+  float windowBand=exp(-dot(second,second))*(1.+.42*visible);
+  float fresnel=1.-nv;
+  fresnel*=fresnel;
+  fresnel*=fresnel;
+  float coverage=.0000108/(radius.x*radius.y);
+  float facing=smoothstep(.03,.55,abs(dot(V,N)));
+  vec3 reflection=(vec3(1.,.934,.797)*.81*shine+
+                   vec3(.644,.842,1.)*.193*windowBand)*coverage;
+  reflection+=vec3(.044,.075,.103)*(.28+fresnel)*cornea*(1.-pupil);
+  // A dim shoji pane sits behind the lamp. The shallow return over the
+  // upper half of the cornea stays inside the moving lid aperture.
+  vec2 sky=centre+vec2(.004,.006)-slope*.003;
+  float pane=(1.-smoothstep(.009,.022,abs(sky.x)))*(1.-smoothstep(.003,.011,abs(sky.y)));
+  // A darker divider cuts the shoji image across the upper cornea.
+  float frame=smoothstep(.0007,.0038+pixel.x,abs(sky.x+.007));
+  reflection+=vec3(.059,.086,.128)*pane*cornea*(.56+.44*frame)*(1.-.46*end);
+  // A meniscus collects a thin reflection below the pupil. The strip
+  // follows the lower lid, so it doesn't slide with the iris.
+  float water=1.-smoothstep(.0008,.0036+.36*pixel.y,abs(eye.y-bottom+.0017));
+  float pool=1.-smoothstep(.001,.015,abs(eye.x-pin.x));
+  vec3 strip=(vec3(.071,.104,.137)+pool*vec3(.185,.147,.106))*water*arc*(1.-blink);
+  return (reflection+strip+.011*vec3(.72,.85,1.))*wet*facing;
+}
+`;var Ut=`
+    float hollow=inside*opening*(4.*lower*(1.-lower));
+    // A rounded vowel carries the lips forward, leaving the teeth behind.
+    // Lift the tongue toward the hard palate for a spread vowel.
+    shift.z-=hollow*(.00156+.0039*lower+.0022*say.z);
+    shift.y+=hollow*(.0021*say.y-.00085*say.z)*lower;
+    // The folded rest mesh has vertical normals at its margins. Rebuild
+    // the outward direction from the dental arch instead, in head space.
+    normal0=normalize(vec3(7.3*(u-.5),.27*(lower-.5),1.));
+    eyes=vec4(opening,say.y,say.z,smile);
+`,Bt=`
+vec3 mouthLight(vec3 world,vec3 N,vec3 V,vec3 L){
+  float u=palette.x-.5, y=palette.y, d=abs(u);
+  float jaw=eyes.x, spread=eyes.y, roundness=eyes.z;
+  vec2 pixel=fwidth(palette.xy);
+  float soft=clamp(.026+.48*pixel.y,.027,.194);
+  // The tangent follows head tilt and both reflected seats. Fade dental
+  // seams before the projected tooth width falls below two pixels.
+  vec3 du=dFdx(world)*dFdy(y)-dFdy(world)*dFdx(y);
+  vec3 T=du*inversesqrt(max(dot(du,du),1.e-17));
+  float detail=1.-smoothstep(.004,.012,pixel.x);
+  float view=clamp(dot(N,V),0.,1.);
+  float direct=max(0.,dot(N,L));
+  float reach=smoothstep(.056,.432,jaw)*(1.-.55*roundness);
+  float well=1.-smoothstep(.02,.076,d);
+  float light=reach*well*(.73+.27*view);
+  float wet=max(0.,dot(reflect(-V,N),L));
+  float bite=smoothstep(.0,.19,y)*(1.-smoothstep(.85,1.,y));
+  vec3 flesh=vec3(.134,.044,.044)+vec3(.069,.023,.019)*(1.-bite);
+  // A curved tongue with darker centre groove and a lower wet rim.
+  float tip=.624+.21*(d/.07)*(d/.07)-.176*spread+.089*roundness;
+  float groove=1.-smoothstep(.0,.006+pixel.x,d);
+  float tongue=smoothstep(tip-soft,tip+soft,y);
+  float ridge=1.-smoothstep(.016,.153+soft,abs(y-tip-.055));
+  flesh+=light*tongue*(vec3(.364,.153,.133)*(.71+.28*direct-.11*groove)+
+      vec3(.16,.099,.085)*ridge*(.32+.68*wet));
+  // Broad central incisors, narrower lateral teeth, then canines.
+  // The arch recedes at the corners. Keep enamel warm in the lanterns.
+  float center=u+.00063*(floor(palette.z+.5)-2.);
+  float x=abs(center);
+  float phase=x*37.+max(0.,x-.027)*13.+max(0.,x-.048)*5.;
+  float lobe=2.*fract(phase)-1.;
+  float grooveWidth=smoothstep(.71,.995,abs(lobe))*detail;
+  float scallop=.029*lobe*lobe*detail+.048*grooveWidth;
+  float edge=.366+.129*spread+.048*eyes.w-.104*roundness
+             -.128*smoothstep(.015,.069,x)-scallop;
+  float top=(1.-smoothstep(edge-soft,edge+soft,y))*smoothstep(-soft,.115+soft,y);
+  float low=y-.827-.05*well+.061*spread;
+  float bottom=smoothstep(-soft,.072+soft,low)*(1.-smoothstep(.936,1.02,y));
+  vec3 cheekN=normalize(N+T*(.23*lobe*detail));
+  float shine=max(0.,dot(reflect(-V,cheekN),L));
+  float crown=1.-smoothstep(.0,.112+soft,abs(edge-y));
+  vec3 enamel=vec3(.852,.737,.612)*(.806+.135*direct+.09*crown-.174*grooveWidth)
+             +vec3(.098,.085,.072)*pow(shine,18.);
+  return mix(flesh,enamel,light*min(1.,top+.48*bottom));
+}
+`;var Dt=`
+// Shorten only the exposed cervical column. Anchor the base in the
+// garment. Move the whole cranium (including hair and dental islands)
+// together, independent of the audio clock and the direction of gaze.
+void seatSkull(inout vec3 p,bool neck,float id,float height){
+  float drop=id==0.?.020:id==1.?.018:id==2.?.020:id==3.?.007:-.003;
+  float rack=neck?smoothstep(1.348,1.458,height):1.;
+  if(neck){
+    float bell=smoothstep(1.342,1.399,height)*(1.-smoothstep(1.41,1.46,height));
+    // Ease the sides down into the collar. Keep both attachment
+    // rings fixed and avoid the straight tube silhouette on the turn.
+    // Taper only above the stand, so the base retains trapezius
+    // volume when the torso and jaw turn in opposite directions.
+    float turnIn=smoothstep(1.379,1.406,height);
+    p.x*=1.+bell*(.019-(id==3.?.065:.042)*turnIn);
+    p.z+=bell*(p.z-.079)*.036;
+    p.y+=bell*(.0034-.006*smoothstep(.035,.132,p.z));
+    p.z-=bell*.003;
+  }
+  p.y-=rack*drop;
+}
+float muscle(float x,float inner,float outer){
+  return 1.-smoothstep(inner,outer,abs(x));
+}
+void facialAction(inout vec3 move,inout vec3 n,vec2 uv,vec4 speech,
+                  vec4 mood,float id,float clockSec,float opening,vec2 look){
+  float x=uv.x-.5;
+  float d=abs(x);
+  // The two exported lip banks are separated by two UV codes. Collapse
+  // those codes onto the same coordinate as the stitched mouth perimeter.
+  float v=abs(uv.y-.7)<.0006?.70:uv.y;
+  if(d>.265||v<.28||v>.87)return;
+  float side=sign(x);
+  float bias=id<.5?.16:id<1.5?-.22:id<2.5?.11:id<3.5?.24:-.155;
+  float smile=mood.w;
+  float spread=speech.y*(1.-speech.w);
+  float purse=speech.z*(1.-speech.w);
+  float blink=mood.x;
+  float favour=side*bias;
+
+  // AU1/2: the inner brow responds to listening, the arch rises later
+  // and favours one side. AU4 brings the medial ends together on a nod.
+  if(v<.496){
+    float beat=mod(clockSec+id*2.41,12.31);
+    float cue=smoothstep(3.08,3.32,beat)*(1.-smoothstep(3.52,4.11,beat));
+    float glance=smoothstep(.0012,.007,side*look.x);
+    float attend=(cue*(.7+.3*side*sign(bias))+.62*glance)*(1.-blink)*(1.-opening);
+    float root=muscle(d-.074,.01,.092);
+    float arch=muscle(d-.151,.012,.087);
+    float lift=max(0.,mood.z);
+    float knit=max(0.,-mood.z)+.16*blink;
+    float inner=(lift+.175*attend)*(1.-.55*favour)-knit;
+    float outer=(lift*smoothstep(.0,.235,lift)+.095*attend)*(1.+1.71*favour);
+    float level=.420-.011*arch;
+    float height=muscle(v-level,.002,v<level?.122:.064);
+    float raise=height*(.0059*root*inner+.0076*arch*outer);
+    move.y+=raise;
+    move.x+=side*height*(.0017*arch*outer-.0045*root*knit);
+    move.z+=.00123*(root+arch)*height*(knit-.62*lift);
+    // A shallow ridge travels with the muscle. No painted crease in repose.
+    n.y+=raise*clamp((level-v)*1700.,-34.,34.);
+    n.x+=side*.072*height*knit*root;
+  }
+
+  if(v<.495)return;
+  float delight=smile*(1.+favour);
+  float chin=muscle(d,.04,.155);
+  // Orbicularis oculi and zygomaticus. Cheeks catch up to the mouth
+  // corners as the smile settles. Ease out under a descending eyelid.
+  float cheek=muscle(d-.139,.018,.111);
+  float cheekLift=cheek*muscle(v-.592,.009,.077);
+  float cheekDrive=delight*(.56+.44*smoothstep(.086,.64,smile))+.14*spread;
+  float underEye=muscle(d-.123,.018,.071)*muscle(v-.535,.007,.032);
+  float squeeze=(.78*cheekDrive+.35*mood.y)*(1.-blink);
+  float turn=cheekLift*(cheekDrive-.18*opening);
+  move.y+=.0052*turn+.00185*underEye*squeeze;
+  move.z+=.00213*turn+.00117*underEye*squeeze;
+  move.x+=side*.00112*turn;
+  // The moving highlight follows the head-space slopes on both
+  // sides of the cheek. Keep the lower lid edge on its calibrated arc.
+  float roundness=id==1.?1.14:id==3.?1.09:.94;
+  float slope=turn*roundness;
+  move.z+=.00045*slope;
+  n.x+=side*slope*clamp((d-.139)*2.7,-.114,.114);
+  n.y+=slope*clamp((.588-v)*2.45,-.098,.098);
+  n.y+=.054*squeeze*underEye*clamp((.543-v)*65.,-.5,.65);
+
+  // Levator labii raises the alar base. The darker side of the fold
+  // follows the corner of the mouth toward the cheek as it opens.
+  float s=clamp((v-.59)*8.,0.,1.);
+  float wing=muscle(d-.044,.006,.042)*muscle(v-.615,.009,.049);
+  float levator=delight+.17*spread+.12*opening;
+  move.x+=side*.00137*wing*(levator+.4*purse);
+  move.y+=.0021*wing*levator;
+  move.z+=.00085*wing*levator;
+  float crease=d-(.054+.059*s+.009*delight);
+  float bridge=muscle(v-.662,.019,.087)*muscle(crease,.001,.034);
+  float fold=bridge*(.71*delight+.29*spread+.21*opening);
+  move.z-=.00167*fold;
+  n.x-=side*fold*clamp(crease*16.,-.22,.22);
+  n.y-=.067*fold;
+
+  // AU12/14: the dimpler pulls sideways while the stronger side smiles.
+  // Keep the chin press well below both lip banks. No second jaw rotation.
+  float corner=muscle(d-.085,.012,.071)*muscle(v-.70,.007,.066);
+  float draw=delight*(1.-.63*purse);
+  move.x+=side*.00192*corner*(draw+.24*spread);
+  move.y+=.00445*corner*smile*favour;
+  move.z-=.00116*corner*draw;
+  float pad=chin*muscle(v-.772,.007,.05);
+  float press=pad*(speech.w+.47*purse);
+  move.y+=.00224*press;
+  move.z+=.00273*press;
+  n.y+=.085*press;
+}
+`;var Re=`
+varying vec4 eyes;
+${jt}
+${Et}
+${Dt}
+// Head proportions relative to the registered scan. Preserve the measured
+// 14 mm speech aperture in world space across the five scaled portraits.
+float portraitScale(float id) {
+  return id==0.?.936:id==1.?.927:id==3.?.951:.954;
+}
+void articulate(inout vec3 q,inout vec3 normal0,vec4 say,vec4 mood,float part,vec2 look,float clockSec){
+  // The spherical capture includes the underside of the source shirt.
+  // Round it into the cut and taper the inner edge of the bob back to
+  // the occiput. Apply to the base and the displaced locks together.
+  if(part!=12.){
+    // Only the face surface owns the jaw. A hair root or skull
+    // anchor must stay welded to the unmodified neck attachment.
+    if(part==10.){
+      // The compressed head scans leave a small hook at each lobule and
+      // a planar edge beneath the chin. Ease those *existing* rings into
+      // the adjacent contour in skull coordinates, before jaw motion.
+      float chinLine=smoothstep(.745,.826,palette.y)*(1.-smoothstep(.85,.928,palette.y));
+      // Round the menton into the sides of the lower jaw with a
+      // continuous first derivative. Fade to zero before the neck cut.
+      float hx=abs(q.x);
+      // Fit an arc to the short, straight underside of each compressed
+      // scan. Only vertices near the lower envelope participate, so a
+      // spoken vowel cannot pull the lip banks off their registration.
+      float baseY=palette.z==0.?-.098:palette.z==1.?-.112:
+                  palette.z==2.?-.108:palette.z==3.?-.108:-.116;
+      float radius=palette.z<.5?4.7:palette.z==4.?4.4:6.14;
+      float yFit=baseY+radius*hx*hx;
+      float jaw=chinLine*(1.-smoothstep(.042,.063,hx));
+      float side=smoothstep(.012,.036,hx);
+      float reach=jaw*(1.-smoothstep(.004,.016,abs(yFit-q.y)));
+      q.y+=reach*clamp(yFit-q.y,-.004,.003)*.78;
+      normal0.x+=q.x*reach*(1.-.52*side)*9.1*max(.0,-normal0.y);
+      // The cheek pad lifts into the zygoma then recedes under it.
+      // Carry that contour into the lower face, keeping all motion
+      // strictly outside the eye and the paired rows of the speech seam.
+      float buccal=smoothstep(.13,.21,abs(palette.x-.5))*
+                   (1.-smoothstep(.24,.316,abs(palette.x-.5)));
+      float volume=smoothstep(.54,.62,palette.y)*(1.-smoothstep(.62,.705,palette.y));
+      float angle=smoothstep(.605,.7,palette.y)*(1.-smoothstep(.712,.826,palette.y));
+      q.x+=sign(q.x)*buccal*(.0013*volume-.0031*angle);
+      normal0.y+=buccal*(.072*volume-.092*angle);
+      if(palette.z<2.5){
+        float ear=smoothstep(.068,.084,hx)*smoothstep(-.064,-.037,q.y)*
+                  (1.-smoothstep(.013,.039,q.y));
+        float base=palette.z==2.?.087:.091;
+        float cap=base-.004*smoothstep(-.015,.026,-q.y);
+        // The helix describes a soft oval. Preserve the rim of the ear
+        // while taking the angular tip back towards the lobe.
+        float limit=cap-6.1*(q.y+.013)*(q.y+.013);
+        // Keep the superior helix over the cheek instead of collapsing
+        // it into the side of the cranium in face-on views.
+        float helix=smoothstep(-.051,-.017,q.y)*(1.-smoothstep(-.013,.018,q.y));
+        float fit=clamp(limit+.0021*helix-hx,-.0056,.0031);
+        q.x+=sign(q.x)*ear*.72*fit;
+        normal0.y+=ear*6.2*(q.y+.014);
+      }
+    }
+    if(palette.z==1.){
+      // Curve the silver crop and its cards together. The slope is
+      // continuous at both ends, including the mirrored UV boundary.
+      float high=smoothstep(.056,.136,q.y);
+      float temple=smoothstep(.028,.081,abs(q.x));
+      q.x*=1.-.081*high*temple;
+      normal0.y+=.087*high*temple;
+    }else if(palette.z==0.){
+      float crown=smoothstep(.041,.132,q.y);
+      q.y-=.024*crown;
+      // Fit the sides to the parietal contour instead of stretching
+      // the scanned coils over a flat, flared temple.
+      float side=smoothstep(.043,.079,abs(q.x));
+      float taper=smoothstep(.001,.057,q.y)*(1.-smoothstep(.057,.122,q.y));
+      q.x*=1.-.065*crown-.081*side*taper;
+      q.z*=1.-.12*crown;
+    }else if(palette.z>2.5){
+      float x=abs(palette.x-.5);
+      float bottom=1.-smoothstep(-.091,-.042,q.y);
+      float ends=smoothstep(.608,.825,palette.y)*bottom;
+      float inner=smoothstep(.136,.235,x)*(1.-smoothstep(.229,.329,x));
+      float root=smoothstep(.764,.932,palette.y)*bottom;
+      q.y+=ends*inner*.012;
+      q.z-=root*inner*.011;
+      q.x*=1.-root*inner*.116;
+      q.y-=.009*smoothstep(.264,.355,x)*ends;
+      // Curl the last ring of the cut into the neck, so the two sides
+      // meet under the jaw in three-quarter views rather than splaying.
+      float curl=ends*smoothstep(.205,.31,x)*(1.-smoothstep(.34,.42,x));
+      q.x*=1.-.086*curl;
+      q.y-=.004*curl;
+      // Kaede tucks the right side behind her ear. Round the exposed
+      // tip of the scan under the jaw, well clear of the ear and lips.
+      if(palette.z==4.){
+        float tucked=bottom*smoothstep(.705,.829,palette.x)*smoothstep(.748,.875,palette.y);
+        q.y+=.0133*tucked;
+        q.z-=.006*tucked;
+      }
+    }
+  }
+  if(part==13.){
+    settleHair(q,normal0,palette.z,clockSec,mood);
+    // The mouth, eyelid and hair islands are disjoint. Reuse their
+    // transport slot for the comb chart instead of adding a varying.
+    eyes=vec4(guide,0.);
+    return;
+  }
+  float u=palette.x, v=part==12.?.70:palette.y;
+  float d=abs(u-.5), s=v-.70;
+  float lower=part==12.?palette.y:step(.7002,v);
+  float opening=say.x*(1.-say.w);
+  float muzzle=(1.-smoothstep(.08,.18,d))*(1.-smoothstep(.02,.126,abs(s)));
+  float inside=1.-smoothstep(.018,.08,d);
+  float smile=mood.w, pull=smoothstep(.02,.09,d);
+  // The ascending ramus rotates less than the tip of the chin. Stop
+  // the swing before the throat, leaving the two lip banks free to meet.
+  float weight=smoothstep(.7006,.777,v)*(1.-smoothstep(.082,.233,d))*
+               (1.-smoothstep(.818,.884,v));
+  vec3 shift=retarget(q,say,mood);
+  // Two vertices at the same commissure stay coincident even on a wide vowel.
+  shift.x+=muzzle*(u-.5)*.012*(4.5*say.y-5.*say.z+3.*smile);
+  // Share the smile with the lifted cheek. A full isolated mouth pull
+  // doubles the upward curl when the captured smile is also active.
+  float rise=palette.z==3.?.0024:.0048;
+  float roll=(palette.z==3.?.0051:.0041)*opening;
+  shift.y+=muzzle*(rise*smile*pull+inside*(roll-.014*opening*lower/portraitScale(palette.z)));
+  // Roll the corner down into the cheek on a strong vowel instead of
+  // stretching a captured crease into a second triangular lip line.
+  shift.y-=muzzle*pull*opening*(palette.z==3.?.0045:.0021);
+  float hinge=opening*weight;
+  shift.y-=(.0057+.023*q.z)*hinge;
+  float depth=clamp((-q.y-.052)*.051,0.,.0036);
+  // The pad under the lip rolls back over the mandible as the jaw drops.
+  shift.x-=.016*q.x*hinge;
+  shift.z-=hinge*(.0018+depth);
+  shift.z-=.004*smile*pull*muzzle;
+  shift.z+=.005*muzzle*say.z;
+  facialAction(shift,normal0,vec2(u,v),say,mood,palette.z,clockSec,opening,look);
+  if(v<.488 && d<.207){
+    // Relax the inner brow in the rest fit. Leave glances, expressive
+    // arch and speech displacements relative to this new neutral pose.
+    float release=palette.z==2.?.0046:palette.z==4.?.0024:palette.z==0.?.0021:.0007;
+    release*=muscle(d-.074,.01,.092)*muscle(v-.42,.002,v<.42?.122:.064)*(1.-.44*mood.x);
+    shift.y+=release;
+    shift.z-=.46*release;
+  }
+  if(part==12.){
+    ${Ut}
+  }else{
+    normal0.yz+=.092*hinge*vec2(-normal0.z,normal0.y);
+    // A short fixation followed by a ballistic correction, shared by
+    // both eyes. Offset speakers independently and settle during blinks.
+    float cycle=mod(clockSec+palette.z*2.731,5.43);
+    float pick=smoothstep(.84,.902,cycle)-smoothstep(1.203,1.277,cycle);
+    float back=smoothstep(3.52,3.57,cycle)-smoothstep(3.791,3.858,cycle);
+    vec2 focus=(pick*vec2(.0025,.0012)-back*vec2(.0018,.0013));
+    look+=focus*(1.-mood.x)*((palette.z==1.||palette.z==3.)?.33:1.);
+    eyes=moveLids(shift,normal0,palette.xy,palette.z,mood,look);
+    normal0=normalize(normal0);
+  }
+  q+=shift;
+}
+`,We=`
+varying vec4 eyes;
+uniform sampler2D houseMap;
+uniform bool houseReady;
+// The bar host has a fixed portrait tile. Guests still share one draw,
+// so the tile remains interpolated and rounded on the two-seat mesh.
+float portraitTile(){
+#ifdef STAFF_TILE
+  return float(STAFF_TILE);
+#else
+  return floor(palette.z+.5);
+#endif
+}
+${Ct}
+// A small submalar sample from the same actor keeps the hand, ear and
+// neck in one colour family. Sample in rest space, never in camera space.
+vec3 complexionAt(vec3 base,vec3 rest){
+  if(!houseReady)return base;
+  float id=portraitTile();
+  vec2 tile=vec2(mod(id,3.),floor(id/3.));
+  vec2 uv=vec2(.357,.588)+.027*sin((rest.xy+rest.z*.37)*43.);
+  vec3 cheek=texture2D(houseMap,(tile+uv)/vec2(3.,2.)).rgb;
+  return mix(base,cheek,.57);
+}
+${Bt}
+${Ht}
+${St}
+vec3 headLight(vec3 q, vec3 world, vec3 N, vec3 V, vec3 L, vec3 gold, vec3 rim, float grain,float part,vec3 source){
+  vec2 uv=palette.xy;
+  // Interpolating an integer tile ID can land one ulp under 3 on mobile.
+  float id=portraitTile();
+  vec2 tile=vec2(mod(id,3.),floor(id/3.));
+  vec3 pigment=texture2D(houseMap,(tile+clamp(uv,.007,.993))/vec2(3.,2.)).rgb;
+  float face=(1.-smoothstep(.166,.307,abs(uv.x-.5)))*smoothstep(.217,.326,uv.y);
+  if(!houseReady){
+    vec3 skin=palette.z<.5?vec3(.56,.345,.27):vec3(.88,.635,.5);
+    pigment=mix(vec3(.114,.072,.057),skin,face);
+  }
+  if(id>2.5 && houseReady){
+    // Continue the visible part of the bob around its tucked-under tips.
+    // Retain the jaw and right ear. No sampled neck/shirt under the hair.
+    float hem=smoothstep(.61,.826,uv.y);
+    float reach=id==3.?.257-.046*hem:uv.x>.5?.37-.127*hem:.288-.054*hem;
+    float cut=smoothstep(reach-.043,reach+.033,abs(uv.x-.5))*smoothstep(.561,.726,uv.y);
+    vec2 sx=dFdx(uv),sy=dFdy(uv);
+    if(cut>0.){
+      // Follow each actor's comb to a genuinely dark underlayer. The
+      // old sample grazed the pale cheek on the inside of a curled tip.
+      float side=sign(uv.x-.5);
+      vec2 brush=vec2(.5+side*max(id==3.?.286:.4,abs(uv.x-.5)),.56+(.74-uv.y)*.45);
+      vec3 ink=textureGrad(houseMap,(tile+brush)/vec2(3.,2.),sx*vec2(.33333,-.225),sy*vec2(.33333,-.225)).rgb;
+      pigment=mix(pigment,min(ink,vec3(.237,.181,.152)),cut);
+    }
+  }
+  // One initialized output for both paths. Some D3D compilers fail
+  // definite assignment when the nested hair routine returns early.
+  vec3 c=pigment;
+  if(part!=13.){
+    // The source was photographed with closed lips. Soften the
+    // residual dark crease where the new inner rim meets the live jaw.
+    float seam=1.-smoothstep(.0004,.0052,abs(uv.y-.70));
+    float inner=seam*(1.-smoothstep(.044,.085,abs(uv.x-.5)));
+    vec2 du=dFdx(uv),dv=dFdy(uv);
+    if(houseReady && inner>.001){
+      vec2 lip=vec2(uv.x,uv.y<.7002?.690:.712);
+      vec3 colour=textureGrad(houseMap,(tile+lip)/vec2(3.,2.),
+                            du/vec2(3.,2.),dv/vec2(3.,2.)).rgb;
+      pigment=mix(pigment,colour*vec3(.81,.707,.687),.61*inner);
+    }
+    vec3 reflection=eyeSurface(pigment,world,N,V,L,tile,id);
+    float key=max(0.,dot(L,N)),edge=max(0.,1.-abs(dot(N,V)));
+    edge*=edge*edge;
+    float temple=1.-face;
+    float flank=max(0.,dot(N,vec3(-.72,.37,.51)));
+    vec3 fill=vec3(.294,.303,.341)+.19*flank*rim;
+    c=roomSkin(pigment,uv,id,tile,q,world,N,V,L,gold,rim,source);
+    vec3 hair=pigment*(fill+gold*(.16+.98*key))+rim*edge*.11;
+    c=mix(c,hair,temple*.31);
+    // Doorway bounce at the eyelids. The capture already has shadows
+    // here, so lift the midtones without whitening the pupil or lashes.
+    vec2 orbit=vec2(abs(uv.x-.5)-.124,uv.y-.487)*vec2(10.7,13.5);
+    float socket=1.-smoothstep(.2,1.24,dot(orbit,orbit));
+    vec2 axis=vec2(abs(uv.x-.5)-.125,uv.y-.5);
+    vec2 aperture=axis*vec2(17.3,46.);
+    float skin=smoothstep(.52,1.61,dot(aperture,aperture));
+    // Shade the inner brow and retain a slender band of lower-lid
+    // fill. Outside the orbital fold, keep the captured pigmentation.
+    float lower=smoothstep(-.006,.029,axis.y);
+    float upper=1.-smoothstep(-.039,-.012,axis.y);
+    c*=1.-socket*skin*upper*(id==0.?.059:.034);
+    c+=socket*(.36+.64*skin)*(id==2.?.266:id==0.?.229:.183)*(.67+.33*lower)*
+       sqrt(max(vec3(0.),c))*vec3(1.,.927,.854)*(1.-c);
+    #ifndef COUNTER_PAIR
+    if(id==2. && abs(axis.y+.056)<.021 && abs(axis.x)<.093){
+      // The pale eyebrows need to survive the warm light above the stove.
+      float x=abs(uv.x-.5)-.126;
+      float arc=uv.y-.444+.007*cos((x-.017)*29.);
+      float height=.014-.005*smoothstep(.011,.078,x);
+      float root=1.-smoothstep(.047,.089,abs(x));
+      float brow=root*(1.-smoothstep(.002,height,abs(arc)));
+      // Sparse, pale fibres at the brow turn outward towards the temple.
+      float sweep=smoothstep(-.072,.055,x);
+      float axis=x+arc*(.26+1.5*sweep);
+      float pitch=length(vec2(du.x,dv.x));
+      float fine=1.-smoothstep(.0012,.004,pitch);
+      float grain=sin(784.*axis+1.74*sin(234.*axis)+2.19*sin(342.*x));
+      grain+=.47*sin(1126.*axis+2.35*sin(86.*x));
+      c*=1.-brow*(.238+.062*fine*grain);
+      c+=vec3(.014,.012,.009)*brow*fine*max(0.,-grain);
+    }
+    #endif
+    c+=reflection;
+    c+=vec3(.026,.008,.004)*eyes.w*face;
+    c+=rim*(.035+.061*temple)*flank*edge;
+  }
+  return styleHair(c,pigment,uv,id,world,N,V,L,gold,rim,part,part==13.?eyes.xyz:vec3(0.),q);
+}
+`;var Je=`
+float panelEdge(float d,float low,float high,float feather){
+  return smoothstep(low-feather,low+feather,d)*(1.-smoothstep(high-feather,high+feather,d));
+}
+float paneJoint(float pitchCoord,float spread){
+  float band=abs(fract(pitchCoord+.5)-.5);
+  return (1.-smoothstep(.042,.086+min(.21,spread),band))*
+         (1.-smoothstep(.15,.51,spread));
+}
+// Extended paper light. Test the distance from the reflected ray to
+// the centre in squared metres. A second lobe is the diffusing shade.
+float shadeImage(vec3 delta,vec3 ray,float radius,float blur){
+  float reach=max(0.,dot(delta,ray));
+  float dist=dot(delta,delta);
+  float miss=max(0.,dist-reach*reach);
+  float aperture=radius*radius;
+  float cone=aperture+blur*blur*dist;
+  float fall=cone/(cone+miss);
+  return fall*(.26+.74*fall)*aperture/cone;
+}
+vec3 roomGlint(vec3 color,vec3 p,vec3 N,vec3 V,float role,float kind,
+               vec2 uv,float blink,vec3 carState){
+  vec3 R=reflect(-V,N);
+  vec3 span=fwidth(R);
+  float spread=min(.48,.44*(span.x+span.y+span.z));
+  float id=floor(role+.5);
+  bool cafe=id==4.,ramen=id==2.,bar=!cafe&&!ramen;
+  bool face=kind==10.,skin=kind==1.||face;
+  bool glazed=kind==3.||kind==4.||kind==6.;
+  float grazing=1.-clamp(abs(dot(N,V)),0.,1.);
+  float rim=grazing*grazing;
+  // No environment image inside the mouth or on the teeth.
+  if(kind==12.)return color;
+  vec3 paper=cafe?vec3(1.,.818,.54):ramen?vec3(.33,.708,.956):vec3(.42,.811,1.);
+  vec3 lamp=vec3(1.,.622,.315);
+  float toPaper=ramen?-N.x:N.x;
+  float velour=smoothstep(.11,.92,toPaper);
+  if(kind==0.||kind==5.){
+    // Wide, weak fibre response on grazing shoulders and elbows.
+    vec3 edge=mix(lamp,paper,velour);
+    return color+edge*(.003+.073*rim)*(.49+.51*smoothstep(-.42,.6,N.y));
+  }
+  float wet=0.;
+  if(face){
+    vec2 lid=vec2(abs(uv.x-.5)-.125,uv.y-.5)*vec2(24.,91.);
+    wet=(1.-smoothstep(.35,1.,dot(lid,lid)))*(1.-smoothstep(.16,.87,blink));
+  }
+  float softness=mix(skin?.23:.29,.039,glazed?1.:wet);
+  float blur=softness+spread;
+  float sharp=1.-smoothstep(.04,.38,blur);
+  vec3 light=vec3(0.);
+  if(bar||cafe){
+    // Shoji screens from izakaya.py and the right-hand window of Kaede.
+    // A capped reciprocal avoids infinities as the ray goes parallel.
+    float positive=step(0.,R.x);
+    float wall=cafe?2.4:mix(-3.62,3.62,positive);
+    float t=abs(wall-p.x)/max(.16,abs(R.x));
+    vec2 hit=p.zy+R.zy*t;
+    float width=blur*t;
+    float gate=smoothstep(.16,.56,cafe?R.x:abs(R.x));
+    float aperture=panelEdge(hit.y,cafe?-.14:.65,cafe?1.84:2.85,.11+.43*width)
+                  *panelEdge(hit.x,cafe?-2.9:-2.31,cafe?4.63:4.19,.13+.36*width)*gate;
+    vec2 cells=cafe?vec2(hit.x/.72,(hit.y+.14)/.36):
+                    vec2((hit.x+1.85)/.93+.5,(hit.y-.65)/.275);
+    float mask=paneJoint(cells.x,width)+.78*paneJoint(cells.y,2.4*width);
+    float lattice=1.-.69*min(1.,mask)*sharp;
+    vec3 through=cafe?paper:mix(vec3(.194,.605,.894),vec3(1.,.758,.493),positive);
+    light=through*aperture*(.65+.31*sharp)*lattice;
+    if(bar && carState.y>0. && positive>.5 && aperture>.0){
+      // The normal and the eye pick a place on the same frosted paper
+      // crossed by night-air.js. Reuse the car's live head/tail phase.
+      vec2 lane=vec2((hit.x-carState.x)*carState.z,hit.y-1.09);
+      float head=dot(lane,lane*vec2(2.7,5.1));
+      lane+=vec2(3.65,-.13);
+      float tail=dot(lane,lane*vec2(1.75,6.3));
+      light+=aperture*lattice*carState.y*
+        (vec3(.71,1.19,1.67)*exp(-head)+vec3(1.71,.16,.032)*exp(-tail));
+    }
+    // The bottle shelves and coffee jars have different strip spacing.
+    float depth=abs((cafe?1.867:1.908)+p.z)/max(.19,-R.z);
+    vec2 bay=p.xy+R.xy*depth;
+    float shelves=panelEdge(bay.y,cafe?-.3:.86,cafe?1.2:2.22,.18)*
+      (1.-smoothstep(2.45,2.99,abs(bay.x)))*smoothstep(.19,.69,-R.z);
+    float band=cafe?(bay.y+.166)/.39:(bay.y-1.272)/.45;
+    float strip=paneJoint(band,depth*blur*1.74);
+    light+=lamp*shelves*(.42+1.62*sharp*strip);
+    // Select a fixed pair of pendants according to the seat. Nearest-cell
+    // selection would pop when a face moved across the edge of a bay.
+    vec3 pendant=cafe?vec3(0.,1.12,-.55):vec3(0.,2.11,-.43);
+    float left=shadeImage(pendant-p,R,.208,blur);
+    float right=shadeImage(pendant+vec3(cafe?.89:1.32,cafe?-.104:.095,0.)-p,R,.208,blur);
+    light+=vec3(1.,.751,.436)*(left+right)*1.71;
+  }else{
+    // Match the pendant, cold street and vermilion lantern in Hotaru.
+    float pendant=shadeImage(vec3(.24,1.81,.18)-p,R,.196,blur);
+    float lantern=shadeImage(vec3(1.02,1.62,.36)-p,R,.274,blur);
+    float alley=shadeImage(vec3(-1.3,1.28,1.94)-p,R,1.21,blur);
+    float pass=shadeImage(vec3(.7,1.63,-.43)-p,R,.361,blur);
+    light=paper*alley+vec3(1.,.787,.49)*pendant*1.59+
+           vec3(1.,.155,.052)*lantern*1.38+lamp*pass*.7;
+  }
+  // Mostly rough dielectric, with a small well-filtered glossy aperture
+  // over the eye. Protect lit enamel, linen and hot glass from clipping.
+  float amount=glazed?.154+.194*rim:skin?.039+.075*rim:.065+.102*rim;
+  amount+=.145*wet;
+  vec3 energy=amount*light+(.007+.016*rim)*paper*velour;
+  return color+energy*max(vec3(0.),vec3(1.)-.84*color)/(1.+energy);
+}
+`;var Ne=`
+float releaseDigit(float finger,float joint,float t,float cue,float role){
+  float lag=.41*finger;
+  if(role>=3.){
+    // The near hand firms around the highball before the toast. The
+    // other hand opens through the speaker's gesture on the room clock.
+    float phase=t*(6.28318530718/13.46)+1.81*(role-3.);
+    float freeWave=.5+.5*sin(phase*5.-lag);
+    if(joint==6.) return .10*freeWave+cue*(.67+.22*freeWave);
+    return (.47+.18*sin(phase*3.-lag)+.16*freeWave)*(1.-.89*cue);
+  }
+  // Staff pressure follows the wiping or stirring phase, including
+  // the pause while greeting. Opposing fingers bear alternating loads.
+  float rate=role<.5?4.26:6.26;
+  float load=(1.-cue)*(.67+.33*sin(t*1.73));
+  float pivot=joint==5.?.45:1.;
+  float rhythm=sin(rate*t-lag+(finger==4.?2.1:0.));
+  return .42+load*(.38*pivot*rhythm-.08)+.39*cue;
+}
+
+void digitFlex(inout vec3 v,inout vec3 n,float code,inout vec3 ink,
+               float joint,float t,float cue,float role){
+  float part=floor((code-32.)*.125);
+  float digit=code-32.-part*8.;
+  // Palette coordinates are free on untextured skin. Interpolation across
+  // the nail bed preserves the edge and cuticle when it turns in a shot.
+  palette.xy=vec2(part==7.?.38:float(part>=4.),part==2.?1.:part==5.?-.82:part==6.?.32:0.);
+  float relax=clamp(releaseDigit(digit,joint,t,cue,role),0.,1.);
+  // The proximal extensor lifts under load, the pulp warms beyond it.
+  // Reserve the negative half of the nail coordinate for bare skin.
+  if(part<4.)palette.x=part==2.?-.96:part==3.?-.26:part==1.?-.46:0.;
+  vec3 offset=(ink*255.-128.)*(1./16000.);
+  v+=relax*offset;
+  // Shift the highlight over the compressed knuckle and tendon. No
+  // derivatives or extra texture fetches in the fragment shader.
+  n=normalize(n+relax*offset*(part==2.?41.:19.));
+  vec3 base=role<.5?vec3(136.,99.,85.):role<1.5?vec3(213.,163.,142.):
+            role<2.5?vec3(237.,201.,177.):role<3.5?vec3(217.,166.,143.):
+            vec3(244.,195.,173.);
+  ink=base*(1./255.);
+  // Fingertips blanch slightly as the grip tightens. Colour travels
+  // with the finger and pressure, including during backward seeks.
+  float pressed=1.-relax;
+  if(part==1.) ink*=1.+.062*pressed;
+  if(part==2.) ink*=vec3(1.034,.942,.924)+.032*relax;
+  if(part==3.) ink+=vec3(.049,.048,.043)*pressed-vec3(.0,.026,.023)*relax;
+  if(part>=4.){
+    // Warm bed, recessed fold, then a short translucent free edge.
+    // Part 7 is the support underneath the nail in the compact mesh.
+    vec3 bed=mix(ink,vec3(.994,.706,.652),.49+.09*pressed);
+    if(part==5.) bed*=vec3(.917,.854,.823);
+    if(part==6.) bed=mix(bed,vec3(.996,.926,.812),.60);
+    ink=part==7.?mix(ink,bed,.65):bed;
+  }
+}
+`;var Kt=`
+vec3 eyeLight(vec3 pigment,float joint,vec3 q,vec3 N,vec3 V,vec3 L){
+  vec2 mm=vec2(abs(q.x),q.y)*1000.;
+  float outer=(mm.x-31.)/16.;
+  float rise=mm.y+10.6-.7*outer;
+  float occlusion=1.-smoothstep(-2.4,4.2,rise);
+  float rim=1.-smoothstep(.38,.99,abs(outer));
+  float lid=clamp(.52+.33*occlusion+.16*rim,.36,1.);
+  float direct=max(0.,dot(N,L));
+  vec3 halfVec=normalize(L+V);
+  float gloss=pow(max(0.,dot(N,halfVec)),108.);
+  if(joint==14.) {
+    // The caruncle holds a hint of blood at the inner corner.
+    vec3 white=mix(vec3(.54,.282,.219),vec3(.711,.627,.569),
+                   smoothstep(-.96,-.57,outer));
+    return white*lid*(.69+.19*direct)+.105*gloss;
+  }
+  if(joint!=7.)return vec3(.63,.373,.296)+.21*gloss;
+
+  vec2 r=vec2(mm.x-30.45,rise-.58);
+  float d=length(r);
+  float footprint=clamp(fwidth(d),.12,2.);
+  float pupil=smoothstep(2.67-.58*footprint,2.97+.52*footprint,d);
+  float colour=1.-smoothstep(4.55-footprint*.27,5.69+.35*footprint,d);
+  float a=atan(r.y,r.x+.00001);
+  float spokes=(sin(29.*a-1.2*d)+sin(46.*a+.7*d))*(1.-smoothstep(.2,.98,footprint));
+  vec3 iris=vec3(.237,.133,.083)*(.88+.73*occlusion+.112*spokes);
+  iris=mix(vec3(.093,.056,.052),iris,colour);
+  vec3 c=mix(vec3(.047,.033,.039),iris,pupil)*lid*(.71+.32*direct);
+
+  // Thin wet surface over the dark limbus. A warm luminaire and a cool
+  // strip move with the observer. Filter the small glints at lane scale.
+  r.x*=sign(q.x);
+  vec2 light=vec2(-1.49,1.16)+vec2(.81*halfVec.x,.42*halfVec.y);
+  vec2 g=(r-light)*vec2(.82,1.16);
+  float radius=.61+.54*footprint;
+  float coverage=min(1.,.71/radius);
+  float point=exp(-dot(g,g)/(radius*radius))*coverage;
+  g=(r+vec2(1.66,-.77)-light)*vec2(.47,1.52);
+  float strip=exp(-dot(g,g)/1.16)*coverage;
+  c+=vec3(.93,.815,.635)*(1.74*point+.088*gloss);
+  c+=vec3(.49,.682,.894)*(.49*strip+.056*(1.-occlusion));
+  return c;
+}
+
+// Each opaque card carries its own unwrapped across/along coordinates.
+// Infer its tangent in world space from the camera ray and surface normal.
+// Absent attributes (cached plates, eyebrows and undercoat) use flat dye.
+vec3 locks(vec3 base,vec3 q,vec3 N,vec3 V,vec3 L,vec3 key,vec3 rim,float grain){
+  float edge=clamp(1.-abs(dot(N,V)),0.,1.);
+  float keyDot=max(0.,dot(N,L));
+  float roots=smoothstep(-.01,.055,q.y);
+  if(base.b<.5){
+    return base*(vec3(.47,.445,.49)+.54*key*keyDot)
+        +rim*.072*edge*edge*roots;
+  }
+  vec2 uv=base.rg*vec2(3.75,1.);
+  float dye=base.b*255.-128.;
+  float tone=floor((dye+.5)/23.);
+  float seed=dye-23.*tone;
+  if(base.b>.986){
+    // Short brow hairs rise at the inner end of the arch, then fall
+    // towards each temple. The outer margins carry the least pigment.
+    float u=uv.y-.086*uv.x*(.29+1.53*uv.y);
+    float blend=smoothstep(.11,.57,abs(uv.x-.5))+.37*(1.-smoothstep(.0,.17,uv.y));
+    float fine=(1.-smoothstep(.002,.018,fwidth(u)))*sin(363.*u);
+    return vec3(.241,.143,.112)*(.72+blend+.087*fine+.32*keyDot);
+  }
+  if(base.b>.953){tone=1.6;seed=6.42;uv.x*=7.;}
+  vec3 ray=dFdy(V)*dFdx(uv.x)-dFdx(V)*dFdy(uv.x);
+  vec3 along=ray*dot(V,N)-V*dot(ray,N);
+  vec3 T=along*inversesqrt(max(dot(along,along),1e-24));
+  vec3 H=normalize(V+L);
+
+  // Stagger glints between neighbouring fibres and lock their phase to
+  // the same guide over turns. Thin strands merge at high minification.
+  float across=uv.x+.044*sin(7.*uv.y+seed)+.028*sin(15.*uv.y+seed+uv.x*1.27);
+  float pitch=across*(42.+2.27*seed)+seed*5.49;
+  vec3 frequency=vec3(1.,2.04,.71);
+  vec3 band=1.-smoothstep(vec3(.84),vec3(3.),frequency*fwidth(pitch));
+  float strand=dot(band*sin(frequency*pitch+vec3(0.,.73,1.)),vec3(.5,.31,.19));
+  float drift=(.08+.29*grain)*sin(6.28*uv.y+seed);
+  float bundle=1.-smoothstep(.46,1.67,fwidth(across)*17.);
+  float clump=bundle*(.4*sin(17.*across+seed)+.6*sin(9.11*across+seed));
+  if(T.y>0.)T=-T;
+  float shift=dot(T,H)+.046*strand+.072*drift+.026*clump;
+  float middle=.67-.33*bundle*cos(across*6.283+seed*.76);
+  float root=smoothstep(.0,.29,uv.y);
+  // One narrow cuticle glint over a broader, warmer reflection through
+  // the pigment. Keep tip highlights low on the edges of opaque guides.
+  vec2 tilt=shift+dot(H,N)*vec2(.13,-.208);
+  vec2 gleam=exp(-vec2(48.,13.)*tilt*tilt)*(.64+.51*middle);
+  vec3 tint=mix(vec3(.116,.09,.089),vec3(.169,.096,.082),step(2.8,palette.z));
+  tint*=(.81+.152*tone)*(.9+.26*grain);
+  vec3 dyeColor=tint*(.482+.619*key*keyDot);
+  vec3 shine=.154*gleam.x+gleam.y*(.036+.213*tint);
+  dyeColor+=key*(shine*(.29+.71*keyDot)+.038*edge)*(.37+.63*roots);
+  dyeColor+=rim*edge*edge*(.046+.087*roots)+vec3(.047,.055,.068)*roots*max(.04,N.y);
+  return dyeColor*(.81+.16*middle+.31*strand+.089*clump)*(.77+.23*root);
+}`;function Gt(e,t){let a=8+16*t,o=e.getUint8(a+9)&15;return o===3||o>=7||o===2&&![2,13].includes(e.getUint8(a+10))}function Qe(e,t,a,o,i){let r=new DataView(e),n=r.getUint32(0),s=8+a*o,l=s+i*6;if(!o||!i||l>e.byteLength)return!1;let h=0;if(n===t+1){if(l+2>e.byteLength||(h=r.getUint16(l,!0),!h||h>=i||l+2+6*h!==e.byteLength))return!1}else if(n!==t||l!==e.byteLength)return!1;let d=0;if(h&&a===16)for(let f=0;f<i;f++){let c=r.getUint16(s+6*f,!0);if(c>=o)return!1;Gt(r,c)&&d++}if(h+d>=i)return!1;let m=new Uint16Array((i+h+d)*3);for(let f=0;f<(i+h)*3;f++){let c=r.getUint16(s+2*f+(f>=3*i?2:0),!0);if(c>=o)return!1;m[f]=c}if(d){let f=3*(i+h);for(let c=0;c<3*i;c+=3)Gt(r,m[c])&&(m[f++]=m[c],m[f++]=m[c+1],m[f++]=m[c+2])}return m}function G(e,t,a,o=!1,i=!1){let{full:r,short:n}=e.userData,{end:s,near:l,nearShort:h}=e.userData,d=(s??e.index.count)-r;if(t&&d)e.setDrawRange(r,d);else if(i&&e.userData.focus){let{focus:m,focusFull:f,focusShort:c}=e.userData;e.setDrawRange(m,a?c:f)}else o&&l?e.setDrawRange(s,a?h:l):e.setDrawRange(0,a?n:r)}var $e;function ce(){if($e)return $e;let e=$e={houseMap:{value:null},houseReady:{value:!1},complexions:{value:null},tailors:{value:null},painted:{value:!1},woven:{value:!1},captured:{value:null},scanned:{value:!1},actions:{value:null},acting:{value:!1}},t=new Vt,a=window.matchMedia("(max-width: 800px)").matches;return t.load("assets/bh/counter"+(a?"-small":"")+".webp",o=>{o.flipY=!1,e.houseMap.value=o,e.houseReady.value=!0}),t.load("assets/bh/complexions.webp",o=>{o.flipY=!1,o.colorSpace=gt,e.complexions.value=o,e.painted.value=!0}),t.load("assets/bh/tailoring.webp",o=>{o.wrapS=o.wrapT=qt,e.tailors.value=o,e.woven.value=!0}),t.load("assets/bh/relief.webp",o=>{o.flipY=!1,e.captured.value=o,e.scanned.value=!0}),t.load("assets/bh/mimic.webp",o=>{o.flipY=!1,o.minFilter=Q,o.generateMipmaps=!1,e.actions.value=o,e.acting.value=!0}),e}var Le=`
+varying vec3 palette;
+uniform bool acting;
+uniform sampler2D actions;
+// ICT corrective on top of the analytic muscle and aperture rig. Each
+// byte step is one eighth of a millimetre. Model space +Y is upward.
+vec3 response(vec2 uv){
+  return (texture2D(actions,uv).rgb*255.-128.)*.000125;
+}
+vec3 retarget(vec3 q,vec4 speech,vec4 mood){
+  if(!acting||q.z<.024||q.y>.05)return vec3(0.);
+  vec2 st=.5*clamp((vec2(q.x,-q.y)+vec2(.08,.05))/.16,.008,.992);
+  float close=mood.y*(1.-mood.x);
+  vec3 a=.209*mood.w*response(st);
+  a+=.26*close*response(st+vec2(.5,0.));
+  a+=.107*speech.x*(1.-speech.w)*response(st+vec2(0.,.5));
+  a+=.155*mood.z*response(st+.5);
+  return a*smoothstep(.024,.062,q.z);
+}
+vec3 patchUV(vec3 rgb,float index){
+ vec3 b=floor(rgb*255.+.5);
+ vec2 uv=(b.xy*16.+vec2(floor(b.z/16.),mod(b.z,16.)))/4095.;
+ return vec3(uv,index);
+}`,Fe=`
+varying vec3 palette;
+uniform sampler2D complexions,tailors;
+uniform bool painted,woven;
+vec3 faceInk(vec3 q){
+ float id=floor(palette.z+.5);
+ vec2 cell=vec2(mod(id,3.),floor(id/3.));
+ vec2 crop=clamp(palette.xy,.012,.988);
+ vec3 natural=mix(vec3(.836,.581,.447),vec3(.952,.721,.578),cell.y);
+ if(!painted)return natural;
+ // The plates are albedo in sRGB. The surrounding lighting works with
+ // the square of the display colour, so enter its domain only once.
+ vec3 scan=sqrt(max(vec3(.0001),texture2D(complexions,(cell+crop)/vec2(3.,2.)).rgb));
+ // Remove painted eyes and lips under independent eyelids and animated
+ // vermilion. Suppress atlas edges below the nape. No view-space slides.
+ vec2 p=vec2(abs(q.x),q.y);
+ vec2 a=(p-vec2(.031,-.009))*vec2(56.,137.);
+ vec2 b=(p-vec2(0.,-.064))*vec2(37.,93.);
+ float eye=1.-smoothstep(.54,1.36,dot(a,a));
+ vec2 vermilion=(crop-vec2(.714,.524))*vec2(17.,8.3);
+ float lip=max(1.-smoothstep(.84,1.74,dot(b,b)),1.-smoothstep(.57,1.27,dot(vermilion,vermilion)));
+ float face=smoothstep(-.014,.03,q.z)*(1.-smoothstep(.069,.105,q.y));
+ float age=step(1.8,cell.x);
+ vec3 tone=scan*mix(vec3(1.04,.943,.906),vec3(1.082,1.034,1.02),age);
+ return mix(natural,tone,face*max(0.,.94-.81*eye-.94*lip));
+}
+
+vec3 tailoring(vec3 color, vec3 q, vec3 N, vec3 V, vec3 L, vec3 light){
+ if(!woven)return color;
+ vec2 uv=vec2(q.x+.73*q.z,q.y+.18*q.z)*5.87;
+ vec3 cloth=texture2D(tailors,uv).rgb;
+ float thread=dot((cloth.rg-.5),L.xy);
+ float fresnel=1.-abs(dot(N,V));
+ float soft=fresnel*fresnel;
+ float ridge=(cloth.b-.56)*.84;
+ float nap=.028+.043*soft;
+ return color*max(.61,1.+ridge+.75*thread)+light*nap*soft*(.28+max(0.,N.y));
+}
+${Kt}
+vec3 palmLight(vec3 ink,vec3 N,vec3 V,vec3 L,vec3 key,vec3 rim,float grain){
+ float l=dot(N,L);
+ // Warmer thin edges, a broader diffuse response over the palm and a
+ // filtered sheen along the curved pads. Grain is the existing woven mip.
+ float grazing=1.-abs(dot(V,N));
+ vec3 wrap=clamp((l+vec3(.48,.35,.31))/vec3(1.48,1.35,1.31),0.,1.);
+ vec3 light=vec3(.178,.158,.16)+key*wrap+.163*rim*max(0.,dot(N,vec3(-.61,.26,.74)));
+ float edge=grazing*grazing;
+ float spec=pow(max(0.,dot(N,normalize(V+L))),33.);
+ vec3 c=ink*ink*light;
+ c+=vec3(.041,.008,.003)*smoothstep(-.54,.45,l)*(1.-smoothstep(.15,.7,l));
+ c+=.029*key*spec+.031*rim*edge;
+ c+=vec3(.044,.008,.003)*edge*(1.-smoothstep(-.24,.72,l));
+ return sqrt(c)*(.938+.092*grain);
+}
+`;var Pt=`
+// Top ring, radius at the collar stand, top radius, fore/aft origin.
+// Measured from the KNP ring vertices after the seated guests' scale undo.
+vec4 collarCut(float role){
+  if(role==0.)return vec4(1.377,.076,.061,.069);
+  if(role==1.)return vec4(1.379,.072,.062,.066);
+  if(role==2.)return vec4(1.356,.074,.066,.059);
+  if(role==3.)return vec4(1.388,.073,.060,.065);
+  return vec4(1.381,.073,.062,.068);
+}
+vec3 collarContact(vec3 c,vec3 q,vec3 N,vec3 V,vec3 L,float grain,float bone,float kind,float id){
+  // Derivatives precede the per-material branches. Keep the rolled lip
+  // visible in close-ups and dissolve its fine edge at mobile distances.
+  float span=fwidth(q.y);
+  float yarnSpan=1510.*(fwidth(q.x)+.46*fwidth(q.z));
+  if(bone!=1. || q.y<1.03 || (kind!=0. && kind!=1. && kind!=5.)) return c;
+  float role=floor(id+.5);
+  bool seated=role==1.||role==3.;
+  if(seated)q.x+=.025;
+  vec4 cut=collarCut(role);
+  // Follow the dipped front and the raised nape of each tailored stand.
+  float depth=role==0.?.010:role==1.?.016:role==2.?.013:role==3.?.011:.021;
+  float raise=role==0.?.005:role==1.?.010:role==2.?.004:role==3.?.004:.006;
+  float fall=raise*(1.-smoothstep(0.,.073,q.z))-depth*smoothstep(.031,.128,q.z);
+  fall+=.002*sin(50.*q.x)*smoothstep(.024,.075,abs(q.x));
+  // Match the raised rear stand and swept sides of tsugi-neck.py.
+  // Leave the opening for the knot lower than the nape.
+  float neckBack=1.-smoothstep(.008,.102,q.z);
+  float sweep=role==0.?.007:role==2.?.010:.008;
+  fall+=sweep*(1.-smoothstep(.067,.126,q.z))*(.76+.24*neckBack);
+  fall+=smoothstep(.012,.064,abs(q.x))*(.0019*sin(97.*q.z)-.0014*sin(52.*q.x));
+  float h=q.y-(cut.x+fall);
+  float side=abs(q.x);
+  float radial=length(vec2(q.x,q.z-cut.w));
+  float key=smoothstep(-.52,.79,dot(N,L));
+  float rim=1.-min(1.,abs(dot(N,V)));
+  // The near side of the bob shades both the nape and the upper stand.
+  float hair=0.;
+  if(role==3.||role==4.){
+    float shelter=1.-smoothstep(.042,.121,q.z);
+    hair=shelter*smoothstep(-.032,.018,h)*(role==3.?.36:.235);
+  }
+  if(kind==1.){
+    // A close occlusion core plus diffuse penumbra from the upturned
+    // band. Keep the upper throat free for the moving chin shadow.
+    float spread=clamp(cut.z-radial,.002,.018);
+    float core=1.-smoothstep(-.002,.007+.26*spread,h);
+    float cover=1.-smoothstep(.001,.022+spread,h);
+    float sideLight=.79+.21*key;
+    float occlusion=(.187*core+.143*cover)*(1.-.17*key)+hair;
+    vec3 warm=role==3.?vec3(.081,.015,.009):vec3(.076,.052,.032);
+    return c*(vec3(1.)-vec3(.87,1.,1.09)*occlusion+
+              warm*cover*sideLight*(1.-core));
+  }
+  float high=smoothstep(1.285,1.335,q.y);
+  // Two-sided contact at the stand. Broad centre darkening belongs to
+  // the existing jaw and forearm occluders. Only local edges live here.
+  float seat=1.-smoothstep(.0,.023,abs(radial-cut.y));
+  float root=1.-smoothstep(.002,.029,abs(q.y-1.34));
+  float shadow=.214*seat*root+hair*(1.-smoothstep(.073,.117,radial));
+  float neck=1.-smoothstep(cut.z+.003,cut.z+.022,radial);
+  float liner=neck*high*(1.-smoothstep(.0,.012,abs(h)));
+  shadow+=liner*(.136+.074*rim);
+  // Fold the highlight away from the cap into the seam. The former
+  // full-width bright disc read as a hard, open edge at glancing angles.
+  float inward=1.-smoothstep(cut.z-.013,cut.z+.001,radial);
+  shadow+=.29*inward*high*(1.-smoothstep(.0,.017,abs(h)));
+  float close=1.-smoothstep(.0012,.0046,span);
+  float roll=1.-smoothstep(.0003,.0021,abs(h+.0038));
+  float edge=roll*neck*close*(.32+.68*key);
+  // Ripple of the bias-cut binding. Follow the folded edge around
+  // the neck instead of drawing a horizontal highlight across the chest.
+  float facing=smoothstep(.018,.087,q.z);
+  float closeEdge=close*neck*high;
+  float piping=closeEdge*(1.-smoothstep(.0002,.0013,abs(h+.0055)));
+  float stitch=1.-smoothstep(.0001,.0011,abs(h+.0074));
+  float front=smoothstep(.066,.122,q.z);
+  if(role>2.5){
+    // Fine vertical ribs on the two mock necks. Filter the yarn on
+    // smaller screens, retaining the broad roll around the neckline.
+    float rib=1510.*(abs(q.x)+.46*(q.z-cut.w))+.71*sin(100.*q.y)+.58*grain;
+    float resolved=1.-smoothstep(.72,2.85,yarnSpan);
+    float field=neck*smoothstep(-.051,-.018,h)*(1.-smoothstep(-.003,.004,h));
+    float edgeFold=1.-smoothstep(.002,.011,abs(h+.009));
+    float pressure=1.-smoothstep(.001,.007,abs(h+.017+.004*side*10.));
+    c*=1.+field*(.092*edgeFold-.091*pressure+.082*resolved*sin(rib));
+  }
+  c*=1.-.164*piping+.106*stitch*closeEdge*facing;
+  if(role==4.){
+    // Leather suspender lifts away from the chest toward the shoulder.
+    // Keep the penumbra behind it, off the exposed outer leather.
+    float t=clamp((q.y-1.23)*9.3,0.,1.);
+    float dist=side-(.088+.008*t);
+    float under=1.-smoothstep(.002,.022,abs(dist+.004));
+    float behind=1.-smoothstep(-.012,.002,q.z-(.184-.056*t-.031*t*t));
+    shadow+=.31*under*behind*front*smoothstep(1.219,1.238,q.y);
+  }else if(role==0.){
+    // Burgundy tie casts onto the pale collar. Its outer wings fan out
+    // beyond the knot. The visible face of the silk stays unshaded.
+    float under=1.-smoothstep(.008,.026,abs(q.y-1.334)-.081*side);
+    float wings=1.-smoothstep(.054,.074,side);
+    shadow+=.36*wings*under*smoothstep(.105,.139,q.z)*(1.-smoothstep(.143,.159,q.z));
+  }else if(role==2.){
+    // Follow the crossed lapels rather than stamping a repeated V.
+    float panel=q.y-1.246;
+    float trim=panel<0.?q.x+panel:side-.78*panel;
+    float band=1.-smoothstep(.005,.026,abs(trim));
+    float backing=1.-smoothstep(.139,.167,q.z);
+    shadow+=.232*front*backing*band*(1.-smoothstep(1.315,1.363,q.y));
+  }
+  float shade=clamp(shadow*(1.-.19*key),0.,.46);
+  vec3 returnLight=vec3(.064,.039,.021)*neck*high*(.4+.6*key);
+  return c*(1.-vec3(.91,1.,1.057)*shade+returnLight+
+           edge*(.07+.06*grain));
+}
+`;var L=(e,t=1)=>Math.min(t,Math.max(-t,e));function Ot(e,t,a){let o=Math.max(0,Math.min(1,(a-e)/(t-e)));return o*o*(3-2*o)}var $=(e,t,a,o,i)=>Ot(t,a,e)-Ot(o,i,e);function S(e,t){let a=0,o=0,i=0;return(r,n)=>{if(!(n>=0&&n<=.2))a=r,o=0;else if(n>0){let s=Math.ceil(n*120),l=n/s;for(let h=1;h<=s;h++){let d=i+(r-i)*h/s;o+=l*e*(e*(d-a)-t*o),a+=l*o}}return i=r,a}}function Fo(){let e=new Float64Array(5),t=new Float64Array(5),a=new Float64Array(5),o=new Float64Array(5),i=new Float64Array(5),r=new Float64Array(5),n=new Float64Array(15),s=new Float32Array(16),l=.084;return{rows:s,solve(h,d,m,f,c){if(!(h>=0&&h<=.2)){for(let Z=0;Z<=4;Z++)e[Z]=d,t[Z]=Z*l,a[Z]=m,o[Z]=i[Z]=r[Z]=0;s.fill(0);return}if(h===0)return;let u=Math.ceil(h*120),p=h/u,v=e[0],g=a[0];for(let Z=1;Z<=u;Z++){e[0]=v+(d-v)*Z/u,a[0]=g+(m-g)*Z/u;for(let q=1;q<=4;q++){n[q*3]=e[q],n[q*3+1]=t[q],n[q*3+2]=a[q];let b=1-p*(7.6-.54*q);e[q]+=o[q]*b*p+p*p*41*(e[0]-e[q]),t[q]+=i[q]*b*p+p*p*9.81,a[q]+=r[q]*b*p+p*p*(2*f+.16-.12*c+36*(a[0]-a[q]))}for(let q=0;q<5;q++)for(let b=1;b<=4;b++){let y=b-1,x=e[b]-e[y],V=t[b]-t[y],k=a[b]-a[y],z=(1-l/Math.sqrt(x*x+V*V+k*k))*(y?.5:1);y&&(e[y]+=x*z,t[y]+=V*z,a[y]+=k*z),e[b]-=x*z,t[b]-=V*z,a[b]=Math.max(a[0],a[b]-k*z)}for(let q=1;q<=4;q++)o[q]=(e[q]-n[q*3])/p,i[q]=(t[q]-n[q*3+1])/p,r[q]=(a[q]-n[q*3+2])/p}for(let Z=1;Z<=4;Z++){let q=Z*4-4;s[q]=L(e[Z]-d,Z*.013),s[q+1]=Z*l-t[Z],s[q+2]=-Math.min(Z*.021,Math.max(0,a[Z]-m)),s[q+3]=L(o[Z]*.47,.19)}}}}function li(){let e=new Float32Array(4),t=Fo(),a=S(14,1.26),o=S(14,1.26),i=S(12,1.25),r=S(24,1.08),n,s,l;return{uniforms:{hemMotion:{value:e},knit:{value:t.rows}},pose(h,d,m,f){let c=l!==d||h<n?-1:Math.max(h-n,s>=0&&m>=0?m-s:0);if(c===0)return;n=h,l=d,s=m;let u=f.torso.value,p=f.sleeve.value,v=d?1.18*$(m,.17,.53,.68,1.19):$(m,.48,.909,1.01,1.49),g=d?$(m,.55,.95,1.55,1.96):$(m,.19,.65,1.68,2.11);t.solve(c,.72*u.x+.15*u.z,.05*v-.055*u.z,v,1-p.w);let Z=f.kneeR.value.y-f.bootR.value.w,q=f.kneeL.value.y-f.bootL.value.w;e[0]=L(.22*(a(Z,c)-Z),.024),e[1]=L(.22*(o(q,c)-q),.024),e[2]=L(.55*(i(u.x,c)-u.x),.016),e[3]=L(r(.55*p.x+p.y+g,c))}}}var ci=`
+uniform vec4 hemMotion,knit[4];
+void streetDrape(inout vec3 v,inout vec3 n,float zone){
+  if(zone==11.){
+    // 84 mm rest intervals, from the collar down. Extrapolate the last
+    // tangent through the 24 mm fringe. Normals follow the local shear.
+    float along=clamp((1.353-v.y)/.084,0.,4.36);
+    int i=min(int(along),3);
+    vec4 a=knit[max(i-1,0)]*float(i>0),d=knit[i]-a;
+    vec4 shift=a+d*(along-float(i));
+    float edge=clamp(v.x+.078,-.055,.055);
+    float fringe=smoothstep(4.,4.35,along);
+    v+=shift.xyz;
+    v.z+=edge*shift.w*(1.+fringe);
+    n.y+=dot(n,d.xyz+vec3(0.,0.,d.w*edge))/.084;
+    n.x-=n.z*shift.w;
+    n=normalize(n);
+  }else if(zone==1. && v.y<.86){
+    // The knee solve still sets the minimum envelope. Extra cloth may
+    // trail the leg or lift, never pull the leading panel into the knee.
+    float hem=clamp((.86-v.y)/.326,0.,1.);
+    float lag=mix(hemMotion.x,hemMotion.y,smoothstep(-.13,.13,v.x));
+    vec3 delta=vec3(hemMotion.z,.46*abs(lag),lag*smoothstep(0.,.002,lag*v.z));
+    v+=hem*hem*delta;
+    n.y+=6.135*hem*dot(n,delta);
+    n=normalize(n);
+  }else if(zone==3.){
+    // Wool compresses in the crook and opens along the outside. The
+    // wrist cuff and the coat cap stay pinned to the fitted sleeve.
+    float h=v.y-1.075;
+    float flex=hemMotion.w;
+    float band=1.-smoothstep(.061,.168,abs(h));
+    float inside=1.-smoothstep(-.035,.043,v.z);
+    vec2 d=vec2(39.,54.)*(h+vec2(.053,-.064)
+        +vec2(.41,-.35)*(v.x+.25)+vec2(-.29,.26)*v.z
+        +vec2(.012,-.014)*flex);
+    vec2 arch=1./(1.+d*d);
+    vec2 roll=vec2(.0058,.0049)*band*arch*flex*(.36+.64*inside);
+    v+=n*dot(roll,vec2(1.));
+    vec2 slope=-2.*roll*d*arch*vec2(39.,54.);
+    vec3 grad=vec3(dot(slope,vec2(.41,-.35)),slope.x+slope.y,
+                   dot(slope,vec2(-.29,.26)));
+    n=normalize(n-grad+n*dot(n,grad));
+  }
+}
+`;function _e(){let e=new Float32Array(4),t=S(13,1.68),a=S(15,1.35),o=S(26,1.36),i=0,r=0,n=0,s=0,l=0,h=0;return{value:e,solve(d,m,f,c,u,p){let v=m-f,g=m+f;if(!(d>=0&&d<=.2))i=v,r=g,n=s=0;else if(d>0){let q=Math.ceil(d*120),b=d/q,y=p*p,x=1.23*p;for(let V=1;V<=q;V++){let k=l+(v-l)*V/q,z=h+(g-h)*V/q,w=.24*y*(r-z-(i-k));n+=b*(y*(k-i)+w-x*n),s+=b*(y*(z-r)-w-x*s);let Y=i+b*n-k,I=r+b*s-z,M=L((I-Y)*.5,.004),W=L((Y+I)*.5,.006-Math.abs(M)),F=k+W-M,J=z+W+M;n=L((F-i)/b,.28),s=L((J-r)/b,.28),i=F,r=J}}l=v,h=g,e[0]=L((i-v)/.006),e[1]=L((r-g)/.006),e[2]=Math.max(0,L(t(c,d)));let Z=a(u,d);e[3]=L(Z+.61*(o(u,d)-Z))}}}var $t=`
+varying vec3 fabricState;
+// Shared across the shoulder overlap. Keep the neck, collar stand and
+// peak of each sleeve pinned. Tension follows the working arm and
+// settles on the return. All overlapping pieces share the same field.
+void shoulderPull(inout vec3 q,inout vec3 norm,vec4 fit,float working){
+  float x=abs(q.x);
+  float band=smoothstep(1.114,1.235,q.y)*(1.-smoothstep(1.259,1.332,q.y));
+  if(band<=0. || x<.041)return;
+  float edge=smoothstep(.041,.153,x)*(1.-smoothstep(.288,.370,x));
+  float lag=mix(fit.x,fit.y,smoothstep(-.131,.131,q.x));
+  float pull=fit.w*(.34+.66*working);
+  float stretch=.83*pull+.31*lag;
+  // Reserve room for the shift shared with the stretched shirt panel.
+  float w=.49*edge*band;
+  float offset=q.y-1.221-.39*(x-.151)+.16*(q.z-.07)-.011*stretch;
+  float d=offset*39.;
+  float arch=1./(1.+d*d);
+  float pressure=.21+.52*abs(pull)+.22*abs(lag);
+  float depth=.0058*pressure*arch;
+  float front=smoothstep(-.036,.079,q.z);
+  float side=sign(q.x);
+  q+=w*vec3(side*(.0029*stretch+depth*.38),
+            .0055*pull+.002*lag,.0029*lag+front*depth);
+  float slope=-78.*d*arch*depth*w*(front*norm.z+.38*side*norm.x);
+  vec3 bias=vec3(-.39*side,1.,.16);
+  norm=normalize(norm-slope*(bias-norm*dot(norm,bias)));
+  fabricState.x+=w*(.47*stretch+.2*arch);
+  fabricState.y=min(1.,fabricState.y+w*pressure);
+}
+void shirt(inout vec3 q,inout vec3 norm,vec4 fit){
+  float ribs=smoothstep(.938,1.095,q.y)*(1.-smoothstep(1.228,1.332,q.y));
+  float side=smoothstep(-.145,.145,q.x);
+  float lag=mix(fit.x,fit.y,side);
+  float front=smoothstep(.022,.129,q.z);
+  float field=ribs*(1.-smoothstep(.118,.193,abs(q.x)));
+  float torsion=fit.y-fit.x;
+  float push=.0048*fit.z+.0033*lag;
+  // The front lifts with the breath. The looser back follows through.
+  q.z+=field*mix(-.0015*fit.z+.0022*lag,max(0.,push),front);
+  q.x+=field*.0025*torsion;
+  q.y+=field*(.0019*fit.z-.0024*fit.w);
+  norm.x-=field*.014*torsion*norm.z;
+  norm.y+=field*.028*norm.z*fit.z*smoothstep(1.17,1.31,q.y);
+  norm=normalize(norm);
+  fabricState.xy=field*vec2(lag,.3+.26*fit.z+.38*abs(fit.w));
+}
+
+// Bias-cut folds fan out of the crook of the arm. Compression pulls the
+// crest upward and deepens the occluded trough. Leave the seam rings still.
+void gather(inout vec3 q,inout vec3 norm,vec3 rise,float allowance,float load,float lag){
+  float strength=allowance*clamp(.25+.57*abs(load)+.31*abs(lag),0.,1.);
+  // The upper ridge follows the armhole. The bottom one follows the
+  // lagging cloth. Pull the valley between them into the crook of the
+  // elbow. Evaluate the slope of the same profile for shading.
+  float x=abs(q.x)-.203,z=q.z-.066;
+  float tug=.015*load-.009*lag;
+  vec3 crease=vec3(q.y-1.119)-vec3(.071,.034,-.012)
+    +x*vec3(-.39,.26,.48)+z*vec3(.16,-.22,.25)
+    -tug*vec3(1.,.56,.18);
+  vec3 width=vec3(51.,69.,48.);
+  vec3 d=crease*width;
+  vec3 profile=1./(1.+d*d);
+  vec3 height=strength*vec3(.0045,-.0036,.0051)*profile;
+  q+=rise*dot(height,vec3(1.));
+  q.y+=allowance*(.0029*lag+.0026*load);
+  vec3 slope=-2.*height*profile*d*width;
+  vec3 grad=vec3(sign(q.x)*dot(slope,vec3(-.39,.26,.48)),
+    dot(slope,vec3(1.)),dot(slope,vec3(.16,-.22,.25)));
+  norm=normalize(norm-(grad-norm*dot(norm,grad))*dot(norm,rise));
+  float lift=dot(height,vec3(126.))+.30*load-.16*lag;
+  fabricState.xy=mix(fabricState.xy,vec2(lift,strength),allowance);
+}
+`,Te=`
+${Pt}
+varying vec3 fabricState;
+vec3 clothLight(vec3 color,vec3 q,vec3 N,vec3 V,vec3 L,float grain){
+  float ridge=fabricState.x, tension=fabricState.y, sheen=fabricState.z;
+  // Rest-space seams and the existing scanned cotton grain stay put as
+  // the torso deforms. A grazing filament catches more light than its
+  // bed. Soft ridges cast a short shadow onto the compressed side.
+  vec2 weave=vec2(q.x+.73*q.z,q.y+.18*q.z);
+  float bow=dot(sin(weave*vec2(57.,93.)+ridge),vec2(1.3,.54));
+  // Short bias creases converge at the armpit, turning toward the
+  // elbow on the sleeve. The trough and lit flank move together with
+  // the broad simulated fold. Filter across the pixel footprint.
+  float x=abs(q.x);
+  float span=fwidth(q.y)+.48*fwidth(q.x)+.2*fwidth(q.z);
+  float visible=1.-smoothstep(.0027,.012,span);
+  float hem=0., tuck=0.;
+  if(tension>.002 && visible>0.){
+    float outer=smoothstep(.118,.182,x);
+    float run=x-.163;
+    float y=q.y-1.19-.014*ridge+.0023*bow+.0013*(grain-.5);
+    vec3 slope=mix(vec3(.74,.46,.13),vec3(-.62,.26,.46),outer);
+    vec3 gap=vec3(y)-slope*run-vec3(.054,.018,-.076)
+         +vec3(.28,-.18,.22)*(q.z-.095);
+    vec3 d=gap*vec3(116.,158.,89.);
+    vec3 profile=1./(1.+d*d);
+    float stress=visible*tension*smoothstep(.033,.127,x);
+    vec3 strength=stress*vec3(.91,1.,.65);
+    hem=dot(strength,2.*d*profile*profile);
+    tuck=dot(strength,profile);
+  }
+  float light=max(0.,dot(N,L));
+  float edge=1.-min(1.,abs(dot(N,V)));
+  float nap=edge*edge*(.27+.73*light)*(.71+.42*grain);
+  float valley=max(0.,-ridge);
+  // Twisted yarns interrupt the broader scanned weave in close-ups. The
+  // two diagonals merge independently before either undersamples.
+  vec2 pitch=vec2(2590.*weave.x+803.*weave.y,3090.*weave.y-930.*weave.x);
+  vec2 weight=1.-smoothstep(vec2(.92),vec2(3.),fwidth(pitch));
+  vec2 threads=sin(pitch+vec2(.8,-.55)*bow+grain*.95)*weight;
+  float yarn=dot(threads,vec2(.58,.42))*(.68+.58*grain);
+  float satin=sheen*(.4+.6*light)*max(0.,dot(N,normalize(V+L+vec3(.0001))));
+  color*=1.-.184*valley+.073*ridge+(.076+.077*satin)*yarn;
+  color*=clamp(1.-.24*tuck+(.22+.29*light)*hem,.59,1.24);
+  vec3 silk=mix(vec3(.79,.83,.9),vec3(1.,.85,.71),sheen);
+  float pile=nap*(.026+.051*sheen+.037*tension);
+  return color+silk*(pile+.039*satin*satin*satin)*(.87+.26*grain+.31*yarn);
+}
+`;function et(){let e,t=_e(),a=new Float32Array(4),o=S(16,1.2),i=S(13,1.03),r=S(11,1.18),n=S(14,1.24);return{uniforms:{workFolds:{value:a},workFit:{value:t.value}},pose(s,l,h,d,m,f){let c=s-e;if(c===0)return;e=s;let u=s*(m?.94:1),p=(1-$(l,0,.256,1.63,2.24))*(.67+.33*Math.sin(u*1.73)),v=(d?4.26:6.26)*u,g=p*Math.sin(v),Z=h.x,q=f?.upperBody.value,b=f?.pelvis.value,y=f?.phonation.value??0,x=.47+.41*(f?.tidalA?.value[0]??0);t.solve(c,.32*Z+(b?.[2]??0)+.0055*y,.168*(q?.[2]??0)+.005*g+.53*(b?.[0]??0),x,3.62*Z+.17*p+2.9*(q?.[3]??0),d?23:m?15:18),a[0]=L(4*o(Z,c)),a[1]=L(i(g,c)-g),a[2]=L(.027*(r(g,c)-g),.02),a[3]=L(n(3*Z-.55*p*Math.cos(v),c))}}}var _t=`
+${$t}
+uniform vec4 workFolds,workFit;
+void serviceDrape(inout vec3 v,inout vec3 n,float joint,float fabric){
+  fabricState=vec3(0.,0.,.33);
+  if(fabric!=0.&&fabric!=3.&&fabric!=5.)return;
+  if(joint==1.){
+    float sleeve=smoothstep(.145,.19,abs(v.x))*(1.-smoothstep(.09,.144,v.z));
+    float band=smoothstep(1.084,1.155,v.y)*(1.-smoothstep(1.207,1.299,v.y));
+    float lag=v.x<0.?workFit.x:workFit.y;
+    float load=.54*workFolds.x+.43*workFit.w+(v.x<0.?1.12:.28)*workFolds.y;
+    shirt(v,n,workFit);
+    shoulderPull(v,n,workFit,1.-smoothstep(-.09,.09,v.x));
+    if(sleeve*band>0.)gather(v,n,vec3(n),sleeve*band,load,lag);
+  }else if(fabric==0.&&joint==4.&&v.z>.34){
+    // Folded polishing towel on the cafe and ramen rigs only.
+    float freeEnd=smoothstep(.34,.38,v.z)*(1.-smoothstep(1.098,1.166,v.y));
+    vec2 sway=vec2(workFolds.z,.009*workFolds.w);
+    v.xz+=sway*freeEnd;
+    n.y+=dot(n.xz,sway)*freeEnd*14.;
+    n=normalize(n);
+  }
+}
+`;function Qt(e){let t=S(18,1.13),a=S(13,1.17);return(o,i,r,n,s,l)=>{let h=$(r,.093,.764,1.12,1.98),d=l?.[i?"sightB":"sightA"]?.value[3]??0,m=h*(i?.953:1)+(1-h)*d*.302,f=1-$(r,0,.48,1.48,2.34),c=m+3*n.x*f;o[i]=L(t(c,s)),o[i+1]=L(3.8*(a(c,s)-c));let u=l?.[i?"turnB":"turnA"].value,p=l?.exchange.value[i?1:0]??0,v=l?.[i?"loadB":"loadA"]?.value,g=.46+.41*(l?.[i?"tidalB":"tidalA"]?.value[0]??0);e.solve(s,.37*n.x*f-.0052*p+.004*g+.1*(v?.[2]??0),(i?-1:1)*.16*(u?.[1]??0)*f+.017*(1-f)+.009*m+.1*(v?.[3]??0),g,.66*m+2.9*(u?.[2]??0)*f+.21*p,i?14:21)}}function eo(){let e=_e(),t=_e(),a=new Float32Array(4),o=Qt(e),i=Qt(t),r;return{uniforms:{guestFolds:{value:a},guestFitA:{value:e.value},guestFitB:{value:t.value}},pose(n,s,l,h,d){let m=n-r;m!==0&&(r=n,o(a,0,s,l,m,d),i(a,2,s-.102,h,m,d))}}}var to=`
+${$t}
+uniform vec4 guestFolds, guestFitA, guestFitB;
+void guestDrape(inout vec3 v,inout vec3 n,float joint,float fabric,float b){
+  fabricState=vec3(0.,0.,mix(.25,.92,b));
+  if(fabric!=0.&&fabric!=5.&&fabric!=3.)return;
+  vec4 fit=mix(guestFitA,guestFitB,b);
+  if(joint==1.){
+    vec3 q=v.zyx,nn=n.zyx;
+    shirt(q,nn,fit);
+    shoulderPull(q,nn,fit,smoothstep(-.11,.11,q.x));
+    v=q.zyx; n=nn.zyx;
+    return;
+  }
+  if(fabric==3.||(joint!=4.&&joint!=5.&&joint!=6.))return;
+  vec2 pull=mix(guestFolds.xy,guestFolds.zw,b);
+  // Forearm and watch clear the moving folds. The sleeve nearest the
+  // camera gathers on the toast. The far elbow stays on the counter.
+  bool farSide=joint==6.;
+  float upper=1.-smoothstep(1.162,1.283,v.y);
+  float distal=(1.-smoothstep(.128,.201,v.x))*smoothstep(1.006,1.087,v.y);
+  float band=upper*distal*(farSide?smoothstep(-.38,-.25,v.z):1.);
+  vec3 q=v.zyx,nn=n.zyx;
+  if(joint!=5.)shoulderPull(q,nn,fit,farSide?0.:1.);
+  if(band<=0.){v=q.zyx; n=nn.zyx; return;}
+  float load=farSide?.53*fit.w:.79*pull.x+.48*pull.y+.21*fit.w;
+  float lag=farSide?fit.x:.6*fit.y+.39*pull.y;
+  // At the rolled cuff, use the axis of the forearm instead of each
+  // thread's own normal. A 1 mm stitch cannot expand like a 50 mm sleeve.
+  vec3 rise=nn;
+  if(joint==5.){
+    vec3 axis=vec3(-.12,.58,1.);
+    vec3 delta=q-vec3(.241,1.032,.085);
+    rise=delta-axis*(dot(delta,axis)/dot(axis,axis));
+    rise*=inversesqrt(max(.0016,dot(rise,rise)));
+  }
+  gather(q,nn,rise,band,load,lag);
+  v=q.zyx; n=nn.zyx;
+}
+`;var Xe=`
+// Compact quartic masks in neutral space. The same fields drive editable
+// Blender keys. Depth derivatives rotate the existing normal into the fold
+// without a normal texture lookup or another vertex stream.
+float skinPad(vec2 v){
+  float r=max(0.,1.-dot(v,v));
+  return r*r;
+}
+void tissue(inout vec3 q,inout vec3 n,float jaw,float wide,float roundLip,float seal,
+            float blink,float narrow,float brow,float smile){
+  float x=abs(q.x), y=q.y;
+  float side=clamp(q.x*.125,-1.,1.);
+  float front=smoothstep(27.,73.,q.z);
+  float lift=smile*(1.+.0024*q.x);
+  vec3 d=vec3(0.);
+  vec2 slope=vec2(0.);
+  if(y>-15.){
+    float band=skinPad(vec2((x-18.)*.023,(y-14.)*.033));
+    float knit=skinPad(vec2((x-12.)*.048,(y-9.)*.056));
+    float rise=brow*(1.-.003*q.x);
+    d.x-=1.26*knit*narrow;
+    d.y+=band*(2.64*rise+.47*lift)-knit*1.06*narrow;
+    d.z+=band*.54*rise+knit*.58*narrow;
+  }
+  if(y<2.){
+    // Bunch the cheek beneath the lower lid and soften its outer corner.
+    vec2 c=vec2((x-37.)*.029,(y+38.)*.026);
+    float cr=max(0.,1.-dot(c,c));
+    float cheek=cr*cr;
+    float orbit=skinPad(vec2((x-34.)*.043,(y+20.)*.063));
+    float pull=lift+.34*narrow;
+    float up=cheek*pull;
+    float bunch=orbit*(.9*lift+1.12*narrow+.28*blink);
+    d.x+=cheek*(1.94*lift+1.38*wide-.63*roundLip);
+    d.y+=3.56*up+1.07*bunch;
+    d.z+=2.33*up+.74*bunch;
+    slope+=9.32*cr*pull*c*vec2(.029,.026);
+  }
+  if(y< -25.){
+    float wing=skinPad(vec2((x-12.)*.086,(y+42.)*.078));
+    vec2 f=vec2((x-22.+.54*(y+51.))*.1,(y+51.)*.04);
+    float fr=max(0.,1.-dot(f,f));
+    float fold=fr*fr;
+    float traction=lift+.49*wide-.34*roundLip;
+    d.x+=wing*(.64*lift+.32*jaw)+fold*1.42*traction;
+    d.y+=wing*(.94*lift+.33*narrow)+fold*1.76*traction;
+    d.z+=wing*(.31*lift+.18*jaw)-fold*.94*traction;
+    slope-=3.76*fr*traction*vec2(.1*f.x,.054*f.x+.04*f.y);
+
+    float chin=(1.-smoothstep(-83.,-56.,y))*(1.-smoothstep(22.,67.,x))*jaw;
+    float hollow=skinPad(vec2((x-39.)*.038,(y+61.)*.039));
+    float mental=skinPad(vec2(q.x*.041,(y+82.)*.067))*(.82*seal+roundLip);
+    d.x-=hollow*(.92*roundLip+.48*jaw);
+    d.y+=.88*mental-7.7*chin-hollow*1.02*jaw;
+    d.z+=.93*mental-2.1*chin-hollow*(.95*jaw+.72*roundLip);
+    slope.y+=.114*chin;
+  }
+  n.xy+=vec2(side,1.)*slope*(front*n.z);
+  q+=vec3(side,1.,1.)*d*front;
+}
+void expression(inout vec3 p,inout vec3 n,float joint,vec4 mouth,vec4 mood){
+  vec3 q=p*1000.;
+  float x=abs(q.x);
+  float side=sign(q.x);
+  float blink=mood.x, narrow=mood.y*(1.-blink), brow=mood.z, smile=mood.w;
+  if(joint==7.||joint==9.||joint==10.||joint==14.){
+    // The upper lid rolls down over the cornea, the lower one meets it.
+    // Leave the outer fold anchored. Tuck the iris below the wet margin.
+    float u=(x-31.)*.0625;
+    float a=max(0.,1.-u*u);
+    float y=q.y+10.6-1.4*u;
+    float lift=smile*a*(.94+.0024*q.x);
+    if(joint==7.||joint==14.){
+      // Keep independently tracked pupils tangent to the eyeball and
+      // clip at the eyelids before the wink, including extreme side looks.
+      if(joint==7.) {
+        q.z=max(q.z,77.48-6.4*u-4.*u*u);
+        float margin=clamp(y,-3.*a,4.*a);
+        q.y+=margin-y;
+        y=margin;
+      }
+      float seal=blink+.53*narrow;
+      q.y+=lift-(y+.91*a)*seal;
+      q.z-=8.2*blink+1.5*narrow;
+    }else if(joint==9.){
+      float roll=(1.-smoothstep(5.5,11.,y))*(5.18*a+.13);
+      q.y+=lift-roll*(blink+.41*narrow);
+      q.z+=.76*blink*a;
+      n.y+=.34*blink*a;
+    }else{
+      float rim=a*(1.-smoothstep(3.5,8.,-y));
+      q.y+=lift+rim*(2.21*blink+1.71*narrow)+.62*smile*a;
+      q.z+=a*(.5*blink+.64*smile+.32*narrow);
+      n.y-=.18*rim*(blink+narrow);
+    }
+  }else if(joint==8.){
+    float root=1.-smoothstep(14.,53.,x);
+    q.y+=brow*(1.-.003*q.x)*(1.62+2.54*root)+(.96+.0024*q.x)*smile-1.55*narrow;
+    q.z+=.84*brow;
+    q.x-=side*1.62*narrow*root;
+  }else if(q.z>27.&&q.y<45.){
+    float jaw=mouth.x*(1.-mouth.w);
+    float wide=mouth.y, roundLip=mouth.z, seal=mouth.w;
+    if(joint==2.){
+      tissue(q,n,jaw,wide,roundLip,seal,blink,narrow,brow,smile);
+    }else{
+      // Independently roll the lip borders. The small inner arch opens
+      // with the jaw, leaving the teeth fixed to the upper maxilla.
+      float u=x/23.5;
+      float a=max(0.,1.-u*u);
+      float y=q.y+65.-1.07*u*u;
+      float low=joint==3.||joint==15.||(joint==12.&&y<0.)?1.:0.;
+      float spread=.119*wide-.31*roundLip+.071*smile;
+      float pull=smile*(.68+2.92*u*u+.3*q.x/23.5)+.63*wide*u*u;
+      q.x*=1.+spread;
+      q.y+=pull-1.84*jaw*u*u;
+      q.z+=roundLip*(1.4+3.42*a);
+      float aperture=(7.82*jaw+.72*smile*(1.-seal)+1.64*wide*(1.-seal))*a;
+      q.y+=aperture*(.104-low);
+      q.z-=low*jaw*a*2.;
+      if(joint==13.){
+        q.z-=1.45*seal;
+        q.y-=.394*aperture*(1.-step(.4*a+.12,y));
+      }else if(joint==15.){
+        q.z-=1.45*seal;
+        q.y+=.212*aperture*step(-.4*a,y);
+      }else if(joint!=12.){
+        float inner=1.-smoothstep(.41,3.7,abs(y));
+        q.y+=(2.*low-1.)*.45*seal*a*inner;
+        q.z+=.54*inner*seal;
+        n.x+=side*(roundLip*.26-wide*.08);
+        n.y+=.18*low*jaw;
+      }
+    }
+  }
+  p=q*.001;
+  n=normalize(n);
+}`;var Ae=`
+float softSpot(vec2 d){return exp(-dot(d,d));}
+uniform bool scanned;
+uniform sampler2D captured;
+vec3 skinLight(vec3 world,vec3 q,vec3 n,vec3 v,vec3 key,vec3 bounce,
+               vec3 tint,vec3 ink,vec3 wash,float grain,float surface,float skinID){
+  // Surface gradients in head space, transported along the posed mesh.
+  // The mip pyramid filters pores out on distant performers.
+  float relief=0.;
+  if(scanned && surface>1.5){
+    vec2 uv=clamp((vec2(q.x,-q.y)+vec2(.08,.05))/.16,.002,.998);
+    vec3 scan=texture2D(captured,uv).rgb-vec3(.501961);
+    float mature=step(1.8,mod(skinID+.05,3.));
+    float lower=1.-smoothstep(-.082,-.04,q.y);
+    float strength=mix(.92,.67,step(2.8,skinID))+.14*mature;
+    float fade=strength*smoothstep(.027,.067,q.z)*(1.-.47*lower);
+    vec3 dx=dFdx(world),dy=dFdy(world);
+    vec2 ax=dFdx(q.xy),ay=dFdy(q.xy);
+    vec3 d0=cross(dy,n),d1=cross(n,dx);
+    vec3 s=d0*ax.x+d1*ay.x, t=d0*ax.y+d1*ay.y;
+    float inv=sign(dot(dx,d0))*inversesqrt(max(max(dot(s,s),dot(t,t)),1e-24));
+    n=normalize(n+1.28*fade*inv*(s*scan.x+t*scan.y));
+    relief=clamp(scan.z,-.25,.14)*fade;
+  }
+  float l=dot(n,key);
+  float grazing=1.-clamp(dot(n,v),0.,1.);
+  float f=grazing*grazing;
+  float frontal=smoothstep(.023,.066,q.z);
+  vec2 pos=vec2(abs(q.x),q.y);
+  float cheek=frontal*softSpot((pos-vec2(.045,-.041))*vec2(38.,49.));
+  float socket=frontal*softSpot((pos-vec2(.031,-.009))*vec2(37.,65.));
+  float root=frontal*softSpot((pos-vec2(.015,.062))*vec2(15.,29.));
+  float tip=frontal*softSpot((pos-vec2(0.,-.039))*vec2(79.,66.));
+  float nostril=frontal*softSpot((pos-vec2(.008,-.049))*vec2(124.,253.));
+  float lip=frontal*softSpot((pos-vec2(.005,-.075))*vec2(41.,145.));
+  float ear=smoothstep(.059,.075,pos.x)*softSpot((q.yz-vec2(-.023,.002))*vec2(34.,31.));
+  float chin=smoothstep(-.153,-.074,q.y);
+  float shade=(1.-.127*socket-.15*root-.185*nostril-.09*lip)*(.79+.21*chin);
+  // Approximate longer transport of red under the terminator and backlight
+  // through thinner ears. Preserve the hue of a lamp or blue vending sign.
+  // Two scattering distances vary with the thickness of the cartilage
+  // and the roundness of the surface. Broad red response across a narrow
+  // shadow edge, with less leakage in the sockets and below the lip.
+  float thin=clamp(ear+.49*tip+.28*cheek,0.,1.);
+  vec3 radius=vec3(.35,.213,.162)+thin*vec3(.27,.121,.068);
+  vec3 wrap=clamp((l+radius)/(1.+radius),0.,1.);
+  float slope=dot(n,normalize(vec3(-.81,.22,-.52)));
+  float through=pow(max(0.,dot(-v,key)),3.);
+  vec3 bounceSkin=vec3(1.,.25,.135)*thin*through*(.21+.64*grazing);
+  float sideFill=max(0.,slope)*(.38+.62*f);
+  vec3 albedo=mix(tint,vec3(dot(tint,vec3(.24,.63,.13))),.077);
+  albedo*=vec3(1.,1.-.065*cheek-.036*tip,1.-.083*cheek)*(1.+.99*relief);
+  // Lips, nostrils and eye sockets sit in partial shadow even when the
+  // broad room fill is bright. A slight cool key separates the temples.
+  float fold=frontal*softSpot((pos-vec2(.027-.41*(q.y+.061),-.051))*vec2(298.,62.));
+  float hollow=frontal*softSpot((pos-vec2(.045,-.057))*vec2(57.,83.));
+  shade*=1.-.034*fold-.05*hollow-.027*socket-.046*nostril;
+  float scatter=smoothstep(-.82,.01,l)*(1.-smoothstep(-.05,.46,l));
+  // Keep the window on the shadow side cool and the underside of the
+  // jaw warm. The same normal field follows each head as it rotates.
+  vec3 luminance=wash*.87+ink*wrap+.166*bounce*max(0.,-n.y)
+    +vec3(.027,.097,.15)*sideFill+bounceSkin;
+  vec3 c=albedo*albedo*luminance*shade*shade;
+  c+=albedo*vec3(.077,.021,.014)*scatter*(.34+.78*cheek);
+  c+=vec3(.205,.039,.016)*ear*(.19+.81*max(0.,-l));
+  // Broad lobe on cheeks, tighter on the nose and moist lip margin.
+  float halfDot=clamp(dot(n,normalize(key+v)),0.,1.);
+  float oil=clamp(.68*tip+.34*cheek+.22*root+.19*lip-.47*socket,0.,1.);
+  float spec=(pow(halfDot,19.)*.033+pow(halfDot,64.+80.*oil)*
+    (.024+.1*oil+.012*surface))*(1.+relief);
+  // Soft reflected bar light rolls off the temple as the actor turns.
+  float strip=dot(reflect(-v,n),normalize(vec3(-.75,.5,.41)));
+  c+=vec3(.031,.042,.055)*smoothstep(.79,.99,strip)*shade*(.44+f);
+  c+=ink*(spec+.013*f)*smoothstep(-.08,.54,l)*shade;
+  c+=bounce*.084*f*max(.0,dot(n,vec3(.71,.25,-.61)));
+  return sqrt(max(c,vec3(0.)))*(.984+.032*grain);
+}
+`,Se=`
+float blinkAt(float t,float centre){
+   return smoothstep(centre-.076,centre,t)*(1.-smoothstep(centre+.023,centre+.151,t));
+}
+float blinkCycle(float t,float offset){
+   float x=mod(t+offset,14.27);
+   return blinkAt(x,2.04)+blinkAt(x,5.73)+blinkAt(x,6.04)*.68+blinkAt(x,11.06);
+}
+float glance(float t){
+   float x=mod(t,8.93);
+   return smoothstep(.85,.942,x)-smoothstep(1.41,1.52,x)
+     -.83*(smoothstep(4.5,4.59,x)-smoothstep(5.07,5.19,x))
+     +.32*(smoothstep(7.,7.09,x)-smoothstep(7.74,7.86,x));
+}
+`;var _={staffScale:[.236,.088,.035,.022],guestScale:[.031,.147,.18,.094],staff:"gICAgIB/goCDeJOCiHS3i458zZOWiN2boZzosK2w7NC6wPDpyMzo+dbZy//j5LPz7e6n3vXxodL775vT/uyZ1f/rm9r87p3e9vOb2O36mMvi/ZbI1f+UyMb/k8a3+4PJqPF1xJvge8aQy4LTiLqG4YOwiOOAq47ZfaWYxXygpKV7m7x4epbaTnuO8Ed9ge9ZfnrXan96tHh/fZd/gH+GgICAgIA=",left:"jauidJyMnoKlapeTpWKQpqRsi7akd4fDpn2EzauCgderin7hpJR765iZePGMlHP0gYtu9HyCafV7eGb2fnRk9YdwZfWYa2jzqmhs8rRsb++2cXDssHVx6qCAcumNjnTnfpx35XKleuNoqnzhY6l+32Whft5mmH7cZZKB3GKSgttfl4LYX5eC1Gt9g9B8V4POhEaEyoJLhcF3ZIm2bIiOqWSkk5xhrZaWYaaWmmCYlKFck5CnVpeMrlWXibVakIa4YImFuGOEhbZkg4a3ZIWIuWaEjLhpf5C2a32Ts2t9lrFqgJyyZYWiumSDpb9ghajDW4ipw12HqMFhhabAZ4KkvnF9obx4e5+8enufu3t8nbl+d5i0g2qHq4tWbJ+XP1CLozA8eKgsMWyqLSpjqjEnXagxJlyrKCVdsxolX7wQJWHDDCRgxwoiXMgKIlnJCyJayQwjWsQNI1jDDSNWxQwkWMQMJmDBDihnvhEraLwWMGy4HzdxtSo/eLQqSYOyI1WUqSBioJkma6CGO3KWdGJ4h2iKe3ppmXtxcJh5b3WXdnB6m3NtgZ9xaYeib2iPn21mnJtsaKqUamq0h2ZovHBjYcVOX1nLL11QzB5bSMoYW0PCHF1EsyphSKY+ZUuYTWhMlURrUpMva1qHJmxfeSVtYm4qbmhfMnBxVTdxdU85b3VNPG52Sj5ueEtBb3pUQ3B7X0RyfmlHdYJwSneBcU14gGlXeoVbZHyKSHZ/jTWNipIlnpCTHqOCjxyhdYwemnuNJpKAjTCOeIo6jm6FQJJshkSWbo9KlmySVpFqjmaNaYx5h2qIh4JtgJF/cHSWf3VolIZ+ZI2NiWWJj5JnhZSbaH2mqWt1wLtrcdTLZ3Hc02Jy3dRebdzRV2fVw09lx61KZ7ubSmW5lU5XvpRPSMCTUEG9klNAuY9ZQruMXkW+iV9HvoZfS7qDYlSzgmlgrIFwbKeBdHOjgHd6nIB6hZGCf5CCg4OZa4WGqTyKi7QZkY+sEJeLmxacf4YuoW11aKdacJqrUHigq0+DhKlVimOmYItYoWeEY55le32cXnSSnFp4j51ehnSfaY5YoHqUS6KDm0yjgJxeonWXfKJtk5SibZWVonKahqJ2m3WieZlupH+XcaWAlX2meY6VpXKIq6Rv",right:"psKX66a+l+OsuJXUrLyXwazDm6ytwKGUpLqlfJOwqWl/o61abZyuVFqmqV1QuJ52V8CSk2a/iaZ0uoKrf7B9pYyheJibkXSMoYlvgpyLa3uLlmh0d5toY2eYZkdmilYnfWg5EKFFIge+MRcEyy4VA843GgPJRS0DwVNKBLhdZQWnbXQHio18C22sgA5huH8QZLR5D2yqcQxyo2wLdJ9sCnKeawt0mWoNeY5qDn2Caw+BeGsRg3NsF4F3bh+BfXEmgX9zLoJ/cjiAgHFFgn9uVoJ+a2h8gGl4eH9mgXB8Y4difmSPTYVplDqGcpMyf3yOLnuChCx9h3smgY12IIWSdB6HlXEdiZVvHIySbyCJjnAqg4tvOH+KZ0aAi2BSho5aXI+SUGSZl0lnop5HaKSoSW+isk53nrlSeZu9W3aUvmVzh7tvcX63dW9+tXdtgrd4aYO5fWR9u3xjdrxzXXa9alZ7vmdTfb9qWXy/bWt2wWuEbsNmlnHGX5iGz16JruFsd9LwinPl+J957Pukgu38oI7p/JWa3vtzosz2Rq606Sy+mtkmyIPXLs1j50fWNvdx5xT9lvUH/qn6BP+0/AP/wP0C/8j9A/7J/AT8x/oH9cP3DOrB8RDiv98X3LmnI9e1VjHSsSg9y6MYR8SOFU28dxlQtWEnULJPQFCwQV9Trzd9V64ylFmsMJxfqS+YaKMxjW6fMYVuny6CbZ4sf2+cKnlzmShxfJgnaYaXJmuJmCVyiZYkcpGPJmqchyldqX4tT7xuN0zTVUth3zxfkt8rbsHaI33b2CGU59oeqfLTHLD5tSGq/IkyrP1sSLT+Xla2/lRbsv5KXqz+RGCo/kJfpv1GXab8TVym+VZdqPJeXqXqY2Ka22xmlsJ5aqCfgW2rgoJvrHl8cKGCc2+YlWxrlKVraJStcGeWr3Zml7J2ZJO4cWKPunJijrp6Z5O8e3GXunN4m7RrdqiuZm+0oG5qt4x7aLV5hWuzZY5ytFaTf8BTj4HRUo5d2E+XLtdIoBzYPKIh4DGgM+oxl0jwPY1O70yDR+lXdkLlU21D5UdqRuU8a03hMnBX4C12X+YweV/sO3hd7052XPJldl/0fXVk9pR3a/egg3b3p5N+96yggvaxp4X1t6mJ87mvj/Cxu5Xu"};function ot(e,t){let a=atob(e),o=new Float32Array(a.length);for(let i=0;i<o.length;i++)o[i]=(a.charCodeAt(i)-128)*t[i%4]/127;return o}var oo=ot(_.staff,_.staffScale),ao=ot(_.left,_.guestScale),Xo=ot(_.right,_.guestScale),io=(e,t)=>e*t>0?2*e*t/(e+t):0;function tt(e,t,a,o){let i=Math.floor(t),r=t-i,n=i*4,s=e.length,l=n>0?n-4:a?s-4:0,h=(n+4)%s,d=a?(n+8)%s:Math.min(n+8,s-4),m=r*r*(3-2*r),f=r*(1-r)*(1-r),c=r*r*(r-1);for(let u=0;u<4;u++){let p=e[n+u],v=e[h+u],g=v-p;o.setComponent(u,p+m*g+f*io(p-e[l+u],g)+c*io(g,e[d+u]-v))}}function at(e,t){let a=(e-.21)/1.48;if(!(a>0&&a<1)){t.set(0,0,0,0);return}tt(oo,a*(oo.length/4-1),!1,t)}function so(e,t,a){let o=Number.isFinite(e)?e/13.46:0,i=ao.length/4,r=(o-Math.floor(o))*i%i;tt(ao,r,!0,t),tt(Xo,r,!0,a)}var ro=[{scale:[.012,.012,.043,.029,.029,.016,.048,.032],data:"gICAgICAgICAgICAgIF/gHuFe3t9iXd/dI5xcXaWbYJxmWRlbZhvi22kVE9jmViNZa1BNFegQZJWri0mRqkqmz6oHiUyqhWrJZkVICSqAsYQhhEYHbEG6gNzFBIZtB3/A2IXERawMvkMUhgNFaxB8hBFFQYVp07xDz4TAxSfW/AQPBABEpZm6hFADAMPjWvoC0wJCQyDauIGYAYSB3tl2Q12AxUCdWXLH4wBFwNxbL4onwQZGG53tjqoDxozbXusQKcgHkxqeKU9nzErX2h+qUKTQEJsYISpS4ZJWHZYia1TfE5lfFSKtFd3Umt+WoWzW3dUbX1ef6lheFJue1x6nmR5UG15WHmbY3tOa3hTfp9gfEpodl2Do19/TGl1coifZoBWbnV+jJZxgWV0eH+JjnqBc3p8foSHf4B9fn9/gYKAgICAgICAgA=="},{scale:[.029,.093,.064,.049,.15],data:"g2Zmc4KGa25ygYdqdmyAhmJ7YYCDXIRXf31ak1KAdV6qT4FsZcFQhGFu1FSIWHnkWo1Sh+5fkU+S9GKST5v1ZZBQoPZsilGh9XeEUZ/zgH9SmvGDfFWV74R6WJHshXpcj+iHel+P5ol6YY3jhnxjiN6BfWKC14B/Yn3QfoBiecx5gmN2yXKEZHLGbIVmcMNrhWZvwmyEZW7BbYJlbr9wgGZvvXJ+Z3C7c31pc7p5fGt2uoF8bHq5hXxtfriIfG2Btod9bISzhX9rhrCHgGuFroyCbIKtj4Jtga2OgW2ArYmAbYCugX9ugK1/fm9/q4N+cH6nhX5xfaOEfnJ8n4B+cnucen9yeJl3f3N2lXZ/c3OPdX9zb4l0f3Rrg3R/dWaAd4B2YYB2gHVdgHF/c1t/bn9zW4Rsf3Rci2x/dV+ObH93YI5sf3lhjWx/emKNbX98Y4tuf31liG5/fmiEcX9/b4N3f4F+i31/g4+WgICGmZmEgImelouAi56JkICKlnGPgIePYouAhI5lhn+DkGmFf4OUaoR/hZl0hH+GoYaDgIarmIOAhq+fhoCErJiJgIKokouAgaGNiH+AloSCf36QgX5/fJGGf396mJSDf3mip4d/eaezi394pbWNf3Wes41+cpWvjH5xjKiLfXCLpIt+cJSjin5xn6eLgHSkqYyAd6SnjYF6o6CNgHuck4yAfZCBjYB/hXOQf4GBapJ/g4Ntjn+FiHeIf4eQfId/h5R7in+Gl3mOf4SYd5J/gZdul3+AlmGYf4GVXJd/hJJdln+GkFuRgIaSWI2Bh5ZYjYKGl1iPg4OWXJODgplfl4OBml+ag3+daZuCfqiEnoJ8spmggXm3nKKAdrqXpX90u5Wpf3O4mKp+dLWdqn5zsp2nfnOvm6R+dK6ZooB1qZWghnegkZyUeJeLl695mIuYzHudi5vgfKGFmup+pX2a7oCoeJ7wgqx4pPCDsnqn74O3e6jugLt9p+58vn2l7nrBe6Tue8J2p+6Aw2ys7IfDXbDpjr9Ns+GVuUC10pmvObO6m6A2raGbkDeijpyBOpaCmnQ+iHyVbEN5e45iSGl8iFhMWn+ET1RShYNKW1CMgklUTpOCTElMnIVNRkunikhCR7OMQT1CwYs/O0TMikA7StWJQz5M3IpHPkvji0s8S+iMUDlK6Y1WNkrmj1wyTeKRYTBU3pJlMFzdkmgxY96Rbjdp3Y9zQm/cjXVNddeLdlZ6zYp1Xn+8iXNkg6eHcGeGkoZuZIaFhmpdgX2IaFh5e4loVXN6iWhUcHyKaFNzgIppVXmFimlXfImJaFl8jIdoWXqNhGdUeI2BZk53i4BnTHWIgWdMcISBaFFtgINpWW1+g2debn2DZGFufoJiXm5/gmRdboGBZ2Btg4JoYm2EgmVhboWBYV5vhoFfX2+FgV9jb4WAX2RwhIFhZHGD"},{scale:[.029,.093,.064,.049,.15],data:"TIvjjmRXicuOb2aGqJB3dIKHlHeAgW2Wc4uBV5Vyl39DlHKiezKPcq52Ioh1unMTgHvEcAl3fc1uBHF7024DbnvabAJugN5pAnCC4WoCcn/iawJ2fuJpAnuC4WgCfYfgaQJ8ht9sAnl+3nACd3fdcQJ1c913AnV03YECdXjdjQJ3gd2XAnyM25wCgZTZnAKDmNaZAoOc05UChKHRkgKHodCMAoib0YQCgo/TfQJ5gdV4AnN91noCc4XXgQJ2kdiOAnqU2p4Cgo3cpwKKgt2qApF93a0CloXbswKalNm0Ap2h160CmafUowONp9CfBIWnzKIFiKfGpweRp8CrCpmlu64OnaS4rhGforWvFKGhtLQXpaGzvBqqorHDH66jrMMnrZ+ltzOklJuiSJSKjollgot/b4Jvk29YmFuaY0usSZ1bRb9AnVZGzT+aU0rVRpRTTd1MiVFP4099TlTpUHFLW+xVbUlh7mBzRV/wboE+T/J2jjUx82uWKxfzRpkkCe8fmCAE5QuWIALQBZQiArUDlScBogKZLAGZApwvAY8CmzEBggKVNAF2Ao83AXACiTgBcAKDOAF7Ans3AY4CcjcCogJtNgKyAms0AsEDbTMCzQNxMgPVBHUxA9cEdTIE1AVxNATLBW04BMAGazsEugZpOwS+BmU4BMkFYjQD1gVfLwPeBFksA98DVysC3gNeKwLfAm4oAecBgCIB8QGMHQH1AZIYAfYBlhUB+QGXEgH9AZYQAf4Bkw8B/wGQDQH/AZANAf8Bkg0B/wGUDgH+AZgPAf0BmxEB+gGfFAL0AaUaAukCrCME3AOzLgfRBLc6DcoHt0UUxAuzTRzCEKlTJcIVmlgvwR2FXDq9J2pgRbUzUmZQqEFEa1mcTUBwYI9UQnZkf1VFe2dsVkiCZ1tXSIhkTlRGjGNFTEeQZz5FUJh3MkxhppIjaXS1sheOgcPND66Jz+AKxo3Y6wbYjt7xBOSN4vQD7Inl9wPxfuf5AvVr5voD+Fbi+wP6St37A/tF1vsE/EPO/AT9PsP8Bf04tvwH/jOo/Qr+MJv9Dv4vkv0T/jCN/Rz+M4v9Kf42ivw6/TiI+1H8PoT6b/tPfvaO+Gl776L0g3nhq+yXdsmq26NyrKW+qXCRnJmqcn2Peql3dIFrp310dmqlgXhtb6GEfmh2nYaDZX6bh4phhZmJj1+KloqRXoyLjJFbiHiPj1GDapSOR4FqmJBBg3Gakz6FdZqVPod2mJdEiniVmE2OfZSbVZCFlKFdkYuUrWyYjpC4hKSMib+dromCw6u1hIDJrrt+gNGvw3qC1q/MdYPUqtFugsyj0WR+w6DOXHi+qc1bcr+20V1txMLWXGvEz9dRaMHe0j9ivOrMLlmy8cQjUKX1uR5JlveqHUSJ+ZkdQn/5jR1BefmJHkF4+IgjQnz2iC1DhPSKQEaK7o1V"}];var it=ro.map(({scale:e,data:t})=>{let a=atob(t),o=new Float32Array(a.length);for(let i=0;i<a.length;i++)o[i]=e[i%e.length]*(a.charCodeAt(i)-128)/127;return o});function ee(e){let t=Math.max(0,Math.min(1,e));return t*t*(3-2*t)}function st(e,t,a,o){if(!Number.isFinite(a)||!o&&(a<=0||a>=1)){t.fill(0);return}let i=t.length,r=e.length,n=r/i,s=o?(a-Math.floor(a))*n%n:a*(n-1),l=Math.floor(s),h=s-l,d=l*i,m=d>0?d-i:o?r-i:0,f=(d+i)%r,c=o?(f+i)%r:Math.min(f+i,r-i),u=(1-h)**3/6,p=h**3/6,v=(4-6*h*h+3*h**3)/6,g=1-u-v-p,Z=o?1:ee(s)*ee(r/i-1-s);for(let q=0;q<i;q++)t[q]=Z*(u*e[m+q]+v*e[d+q]+g*e[f+q]+p*e[c+q])}function rt(e){let t,a=0,o=0;return i=>{let r=i-t;if(t=i,r===0)return o;let n=e.value,s=Math.min(1,1.57*n.x+.46*n.y+.32*n.z);if(!(r>0&&r<.32))a=o=0;else{let l=1-Math.exp(-r*(s>a?11:4.5));a+=l*(s-a),o+=(a-o)*(1-Math.exp(-r*8.5))}return o}}var te=()=>({value:new Float32Array(4)}),lo=1.526,me=8,nt=e=>-.19-.67*Math.sin(e*Math.PI);function no(e,t,a){let o=t*me-(a>0?1:0),i=2*Math.floor(o*.5),r=a>0?i+1:i,n=r<=1?0:(r-.5)/me,s=r<0?0:r>=me-2?1:(r+1.5)/me,l=Math.min(1,o-i),h=n+(s-n)*ee(l),d=nt(t),m=nt(h),f=a*.125,c=-.035,u=f+.025*a*Math.sin(h*Math.PI),p=lo*(t-h)+Math.cos(m)*u+Math.sin(m)*c,v=-Math.sin(m)*u+Math.cos(m)*c;e[0]=Math.cos(d)*p-Math.sin(d)*v-f,e[1]=.044*(4*l*(1-l))**2,e[2]=Math.sin(d)*p+Math.cos(d)*v-c,e[3]=d-m}function lt(e,t=!1){let a=Lt(t),o=rt(e),i=new Float32Array(8),r={value:0},n=te(),s=te(),l=te(),h=te();return{uniforms:{pelvis:n,upperBody:s,leftStep:l,rightStep:h,phonation:r,...a.uniforms},pose(d,m,f,c=0){a.sample(d,m,f,c),st(it[0],i,(m-.21)/1.48,!1);let u=o(d),p=(d+(f?3.52:0))%12.6,v=ee((p-1.69)/1.9)-ee((p-7.21)/2.6)-.43,g=ee(m/.37)-ee((m-1.79)/.88),Z=v*(1-g)*(f?-.033:.038),q=Math.sin(c*Math.PI),b=Math.sin(me*c*Math.PI),y=Z+i[0]+q*.021*b,x=q*(.016+.012*(1-b*b));n.value[0]=y,n.value[1]=i[1]-x,n.value[2]=i[2],n.value[3]=i[3],s.value[0]=i[4],s.value[1]=i[5]-.42*Z,s.value[2]=i[6]-1.32*Z+.037*q*b,s.value[3]=i[7]+.69*Z,r.value=u,c>0&&c<1?(no(h.value,c,-1),no(l.value,c,1)):(h.value.fill(0),l.value.fill(0))},place(d,m){d.position.x=.38-lo*m,d.rotation.y=nt(m)}}}function co(e,t){let a=Ft(),o=rt(e),i=rt(t),r=new Float32Array(5),n=new Float32Array(5),s=te(),l=te(),h=te();return{uniforms:{turnA:s,turnB:l,exchange:h,...a.uniforms},pose(d){a.sample(d);let m=d/13.46;st(it[1],r,m,!0),st(it[2],n,m,!0);for(let f=0;f<4;f++)s.value[f]=r[f],l.value[f]=n[f];h.value[0]=o(d),h.value[1]=i(d),h.value[2]=r[4],h.value[3]=n[4]}}}function je(e){let t=Math.max(0,Math.min(1,e));return t*t*(3-2*t)}function ct(e,t){let a=e-Math.floor(e);return 2*(je(a/t)-je((a-t)/(.958-t)))-1}function mo(e,t){let[a,o,i,r]=e===N.bar?[4.17,.39,.372,.88]:e===N.hotaru?[4.57,.81,.406,.99]:e===N.kaede?[3.91,.14,.384,.8]:e===N.regularB?[4.03,.55,.397,.92]:[4.84,.08,.358,1],n=new Float32Array(4),s,l,h;return d=>{if(s===d)return;let m=!(d>s&&d-s<.4);s=d;let f=.294*d+o*7,c=d/a+o+.071*Math.sin(f)+.027*Math.sin(.671*d-o*4),u=r*(.87+.13*Math.sin(.195*d+o*11)),p=ct(c,i),v=ct(c-.031,i),g=ct(c+.022,i),Z=Math.sin(f-1.2)*.57+.43*Math.cos(d*.47);m&&(l=void 0);let q=e.value;if(q.x+q.y*.5+q.z*.42>.081&&(!m&&(l===void 0||d-h>.38)&&(n.set(t),l=d),h=d),t[0]=u*p,t[1]=u*v,t[2]=u*g,t[3]=u*Z*(.5+.5*p),l===void 0)return;let b=je((d-h-.23)/1.52);if(b>=1){l=void 0;return}let y=d-l;for(let x=0;x<4;x++){let V=je((y-(x===1?.11:0))/(x===2?2.01:2.36)),k=x===3?0:Math.min(-.83*r,n[x]),z=n[x]+V*(k-n[x]);t[x]=z+(t[x]-z)*b}}}function de(e,t){let a={value:new Float32Array(4)},o=t?{value:new Float32Array(4)}:a,i=mo(e,a.value),r=t&&mo(t,o.value);return{uniforms:{tidalA:a,tidalB:o},pose(n){i(n),r&&r(n)}}}var He=`
+uniform vec4 tidalA,tidalB;
+vec4 breathing(float b){return mix(tidalA,tidalB,b);}
+void breathePose(inout vec3 v,inout vec3 N,vec3 rest,float joint,float b,vec4 air,bool seated){
+  // Vertical travel at the collar is transmitted rigidly to the whole
+  // head (including the lashes and inner mouth). No face rescaling.
+  vec3 shift=vec3(0.,.00148*air.y,.00075*air.x);
+  bool upperSleeve=seated&&(joint==4.||joint==6.);
+  if(joint==1.||upperSleeve){
+    vec3 q=seated?rest.zyx+vec3(.025,0.,0.):rest;
+    float y=q.y;
+    float side=clamp(q.x*(5.3+.94*b),-1.,1.);
+    float chest=smoothstep(.948,1.148,y)*(1.-smoothstep(1.236,1.35,y));
+    float belly=smoothstep(.913,1.031,y)*(1.-smoothstep(1.031,1.159,y));
+    float dome=smoothstep(1.126,1.295,y)*(1.-smoothstep(1.295,1.37,y));
+    float width=1.-smoothstep(.148,.21,abs(q.x));
+    float front=smoothstep(-.037,.148,q.z);
+    float sleeve=upperSleeve?smoothstep(1.151,1.247,y):1.;
+    // Independent bucket-handle and pump-handle rib excursions. Drive
+    // garment trim by the same rest-space field rather than by normals.
+    float ribs=air.x*chest;
+    vec3 delta=shift*smoothstep(1.138,1.343,y);
+    delta.y+=.00095*ribs*width+(.00188*air.y+.00085*side*air.w)*dome;
+    delta.x+=side*(.00215*ribs+.00125*air.z*belly+.00093*dome*air.y);
+    delta.z+=width*(mix(-.00093,.0034,front)*ribs+.00291*front*air.z*belly);
+    shift=delta*sleeve;
+    vec3 n=seated?N.zyx:N;
+    n.y+=sleeve*width*n.z*front*(.041*ribs*clamp((y-1.172)*12.,-1.,1.)+
+                                  .029*air.z*belly*clamp((y-1.031)*16.,-1.,1.));
+    N=seated?n.zyx:n;
+  }else if(joint==0.||joint==4.||joint==5.||joint==6.){
+    // The legs and working hands never inherit a respiratory offset.
+    return;
+  }
+  v+=seated?shift.zyx:shift;
+}
+`;var he=()=>({value:new Float32Array(4)});function mt(e,t,a){let o=Math.min(1,Math.max(0,(e-t)/(a-t)));return o*o*(3-2*o)}function R(e,t,a,o,i){return mt(e,t,a)-mt(e,o,i)}function ho(){let e=he(),t=he(),a=he(),o=he(),i=he(),r=[e.value,t.value,a.value,o.value,i.value],n=r.map(()=>new Float32Array(4)),[s,l,h,d,m]=n,f,c=new Float32Array(2);return{uniforms:{listenA:e,listenB:t,sightA:a,sightB:o,dish:i},pose(u,p,v,g=bt){let Z=u-f;if(Z===0)return;f=u;let q=!(Z>0&&Z<.32);q||p<0?c.fill(0):p<Z+1e-4&&p<.32&&(c[0]=i.value[2],c[1]=i.value[3]);let b=g.age,y=g.id,V=1-R(p,0,.28,1.68,2.31);for(let M=0;M<n.length;++M)n[M].fill(0);let k=v.exchange.value[0],z=v.exchange.value[1];if(s[3]=.019*z-.008*k,l[3]=.022*k-.009*z,y===3)s[1]=.19*R(b,.12,.38,1.53,2.02),s[2]=.29*R(b,.06,.27,.42,.72),h[3]=.47*R(b,.18,.54,.71,1.27),d[1]=R(b,.17,.26,.49,.59),l[2]=.32*R(b,.25,.45,.6,.94),l[0]=.098*R(b,.66,.87,.915,1.22)-.018*R(b,1.2,1.32,1.4,1.6),l[1]=.39*R(b,.81,1.33,1.7,2.14);else if(y===4)s[2]=.18*R(b,.3,.54,.71,1.13),s[1]=.29*R(b,.4,.89,1.88,2.42),h[3]=.78*R(b,.23,.65,1.07,1.86),d[1]=.93*R(b,.45,.54,.82,.97),l[3]+=.018*R(b,.4,1.12,1.44,2.16),l[0]=.129*R(b,1.43,1.72,1.79,2.21),l[2]=-.19*R(b,1.4,1.68,1.79,2.1),l[1]=.51*R(b,1,1.7,2.18,2.52);else if(y===5)l[0]=.085*R(b,0,.21,.25,.51),l[1]=.33*R(b,.15,.53,1.71,1.98),d[3]=.48*R(b,.2,.53,.72,1.28),h[1]=.77*R(b,.22,.3,.52,.65),s[2]=.22*R(b,.52,.73,.88,1.14),s[0]=.088*R(b,.85,1.04,1.09,1.37)+.041*R(b,1.32,1.46,1.48,1.74),s[1]=.36*R(b,.73,1.33,1.72,2.02);else if(y===6)m[1]=R(b,.17,.29,1.12,1.31),m[3]=R(b,.25,.76,1.22,1.82),m[0]=R(b,.66,.81,1.68,1.89),m[2]=R(b,.77,1.33,1.8,2.41),l[2]=.42*R(b,.03,.21,.39,.6),l[1]=.51*R(b,1.16,1.75,2.23,2.59),s[2]=.34*R(b,.49,.73,.92,1.25),s[3]+=.035*R(b,.7,1.4,1.63,2.26),s[1]=.34*R(b,1.66,2.18,2.41,2.66),s[0]=.061*R(b,2.04,2.21,2.25,2.52);else for(let M=0;M<2;++M){let W=M?d:h,F=(u+(M?3.65:0))%(M?11.47:14.73);W[0]=R(F,5.45,5.59,6.46,6.61),W[2]=R(F,5.58,6.02,6.61,7.01),W[1]=.61*R(F,3.1,3.22,3.52,3.63)}let w=q?1:-Math.expm1(-Z*36),Y=q?1:-Math.expm1(-Z*15),I=q?1:-Math.expm1(-Z*9);for(let M=0;M<r.length;++M){let W=r[M],F=n[M];for(let J=0;J<4;++J){if(M===4&&J>=2&&c[J-2]&&p>=0&&p<.46){W[J]=c[J-2]*(1-mt(p,.014,.46));continue}let H=M>=2&&J<2?w:J===1||J===3?I:Y;W[J]+=(V*F[J]-W[J])*H}}}}}var U=(e,t,a)=>{let o=Math.min(1,Math.max(0,(e-t)/(a-t)));return o*o*o*(10+o*(6*o-15))},So=[[0,0,0],[.14,-6,-4],[.92,19,25],[1.37,13,20],[2.22,13,20],[2.55,5,25],[3.59,-20,-48],[4.22,-17,-41],[6.81,-17,-41],[7.94,9,-26],[9.88,9,-26],[10.76,25,21],[11.45,20,16],[12.08,20,16],[13.44,0,0]],jo=[[0,0,0],[.69,0,0],[1.66,13,-26],[2.01,11,-23],[3.94,11,-23],[5.26,-19,39],[5.83,-15,33],[6.64,-15,33],[7.38,8,22],[8.65,8,22],[8.94,0,26],[9.92,26,-51],[10.52,21,-45],[11.69,21,-45],[13.33,0,0]];function fo(e,t,a,o,i){let r=1;for(;r<t.length-1&&a>t[r][0];)++r;let n=t[r-1],s=t[r],l=U(a,n[0],s[0]);if(e[o]=.001*(n[1]+(s[1]-n[1])*l),e[o+1]=.001*(n[2]+(s[2]-n[2])*l),a>13.46){let h=i?(a-16.63)%17.72:(a-13.46)%14.6,d=U(h,1.1,2.33)-U(h,5.6,7.31)-.77*(U(h,9.24,10.73)-U(h,11.91,13.94));e[o]=(i?.014:-.013)*d,e[o+1]=(i?-.032:.029)*d}}function po(){let e={value:new Float32Array(4)},t={value:new Float32Array(4)};return{uniforms:{loadA:e,loadB:t},pose(a,o,i,r){for(let n=0;n<2;++n){let s=n?t.value:e.value,l=n?jo:So;fo(s,l,a,0,n),fo(s,l,a-(n?.116:.145),2,n);let h=o-.102*n,d=U(h,.013,.67)-U(h,1.43,2.31),m=U(h,.113,.76)-U(h,1.56,2.392),f=1-d,c=i?.[n?"turnB":"turnA"]?.value[3]??0,u=r?.[n?"listenB":"listenA"]?.value[3]??0,p=.2*Math.min(.025,Math.max(-.025,u));s[0]=(s[0]+p)*f+.012*d,s[1]=(s[1]+.12*c)*f+.042*d,s[2]=.296*((s[2]+p)*(1-m)+.012*m),s[3]=.332*((s[3]+.12*c)*(1-m)+.042*m)}}}}var uo=`
+uniform vec4 loadA,loadB;
+void balancePose(inout vec3 v,inout vec3 N,vec3 rest,float joint,float b){
+  vec4 load=mix(loadA,loadB,b);
+  if(joint==0. || joint==1.){
+    // Roll around the point between the two sit bones. Limit sink to a
+    // few millimetres so the far thigh cannot lift off the cushion.
+    float height=rest.y-.843;
+    float lower=joint==0.?smoothstep(.57,.758,rest.y)*
+      (1.-smoothstep(.109,.328,rest.x)):1.;
+    float settle=smoothstep(.045,.405,height);
+    float pressure=clamp(dot(rest.xz,load.xy),-.0033,.0048);
+    v.y-=pressure*lower*(1.-settle);
+    // Counter-bend across the lumbar spine. At the shoulder girdle the
+    // tilt is fully absorbed and only the late translation remains.
+    v.xz+=lower*mix(height*load.xy,load.zw,settle);
+    vec2 tilt=lower*(1.-settle)*load.xy;
+    N+=vec3(N.y*tilt.x,-dot(N.xz,tilt),N.y*tilt.y);
+  }else{
+    // The far elbow is planted on the bar. Everything on the near arm
+    // including the rigid grip frame shares one displacement.
+    float w=joint==6.?smoothstep(1.135,1.255,rest.y):1.;
+    v.xz+=w*load.zw;
+  }
+}
+`;var vo=`
+vec2 meetEyes(float b,vec3 angles,float lean,vec4 shoulder,
+              float ack,float viewer,float eyeBreak,float eyeDrop){
+  vec2 uv=palette.xy;
+  if(abs(abs(uv.x-.5)-.125)>.104||abs(uv.y-.5)>.105)return vec2(0.);
+  float f=1.-2.*b;
+  float side=sign(uv.x-.5);
+  vec4 across=mix(guestB,guestA,b);
+  vec4 other=mix(turnB,turnA,b);
+  vec4 listen=mix(listenB,listenA,b);
+  vec4 sight=mix(sightB,sightA,b);
+  vec2 travel=mix(loadA,loadB,b).zw;
+  vec2 shift=mix(loadB,loadA,b).zw;
+
+  // First-order displacement of the opposite eye midpoint about the
+  // atlas and hip. Account for the shorter seat, the mirrored skeleton
+  // and a moving shoulder. No dependence on an earlier frame.
+  float incline=.016+listen.w+across.x;
+  float pitch=-.078+.138*b+.225*sight.z+listen.x+across.y;
+  float yaw=.062-.018*b+.20*sight.z+across.z*f;
+  float reply=mix(exchange.x,exchange.y,b);
+  float peer=mix(exchange.y,exchange.x,b);
+  float reach=.175+.663*incline+.055*pitch+shift.x;
+  float rise=(.738+.008*b+mix(.004,-.008,b)-.175*incline-.089*pitch+.0058*peer-.052*eyeDrop)*(.93+.07*b);
+  float swivel=f*(other.x-.124*other.y+.248*other.z-.089*across.w);
+  vec3 mark=vec3(.902-reach,rise,.035*f-.025+shift.y+swivel+.097*yaw);
+
+  // One guest moves before the other. Until the listener follows, track
+  // the displaced eye midpoint. The lateral arc is measured in the
+  // production rig, with a quadratic retreat along the seat axis.
+  float otherDish=mix(dish.w,dish.z,b);
+  mark+=otherDish*mix(vec3(.008*otherDish,-.041,-.068),
+                       vec3(.048*otherDish,-.039,-.115),b);
+
+  // The gaze leaves the partner for the near lip of the glass before
+  // the head dips. At the toast the dolly takes precedence over either.
+  vec3 glass=vec3(.377, .479, .177);
+  mark=mix(mark,glass,eyeBreak);
+
+  // The final exchange draws both lines of sight to the tamagoyaki.
+  vec3 origin=mix(vec3(1.353,.764,.94),vec3(2.255,.764,.975),b);
+  mark=mix(mark,vec3((1.454-origin.x)*f,.31,.21-origin.z),mix(dish.x,dish.y,b));
+  vec3 cam=cameraPosition-origin;
+  vec3 v=mix(mark,cam*vec3(f,1.,1.),viewer);
+  v.xz-=travel;
+  v.y=v.y/(1.-.07*b)+.764;
+
+  // Invert the actual torso and neck rotations in reverse pose order.
+  // Undoing roll keeps vertical fixations stable during a listening tilt.
+  vec3 anchor=vec3(.052,1.258,-.025);
+  v-=anchor+vec3(0.,.0058*reply,.012*ack-f*shoulder.x);
+  v.xz=turn(-shoulder.y*f-.382*ack)*v.xz;
+  v.yz=turn(shoulder.z*f)*v.yz;
+  v+=anchor;
+  v.xy=vec2(0.,.843)+turn(lean)*(v.xy-vec2(0.,.843));
+  vec3 bend=angles*vec3(.365,.33,.385);
+  vec3 swing=cross(bend,vec3(0.,.117,.03));
+  v.y+=mix(.008,-.004,b)-ack*mix(.014,.012,b);
+  v=v.zyx+vec3(.025,-1.466,-.088)-swing-.5*cross(bend,swing);
+  v.xz=turn(angles.y)*v.xz;
+  v.yz=turn(-angles.x)*v.yz;
+  v.xy=turn(-angles.z)*v.xy;
+
+  // Subtract each globe centre separately for binocular convergence.
+  // Centres and local metres per UV were fitted to the two 12-bit
+  // registration strips in kanpai.bin. The cornea is 12 mm forward.
+  vec3 orbit=mix(vec3(.03167,.04417,.073),vec3(.0305,.036,.075),b);
+  v-=orbit*vec3(side,1.,1.);
+  v*=inversesqrt(max(dot(v,v),.0001));
+  vec2 gaze=v.xy*mix(vec2(.0424,-.0426),vec2(.0441,-.0408),b);
+  // Preserve the inner and outer canthi, including at extreme dolly angles.
+  return clamp(gaze,vec2(-.0105,-.0055),vec2(.0105,.0055));
+}
+`;var Ho=[-.45,-.3,-.253,-.23],Eo=[58,75,82,74],Co=[-26,-9.3,9.6,28.3],Uo=[-4.2,-2.7,-1.6,1.7],Bo=[.084,.162,.194,.105],Do=[.85,-2.18,-4.45,-8.32],Ko=[2.3,1.57,1.46,1.12],dt=e=>(e=Math.max(0,Math.min(1,e)),e*e*(3-2*e));function qo(e,t,a,o){let i=!1;for(let r=0;r<o;r++)if(a[2*r]===21&&a[2*r+1]===4){i=!0;break}if(i)for(let r=0;r<o;r++){let n=a[2*r],s=a[2*r+1];if(n!==5&&n!==21||s<32)continue;let l=s%8;if(l>=4)continue;let h=n===21,d=h?-1:1,m=h?.93:1,f=h?.91:.99,c=r*3,u=(e[c]*1e3-(h?2255:1353))*d-377,p=(e[c+1]*1e3-764)/m+764,v=e[c+2]*1e3-(h?975:940)-177,g=Math.hypot(u,v),Z=Math.atan2(u,v),q=1167+Co[l]*f,b=Eo[l]*f/(43+(q-1112)/31),y=Math.min(1,(Z-Ho[l])/b);if(y<=0)continue;let x=Math.sin(Math.PI*y),V=dt((y-.31)/.69),k=Bo[l]*(h?.74:1)*dt(y),z=Ko[l]*x+(Do[l]-(h?1.7:0))*V,w=34+(p-1112)/31,Y=dt((g-w-8)/7),I=1.19*Math.exp(-104*(y-.497)**2)-.56*Math.exp(-187*(y-.662)**2),W=.068*(p-q-f*(2.4*x+Uo[l]*y))*V,F=z+W,J=g+F/31+Y*I,H=Z+k;e[c]+=.001*d*(Math.sin(H)*J-u),e[c+1]+=.001*m*F,e[c+2]+=.001*(Math.cos(H)*J-v);let P=k*d,B=t[c],se=t[c+2],X=Math.cos(P),oe=Math.sin(P);t[c]=Math.round(X*B+oe*se),t[c+2]=Math.round(X*se-oe*B)}}var Mi=`
+void fittedSleeve(inout vec3 v,inout vec3 n,vec3 shoulder,vec3 hinge,
+                  float opening,float reach,float pitch,float wave) {
+  // The lower 90 mm carry the cuff. Keep this end exactly rigid with
+  // the hand, and pin the cap into the rotating shoulder panel.
+  // Keep the tension corrugation in the shading normal. Its full vertex
+  // displacement belongs only on slack cloth away from the point of the
+  // elbow. Otherwise a crest can stick out beyond the rounded silhouette.
+  v=mix(position,v,.14+.86*smoothstep(.043,.147,abs(position.y-hinge.y)));
+  float y=v.y-hinge.y;
+  vec3 upper=v, nu=n;
+  float pin=1.-smoothstep(.115,.263,y);
+  pivot(upper.xy,nu.xy,shoulder.xy,opening*pin);
+  pivot(upper.yz,nu.yz,shoulder.yz,reach*pin);
+  if(y>=.199){v=upper;n=nu;return;}
+  mat2 a=turn(opening),b=turn(reach),f=turn(pitch),g=turn(wave);
+  vec3 joint=hinge-shoulder;
+  joint.xy=a*joint.xy;
+  joint.yz=b*joint.yz;
+  joint+=shoulder;
+  vec3 lower=v-hinge,nl=n;
+  lower.yz=f*lower.yz; nl.yz=f*nl.yz;
+  lower.xy=g*lower.xy; nl.xy=g*nl.xy;
+  lower+=joint;
+  if(y<=-.187){v=lower;n=nl;return;}
+
+  vec3 a0=normalize(vec3(-.1746,-1.,.20635));
+  vec3 a1=normalize(vec3(.015,-1.,-.27));
+  vec3 axis0=vec3(1.,0.,0.),axis1=axis0;
+  a0.xy=a*a0.xy; a0.yz=b*a0.yz;
+  axis0.xy=a*axis0.xy; axis0.yz=b*axis0.yz;
+  a1.yz=f*a1.yz; a1.xy=g*a1.xy;
+  axis1.xy=g*axis1.xy;
+
+  // The arc is tangent to both shafts. Its distance from the joint
+  // depends on flexion, so a straight sleeve has no artificial bend.
+  float h=clamp(-y/.142,-1.,1.);
+  vec3 sum=a1+a0,delta=a1-a0;
+  float c=max(.14,.5*length(sum));
+  float s=max(.001,.5*length(delta));
+  vec3 mid=sum*(.5/c),inside=delta*(.5/s);
+  float theta=h*atan(s,c);
+  vec2 cs=vec2(cos(theta),sin(theta));
+  vec3 tangent=cs.x*mid+cs.y*inside;
+  float radius=.147*c/s;
+  vec3 center=joint+radius*cs.y*mid+.147*((1.-c*cs.x)/s)*inside;
+  center+=max(0.,abs(y)-.142)*1.036*(y>0.?-a0:a1);
+
+  // Rotate each ring without collapsing its cross-section. Compress
+  // only cloth inside the crook when the opening is smaller than its
+  // thickness. Keep the outer elbow taut as it rounds the corner.
+  // Transport a two-dimensional reference frame along the entire
+  // surface. Blending the world axes first made their average nearly
+  // parallel to the tangent, twisting several rows at the same time.
+  vec3 radial=cs.x*inside-cs.y*mid;
+  vec3 binormal=cross(mid,inside);
+  vec2 start=vec2(dot(axis0,c*inside+s*mid),dot(axis0,binormal));
+  vec2 end=vec2(dot(axis1,c*inside-s*mid),dot(axis1,binormal));
+  vec2 chart=normalize(mix(start,end,clamp(.5-y*2.64,0.,1.)));
+  vec3 bx=radial*chart.x+binormal*chart.y;
+  vec3 bz=binormal*chart.x-radial*chart.y;
+  vec3 line=hinge+y*(y>0.?vec3(.1746,1.,-.20635):vec3(-.015,1.,.27));
+  vec3 offset=bx*(v.x-line.x)+bz*(v.z-line.z);
+  float crease=max(0.,dot(offset,radial));
+  offset-=radial*max(0.,crease-.59*radius)*.73;
+  vec3 roll=normalize(bx*n.x-tangent*n.y+bz*n.z);
+  float hard=smoothstep(.119,y>0.?.199:.187,abs(y));
+  v=mix(center+offset,y>0.?upper:lower,hard);
+  n=normalize(mix(roll,y>0.?nu:nl,hard));
+}
+`,Zo=`
+void carryDrink(inout vec3 v,inout vec3 N,vec3 rest,float joint,
+                float upper,float lower,float outward){
+  vec3 elbow=vec3(.069,1.024,.242),shoulder=vec3(.085,1.252,.16);
+  float cap=1.,flex=1.;
+  if(joint==4.){
+    cap=1.-smoothstep(1.173,1.309,rest.y);
+    // Follow the outside of the arm through its rounded elbow. The
+    // compressed inner cloth takes up its travel over a shorter span.
+    float arc=rest.x-.36*(rest.y-1.024);
+    flex=smoothstep(.022,.112,arc);
+  }else{
+    vec2 wrist=vec2(.291,1.152);
+    vec2 axis=vec2(.862,.507);
+    float s=dot(rest.xy-wrist,axis);
+    float undo=-.926*lower;
+    if(s>=-.055){
+      // Wrist, watch, grip and tumbler are a single rigid transform.
+      mat2 steady=turn(undo);
+      v.xy=wrist+steady*(v.xy-wrist);
+      N.xy=steady*N.xy;
+    }else if(s>-.176){
+      // A cubic centreline is tangent to the forearm and wrist at its
+      // ends. Rotate each cross-section about its own tangent. Blending
+      // the entire vertex used to inflate the outside of the hand.
+      float t=(s+.176)/.121;
+      float t2=t*t;
+      float t3=t2*t;
+      vec2 end=turn(undo)*axis;
+      vec2 delta=.176*axis-.055*end;
+      vec2 center=-.176*axis+(3.*t2-2.*t3)*delta+
+            .121*((t3-2.*t2+t)*axis+(t3-t2)*end);
+      vec2 tangent=normalize(6.*(t-t2)*delta+
+            .121*((3.*t2-4.*t+1.)*axis+(3.*t2-2.*t)*end));
+      vec2 cs=vec2(dot(axis,tangent),dot(vec2(-axis.y,axis.x),tangent));
+      mat2 rotate=mat2(cs.x,cs.y,-cs.y,cs.x);
+      v.xy=wrist+center+rotate*(v.xy-wrist-s*axis);
+      N.xy=rotate*N.xy;
+    }
+  }
+  if(flex>0.){
+    mat2 bend=turn((lower-upper)*flex),reach=turn(outward*flex);
+    v.xy=elbow.xy+bend*(v.xy-elbow.xy);N.xy=bend*N.xy;
+    v.xz=elbow.xz+reach*(v.xz-elbow.xz);N.xz=reach*N.xz;
+  }
+  mat2 elevate=turn(upper*cap);
+  v.xy=shoulder.xy+elevate*(v.xy-shoulder.xy);N.xy=elevate*N.xy;
+}
+`,go=`
+vec3 sleeveFinish(vec3 color, vec3 q, float joint, float kind,
+                  vec3 N, vec3 L, float grain){
+  float pixel=fwidth(q.y)+.43*fwidth(q.x);
+  if(joint!=4.&&joint!=5.&&joint!=6.)return color;
+  float fine=1.-smoothstep(.0014,.0048,pixel);
+  float light=clamp(dot(N,L)*.71+.48,0.,1.);
+  float sleeve=joint==4.?1.-smoothstep(1.158,1.245,q.y):
+               joint==6.?smoothstep(-.41,-.296,q.z)*(1.-smoothstep(1.146,1.231,q.y)):0.;
+  float u=dot(q-vec3(.137,1.065,.230),vec3(.851,.505,-.156));
+  if(kind==1.){
+    if(joint==5.&&q.x<.27){
+      // Partial light transmission at the rolled cuff and watch.
+      float fold=1.-smoothstep(-.003,.019,u);
+      float watch=smoothstep(.104,.142,u);
+      color*=1.-vec3(.25,.32,.34)*max(fold,.73*watch);
+    }
+    return color;
+  }
+  if(kind!=0.&&kind!=5.)return color;
+  if(sleeve>0.){
+    // Contact between the doubled fabric at the elbow. The moving
+    // compression lines and their highlights are supplied by clothLight.
+    float fold=q.y-1.079+.24*(q.x-.069)+.28*(q.z-.234)+.002*(grain-.5);
+    float inner=1.-smoothstep(.004,.023,abs(fold));
+    float lip=1.-smoothstep(.001,.013,abs(fold-.017));
+    color*=1.+sleeve*fine*(.097*light*lip-.168*inner);
+  }
+  if(joint==5.&&u<.025){
+    // Roll lip, two turns of cloth and a short tucked edge.
+    float t=u+.0021*grain;
+    float turnback=1.-smoothstep(.0006,.0048,abs(t+.026));
+    float lip=1.-smoothstep(.001,.005,abs(t+.006));
+    float hem=1.-smoothstep(.0004,.0019,abs(t+.009));
+    color*=1.+fine*(.17*lip*light-.21*turnback-.147*hem);
+  }
+  return color;
+}
+`;function yo(e,t){let a=e.length===104,o=e.length===56;for(let i=0;i<e.length;i++){let r=e[i],n=a&&i>=48,s=n||o?(i-(n?48:0))%28:-1;if(s>=10&&s<22)continue;let l=i%2===1;for(let h=1;h<=6;h++){for(let d=0;d<3;d++){let m=3*r+h*6+d,f=(t[m+3]-t[m])*(l?.21:-.05),c=h<6?t[m-6]+t[m+6]-2*t[m]:0,u=(l?.205:.116)*c;t[m]+=u-f,t[m+3]+=u+f}if(s>=22&&h>3){let d=(h-3)**2;for(let m=3*r+h*6;m<3*r+h*6+6;m+=3)t[m+1]+=d*.0026,t[m+(n?0:2)]+=d*(n?-.0018:.0018)}}}}function bo(e){let t=Math.min(1,Math.max(0,e));return t*t*(3-2*t)}function xo(e,t,a){let o=e===104;if(!o&&e!==56&&e!==48)return;let i=o?2:0;for(let r=0;r<t.length;r+=2){if(t[r+1]!==10&&t[r+1]!==13)continue;let n=3*(r/2),s=o&&t[r]>=16,l=s||e===56,h=o?(a[n+1]-.764)/(s?.93:1)-.744:a[n+1]-1.508,d=Math.max(0,h-(l?.091:.118));if(d>0&&(a[n+1]-=.28*d*d/(d+.008)),!l||h>-.031)continue;let m=a[n+i]-(o?.95:0),f=Math.abs(m);if(f<.064)continue;let c=o?2.156-a[n]:a[n+2]-.099,u=bo((f-.064)/.031),p=u*bo((-.031-h)/.11),v=p*p,g=.57*Math.sin(128*c+31*h)+.43*Math.sin(207*c-29*m);a[n+i]-=Math.sign(m)*(.009*v-.001*g*p);let Z=Math.max(0,-.093-h),q=.36*Z*Z/(Z+.009)*u;a[n+1]+=p*(.0021*g-.0015)+q,a[n+2-i]+=(o?1:-1)*.002*v}}function wo(e,t,a,o,i,r){let n=new Uint8Array(a.length/2*3),s=h=>o[4*h+1]*16+(o[4*h+2]&15),l=[];for(let h=0;h+36<=t*3;h+=3){if(a[e[h]*2+1]!==13)continue;let d=e[h];for(let c=1;c<6;c++)d=Math.min(d,e[h+c]);let m=d+14<=a.length/2;for(let c=0;c<36;c++){let u=e[h+c],p=d+2*Math.floor(c/6);(u<p||u>p+3||a[2*u+1]!==13)&&(m=!1)}for(let c=0;c<14;c+=2){let u=d+c;(s(u)!==s(u+1)||c&&s(u)<=s(u-2))&&(m=!1)}if(!m)continue;let f=1+(l.length*73+19)%139;for(let c=0;c<14;c++){let u=3*(d+c);n[u]=(c&1)*255,n[u+1]=Math.round(Math.floor(c/2)*255/6),n[u+2]=f}l.push(d),h+=33}if(i&&r){yo(l,i),xo(l.length,a,i);for(let h of l)for(let d=0;d<12;d++){let m=3*h+d;i[m]-=r[m]*((d<6?.00131:31e-5)/127)}}return n}function Go(e,t,a){let{position:o,normal:i,rig:r,tint:{array:n}}=e.attributes,s=e.index.array,l=new Float32Array(t),h=new Float32Array(t),d=new Array(1024),m=c=>Math.min(31,Math.floor(c*32));for(let c=0;c<t;c++)l[c]=(16*n[4*c]+(n[4*c+2]>>4))/4095,h[c]=(16*n[4*c+1]+(n[4*c+2]&15))/4095;for(let c=0;c<e.userData.short;c+=3){let u=s[c];if(r.getY(u)!==10||r.getX(u)>=16!==a)continue;let p=s[c+1],v=s[c+2],g=m(Math.min(l[u],l[p],l[v])),Z=m(Math.max(l[u],l[p],l[v])),q=m(Math.min(h[u],h[p],h[v])),b=m(Math.max(h[u],h[p],h[v]));for(let y=q;y<=b;y++)for(let x=g;x<=Z;x++)(d[y*32+x]??=[]).push(c)}let f=new E;return(c,u)=>{for(let p of d[32*m(u)+m(c)]||[]){let v=s[p],g=s[p+1],Z=s[p+2],q=l[g]-l[v],b=h[g]-h[v],y=l[Z]-l[v],x=h[Z]-h[v],V=q*x-b*y;if(Math.abs(V)<1e-11)continue;let k=((c-l[v])*x-(u-h[v])*y)/V,z=((u-h[v])*q-(c-l[v])*b)/V;if(Math.min(1-k-z,k,z)<-1e-5)continue;let w=Y=>new E().fromBufferAttribute(Y,v).multiplyScalar(1-k-z).addScaledVector(f.fromBufferAttribute(Y,g),k).addScaledVector(f.fromBufferAttribute(Y,Z),z);return{p:w(o),n:w(i).normalize(),x:c,y:u,joint:r.getX(v)}}}}var Po=[[-134,210,-193,293,-228,365,-239,492],[93,202,168,256,201,339,208,434],[-250,395,-223,504,-266,591,-274,684],[217,441,201,516,222,621,261,703],[-300,495,-288,579,-307,674,-332,708],[293,500,301,594,291,673,326,713],[-10,157,-21,182,-48,222,-91,257],[14,175,49,178,66,203,92,251],[-82,188,-118,218,-140,246,-166,324],[101,211,156,252,155,278,188,344],[-167,253,-218,333,-234,349,-245,434],[174,273,192,313,215,358,201,474],[-276,345,-240,462,-267,541,-260,643],[242,345,220,469,206,564,230,650],[-271,515,-267,614,-274,687,-304,731],[265,471,247,581,269,687,282,734]],Oo=[[-69,167,-134,232,-183,269,-209,370],[134,129,179,190,226,223,257,308],[-261,374,-239,479,-275,574,-267,653],[273,264,290,338,314,390,311,474],[-283,473,-274,535,-290,656,-323,714],[-328,470,-324,557,-346,639,-370,697],[48,139,38,179,36,203,11,228],[98,111,125,156,142,187,177,243],[-23,166,-61,220,-101,217,-136,276],[172,143,229,197,224,262,274,314],[-175,246,-225,294,-215,354,-242,425],[243,266,271,309,298,351,294,419],[-252,324,-260,453,-249,511,-268,623],[-285,341,-256,462,-271,548,-291,633],[-284,512,-265,618,-306,658,-325,737],[-358,431,-360,522,-365,625,-368,701]];function Qo(e){let t=[];for(let a=0;a<8;a++){let o=-226+65*a+8*Math.sin(a*3.9),i=e===1?86:e===2?-83:6,r=(e===0?236:263)+11*Math.sin(a*4.3)-(e===2?.12*o:0);t.push([o-i,119,o-i*.97-13,174,o-i*.19+9,199,o,r])}return t}var $o=[[[-17,232],[-61,236],[-105,231],[-166,228],[-228,227],[22,233],[72,241],[125,239],[181,238],[231,226]],[[-24,287],[-65,287],[-109,258],[-165,249],[-223,247],[15,281],[61,258],[109,254],[169,243],[220,249]],[[-17,277],[-60,284],[-111,296],[-164,264],[-224,239],[22,270],[67,268],[118,252],[169,228],[226,215]],[[-49,238],[-95,243],[-142,281],[-182,333],[-216,381],[-6,255],[46,263],[96,289],[133,326],[171,360]],[[38,196],[-26,219],[-84,239],[-143,274],[-202,335],[97,181],[133,198],[171,210],[208,221],[249,249]]];function _o(e,t,a){let o=t>=3,i=t===3?-26:78;$o[t].forEach(([r,n],s)=>{let l=s<5?-1:1,h=o?.71*(r-i):[l*23,86,-83][t],d=(t===3?48:0)+(l>0?o?28:24:0)+2*(s%5);for(let m=0;m<2;m++){let f=s*4.12+t*1.83+m*2.71,c=(o?18*l:-7)+6*Math.sin(f),u=[r-h,93+12*Math.cos(f),r-.69*h+c,.34*n+56,r-.18*h+c,.8*n,r,n+(m?9+8*Math.cos(f):-2)],p=ht(e,u,m?1.13+.22*Math.sin(f):2.42+.48*Math.cos(f),(o?3.2:5.23)+m*.65,m?l*6.9:0,f,null,!o);p&&a.set(d+m,p)}})}function ht(e,t,a,o,i,r,n,s=!1){let l=[];for(let d=0;d<7;d++){let m=d/6,f=1-m,c=y=>f*f*f*t[y]+3*f*m*(f*t[y+2]+m*t[y+4])+m*m*m*t[y+6],u=.5+.001*(c(0)+i*(.6+m)+2.5*Math.sin(r+5*m)),p=.001*(c(1)+i*.8*m),v=e(u,p);if(!v)return;let g=4*f*m,Z=.65*Math.cos(r*1.73)+.43*Math.sin(r+m*5),q=s?2.19+.28*Math.sin(r):.79+.61*Math.sin(r),b=-2.1*f*f+(o+Z)*g+q*m*m;if(v.p.addScaledVector(v.n,.001*b),n&&d>2){let y=((d-2)/4)**2,x=n.sign*y*(.004-.009*y),V=y*(.013+.005*Math.cos(r));if(v.p.y-=y*(.012+.007*Math.sin(r)),n.seated){let k=Math.max(0,1-n.f*1.8);v.p.x+=.005*y*k-.24*V,v.p.y+=y*(.008+.013*k),v.p.z+=x}else v.p.x+=x,v.p.z+=V;v.y-=.066*y}l.push(v)}let h=new E;for(let d=0;d<7;d++){let{n:m}=l[d],c=new E().subVectors(l[Math.min(6,d+1)].p,l[Math.max(d-1,0)].p).cross(m).normalize();c.dot(h)<0&&c.negate(),h.copy(c),l[d].half=c.multiplyScalar(5e-4*a*[.18,.69,1,.88,.58,.24,.043][d])}return l}function ea(e,t,a){let o=[],i=[],r=new Map,n=e.attributes.position.getY(e.index.array.find(l=>e.attributes.rig.getY(l)===13)),s=a===104?[3,1]:a===56?[4]:[n>1.644?0:2];for(let l of s){let h=Go(e,t,l===3);if(_o(h,l,r),l>=3)for(let m of[-1,1])for(let f=0;f<12;f++){let c=f/11,u=m*1.1+2.8*f,p=f<3?.78+.13*f:f%3===0?1.04:1.85+.48*Math.sin(u),v=l===3?m<0?251:222:269,g=l===4&&m===1?[188+144*c,191,266+74*c,286,284+81*c,302,323+58*c,439+83*c]:[m*(185+114*c),224+32*c,m*(v-13+115*c+5*Math.sin(u)),359+37*c,m*(v+101*c-5*Math.cos(u)),562+19*c,m*(v+32+104*c),676+48*c+32*Math.sin(u)],Z=(l===3||m<0)&&f>0&&f<11?{sign:m,seated:l===3,f:c}:null,q=ht(h,g,p,(Z?4.93:3.29)+.63*Math.cos(u),0,u,Z);if(!q)return;i.push(q)}let d=l===3?Po:l===4?Oo:Qo(l);for(let m=0;m<2;m++)for(let f=0;f<d.length;f++){let c=(f+l*.71)*2.97+m,u=m?.91+.19*Math.cos(c):(l<3?1.51:1.26)+.39*Math.sin(c),p=ht(h,d[f],u,m?4.78:3.63,m?f%2===0?-6.8:6.8:0,c,l>=3&&d[f][7]>655?{sign:Math.sign(d[f][6]),seated:l===3,f:Math.max(0,(Math.abs(d[f][6])-246)/109)}:null);if(!p)return;o.push(p)}}return{set:o,comb:i,fringe:r}}function zo(e,t,a,o){if(o!==56&&o!==104&&o!==48)return;let i=!1;if(o===48){for(let s=0;s<a;s++)if(t[2*s+1]===10&&e[3*s+1]>1.655){i=!0;break}}let r=o===104,n=s=>(s=Math.max(0,Math.min(1,s)),s*s*(3-2*s));for(let s=0;s<a;s++){let l=t[2*s+1];if(l!==10&&l!==13)continue;let h=r&&t[2*s]>=16,d=h||o===56,m=e[3*s+1],f=h?.744-(m-.764)/.93:1.508-m,c=3*s+(r?2:0),u=3*s+(r?0:2),p=e[c]-(r?h?.95:.915:0),v=e[u]-(r?h?2.156:1.452:.099),g=n((Math.abs(p)-.049)/.031),Z=n((-f-.046)/.074),q=n((.014-f)/.053),b=Math.sin(134*p+49*v)+.43*Math.sin(189*v-56*p),y=p-(h?-.009:.021),x=d?.0103-.007*n(1-Math.abs(y)/.023):i?.006:.0053+.0017*p/.072,V=d?.081*n((.129-f)/.075):i?.132*q*(1-n((-f-.045)/.063)):.029*q;if(e[c]+=p*(V*g+Z*((i?-.019:.021)+.008*b)),e[3*s+1]+=Z*(x+64e-5*b-1.11*p*p),e[u]+=v*Z*(.058+.016*b),!d||f<=.068)continue;let k=r?2.156-e[3*s]:e[3*s+2]-.099,z=r?e[3*s+2]-.95:e[3*s],w=Math.abs(z);if(k>.04)continue;let Y=n((f-.068)/.067)*n((.04-k)/.047)*n(w/.023),I=n((.074-w)/.043),M=.00135*Math.sin(213*z+37*k)+93e-5*Math.sin(314*k-92*z);e[3*s+1]=m+Y*(.0026+.012*I+M)}}function ko(e,t,a){let o=e.attributes,i=e.userData;if(![48,56,104].includes(a))return;let r=ea(e,t,a);if(!r)return;let{set:n,comb:s,fringe:l}=r,h=14*n.length,d=36*n.length;if(o.position.count+h>65535)return;for(let k of Object.values(o)){let{array:z,itemSize:w}=k,Y=new z.constructor(z.length+w*h);Y.set(z.subarray(0,t*w)),Y.set(z.subarray(t*w),(t+h)*w),k.array=Y,k.count+=h}let{position:m,normal:f,tint:c,guide:u,rig:p}=o,v=new Uint16Array(d),g=0;function Z(k,z,w,Y){for(let I=0;I<7;I++){let{p:M,n:W,x:F,y:J,half:H,joint:P}=k[I],B=Math.round(F*4095),se=Math.round(J*4095);for(let X=0;X<2;X++){let oe=2*X-1;m.setXYZ(z,M.x+oe*H.x,M.y+oe*H.y,M.z+oe*H.z),f.setXYZ(z,W.x,W.y,W.z),p.setXY(z,P,13),c.array.set([B>>4,se>>4,(B&15)<<4|se&15,225],4*z),u.array.set([X*255,Math.round(I*255/6),w],3*z),z++}if(I&&Y){let X=z-4;v.set([X,X+1,X+2,X+2,X+1,X+3],g),g+=6}}}if(s.length||l.size){let k=0;for(let z=0;z<t;z++){if(p.getY(z)!==13||u.getY(z)>0||u.getX(z)>0)continue;let w=l.get(k);w&&Z(w,z,u.array[3*z+2],!1);let Y=k++-(a===104?48:0),I=Y%28-10;if(s.length&&I>=0&&I<12){let M=I+(Y>=28?12:0);Z(s[M],z,144+19*M%53,!1)}}}n.forEach((k,z)=>Z(k,t+14*z,200+19*z%53,!0));let q=e.index.array,b=[i.short];i.near&&b.push(i.end+i.nearShort),i.focus&&b.push(i.focus+i.focusShort);let y=new Uint16Array(q.length+d*b.length),x=0;for(let k=0;k<q.length;k++)k===b[x/d]&&(y.set(v,k+x),x+=d),y[k+x]=q[k]+(q[k]>=t?h:0);e.index.array=y,e.index.count=y.length;let V=a===48?0:216;i.full+=d,i.short+=V,i.near&&(i.end+=d,i.near+=d,i.nearShort+=V),i.focus&&(i.focus+=2*d,i.focusFull+=d,i.focusShort+=V)}function Vo(e){if(!(e instanceof ArrayBuffer)||e.byteLength<8)return!1;let t=new DataView(e);if(t.getUint32(0)!==1396919857)return{raw:e,extra:0};let a=8+t.getUint32(4,!0),o=(e.byteLength-a)/4;return a<16||!Number.isInteger(o)||o<1||o>4096?!1:{raw:e.slice(8,a),view:t,end:a,extra:o}}function Ee(e,t,a,o,i,r,n){let s=i.length/2-e.extra;if(!e.extra)return t;let l=new Map,h=(p,v)=>p<v?p*s+v:v*s+p,d=(p,v)=>r[4*p+v]*16+(v?r[4*p+2]&15:r[4*p+2]>>4);for(let p=0;p<e.extra;p++){let v=e.view.getUint16(e.end+4*p,!0),g=e.view.getUint16(e.end+4*p+2,!0);if(v>=g||g>=s||i[2*v]!==i[2*g]||i[2*v+1]!==i[2*g+1]||l.has(h(v,g)))return!1;let Z=s+p;l.set(h(v,g),Z);let q=i[2*v+1]===10;i[Z*2]=i[v*2],i[Z*2+1]=i[v*2+1];for(let w=0;w<4;w++)r[4*Z+w]=r[4*v+w]+r[4*g+w]+1>>1;if(q){let w=d(v,0)+d(g,0)+1>>1,Y=d(v,1)+d(g,1)+1>>1;r[4*Z]=w>>4,r[4*Z+1]=Y>>4,r[4*Z+2]=(w&15)<<4|Y&15}let b=0,y=0,x=0,V=0;for(let w=0;w<3;w++){let Y=a[3*g+w]-a[3*v+w],I=o[3*v+w],M=o[3*g+w];b+=Y*Y,y+=Y*I,x+=Y*M,V+=(I+M)*(I+M)}let k=0;for(let w=0;w<3;w++){let Y=o[3*v+w],I=o[3*g+w];o[3*Z+w]=Math.round((Y+I)*127/Math.sqrt(Math.max(1,V)));let M=(x*I-y*Y)/16129;k+=M*M,a[3*Z+w]=M}let z=Math.min(q?.191:.14,Math.min(q?.00155:.0041,.105*Math.sqrt(b))/Math.sqrt(k+1e-15));for(let w=0;w<3;w++)a[3*Z+w]=(a[3*v+w]+a[3*g+w])*.5+a[3*Z+w]*z}let m=new Uint16Array(t.length+n.full+6*e.extra);m.set(t);let f=t.length;function c(p,v,g){m[f++]=p,m[f++]=v,m[f++]=g}function u(p,v,g,Z,q,b){if(!Z)return c(p,v,g);b?(c(p,Z,b),c(Z,v,q),c(b,q,g),c(Z,q,b)):(c(p,Z,g),q?(c(Z,v,q),c(Z,q,g)):c(Z,v,g))}for(let p=0;p<n.full;p+=3){p===n.short&&(n.nearShort=f-t.length);let v=t[p],g=t[p+1],Z=t[p+2],q=l.get(h(v,g)),b=l.get(h(g,Z)),y=l.get(h(Z,v));q&&!y||q&&b&&y?u(v,g,Z,q,b,y):b&&!q?u(g,Z,v,b,y,q):u(Z,v,g,y,q,b)}return f!==m.length?!1:(n.end=t.length,n.near=f-t.length,n.nearShort??=n.near,m)}var ft=["iIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiJmZmZmZmIiIiImIiIiJmZmZmZmZmZmYiId3eIiIiIiIiHd4iId3iIiZmZmZmZmZiIiImZmJmZmZmZmZmZmZmZh3d3d3d3eIiImHd4iId3iJmZmZmZmZmZmHd4mZmIiZmZmZmZmZmZmZh3dmZ3d3eIiImXd3iId3iImZmZmZmZmZmHeImZmHiJmYiZmZmZmZmZd3dmd3d3eIiImHd3d3d3eIiZiJiId3d3d3iJmJmHd3d3d3eIiHd4eXd3dnh4iIiIiHh3d3dmZmZ3iZiId3ZmZmZniZmJmHZmZmZmZmd2Z3d2ZmZnd3eJiIiHd3d3d3dmZnmYh3d2VVVVVneZmIh2ZmVVVVVmZmZmZmZmZnd3eJiIiHd3d3d4dmZnmHd3ZlVVVVVmeZl3d2ZmVVVVVVVVZmZlZmZnd3eZiIiHmHd3iZd3d3h3d3ZmZmd3dmeZl3eYd2ZmZmZmd2ZmZmd3d3d3eZiIiImZmZmZiIh3d3Z3eJmYmZmZh3d4iamXaZmZd3mXeIh4mYd3d3eJiIiJmZmZmZmYh3mXd5mZmZmqqpl3d3eaqXeZmZd3mXeHd4mYd3d3d5iIiJqZmZmZmZh3mZiZmpmZqpmZl3d3eZqXeZmZiImXiHd4mYd3d3d5iIiJmZmZmYiZh4iIiZmZmZmZmZh4iIiImXeJmZiYmYiHd3iYd3d3eIiIiZmYmZl2Z3dneJmZmZmXeJmZd4iIh3eJmaqqmZmHdmZmZ3d3h3iZeIiZmYmZhmeZd3mamZmZmXeJmYeIiIh3eZmZqqmZl2Znd3eHZnd3iZeIiImXeJdnmpd3mZmImZmHeJmHiIiId3mZeZmamZh2Z4iZmXdnd4iZd4h4mXd3d4mqmJmYmZmZmbupl3eIiHiZmZmqqpeqmZmamqqZd3d4iZd4h4mXd3eZm7qWeJmXZnq8yql4mZmHiamIm7u7q7qpeamqqpd3Z3iZiIh4mXiYiam5amZ3ZmZ5mrupd5mZd3ial4q7u8zLp2Z5mZqpmZZniZiIiJmYiZmqq7e6qpq7qrupmXmqmZmZmqmXeaqYeYaqm6mJqpqpdneZmIiJmHiZrKqrqpy7vdzMy6qru7u7u7u7u6q7qpZ4Z5vKZoqauqdmeZmIiJmXiZqpd3dlZmmqqqqruru7zLu7u7u7qqqpd2Z3dWVoqqu6dmeZmIiZmXeZmZiIh2hlZ5l3mqqqqqu7qqqqqqp5mXZ4d2d2Z4qqqqdmeZmIiZmXeZiJmXd2ZVVUREVWeZmqmYh5mZqpl2ZlVVVlZneZmpqqdmeamYiJmXmpmJmGZlVVVVVUREaJqqqXdniqqpplVUVlZmZnaXiYmqp2eamYiZmIqpmYmHeXl4eKmpZVZ5mZd3dnmqqpdlZlaZmHiJeHd3qZqXeamYiZiJqqlmaaqqu7upZ2ZmVWZlVnlmZmZ2ZmZ4maururqpl3qHmZeamYiJd5qpZWeqq7p2Z6dmZndlZmZnpolmdmZnZ3enmaurqpqHp2h3eZmYiJial3Zqu7llabzN3LpmZlVmZVdWZVZlRmV5vdy4dVWsy5lmd2eZmYiZmXaZZqpmaZu8zMyryVVlV3aXp6lnZmVmaaqrzMuqZme6lmdmeZmYiZl3mpiqaszL3ZVERFzKVkVVd2lph2ZlVlrHZUNHu9zLZay5dmeZmYiZmZqIlld2eplDV3qlRqhkVnmaubmpZmVmtEa7VWZme7uWq6ZneZmYiZqZqXdUemVnxmebqnRHllZ3eqt7mqZWZ5ZEe7lnRsdlV2Znd4maqYiZl3dlVVe7ZFu6arZUNEVld2m6ubq6ZWd3RERquVa6VEmWVFd2eamYiZmYZmZmaru5ZnenarqVaGdmnKubq6ZWd2Wqt1qmdmm7qnZVVmeamYiZmXZmd2Z6qrt2eau7Vld2dmnauLmpZmZ3Vmqpqnmau6p3ZWZXmZmYiZmHZWZmZVVnu7u7hVRZd2ZVnZlrl2VmV5hUZavMy6d2VFVmZWd5mYiZl2ZnmmVVVVd6qWVFR5d2ZVrXprqlRmWZpTZVqruoZVRFeoZmaamYiJmHmZrLdndmZmdmZWiah2VXvZurq5RWWJqlZmZmZmZmmZu6l3eamYiImYmqvMqWVEVVVVVHu7dkRnvKy7u6RFR5q6RFVVVVVWiqzLqXeJmYiJmZeau7u6ZlVmVVRZqpZkaZvLy7u7VER4qqZEVVVVV3mru6mXeamIiJmZmZqqq7qpdmZVqqqWZViazLy8zMZVRmmHmWVWZ5q6u6qqmJmamIiJmZmqu7vMu7p1VZu7qWVEV73d7O3dpERVZ6q7VFarvMy6u6qqmamYiJqZmqu7vMzLqVRZu7qmQjRr3t3N3ttDNFZ6u7pVm7zMy6u6qqmamYiJqZmqqqu7u6qmaaq6mlMmVrzM28vMuEM0Z5q6l2eqq6u6qpmqmaqYiZqZmph4ipeYd4mpq5ZjXv7Ly7ysvMvf9EeImqmZdneXmpmZmZmaqYiZqZqpl3aXZmmqqqqpZS7//s3My8zd3v/zapmqqql2ZmepmZmZmamYiZqZmZh3Z3Z3mqqqqpZS///tzM3Mzd7v/zW6mqqqqYZVaZmZmJmamYiaqZmZd3eZmYmZmampZS7dy7y7u8zNvN7TSqiZmaqZd2eJmZh4mamIiaqXeJdnmpmpqaqZmnVS3Mtlzdyt2mVa7UNZiJmqqZmZl2d3d3mamIiZqXd4dnmqmaqqqpqmRT28ZDRs28IRNJ7ENWeJmqqZmpmXZmdnmqmIiZqZd3dnmqmZqamamGVjy9YzIo2rQSNL6kVmeZmZmZmZmYd3ZmmqmIiZqZl3ZnmpmZmamJl1RCNJQiMjQzMjNJxDRVZ3mZmamZqpmYdmiqmIiZqZmHZnmqmZmamZdVRCESESIiESIiEkYiREVomZmamZqpmYdmeqmIiZqZmXd3mqiZh6qaZGZlVCNYZmZWe4QzM0VmZomZmZmImZmZd3eqmIiJqZqXd3eZd3h6qXVWaLumrLRUQ0SbplN5p1ZWeZmZmHmYiIh3eamIiJqZmYh3eIh3d6p2ZmeqqparVUIjWZy5WqmWZlaZmJmYmXd3h3eqmIiJqXmYd3d5mXZqlVZqqaqs7u7///7t78arqZlmVmZ3iHiXd3d4iqmIiJqXmYh3d5mXZoZWaamqnO7d3e/+3d3eyqq6mGVWZ3d3iYeIh4irmIiJqpmZh3eJmod3Z2rJeWu6qqqquqmqqry4eaqqhmaIiImZmZd4irqIiKqomZd3eJmoZ2Z4vKqry7u7u7y7u7u7zLq7u6qFVnd3eImZd3eqqYiaqomZd3iYmoZ2Z5q5qZqqqaqqqaqqmqqrermZmWZ3d3iHmZd3eaqYiaqnmZd2eImoZmaqq6dXlUIiNFVVQzIjRrd7qqqnZ3d4mXiXd3eaqYiaqnmZd3eImoZmeaq4ZUQyIiEjMyIhNSNGZpqqmYZ3eZmYmHd4iaqYiaqYiZd3d4iXVmeaqmZjNc3u3dy73u/txBNVeaqXZ2iYmZiIeJmaqYiaqYiYd3d4h3aaqqmXq6zNzd3d3d3d3d3KmWaZqpd3d4mZh3eJmaqYiJqYmYh3d3dniZmZiJqqu8zMzMzMzMzMy7qqqZmamZdniHd3iZmqmYiJqYmYd3dmZneZmYiJmru8zd7u7u7u3cvMuqqpmaqqlmd3d3mZmqmYiJqZmYh3dmd3eJmIiZmqqau6zMy7u7u6qruZmZmZmplneZl3mZmamIiJqYmHd3ZnmZiZmZmamYmGZmZURVVWZWZ3d3mZiJmXeKqpdniZmamIiJqYd3d3dnmamZmZmqmZmXZVRDRDM0RWZ3ZnmZmJmXmqqZZnmZmamIiJqYiYd3dmmZmIiJmZmZmZiHVVVVZld4l3d4iZiIh3d4iIZnmZmamYiJqXeZmZlmeJl3d3ZVVERVVVREREQ0REVFVVVWZmZnh2ZmVWZ3eamYiJqXd5mql2eJd2ZlVEQzMzMzIiIiIiIjNERERVVVVniHZVVVZmeKmYiJqXd4mZmXd3d2ZlVVVVREREM0RERERFVWZVVmZmZmeYZmZnd3eamYiJqXZmZmZmZmZmZmZpq7u7zMzMzMzMy7u7u7qZmYd2ZmZpqpmHeamYiJl2ZmZmZmZmd3dmerzM3d3t3u7d3d3d3cy8u6qZd2ZlVnh3d3eamIiJqHZmZmZmZmeZd5q7zMzdzd3d3d3d3d3czMu6mYd3ZmZmZmd3eamIiJqXd3iId3d3eHeJmqqqqqq7qqqqq7u6qqqqqqmIiHd3Z3h3d3eamIiJqYd5maqZqqqqvN3d7u7//////////////u7d3d3Mu6maqpl3eamIiJqpiZqqqqu7urze7//////////////////////+7dy7qqqpl3eamIiJqZmZqqqqqqqrze7u7u7u7u7u7u7u7u7u7u7u7u7ty6qqqpl3eamYiJmYiJmZmZmZmbze7u7u7u7u7u7u7u7u7u7u7u7u7tu6mZmZl3eZmIiJqqqrvMzM3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3cy7uqqYiJqqu8zMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzLu6qYiJmqu7u8zMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMy7u7qqqYiZmqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqpmYiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIg=","iIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIh3d4iIiHiImZmZmZmZmHZmZmmapmZmZ4iIiph2Z3iZmZmZmYiJh3iIh2Z3d3d4iZmZmZmZmZmXZVVVZnZlVmZ4iId5hmZ3iJmZmZmZmIh2mIh2Z3eIeJmZqqqpmZmZmYZVVURERVVmZ4iJdndlZnd3d3d5mZmYdnmYhmZ4mZeJmZqqqZmZmZmYdmZlVVVWZmd4iId4dmZ3d3d3d3iZh3hmeYhmZ5mYd5d3d3ZneIiZmHd3d3d3d3h3d3d3eJmZmZmZmZiId3d3dlaIhlZ5mGZ5ZVVmZ2Z3eJqpdmZmZ4mZmXZmZmZ5mqqqqqqqmZd3d3dlV4hlZ5h2Z2VVVompd3mqu6hmZmeaqqqpdlVEVpq7u7u7qqqpl3d3dkV4h1VodlZ2VmZnmpiaq7u7qHeJqqu7upZUQzNGiaq7u7u7qqmHd3dUV4hlVnZmd3d3eJiZmqqqmHd3d4mqqqqWVVVVVEVmeZmYd2ZpmYd3dkWIh1VnZ3l3dmZlRVVURFVnl2VVRERVVWmZmqq7qXZVZnd3dmd3d5lkVohlVnd4h2ZVVVVUREVpu7u6plRDNEaKqqu6qru7qXiZiYd2ZmeJllVohlVnd4dmVmZmZmVWeaq6qqu6dmZnmqq7uqqru7qXiZmYh3ZneJllVohlVoiZdnd3d3Z3d4iZmpmZmqqpd3mZqpmYmaqqmXeIiImHd3iZhmVohlZ5mYZpmZiZiqqpmpqqmZmZqpeZh2ZnmZmJd3eId3d3d2ZnmZl2Voh1Z5mXZ5mZmZd5mHeZqYmamaqoaHZmabu7u7l3d4iHdmZmZnmZl2VohlZ5mXd5mZmXZmZmeYh4iZmZqXV3eZqqqqqqqpeJmXdmeHZmmZh2Zoh2Z3d3dmZ2ZWZneZmZqqqqqqqpaqq6qqqZmYd3ZlVVVnmndmZ4dmZoh2ZmZnZmVmVVZniYmqq7uqq7u7q7u6qruqqpeZdlZVVWmneIZnd2Zoh3d2Znd2Z3Zmd2Z5mZu6qqqqqqqqq6qquqqpeZl2dmRWmomqZnd3Z4iJqXZ5d3mqiqqZmqd4p3mqqqqpeHmZmZmId4d3d5msu6mpq6dmeZd4iJqXZ5d5m6vLyqqnZmZpq7u7qpmXqqmql3ZURWZorLq6u6qqdmeZd4iJqoZ5eqm7y9yXd3VURVV5qrqpl1iqq7u96kI1VmvMu6vbqadmeJd4iImXeJmXe7rLZpulWopXVWaaqpl0Waq7vN3cZEV6aVq7e8updmeZeIiHmZh3mau6qXmnaMzMzNzKmJqWZkWqu5fNu83ty7uqpqmpzbdmeZeIiHmYdmq926Z6u2bdt5vd3cy2d1VVV6u7vJREXf7aird6aLzcdmeZeIiImXZmvduraququ7ZVVnq3qpeWZmZpu6VkRERYq7m8upVKzLdmeZeIiJl3ZWzca6qqqYZVZ6p1RUarmml3ZnvVJGmpmmVGiaWaZXurZmeZeIiJmGZaq4qqZpp3Z6q7upZTWrmnmZi6zSNpqqq6dmZ3eqp3m6lneIeIiJmXZquWa8zKqrzdupdlpzS5Z3loeqxiR2Z5q87cu7qqdXq6qJl3eIiJmImZeZfMuau8yFVnqlqTPLqpt5e7tEV2lnZVW8zMuquWaKqal4eIiJl5qprLvcq7plQza1RVlyKrqnprjLs0V3VFalMkRLd6vKVGq6qIeIiJl5qqeHpDq0dkRWvJVEVjPMu6t7nLw0RlRFrKVHRrVVRrtmm7qHiIiJh5q6e6kjZn2Udnu6VmRjPLu6t7nLxkRmVVrLZ1PMhmVl3bmql3iIiHiJqqvLVWVXvLhbplRndiO7u6x6jLzCN2qmVbumu6ZWukOqiaqHiIiIl5mZujV6qWVqu6VLy5dTW6q6x5rLvEJmq7tkaqhVequ3RGmamYiIiIl5qpY0Znm6ZWZla7umVEqpm5tqvLmmNFmqu5VWVqq6qnVFmZmZiIiIl5mXRFmHmqu7vMupd1SmmpelpXrLZnZjV3iqu8y6mWaHVFZneJmIiZl3ZlRWmXmZqrzMunZka2mpV1xpa7VaakNmiYmruqllepZFZ3eZmYiZmZmXZmmpd3d3d3iXZlmFdlWq2cu7RGWaRmeJl5lmZoq5ZVd3eamYiZmZqXVWmpd2ZndmZnVGqmdCO7ytvJMlWbdUaZl2ZVV5q6ZFVmZ5mYiJmZqWVGmZiXd5l3ZmRmqWYhrLy9zKU0WJZkZ4mXl3eZqpVVZnd5mYiJmYmZZFZmZ3eal2ZWh2d1Qm7t3N3sxUSXZlZWeHead2ZlVpd3mJmIiZmZmqlUM0RVZ5dlRJl2aTFP///v//+yO5ZlZEVmZmVUREVqqYmJmIiZmaqqumVUM0VmZURYd2aiHP///v///hG6ZlZURVVURERWeaqqmZmIiJmZqqq6mWVVVVVUVnZnahH/7t3d3u/yGqZlZmVVVVVVaJu6qpmZiIiImZqqq7q7qqqXdmd3ZnVBz+3cy8zM78FmmWdmZomqqqqqqqmqmZiIh3iZqqu7q7vMy7plZmdnQU//7d3O7u//M1q5dlVqq7u7vLu6qqqZiIh3iZqqu7qqu7u6pmZ3mJMf/+7u7O7d//8Uu6dmVqqqqru7u7qqqZeIiHiJqqqqqZmamXdmd4qXI/7brM29w0ze8zqqh3ZneZmqqpqqqqmZeIiHiJqpmqmYdmZ3ZnmZp2Lf23IWtrURau+SaKmHZnd2Zmd3mqmZmZiIiIiJqpmpl3Zmd3Z3mqlmLf2lEkpaVCNt/CaKqnZpqWZmZnqqmpmZiIiIiJqpmZh2d4mWZ4mphmKfxTNlpqWUJd9jaKmpdpl3eYdnqpmpmZmIiIiJqpmHdnmZh2Z2mpZVI9YRWVZGaVE60jRWmql1ZomZdnqpmqmZmIiZiJqpmHZ5mZd1Znq5VDIkMSq1RIm7IjMkRFepp1VniIdnqpmqmZmIiZmJqpmHeJmZdmaaq5VVVCNKu5Vqq8UzJWZVmpqnZmd3dnqpmqmZmIiJmZqpd2d3dmVWeqmFRGdzrLvIVnmqu1NVZUVqupllZmZnqZmamZmIh4mZqpdmeHdmVnmqlVRZq2vLu3V4m6q6WYplZXuql2d3ZnmYmZmZmIh3mZmXZmdmVWZ6qZZGe8u3qquWVmeqqrq7uXZVeqqHZnZlVWZnmZmIh3iJl2ZmZlZWeKqXVXq8u3mqllRVapeaq7uqlVWaqXZWZmZmZmeZh4h3iJd5mHdndomapleaqqqVeqqnWLq7qpiqqZl3VaqZhmZomZl3iZh4h3eHeJh2ZmZ4qqdWu7u6q5vMzd3dzMzLq7u7u6ZWqqh3Vomql5mHd4h3d4mZdmdmeIqXV6mqiKmpqqqquqqqqqmXqaqqmVaqiIVXqqeJl3d4h2d3h2ZndWiIqlW8u7lVVUVVVVVVVVaJqqhru7plWamHVXq6eZl3Z4h2Z3d3d3dniXqla8qaQzMzMzMzMzMzNFZmRGq6p2Z6mXZXqpeYd2Z4h2Z3d5l2Z5iZuWm7ZDFKvLzMu8zMzMylNERDRmmqppmZZWmGZmZmZ4h2Z3d3dlaamZuXeoUiSqu7zd3d3d3dzKVVVURWebt3mpdmZnd3d2d4h3d3ZmZViqmZupdlQ7y7uom5qrqZmqqruqqZdGmauXiph3ZnmZl3eIh2d3ZmZVeqmauqdTON27upqpeaqYmqq7zdy6pVabupepmIZnmZl3eIh2d3ZnZVmqmqqpZEe8uqqpqpeKmHiZqqm7y5p1V6uqeZiIZnmZl3eIiXd3Z3ZWmpm6qWVWvKl3mpqZqqqYd5mpeId6qqVqqrqpmZZmiZl3eIiYeHd3ZXqpq6plVqy5dVeZqqqqqZd3iZeHZqu7dqqruqqZZmeZl3eIiZmHd4ZnmZq5l2WbqXVFZ3eZhmZmZmZmaHZWeadnmrqpqYZneJiJeIiJmZmZdnmqqWZlVUMzMyEREREiIjIiESIiIzNENFV5mpmZZ3iIiZeIiJmZmHeJmqqWVURCIjWkEREiNEVWZUIRERRkNERDRnepd3d4iIiZiIiJmZd3mZqqmWVlVUVXu8tjV6mqq7qqpzFHqpVWZlVWeZiZmZmZiamIiJmXd5qqqXd6mqur3d3e797t3e7u3d7///7t3LqrqWeZmZd5mZmqmIiZmYiau7p2aamrzN7v///////////////////svMy6mYd2Z5mqmqqYiZqYmqu6llaam8zd7///////////////////7czMy6h3dniZqqqqqYiZqZmqmZdmmqqqqqvf//////////////////7LmaqpdniZmZmZmqqYiaqqqqqqu8zN3u/////////////////////////+7t3MzMu7u6qqqYiaqqq6q7vM3v///////////////////////////////t3d3My7qqqYiaqqqqu7zM3u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7d3Mu7qqqYiaqZmZqrvM3u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7d3Mu6qqqYiau7zM3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3dzMu7qYiaq7vMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzLu6qYiaqqu7u8zMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMy7u7qqqYiZmqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqpmYiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIg=","iIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIh3d4iIiIiIiIiGZmZmdmd3iIiIiIiIiIiIiIiIiJiIiHd3d4d3h3d4h3d3eJmZmYiIiFRERERWd3iId4iIiIiIiIiIiZmZmHd3d3d3d3dmaIh2d3eJmqqZmIiFRERERWd3iId4iIiIh4iIiIiZmZiHd3d3d3d3dmZ4h2Z3d4mZqpmYiGVUREVmd3eZh5mIiIiIiIiIiZmYiHd3d3d3d3dlZoh2Z4d3d3d3mZmZmZmYmZmZmZmZmZmZmYiIiImZiIh3d3d3d3d3dlZoh2Vnd3ZmVWaaqqqqqZmaqqqqqqqqqqqXd4eJmYh3d3d3dmZmd3dVVoh2VnZmZVVVZ6qqqqqpqqqqq7u7u6qql2Z4iJmXd3Znd2ZmZmd3dUVoh1RWZmZmZlZpmqqrqpqruqu7u7uqqXZVV5iZmHd2Z3dmZmdmd3dUVoh1RXdmd3d2ZneJmZmpmZmZqqqqqndmZmZ5mZh3d3d3dmZ3h3d3hkVoh1RXdneZd3d3d3d4mZdmZVVVVVVVVmd4dmZmZniWZmZ3d3d3d4hlVohlRXd3eJd3eHd3d5qqp2VVRDNERVZmd3dmZmZ3mWZWd4hnZnZnhlZohlRXd3iJd3eXd3eJqqqWZVVERVVmZmZnZmZneImWZmd4qGZ3d2dldoh1RXeIiYd3iYd4iZmZmXZ3ZmZmd3ZmZndmd4iImXd3d4qnZ3d3dlZ4h1Roh3eYd3d2ZmZmVVVWZmZ3h2ZmeHd3mHdmZmZmZmZ3q5ZniZllaYh1Vod3eZdmZlVVVEREVndmZ4h3ZmeJd3mqp2ZVVWZmZmmpZnmZlmmYiFVnd3mqdmZmZmZmZmd4l4d5iHZ3iJh4maqZd3d3d2ZmipZmmYhlqYh1Vnd3eHVndneJmZmqqqqqqpmYeqqZmqqqmZmqmYd3eHmXZmZmdlmYh1Vnd4ZlVpdmd5mqqqqqu7qpqpmqmZmaqqqZmaqXd3eImnd2ZmZmaYhlVneZZVaah2Z5mqmZmqqrqqqqmpmZmZqqqpl5qXd3eYqomXZmd2Z4hlVoiZZXmqmYd3eJiZeJmaqpmZh3mqqqmZmZhmqomZmZq5qpZneHeIh1Z4d3Vpq6mpdmZnqpeaqruqmamZq7u7mZmYdleqqqqpq6qpdmeHeIhmZ4d2Z6q6mpd2Z6qpmaqru6qqqIq7u6eXmWVVaaqqqpu6qqdmeIeIh3iHdmeaq7mpmHmqqph5qqqpmql2m7qpiWZ1RZZqqZmpu6mJdmeYeIiImXdmqqm7mpqqqXeZqpqqqoqpl1m7qZq7yr3MnKuXiau5h3dmeZd4h3mXZmq6mrqndWd2bMzLvLu6qpllq6qrzN29/XbdyYu7vJV3ZVeZeIh3mXZWq6mau6V7lkvsq7u6qJqpdlaqqqq8y7u3i7qruYrMlpZVaYeIh3mXZWvLqnZ2fLt7zL3c3Luqqnp2V1e7rM3cu6qWp3d5qWarlVaHeIh3mHZWu6qpa5mlervLvN3cu6mYuaaZmWR3m8u6qZd3ipqnZ3ZmeHeIiHiHZnmYm7u6upirukIiEje7ZnqbmquVJDMzRqu7uqq7u6dnlmd3eIiIiHd4l2m7qqqqq6qpZURCRWu6p7q6xjJWV6qqqru7qqu5hmhmd3eIiJmImJeJvN3c3u2kMzSahSJFu2pqe7cyNom3RWfN3Mu6vLqod3d3d4iJmZmJe8tURFhDQ0q2NDaURWvJt8q8Y0SGRDanQ0VERWdWy6iXd3d4iJmZmnvdVUZ31Fh5u3RWaUVGvKucvLVESZRle7dpl6dlZ2vLeYeJiIiImZqnq0WrdVp1VWVWrLpkVFraucvbVESbq5VWVVVnVWzGNJhmiZmIiHmauWZDe7q6qYeau6mYZVZFnJtsrKRFRWeru6mXeZq7y3RFZWeZmIiHmaplVEe6q7u7u8qZmXVVZEe3xsm2VFVVequ7u6vLqnqoVnVmeamIiHh3ZVVWmqmqqHeKqqlkV3dEXLx8ulRlVkVmipq6l6qqu5bLVneamIiHmGdUV2Zoq6qamau6ZUaqdCbbycvUNWVlRVeZqXeJmqu5ZmVpeamIiImZlVq7d2ZmeKqZiXRWqmUy3rysv9E2WHVlZ5qZqYd3eWZneamamIiHiYdXq7imREVmd2ZUNZp0MT7sy8z/EVWHVERWZ5lmZURFZ5mZeZmIh3mXZnqrq6VUVmZmVERnZkMr7by8zvYVV3ZVVFZnZVVUVWmaqYiYeIh3mXZ5q7rLq6ZURURGl3d0Rd3byrvetEWalmZURFVVVYu6uql4mZeIh3mHmqvMvMzLlTIiI2dpqjNd3c28zexTS8t1UzISEjSbzMy6mZmZd4h4l4mqu7u7u7lUMiNFVptyJN7ty93t0xJbtlQzIiI0m7zMu6qqqZd4iImYmZqqq6mZlmVVVVZ3ZCRc3cy8zdxlQ2eZZlREVmZ6u6qqqqmZh4iImZmZmZeqd5ururu7umNO7N3by7vd3f80aqq7u7uqqph2Z3mqmZl4iImZmZh2aaqru8zMzLu3Lf/+7szN3u///iq7u7zMy7u6qVVWiamJl4iImYmpdlarqqy8zMy7u2Hv/+7tzO3v///yi7q7vMu7u6u2VWiamJmIiImYqpdWerqquqqqqpqmHP3L3buszdvN/Carqau6qqqqu5ZWiamamYh4mJqoZWm7mquqqqmqp1LP2k3sy9tFWt/CWaqqqqqrqpu6dmZniamYiImJqXZnm7mquru6qqplHP0hTN3NMyJd/BWaq6qqqrqqu5dmd3eamIiImZqGZ3m6mZqqqqqpp1Jv0Rvc2sVUJN9iV6mqqqqamZqpd4mYirqYiIqZd3d5m6mpqZqaqGZkMcoRMzpbmpIqwjRWmqqqqZmZqpmZmZirqIiJqnd3d5q7qpqZqZqmVEQRIRMiRFRVIjEkRFmqqqqamZqpiZmZiqqIiKqnd3d5mqmZqZqZqoVWVUQ0mlZWeqQzNnZUiaqaqZmpmpd4mZiqqYiKund3eqmql4mJp3mmRVart3u3ZmaaZ6Z3ZkVoqZqJmpmpl3mZmqqYiaund3mqmqmImKqIdmZlmqp2umVmeqmamHZ2VGqZqZmpmZmYeZmqqYiaund3qpmqmYmal2VXqqqqp2mVRFaaeau7mqlFeZqZmZmZmYd3eqqYiaund5qZmqmZmal1VZq6q7qXlkREVpmau7q7t1VpqZmXmZqYd3iqqYiaund4iZmZmYmZhmmaqWqqqqu5Z2i7qqqpaamZVpp5h3qoqYd5irqYiaqXd3iZmZmXmXZXq7qou8zMzd3d3czLu7q7u6dWZmZnqXd3eJmrqYiaqZl3mZmZmnmXdmqpmVqqqZqqq7qqqqqqaZmqZnmJeJqYdniZmqqYiaqpl3mZmZmpl2dpqpqFlkMiNEVlREMzRWVnmadpqaiZmXZniJmqqYiaqpl3d4mZmZmXZ5mpZDQyIzIiMzIiMyIzNYdmZ5qZiZh3d3iZmaqYiaqpiIZnd5d5qZdnh1QzWLzuzd3M3c7tu3MzRGd5qpiZd4d3mZmaqYiaqomZZWaKd3qalmZUNWWszd3d3d3d3cu2RDRFZ5qqiZiId3mZmaqYiaqYmpZViql3qalVVWmrunm7u6qqqqupZpqplmVnmqmZmZd3mZmaqYiaqZqoZVmqmHqalVVJqqu3eqqph3d4mWV5qqpmVWeqqpmZl3mamaqYiaqZqYZVmqmYqZdWVpqaqpd5qXZmZnZlaYmqp2ZmeqqpmZmHmZmaqYiaqZqZdWmqmZp3d2iamId5dlVFVVRERVVWd5qZZVaIiqqpmZmZmqqYiaqpmZdmmqmZp2dmqpmJd3ZkMzMzIiIzNGVWmZZVVniqqpmZmZmqqYiaqpmZdmmqmZmZdmmZl3ZndlQ0REREVVZ4dmeIdmZmipmZmZmZmqqYiaqpmZdmiqmYd3ZWh3ZmZ2Vqq93dzM3My7updoiJl2Z3eJmZmZmqqYiaqpmZdmiqmXZmVmh3Zpqpaszd7t3M7tzMy7pnmXinZmZ3mZmZmqqYiaqpmZdmmqmXZmZ3h3maqqq7vMzMzMzMy7u7qpmpZ3d2ZniJmZmqqYiaqpmZdoqZmqqpmqqaqqqrvLu7u7u7zMu7u8u7u7uqu7u6qqqqmqqYiaqpmamaqZmaq6u7uqvMu8zMzczLu83czMzMzMy7u6u7uqqqq6qrqYiaupmaqqmZiJqpq7u6q8zMzM3czLu73czMzMzMy7qquqqqqqqqqrqYiaupmZmZmIiImWaaqZqqqqqqqquql5u6uqqrq6qpl2l5qpmZmZmqqYiaupmaqqqqq7u6q7u8zM3u7u7u7u7u7u3d3Mu6u7umh3mqqqqqqqqYiaqqqqqqqqqru6q7zN3e/////////////+7cupqqu6l3eru7uqqqqYiaqqqqqqqqqZqpq7zMzN7u7u7u7u7u7u7u7Munmqqpl3eaqqqqqqqYiZqZmZmZmZmZmXmqmZqs3u7u7u7u7u7u7u3Muod5h3h3d5mZmZmamYiJqZmaqqqqu7u7u8zMzd3d3d3d3d3d3d3d3d3d3MzMu7qpd3d3iZmIiJmZmaqrq7u7zMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMu6qHd3eJmIiJmZmaqqq7u7zMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMy7qYd3d4iIiZmaqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqZmYiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIg=","iIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiJmZh3h3mpmqlmeZiIiImZmZmZmZmZiIiImZhmmqqpiZqXZ5mHeHeIiZqpdnh2q7u5RFeZiImZmZmZmZmZmZmZmZmZllarzMuru2VXqXiHd4iaqnZnl2vMyERFeZmZmZmZmZmZmZmZmZmZmZllVczMtnzHVVqZh3d4iJmmVWh3q8g0RWeZmZmZmZmZmZmZmZmZmZmZl2Vb27VFnKVVmpl3d4iZaWVWiXq7VXZ5mYiImYmJiYiId3d3mYiIiJh3ZkS9uqbLVWeqqJd4iaZ2VWmXur3teJmHd3l3iYiYd3d3d3eIh4d3d3ZTIu7uu8tmaHqXd4iZZ2VWppyr//6Zl3d3h3iYiId3d3dmd3d3Znd3ZjEW//592mRVand4iZaGVWpbyN//yJl3d3d3iYiId3d3d3d3d2Zmd3dkIRLPxs/JRFV3eIiZeWVXecyt77Z5h3d3l3mYiId3eIeHd3mHd3d3h2VERVEW/bQ0aXiYiZd2VZa3ISMVZ3d3d3dmZmZ3d3d2Z3Znd2ZmZnd3d3dVEa/9Q0aqioiZZmZpfBEREVZ3d2ZmZVVVZndmZmZmZmZmVVVWZmZndlIS/+U0W6eoiZdmaXqhIhE2Z4d3ZmZmZmZnd3dmVWdmdmZlVVZmZ4hmMR/+Y0W7eoiXZ3insyVURXeJh3dnd3d3d3d3d5Zmd3l3d3d2Z3eJh3VD/+Y1WreoiWZ5q6sjmXd3d3dmd3d3iImZd3eaupmHh3iZd2ZniXd3dlr/lFWqiYiGZ6u8UkmXdmZmZmZ3d3h3eJiHeau6qXd3eZdlVmd2Zmd2H/pUabmYh2Z6vNM0mXdmZmZmZ3d3mHeJiZd3mpqXd3eZe3Z2Z2d3eHEepkabmYh2ZqzcI0Z3d2d3d5mpmZqpqqqpiWeJqqqql3ZnqGZlZmZmFdqkarmYh2ZqzaNFZ3Z2ZmZ6qqrMu6q6qqmYeJqqu7qaZmeZdlVVZW/9u0armYh2VqzWRWZ2ZmZmZ6qqq7u6qqqqqZl5qqqru8t3dnd3ZVVY/9u1ZruYh2Vr3VZYeqqqqquqqqupupiZl3mIh3eaqrq8pqzLqpmqZFb+vJdruYh1Vq20VqrMu7zM3MzMzMzMu6p3h4d5iau8zLq7zMu7u7tVz+vbd7uYh1VoxUaKvMu7vLu7zN3cy7zLp3d4eZqqvMu7qqmZqru7um7+vcd7qYh1aZokeaq7qpmqqZvLu7u6qqqXd5mXqpqqmql2eZqqqqqob8vsl6qYh2apYkmamqmXd3Zld2VVZnqHepmap2q6qGZmVWZmeJeZqpXrvtp6mYh2mmUkmrq7mHd2VVVURERmqmepqal2q7qGVVVVVmZ6eZu6Rbvtp6mYh2qpQkq6m7mYmXd3ZmZmVmmmmnmad3qqh2ZmaZmHeamZqpMVvtt6mYh2uqMlu6m7mqu7qqqru7plVmepl6ebllVoqpdmeaqrupqpI7vtt6mYh2qpMlmqm6mqqZmHZmaYdkVqd6qam7d2R3ZlZ3dmdnq6qpLdrtt6qYh2qnMkeaq6Zou7u8y6VFZkV7uWpni6ZmRVV6q83MynVWq5P+ftt5qYiHqnMkeaqHq7u7q6maZmd0WKu4p3e6ZVVmWap5qqq7qmWpL+vtxpqYiJqlMkmqfMt1ZVZUVVe3ZkVnqmqaqnZUV3h0WFZVVqvLlqLuftxqqYiaqlMkm5m2VXxlVVrGNWaVVVm5ibq5ZlWYdEnKZmV7VWlnJOXtxpuYiaqjMkmpd3eaVLplvHNXd1ZFvKqbe6ZVR3dUjLR3WNdmrHEcjdtWqYiaqzMkZVrXRFZKZEVWS7h1VFvKube6ZkR6vLlmREW3REz4EezttmqYiaqzMkZUz/ypplV83MqXZkVVvKucq6VUN4iavttlVZy8/7EZbtxouYiavDMkZVr/3M3cvfuqd4ZjVVvJucu6ZVNnd3rO3avNxo/GERvtxquYh7vDMkVVa3TN7t3rVWZ3VEZnzHqbu3ZVRmd2dlbu3NxEZ2IR3txauYibzDMkZVZlREtkVnZWeGVFZnzHmcu6VVRmd2ZmaIdVRVmWMRzt1ruYibzDM1d3e7h3qHdmZod2Vnh5vJibq7dVVlZ3dmiZpmmXqXUz7t17uYibzDM1eXaqdnmGVVZ5dkVpl6u4dqa7dlVlVndlV5ZWd3pnY27txqqYibzDM1dmZ3ZmmWZmd5ZVVqd6qnd7WrdlVmVmh2ZnZmd3dndVztxqqYirzDNFmZiXZmd2d4dmVWaHaamaqrq6ZmV3dlZ3d3ZmZmZ3ZUPd2KqYirzENGqqmWZnlmZ2ZUR6mnmna7y7q6VnWXdkRWd2VVRVeZUyLtx7qoiry0RXqqqXZ5p2ZmVEWrendlvc28uqlVV3dkRFZlRVVmmqQR7tt7qoirylVnqqmXeZl2ZlVFepa0REzcy8u6x0R3dlVVZlZnZ3qqMR7tuLuoirxmZnmZmpiWZmZWZXeYiDS97cy93d3DOZhnd2VWaJmZqpIR3tybuoirxWZ5qpmqmXZmVmdoq7diz//93e7//iKal3dmZVVomqqpIRzt2ruoirtGeJqqmqmYl2ZniJu6VW///+7e7u7iGKl3dndmZ3eaqqIUzdyruoirZHiZmqmqmYmXZ3mZqpVP7czcy9zM3aF4eZeIiJmYeJqqEavduruYirRImZiamZipmamqmZd2RP3M3czN3czeF2aamJmamad4q5EXbcpqqYirRImYeamYmoiKqpmpmZRP3dvMzO7d3uNmeaqZmqmamHq5EWbKdFiYirRImYiJmqmXd5mZmpqZVOzKQ72+dYvcFneJmYmZmamHq5EXeotFl4iqRIiId3mqqpmZmZmWZlM5VCI2pLMiNiFFVmepmZmql3u5EUVd21l4imRId4d3mqmqqamZmWZkMiIiNHU1MzIhFEVmaamZqql3u5ERS721ZoilRIeJd3mqmpmamZmYdlZlRFdphqp2RFZlZmipmZmamIqoERrc2VVoilRHeJd3mqmZmaqZl2VFdndlZ1VFaWVZlmZViZmZmZmZQRERzLy4Zoh1RIiIh4mqmZmZmpdlVmZ6qYenZmaql6p3l2d5mpmZmZIREkukXLt4hlRHd3iImqmZl3d2ZZqpqrqqmWVVWXiru7qnZXqXmIiXEf9jZ6XMuYhlRHd3iZmqmZqXdlaKmau7u6u5dmaHqqqqqqhWl3d3iXFP8jW6bMuohlRHiImZiZiYmZdmmZmqmbu7u7u7u7y6uqmZl2eJeImJEd/VWGasuohlRHeIh4iHd3iZZ5q7u6u8zMy7vMzMzd3Mq7qXmZd5mYEf/+YzWsuohlRYiIiJmZiYd3eZmZiqqqqqqqqrqqqqqqaZmXmYeJh4ET//QjRquohlRneId4mZd2Z3iaq6erpkREVVZ2VWVERmV4epl3d3ZnER//7VVEuohmd3mZd3mXd3d3eaqnZmVDIzNEVVREQyJERnmph3d3dnMRX/7mVEuoiJqYmZd3d3eImZmqd2ZDNbzMunVEa5zKp1RWmqmYd3dnVFRCJGZEmoiZqYmYd3d4iImZmpZmVnq8vN3LqrzMzczLlVeqmZl3dmZVQzRXlEWoiZqoiIiIiJmZmZqXZmipu7u7vMy7u7u6qqplZoqaqZl3ZmRUVmlEWoiZqoeIiIiImZmal2Vpqqu7y7u7u8zMu6qpZlZmmqqZh3dmRERFZEVoiZqod4iIiIiImal2Z5maqauamZqqqqupmGZlZnqpmZh3h3ZVVEVVVoiZqYd4iIiIiIh4dnmYd3ZmZVVVVVVVZndnZ3ZXqYmZl4mYl2RDNWd4iZqYd4iIiIiHd3iJmHd2ZWREM0REREVmZnaYdWqYmZmJmZl2QzRmd4iZqYd4iIiIiXd3iJh3eHd3VVVERFVVaWdneZlmmYmZiImZmXVEVmmIiZqYd4mZiHiZl3d3dnZlVXZmZneYVEVVmZZ4mXZmeJiHd4qqZUZmmIiZqYeJmZmZmZl2ZmdmVVVqu7q7zLdUZmqpdml3dmd5iHd4mqdVZmZ4iJqYeJiHmZmZl3d3dmZnebu7u7u8uWqqqph2h5mYd3iId3mZZVd2Z4iZqpmZl3mZmYiZmZmau7zMzMzMzMzMzLuqqpiZmYmYmZd3mZZXqWZ4iaqpmZmZmqqZmZmXrMzM3d3c3d3d3d3dy7u6l3eZqpmZh3mZZYmXd4iaqpmZmaqqqaqZl4vMzNzMzMzMzN3d3MzMu6qqmZqpmZh3iZVWd3d4iaqpmZh5mZh5qZh5qquqqrq7u7u7u7u6qqqqqph4iXiId3mZZVZ2Z4iaqpmZmZqqqau8zMzMy7u7u7uqqruqu7u7u7u6qamZmZmZqqmXd2Z4iZqZmaqqqqqqu8zMzMzMzMu7u7u7uqu7vMu7u7uqqqqqqqqqmZh2Z4iZqZmqqqqqqZmru7u7u7u7uqu8zLuqq7u7qqq7qqqqqpmZmZmZl3Z4iJqYiZl4mZmZeJqqqqqpmZmaqqqqqqmZmpmZmZmZmXmZiJiImZiJd4iJqXd3d5mZqqqaqqu7u7vMzMy7u8zMu7qqqqmZd5mXiZmId3iIiZiIiJmYd3d5mZmZmZqrvMzMzMzMzMzMzMzMu7qqmZd5mZmZmYh4iIiZmIiJmYiId3iIiImZqrvMzMzMzMzMzMzMzMy7qpmZd4iIiIiIiIiIiZmIiImZmZmZmZqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqZmZmZmYiIiJiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIg=","iIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiImIh3mqp2iIiJmZmZmZmJiIiIiIiIiIiIiIiZiIh4iIiIiIiIiHd4iImZd3q7tWeHeJmZmZmZmZmZmZmYiIiIiZmImZiId3iHd3d4iIiHd4iImJd4rMVWeIiZmZmZmZmZmZmZmYiIiIiZmZmZmYdnmId3eIiJmId4h5mYZ5vFVWiImZmZmZmZmZmZmZiIiIiIiJmZmYmXinmHd4iIiZmId4h5mXZ5pEd4mZmZmZiYmImImIiIeIiId4iIiJiImWWmd4iImImZmId4h5l3eqIkd3mZmZmZmHd3iJmYiHeId3d3d3d4iZmWVWZomZmImZmHd4h5d3m8Ikd3iZmZmZl3d3eJmYiHeZh3d3d3d4iZmXVcZomZmZmZmHd4h5d3rNI0d3eJmZmZd3dneJmZiYeZmXeHd3d3iZmXZslnmZmZiIl3d4h5eJvdNFd3d5mZmXd3d3eIiZiIiImYiJl4d4iYiXdnpnmZmZd3d3d4iJZ6vcRFh3d3d3eYiImZmZiZmZiHeJmZmZmJiHd3d2iXiYmpd3d3Z4iJZ6zbRFeId2ZmeZiYmZmZmZmYd3d4mZqpmIh3d3d2apeImpd3d3Z4iJeKvMtVeYd3ZnmYmXmZmZmZh3d3d4mZmZmIh3d3d2aah4qph3d2Z4iJiavLtViZh3d5mImYmZmZmZd3eHd4mZmZmIiHiId3d5p4qph3d2Z4iZmZukVWeXd3Z5mImZmYiJmZd5mZmZmZmZmZmZmZd3d3mXmZh3d2Z4iZmKpEVmd3ZmZ5mImZqXiJiZh5mZmqmZmaqqmZmZd2d3iWeId3d2Z4iZmag0aZd3d3d5mImpmYiIiZh5mZmZmJmZmZmZmZeZd3mnd3d3d3Z4iZqpQ1eqd5d4mJmJmqqaqqmZmZmIiJiaqqqZmqmYiJdmmqlnd3d3d4iJqmMkaaaJd3mZd5mqq7uqmZmYd3iZmquru6qqqZh4Zmeqtnl2d4d4iZqmMkaZeZd3mYZ4mqqqmZmZiYh3iZeaq7u8u6qod3dmeqyohmd5h4iZqmMliJiqmpqqqqqqmrqpmZmZmImZd5qZiXeaqqq5qpqnrXZmeZmIiaulMld5q8zMzN3MzLmJq7uqqpmJmaqqdVRFVXvMzLvLu6qWZWeZmIiaukM1eqvN3d3curqXZVV6und4l3eaqZZURFVWm7uru7zLumZWeZh4iaukM1q7u7u7uql3ZmVVVoqXZnp2Z5l3ZmZmZniamaqqu6u4ZmeZd4iaukNFrMmpeWZmZlVVZnd2aJmZqJmWZmZmZlVVVWdneIqqq6dmeZeIibu0RGq7iqiWVUREREVWd1Vqqpp5mWZlVmVVVURERWZ5q6u6dmeIeIibylVXq6iqh2VVVVVVZmZ1aHmqp5eXZmZ2Znd2ZlVWaneZuqdmeIiIibtWZnqqeHZmmrq7q7dndlaKh3l6mHVXdmeJq7u6qqanZnuqdmeImIiblWZnmZd5mJq7u7vKZmd2Znl5p7p3VXdmiau7y7uqd5Znqph2eJmIibVXZ5d3mqq7u8uqu7uqdmZFeatqZmVWZ5u6ZEervMy7p2mqh2eJmIibVXaZdmmqq6qpd3ZXu6dmdVqqt7lmVmaKylZ2V4h5qquneahmeZmIiadXeZd5p3alejWWRVe7l2ZFmmprhmVWWbRWmnRFZlVqu6mZlmeZmIiZlXd3d5d7tX2UV0nGRkuWZFmquMlnZWaqNWq3VVO7dVZ4qphmeZmIiXdodnmHdlZ51ZpkvHNZqGZVq6t7p2ZmaZVUnKZmTLh2Z3u6d3mZmYiWZZl3ZVVlRnvLZWtUSqdmZVq4t7mnVVZ6qlRadlq5ZmmlenaYeamYiVVZl3VFeruWVqqZabqHd2VFm5ycqaVGaHirt2l5lWi6qWVmqpiamIiFVZmZZVd5u6lmeru6eHd1VWm6ycp6VGV3h5u7qZmKq5dmZmqqiamIh1VYmZZmd3mqq8u6dmeHZlVWq6x8uZZFVnd1Z3q7uqmqZnZmmpmamIh1Roh3ZmaZmZqrunZnd2ZkVWq6t8uZdlVmd2ZWeaqqiZdmeHmpiamIhlVod5mXd3eHeHdmd3Znd0Zmq6ybp3eFVmd3dnd4d5ZmeYqpmpiamIhlVod5qpdlVlVVVWZmVndldmqpx6pmZ2RmZndmZ4ZVVWeZqpmpiamIhlVomZmqiWVVVVZnZmZ3dldVmqxplmZmRmZ3d3Z5dmZ3eZmZmpmamIhlVomqqqqqiHZmZmZnd3Z1ZErL2rplVmaoZ2ZmZnZ5ipqpqqmqmZmIhlVpmqq7q6mHZVVVVWZnaUU0vM29yVNWm7ZmZVVFVoeaq6q6qqmamIhlZ5mqqqq7qXZlVVVmZmekRGzc293FNFa5ZmZVVVVnZ5u6q6qqmamIhmZ5mZqqqqqYdmZmd4h3mkNr3c28zbRGWXdmZmZmZneZqpqqqqmamIh2eJqZqpmpiXqYd3d3iHZjPN3c3Mzeo0Rnl2d4iZmYmpqpqpmqmamIh2eJqpqpipZ3qqmId2eHVST/7t3N3u9yNpqWd4mZmZqpq5mqqqmqmIiGeJqqqpeqd3mqqZl2aHVS3/7tzN3e/jJmhmd4mZmZqpqpmqqpmqmIiWeJmpmqiqmYmamZd3d3VW7bu7u9u73bJmZ3d4mZiamZqpmqmZmqmIiWaJqpmaqqmqqqqZmpl3Ve67u8ystm3dtmaZmZmZmaeZqpqqmZmqmIh1Z5mqmaqqqquqqqqphmSf7Lu8ydUV3e+VaqqZmaqpeZqqqqmamal4hlVomZmImqmpqqqZmpd2Vu25RLydQTvd5laJmZmamZmZqpqpmpmal4hlV4mZmZm6mqqZqqmXZVVKyTEltrdCOrtERWeYmZmqmYqpqpmpmamIhlZ5mZmqq7qqqZqql3VmVDZTJEVHZTNVRERFeoipqqmYq5qpmZiamIhmiYmZmZmqmZmZmZl3Z3ZTRVZmZrp5VURVZlepiZmZmYqpqpmIiqmIh3mYiJmZmqmZmamJmpZmaURnmnZmaaZFVmVlaJmZmZmZqpqZh4iqmIh4mYiImZmZmpmaqYdneZenZmqmZme6dmaZdmdnqYmZmZqpmZd3iqmIh3h4h3mZmpmYh4mXZpmrunZnqlRFe6qqq7uXdnqZp3iZmpeJd3eamIhmd3mHmZmZl2l3d3mru7umabu2VGrMy7q7qqlnmap3ipmpd3d3eamIhmZ3mYiZeZd3qXd3mZqZqnq7q7vMuqu6mqmal3d5l3eYmpiJiHeamIh1Znd3ZmZnd4l3d4qqmZvMzLq7zMu7q7u6qaqpmXd4h3mXeZiHeKmIh1Z3d3iXeIiImYiJmpd3qnqqqquqqqqqqqqZmZmYeaiHiImZiHeamYh2Z3d3mXeIh3mZmZeZd6lUMiM0l3llRWm7qaqpmZmZd3d3mXd2eamIiGZ4l3mod3d3mZiZl3ZmVDIzETRFQhMzVneZqpmZmZd3d3h3dmeamIiWd5mHmYd3d4mZmqdWVWJc3v7curK9/nMiNFZ5iJmZiHd3d3dneamIiXmZmHiHZnd3mZmqZWVqvNzN3MzN3u3cmmVVZpmal5mHd3d3d3eamIh3mYd3d3dnd5qpmZZWZ3eru7vMzLvLu6qplld4qqqZmZmZd4d3eamIhmd3d3d3dmeZqpmXZWZmd6u7zMzMzLqqmYqFeZqpqpmaqph3d3eamIhlZ3d4d3h2d5qZqZZWdmdmmZqqqqqol5dnh2Z4qZqZh5qpl3d3eamIhlZ3d3d3h2d3d5lmVmZlVUREQzNENERFVmZmZmeJqZd2d3d3d3iamYh2Z4d3d3d2d3d4ZVVnZURERDMzM0MzNERVVmZmd5mZhmd3d3h3iamYhmd4h3d3dmeYd3ZmZ3ZmVUVnVVVWVUREVVZmdohpmZhniXd4h4iamYhnmZmId3dmd2Znl2d5mqu7zMy7u7vMu6mZqXl3dmZndniYd3mYiqmYh5qpmYd3dmZmZol3qrq7zMzd3d3MzN3cu7urund2ZmZnd3d3mYiamYiKqpmZd3d3d3eJl5qqqqu7vMu7zMu7vLq6qqqXiWZ2Znd3d3iZiamYiaqZmZmJqqqqqpqru7vMzMzLu7u7u7vMvLu7u6qoeIh4iId3iZmqmYiaqpmZmqqqqqqru8zN3dzMzLu8zMzMzM3d3Mu7qqiJl5mZh4mZmqqYiZqpmZqqqru7u7u7zMzMzczLu7zMzMzMzMzMy6qZiZl5mZmJmZmqqYiZqpmZmZqqqJmZmZqqu6qqq7uqqqqqq7uqqqq6l3iZl5mZmZmZmqmYiaqpmqqqqqqrvMzMy7u7u7vLu8zMzMy7u7u7q7u7u7u6qqqqqqmqqYiaqpqru7u7vMzM3dymZru7zdzd3e7t3Lu8zMu7u8zMzLu7u6qqqqqYiZqZqru7u7u7zMzMylRqqqve7u7u7d3Luru8u7u7u7u7u7u6qqqqqYiZqZmZmZqqqqqqqYmpeZmarN7u7t3dzLuqqqqqqqqqmqiJmZmZmamIiJmZiHdmd3Z3h2d3q7u7vM3d3d3d3d3dzLu6qrqqqqqqmaqqqZmamYiJmZmYdmZ3ZmZmZ6vMzMzMzMzMzMzMzMzMzLu7uqqqqqqqqqmZmZmYiImZmZl3mqqnZ2abvMzMzMzMzMzMzMzMzMzMy6qZmZmZmZmZmJmZmIiImId4mZmZmqqqqqqqqqqqqqqqqqqqqqqqqqqqqqmZmZmZmZiIiZiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIg="];function Io(e,t,a,o,i){let r=o.length/2-e.extra,n=new Set,s=[],l=e.view;for(let c=0;c<e.extra;c++){let u=e.end+4*c;n.add(l.getUint16(u,!0)*r+l.getUint16(u+2,!0))}let h=new Map;for(let c=0;c<a.short;c+=3)if(o[t[c]*2+1]===10)for(let u=0;u<3;u++){let p=t[c+u],v=t[c+(u+1)%3],g=p<v?p*r+v:v*r+p;n.has(g)||h.set(g,(h.get(g)||0)+1)}for(let[c,u]of h){if(u!==2)continue;let p=Math.floor(c/r),v=c%r,g=(i[4*p]+i[4*v])/512,Z=(i[4*p+1]+i[4*v+1])/512;Z<.1||Z>.91||Math.abs(g-.5)>.385||Math.abs(g-.5)>.285&&Z>.54&&Z<.748||o[2*p]!==o[2*v]||o[2*p+1]!==o[2*v+1]||s.push(p,v)}if(!s.length||r+e.extra+s.length/2>65535)return;let d=e.extra+s.length/2,m=new Uint8Array(d*4);m.set(new Uint8Array(l.buffer,l.byteOffset+e.end,e.extra*4));let f=new DataView(m.buffer);for(let c=0;c<s.length;c++)f.setUint16(4*e.extra+2*c,s[c],!0);return{view:f,end:0,extra:d}}function Ce(e,t,a){let o=e.charCodeAt(81*a+t>>1),i=(t+a&1?o&15:o>>4)-8;return i*Math.abs(i)*(.0022/49)}function ta(e,t,a){let o=(t-.23)*80/.54,i=(a-.29)*88/.56;if(o<=0||o>=80||i<=0||i>=88)return 0;let r=o|0,n=i|0,s=o-r,l=i-n;return(Ce(e,r,n)*(1-s)+Ce(e,r+1,n)*s)*(1-l)+(Ce(e,r,n+1)*(1-s)+Ce(e,r+1,n+1)*s)*l}function Mo(e,t,a,o,i,r,n,s,l,h){let d={full:l.full,short:l.short},m=Ee(e,a,i,r,n,s,d);if(!m)return!1;let f=n.length/2-e.extra,c=[atob(ft[h]),h===1?atob(ft[3]):null];for(let p=t.extra;p<e.extra;p++){let v=f+p,g=(s[4*v]*16+(s[4*v+2]>>4))/4095,Z=(s[4*v+1]*16+(s[4*v+2]&15))/4095,q=Math.abs(g-.5);if(Math.abs(Z-.7)<.009&&q<.1||Math.abs(q-.125)<.055&&Math.abs(Z-.5)<.011)continue;let b=e.view.getUint16(4*p,!0),y=e.view.getUint16(4*p+2,!0),x=0,V=0;for(let I=0;I<3;I++){let M=i[3*b+I],W=i[3*y+I];x+=(i[3*v+I]-.5*(M+W))*r[3*v+I]/127,V+=(M-W)*(M-W)}let k=Math.min(.00134,.114*Math.sqrt(V)),z=ta(c[n[2*v]>>4],g,Z),w=1-.86*Math.max(0,Math.min(1,(Z-.726)*22)),Y=Math.min(k,Math.max(-k,w*(.84*z-.35*x)));for(let I=0;I<3;I++)i[3*v+I]+=Y*r[3*v+I]/127}let u=new Uint16Array(o.length+d.near);return u.set(o),u.set(m.subarray(d.end),o.length),l.focus=o.length,l.focusFull=d.near,l.focusShort=d.nearShort,u}function fe(e,t,a,o,i,r){let n=a.matrixWorldInverse?.elements,s=a.projectionMatrix?.elements;if(!n||!s||!t?.domElement||!e.userData.focus)return!1;let l=-(o*n[2]+i*n[6]+r*n[10]+n[14]),h=.114*t.domElement.height*s[5]/Math.max(.13,l),d=a.aspect<.85,m=d?226:134,f=d?194:113;if(l<=0||h<=(e.drawRange.start===e.userData.focus?f:m))return!1;let c=o*n[0]+i*n[4]+r*n[8]+n[12],u=o*n[1]+i*n[5]+r*n[9]+n[13],p=e.userData.focusFull>1e5?.55:.24;return Math.abs(c*s[0]-s[8]*l)<=l+s[0]*p&&Math.abs(u*s[5]-s[9]*l)<=l+s[5]*.23}var oa=[[31.36,6.05,74.4,277,255,.038,.95],[32.06,1.77,75.8,278,299,.039,.65],[31.72,1.87,76.9,281,281,.012,.79],[31.04,-6.15,77.8,264,274,.051,.85],[30.08,-6.09,77.2,257,274,.074,1]];function T(e){let t=Math.min(1,Math.abs(e));return(1-t)*(1-t)*(1+2*t)}function Yo(e,t,a,o,i){let r=i===1;for(let n=0;n<a.length/2;n++){if(a[2*n+1]!==10)continue;let s=o[n*4+1]*16+(o[n*4+2]&15);if(s<1870||s>3040||s>2240&&s<2630)continue;let l=o[n*4]*16+(o[n*4+2]>>4),h=l<2048?-1:1,d=Math.abs(l-2047.5),m=r&&a[2*n]>=16,c=oa[m?3:i],u=n*3+(r?2:0),p=n*3+1,v=n*3+(r?0:2),g=m?-1:1,Z=m?.93:1,q=t[u]/127,b=t[p]/127,y=t[v]/127*g;if(s<2240){let V=(d-511.5)/4095,k=(s-2048)/4095,z=T(Math.max(0,Math.abs(V)-.018)/.036);if(!z)continue;let w=V*c[3],Y=k*c[4],I=z*T(Math.max(0,Math.abs(k)-.01)/.016),M=h*(c[0]+w)*.001+(r?m?.95:.915:0),W=.764+Z*(.744+.001*(c[1]+c[5]*w-.009*w*w-Y)),F=(r?m?2.255:1.353:0)+g*(.099+.001*(c[2]-.083*w-.031*w*w-.038*Y*Y));e[u]+=I*(M-e[u]),e[p]+=I*(W-e[p]),e[v]+=I*(F-e[v]);let J=T((s-1995)/(s<1995?39:20)),H=T((s-1948)/43),P=T((s-2113)/(s<2113?25:44)),B=T((s-2170)/58);e[v]+=g*.001*z*(.69*J-.49*H+.46*P-.25*B),q+=I*(h*(.083+.062*w)-q),b+=I*(-.076*Y-b)+z*(.22*J-.14*H+.18*P-.094*B),y+=I*(1-y)}else{let V=T(d/330)*c[6];if(!V||s===2866||s===2868)continue;let k=T((d-84)/85),z=T(d/90),w=T((s-2806)/60),Y=T((s-2777)/52),I=T((s-2918)/50),M=T((s-2961)/65),W=.76*k-.32*z,F=V*((.84+.5*k)*w+.52*z*T((s-2836)/30)+(1.32+.34*k)*I-.46*M);e[p]+=.001*Z*V*(W*Y-.39*I),e[v]+=.001*g*F,q+=h*.087*F,b+=V*(.19*Y-.17*T((s-2836)/30)+.235*T((s-2896)/28)-.13*M)}let x=127/Math.sqrt(q*q+b*b+y*y);t[u]=Math.round(x*q),t[p]=Math.round(x*b),t[v]=Math.round(x*y*g)}}var aa=`
+${Xe}
+${Le}
+${Se}
+${Re}
+${to}
+${Ne}
+uniform vec4 guestA,guestB,speechA,speechB;
+uniform vec4 turnA,turnB,exchange,seatA,seatB;
+uniform float guestTime,cheers;
+attribute vec2 rig;
+attribute vec4 tint;
+varying vec3 p,n,rest;
+varying vec4 cloth;
+flat varying float kind,bone;
+mat2 turn(float a){
+  // Independent trig approximations compound through neck and grip
+  // chains. Keep the two columns orthonormal even on ANGLE backends.
+  vec2 cs=normalize(vec2(cos(a),sin(a)));
+  return mat2(cs.x,cs.y,-cs.y,cs.x);
+}
+float phrase(float t,float a,float b,float c,float d){
+  return smoothstep(a,b,t)*(1.-smoothstep(c,d,t));
+}
+${Zo}
+${we}
+${Me}
+${ze}
+${ke}
+${He}
+${uo}
+uniform vec4 listenA,listenB,sightA,sightB,dish;
+${vo}
+void main(){
+  throat=vec2(0.);
+  blocker=vec3(0.);
+  eyes=vec4(0.);
+  kind=rig.y;
+  cloth=tint;
+  float b=step(16.,rig.x),joint=rig.x-16.*b;
+  bone=joint;
+  palette=patchUV(tint.rgb,1.+2.*b);
+  if(kind==1.)palette.xy=vec2(0.);
+  float f=1.-2.*b;
+  vec3 origin=mix(vec3(1.353,.764,.94),vec3(2.255,.764,.975),b);
+  vec3 scale=vec3(f,1.-.07*b,1.);
+  vec3 v=(position-origin)/scale+vec3(0.,.764,0.);
+  vec3 N=normal*vec3(f,1.,1.);
+  rest=v;
+  guestDrape(v,N,joint,kind,b);
+
+  // A shared conversation beat, then the listener answers. Leave a
+  // breath between phrases; neither face runs a continuous talking loop.
+  float t=guestTime;
+  vec4 air=breathing(b);
+  vec4 listen=mix(listenA,listenB,b), sight=mix(sightA,sightB,b);
+  float food=mix(dish.z,dish.w,b);
+  float local=t*(1.+.071*b)+1.73*b;
+  float greet=cheers-.102*b;
+  float ack=phrase(greet,0.,.48,1.48,2.34);
+  vec4 motion=mix(guestA,guestB,b)*(1.-ack);
+  vec4 shoulder=mix(turnA,turnB,b)*(1.-ack);
+  float reply=mix(exchange.x,exchange.y,b);
+  // Turn from the shoulders for the plate, while the resting elbow
+  // stays on its mark. The glass moves as a rigid unit with the arm.
+  shoulder.y-=f*mix(.234,.104,b)*food;
+  vec4 mouth=mix(speechA,speechB,b);
+  float lift=phrase(greet,.093,.764,1.12,1.98);
+  if(kind>=32.){
+    digitFlex(v,N,kind,cloth.rgb,joint,t,joint==6.?reply*(1.-ack):max(lift,ack*.55),3.+b);
+    kind=1.;
+  }
+  float lean=.016+listen.w+.02*ack+motion.x;
+  vec3 headAngles=vec3(0.);
+  bool neckSkin=joint==1.&&kind==1.;
+  if(neckSkin||joint==2.||joint==3.||joint>=7.){
+    // Work in the same Y-up head space for the two mirrored seats.
+    vec3 head=v.zyx+vec3(.025,0.,0.),nn=N.zyx;
+    vec4 seat=mix(seatA,seatB,b);
+    float attend=phrase(greet,.076,.584,1.53,2.357);
+    float lead=phrase(greet,.012,.117,1.395,1.667)-attend;
+    float view=atan(max(.65,cameraPosition.z-origin.z),f*(cameraPosition.x-origin.x)-.1);
+    float target=clamp(view-.382,.438,1.115);
+    float pitch=mix(.060-.138*b+.225*sight.z,-.034,attend)
+      +listen.x+.098*phrase(greet,.563,.821,1.009,1.345)+motion.y;
+    float yaw=mix(.044+.018*b+.013*sin(local*1.37)+.20*sight.z,target,attend)-motion.z*f;
+    float roll=-motion.w*f-.64*listen.w-.022*attend;
+    pitch=mix(pitch,mix(.464,.341,b),food);
+    yaw=mix(yaw,mix(-1.11,-.648,b),food);
+    if(!neckSkin){
+      float blink=max(blinkCycle(t,1.31+3.72*b),blinkAt(greet,mix(.564,1.056,b)));
+      float smile=clamp(.077+listen.y+mix(.465,.171,b)*ack,0.,1.);
+      float brow=clamp(.065+listen.z+.34*phrase(greet,.04,.28,.54,.97)-1.07*listen.x,-1.,1.);
+      vec4 mood=vec4(blink,.047+.178*smile+.7*max(0.,listen.x),brow,smile);
+      vec3 centre=vec3(0.,1.508,.099);
+      vec3 q=head-centre;
+      vec2 look=kind==10.?meetEyes(b,vec3(pitch,yaw,roll),lean,shoulder,
+        ack,attend+lead,sight.x,sight.y):vec2(0.);
+      if(kind>=10.) articulate(q,nn,mouth,mood,kind,look,local);
+      #ifdef LEGACY_HEAD
+      else expression(q,nn,joint,mouth,mood);
+      #endif
+      head=centre+q;
+    }
+    // The last neck ring travels with the jaw. Keep the collar rooted.
+    vec3 seatPivot=vec3(0.,1.508,.099);
+    float carry=neckSkin?smoothstep(1.357,1.466,head.y):1.;
+    head+=carry*((head-seatPivot)*(portraitScale(palette.z)-1.)+vec3(0.,mix(.006,.009,b),0.));
+    vec3 angles=vec3(pitch,yaw,roll);
+    headAngles=angles;
+    neckBend(head,nn,angles,neckSkin,seat.w*(1.-ack)*100.,reply);
+    if(neckSkin)chinAnchor(head,angles,mouth.x*(1.-mouth.w));
+    seatSkull(head,neckSkin,palette.z,rest.y);
+    head.y+=ack*mix(.014,.012,b)*(neckSkin?smoothstep(1.349,1.465,rest.y):1.);
+    v=head.zyx-vec3(0.,0.,.025);
+    N=nn.zyx;
+  }else if(joint==1. && (kind==0.||kind==5.)){
+    // Soft elbow shadow fades off the shirt as the wrist leaves the rail.
+    vec3 arm=vec3(.184+.047*lift,1.064+.139*lift,.225-.031*lift);
+    blocker=(arm-v).zyx;
+  }else if(joint==4.||joint==5.){
+    float emphasis=sight.w;
+    float up=lift*(1.-.047*b)+(1.-lift)*emphasis*.302;
+    float outward=.258*lift;
+    float upper=.319*up;
+    float lower=.605*up+.009*air.y;
+    carryDrink(v,N,rest,joint,upper,lower,outward);
+  }else if(joint==6.){
+    // Keep the table hand at rest until its owner speaks. The wrist
+    // follows the captured elbow-to-hand rise through the phrase.
+    float explain=reply*(1.-ack)*(.157+mix(exchange.z,exchange.w,b));
+    mat2 raise=turn(-explain);
+    float a=smoothstep(.396,.468,-rest.z);
+    v.yz=mix(v.yz,vec2(1.087,-.377)+raise*(v.yz-vec2(1.087,-.377)),a);
+    N.yz=mix(N.yz,raise*N.yz,a);
+  }
+  if(bindMix>0. && joint!=0.){
+    vec3 q=v.zyx+vec3(.025,0.,0.),nu=N.zyx;
+    // The glass hand rises first. The resting arm answers more quietly.
+    float nearArm=step(0.,q.x);
+    vec2 shift=mix(vec2(.032*reply,-.025*ack),vec2(.078*lift,.052*ack),nearArm);
+    shift+=vec2(.019*food+.26*shoulder.z,-.048*food+.17*shoulder.y*f);
+    girdle(q,nu,clamp(shift,vec2(-.083),vec2(.083)));
+    v=q.zyx-vec3(0.,0.,.025); N=nu.zyx;
+  }
+  vec3 beforeAir=v;
+  breathePose(v,N,rest,joint,b,air,true);
+  if(joint==1.&&!neckSkin)blocker+=(beforeAir-v).zyx;
+  // Seated weight transfer. Keep the thighs on the seat and shoes on
+  // the rail. Rotate the knees slightly with the measured pelvis turn.
+  float hips=shoulder.w*f+.033*ack;
+  if(joint==0.){
+    float knee=smoothstep(.386,.783,rest.y)*smoothstep(.063,.259,rest.x);
+    // Reduce knee yaw along the weighted calf. Toe and shoe stay planted.
+    mat2 adjust=turn(knee*hips*(1.-.39*bindMix));
+    v.xz=adjust*v.xz; N.xz=adjust*N.xz;
+  }else{
+    // The far elbow stays on the counter. Use rest-space weights for a
+    // continuous shoulder, with a single rigid transform on the drink.
+    float w=joint==6.?smoothstep(1.135,1.29,rest.y)
+           :joint==1.?smoothstep(.845,1.078,rest.y):1.;
+    mat2 sway=turn(-lean*w);
+    // Share the turn with the ribcage. Keep the near wrist and
+    // drink on the same rigid chain, the opposing forearm planted.
+    // Rotate the shirt, tie and shoulder girdle together towards the
+    // visitor. The lower arms and drink retain their existing trajectories.
+    float share=0.;
+    if(joint==1.&&!neckSkin){
+      // Phase out the extra twist on the 65 mm collar stand. Leave
+      // the neck anchor fixed while the yoke moves with the clavicles.
+      float chest=smoothstep(.846,1.224,rest.y);
+      float root=1.-smoothstep(.066,.131,length(rest.xz-vec2(.052,-.025)));
+      share=chest*(1.-root*smoothstep(1.204,1.316,rest.y));
+    }
+    else if(joint==4.)share=smoothstep(1.133,1.302,rest.y);
+    else if(joint==6.)share=smoothstep(1.178,1.32,rest.y);
+    float follow=(mix(.173,.138,b)*ack-.124*food)*share;
+    mat2 turnIn=turn((shoulder.y*f+.382*ack)*w+follow);
+    mat2 settle=turn(-shoulder.z*f*w);
+    v.xy=vec2(0.,.843)+sway*(v.xy-vec2(0.,.843));
+    N.xy=sway*N.xy;
+    vec3 anchor=vec3(.052,1.258,-.025);
+    v-=anchor;
+    v.yz=settle*v.yz; N.yz=settle*N.yz;
+    v.xz=turnIn*v.xz; N.xz=turnIn*N.xz;
+    v+=anchor+w*vec3(0.,.0058*reply,.012*ack-f*shoulder.x);
+    if(kind==10.||kind==13.){
+      // Balance translates the head; both shoulders and the mirrored
+      // right chair must be undone before projecting the nasal shadow.
+      vec3 lift3=vec3(0.);
+      lift3.xz=mix(loadA,loadB,b).zw;
+      vec3 source=(vec3(1.82,2.08,.19)-origin)/scale+vec3(0.,.764,0.)-v-lift3;
+      source.xz=source.xz*turnIn;
+      source.yz=source.yz*settle;
+      source.xy=source.xy*sway;
+      blocker=headRay(source.zyx,headAngles);
+    }
+  }
+  balancePose(v,N,rest,joint,b);
+  // Draw the glass back towards the near shoulder before reaching
+  // across the counter with the gaze. Fade only along the upper sleeve.
+  if(joint==4.||joint==5.)
+    v.x-=.032*food*(joint==5.?1.:1.-smoothstep(1.024,1.25,rest.y));
+  p=(v-vec3(0.,.764,0.))*scale+origin;
+  // The counter is 1.03 m above the floor for both guests. Compensate
+  // for the 7% shorter seated rig below the elbow, keeping the gesture.
+  if(joint==6.)p.y+=mix(-.004,.015,b)*smoothstep(.325,.446,-rest.z);
+  n=N*vec3(f,1.,1.);
+  gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
+}`,ia=`
+${Ae}
+${Fe}
+${Te}
+${go}
+${We}
+${Ye}
+${Je}
+${Ve}
+varying vec3 p,n,rest;
+varying vec4 cloth;
+flat varying float kind,bone;
+uniform sampler2D noise;
+uniform float guestTime;
+${le}
+float line(float d,float r){
+  return 1.-smoothstep(r,r+.007,abs(d));
+}
+void main(){
+  vec3 N=normalize(n),V=normalize(cameraPosition-p),R=reflect(-V,N);
+  vec3 L=normalize(vec3(1.82,2.08,.19)-p);
+  vec3 F=normalize(vec3(1.85,1.92,2.4)-p);
+  vec3 T=vec3(.25,.74,.92),gold=vec3(1.,.57,.24);
+  float warm=max(0.,dot(N,L)),cool=max(0.,dot(N,vec3(.83,.23,.5)));
+  float edge=pow(1.-clamp(dot(N,V),0.,1.),3.);
+  float lamp=pow(max(0.,dot(R,L)),24.);
+  float room=pow(max(0.,dot(R,F)),31.);
+  float visibility=smoothstep(.39,1.28,p.y);
+  float ao=(bone==3.||bone>=7.)?max(.77,cloth.a):kind==10.?max(.933,cloth.a):kind==13.?max(.79,cloth.a):kind==1.?max(.86,cloth.a):cloth.a;
+  float detail=texture2D(noise,vec2(rest.x+.4*rest.z,rest.y)*4.12).r;
+  vec3 base=cloth.rgb, c;
+  vec3 fill=.35*vec3(.79,.79,.94)+.21*vec3(1.,.7,.53)*max(0.,dot(N,F));
+  vec3 direct=vec3(1.,.62,.29)*warm;
+  vec3 bounced=gold*.22*max(0.,-N.y)+T*.21*cool;
+  if(kind==12.) c=mouthLight(p,N,V,L);
+  else if(kind==10.||kind==13.) c=headLight((rest-vec3(.099,1.508,-.025)).zyx,p,N,V,L,gold,T,detail,kind,blocker);
+  else if(kind==1.||kind==6.||kind==8.||kind==9.){
+    // Soft, wraparound key from paper lanterns, warm bounce under the chin.
+    direct=vec3(1.,.62,.36)*max(0.,.31+.76*dot(N,L));
+    c=base*(fill+direct+bounced)*vec3(1.12,1.07,1.);
+    float blush=1.-smoothstep(.002,.039,length(rest-vec3(.168,1.47,.011)));
+    c+=vec3(.072,.012,.005)*blush;
+    c+=gold*(lamp*.139+edge*.25*warm)+room*vec3(.12,.08,.07);
+      #ifdef LEGACY_HEAD
+    if(kind==8.||kind==9.||(kind==1.&&bone!=1.&&rest.y>1.402)){
+      vec3 q=(rest-vec3(.099,1.508,-.025)).zyx;
+      vec3 ambient=vec3(.155,.124,.135)+vec3(.337,.29,.28)*max(0.,dot(N,F))+.18*T*cool;
+      c=skinLight(p,q,N,V,L,gold,kind==9.?faceInk(q):base,vec3(.825,.56,.41),ambient,detail,kind==9.?2.:float(kind==1.),palette.z);
+      if(kind==9.) c*=.74+.26*smoothstep(-.034,.016,q.z);
+      c+=T*edge*.117*cool;
+    }
+      #endif
+    if(kind==1.&&(rest.y<=1.402||bone==1.)){
+      vec3 skin=complexionAt(base,rest);
+      c=palmLight(skin,N,V,L,vec3(.86,.703,.562),T,detail);
+      if(bone==1.){
+        c=throatLight(skin,N,V,L,T,rest.zyx+vec3(.025,0.,0.),detail);
+        // The rear neck passes under the occiput when he turns to the
+        // dish. Roll off the key into the scanned hairline at that seam.
+        float nape=(1.-smoothstep(.044,.098,rest.x))*smoothstep(1.393,1.45,rest.y);
+        c*=mix(vec3(1.),vec3(.73,.69,.67),nape);
+        // The two turned necks receive soft spill from the door in
+        // front of the table. Fade back into occlusion beneath the jaw.
+        float mantle=1.-smoothstep(1.402,1.452,rest.y);
+        c+=skin*(.076+.238*mantle)*(.44+.56*max(0.,dot(N,V)));
+        // The mass of the bob shades the turned side of Nao's throat.
+        float hood=smoothstep(1.343,1.411,rest.y+.15*(rest.x-.099));
+        float sideTurn=1.-smoothstep(.02,.074,rest.x);
+        float turn=abs(dot(N,V));
+        float keyEdge=max(0.,dot(N,normalize(vec3(-.64,.31,.69))));
+        float mantleLight=.053*keyEdge+.106*turn;
+        c*=1.-smoothstep(2.5,3.,palette.z)*(.169+.176*hood+.158*sideTurn-mantleLight);
+      }
+      else {
+        float gap=abs(length(rest.xz-vec2(.377,.177))-.037);
+        c+=vec3(.076,.045,.032)*ao;
+        c+=skin*(.118+.115*max(0.,dot(N,F)))*vec3(1.,.95,.93);
+        c*=mix(vec3(.81,.731,.739),vec3(1.),smoothstep(.001,.019,gap));
+        c=handFinish(c,base,N,V,L,palette.xy);
+      }
+    }
+    #ifdef LEGACY_HEAD
+    if(kind==6.) c=eyeLight(base,bone,(rest-vec3(.099,1.508,-.025)).zyx,N,V,L);
+    #endif
+  #ifdef SEPARATE_LOCKS
+  }else if(kind==2.){
+    c=locks(base,(rest-vec3(.099,1.508,-.025)).zyx,N,V,L,gold,T,detail);
+    if(bone==8.) c=mix(c,vec3(.203,.116,.09),.333);
+  #endif
+  }else if(kind==3.||kind==4.){
+    float stripe=line(R.x-.68,.053)+line(R.x+.44,.023)+.5*line(R.y-.37,.066);
+    float broad=line(R.x+.11,.121);
+    vec3 flash=vec3(1.,.85,.59)*(lamp+stripe*.71+room*.47+broad*.19);
+    c=base*(.45+.38*warm+.34*edge)+flash*.75+T*.28*edge;
+    if(kind==4. && bone==5. && rest.x>.329){
+      // Warm transmission follows the chord through the beer. Break the
+      // lamp into a clear lip, a tight meniscus and a soft line of foam.
+      float h=rest.y-1.094;
+      float chord=clamp(abs(dot(V,N)),0.,1.);
+      float grazing=1.-chord;
+      float rim=1.-smoothstep(.001,.0038,abs(h-.144));
+      float foot=1.-smoothstep(.011,.016,h);
+      float crown=smoothstep(.119,.124,h+.0014*(detail-.5));
+      float goldLine=1.-smoothstep(.001,.004,abs(h-.122));
+      vec3 beer=mix(vec3(.99,.56,.113),vec3(.49,.16,.029),chord);
+      beer+=vec3(.226,.117,.018)*smoothstep(.028,.129,h);
+      float uv=(rest.x-.377)*30.+(rest.z-.177)*16.;
+      // Slow streams of rising carbonation. Keep highlights below a pixel
+      // quiet on the compact view. No additional transparent geometry.
+      vec2 stream=vec2(uv*6.7,h*159.-guestTime*2.86);
+      float fade=1.-smoothstep(.24,.84,max(fwidth(stream.x),fwidth(stream.y)));
+      // Jitter each cell independently to avoid a regular bead pattern.
+      vec3 seed=fract(floor(stream).xyx*vec3(.1031,.1177,.0973));
+      seed+=dot(seed,seed.yzx+33.33);
+      vec3 sample3=fract((seed.xxy+seed.yzz)*seed.zyx);
+      vec2 bubble=fract(stream)-.5+.59*(sample3.xy-.5);
+      float fizz=(1.-smoothstep(.001,.022,dot(bubble,bubble)))*smoothstep(.44,.91,sample3.z);
+      beer+=vec3(.214,.168,.091)*fizz*fade;
+      vec3 foam=vec3(.94,.863,.704)*(.646+.135*warm+.225*detail);
+      vec3 glass=vec3(.99,.81,.543)*(stripe*(.31-.28*max(crown,foot))+rim*.145+.115*lamp)
+                 +vec3(.391,.641,.798)*(.154*edge+.12*room);
+      c=mix(beer,foam,crown);
+      c=mix(c,vec3(.234,.156,.091)+vec3(.427,.263,.064)*grazing,foot*.89);
+      c+=glass+vec3(.149,.087,.026)*(goldLine+.69*grazing);
+      // Pads screen the transmitted lamp as well as the front reflection.
+      // The pressure points share the glass transform throughout the toast.
+      vec2 wall=rest.xz-vec2(.377,.177);
+      float reach=smoothstep(-.011,.018,wall.y);
+      float slope=smoothstep(-.009,.037,wall.x);
+      vec4 gap=abs(vec4(h)-mix(vec4(.048,.065,.084,.102),vec4(.044,.059,.075,.094),slope));
+      vec4 pads=1.-smoothstep(vec4(.004),vec4(.016),gap);
+      pads.x*=1.-smoothstep(.025,.038,wall.x);
+      c*=1.-.42*reach*max(max(pads.x,pads.y),max(pads.z,pads.w));
+    }
+  }else{
+    // Keep fabric detail below Nyquist once the lens leaves the stools.
+    float k=1.-smoothstep(.002,.004,fwidth(rest.y));
+    if(kind==5.){
+      vec2 uv=vec2(rest.x+.4*rest.z,rest.y)*26.;
+      uv.x+=.5*mod(floor(uv.y),2.);
+      vec2 q=fract(uv)-.5;
+      float petals=length(q)+.077*cos(5.*atan(q.y,q.x));
+      base=mix(base,vec3(.96,.54,.28),.67*k*(1.-smoothstep(.13,.25,petals)));
+    }else{
+      base*=1.+k*.047*sin(471.*(rest.x+rest.y*.21));
+    }
+    c=tailoring(base*(fill+direct+bounced)*(.91+.174*detail),rest.zyx,N,V,L,gold);
+    if(kind==0.||kind==5.) c=clothLight(c,rest.zyx,N,V,L,detail);
+    // A soft crease catches reflected light from the lacquer. Its
+    // direction follows the bent thigh rather than the camera.
+    if(bone==0. && rest.y>.43){
+      float knee=rest.z<-.118?.272:.356;
+      vec2 band=vec2(rest.x-knee,rest.y-.811);
+      float side=smoothstep(.22,.82,abs(N.z));
+      float tight=1.-smoothstep(.056,.179,length(band));
+      float gather=sin(104.*(band.x+.43*band.y)+.41*sin(band.y*132.));
+      float fold=smoothstep(-.85,.89,gather);
+      c*=1.+tight*side*(.28*fold-.16);
+      c+=vec3(.071,.064,.059)*(.22+.78*side)*tight*(.55+.45*fold);
+    }
+    c*=vec3(.864,.897,.94)+barBounce(N)*.112;
+    c+=gold*(edge*.28*warm+.05*lamp)+T*edge*.11*cool;
+  }
+  // Both seats share the same room and glass. Keep their two different
+  // face IDs on palette.z, but specialize the environmental response.
+  const float table=1.;
+  c=roomGlint(c,p,N,V,table,kind,palette.xy,eyes.z,car);
+  if(car.y>0. && kind!=12.){
+    vec3 spill=shaft(p)*(.3+.7*cool)*(.54+.46*edge);
+    // Light scattered by the paper reaches skin as a soft cool source.
+    c+=kind==10.?spill*vec3(.86,.716,.61)*max(vec3(0.),1.-.68*c):spill;
+  }
+  c=sleeveFinish(c,rest,bone,kind,N,L,detail);
+  c=castShadows(c,rest,table,bone,kind);
+  c=collarContact(c,rest.zyx,N,V,L,detail,bone,kind,palette.z);
+  gl_FragColor=vec4(c*(.22+.78*visibility)*ao,1.);
+}`;function Ue(e,t){let a=Vo(e);if(!a)return!1;let{raw:o}=a,i=new DataView(o),r=i.getUint16(4,!0),n=i.getUint16(6,!0),s=Qe(o,1263423537,16,r,n);if(!s)return!1;let l=r+a.extra;if(l>65535)return!1;let h=!1,d=!1,m=0,f=new Float32Array(l*3),c=new Int8Array(l*3),u=new Uint8Array(l*4),p=new Uint8Array(l*2);for(let x=0,V=8;x<r;x++,V+=16){for(let w=0;w<3;w++)f[x*3+w]=i.getInt16(V+2*w,!0)/12e3,c[x*3+w]=i.getInt8(V+6+w);p[x*2]=i.getUint8(V+9),p[x*2+1]=i.getUint8(V+10);let k=p[x*2]&15,z=p[x*2+1];z===13&&m++,z===2&&(d=!0),(z===8||z===9||k===3||k>=7||k===2&&z<10||z===1&&k!==1&&f[x*3+1]>1.35)&&(h=!0);for(let w=0;w<4;w++)u[x*4+w]=i.getUint8(V+11+w)}qo(f,c,p,r);let v=m/14;zo(f,p,r,v);let g=new ne;g.userData.headDefines=h?{LEGACY_HEAD:1}:{},d&&(g.userData.headDefines.SEPARATE_LOCKS=1),g.userData.full=n*3;let Z=s.subarray(0,n*3).findIndex(x=>i.getUint8(8+16*x+15)===1);g.userData.short=Z>0?Z:n*3;let q=t!==void 0&&a.extra&&Io(a,s,g.userData,p,u),b=Ee(a,s,f,c,p,u,g.userData);if(!b)return!1;let y=b;if(q){let x=(V,k)=>{let z=new V.constructor((r+q.extra)*k);return z.set(V),z};if(f=x(f,3),c=x(c,3),p=x(p,2),u=x(u,4),y=Mo(q,a,s,b,f,c,p,u,g.userData,t),!y)return!1;Yo(f,c,p,u,t),g.userData.headDefines.FITTED_ORBIT=1}return g.setAttribute("position",new A(f,3)),g.setAttribute("normal",new A(c,3,!0)),g.setAttribute("tint",new A(u,4,!0)),g.setAttribute("rig",new A(p,2)),g.setAttribute("guide",new A(wo(s,n,p,u,f,c),3,!0)),g.setAttribute("bindMix",new A(Rt(i,a,r,f.length/3),1,!0)),g.setIndex(new A(y,1)),ko(g,r,v),g.computeBoundingSphere(),g.boundingSphere.radius+=.16,G(g,!1,!1),g}function ps(e,t,a){let o=Ue(t,1);if(!o)return!1;let i=eo(),r=co(N.regularA,N.regularB),n=ho(),s=po(),l=de(N.regularA,N.regularB);Object.assign(r.uniforms,l.uniforms,s.uniforms,n.uniforms);let h=xe(),d=xe(),m={value:new ae},f={value:new ae},c=new K(o,new C({defines:{...o.userData.headDefines,COUNTER_PAIR:1},vertexShader:aa,fragmentShader:ia,uniforms:{...a,...ce(),...i.uniforms,...r.uniforms,guestA:m,guestB:f,combA:h.output,combB:d.output,speechA:N.regularA,speechB:N.regularB},side:O}));return c.name="Late regulars",c.userData.preparePose=()=>{so(a.guestTime.value,m.value,f.value);let u=a.guestTime.value,p=a.cheers.value;r.pose(u),l.pose(u),n.pose(u,p,r.uniforms),s.pose(u,p,r.uniforms,n.uniforms);let{listenA:v,listenB:g,dish:Z}=n.uniforms,q=Z.value,b=re.smoothstep(p,.076,.584)-re.smoothstep(p,1.53,2.357);h.pose(u,b*.86-m.value.z-1.11*q[2],v.value[0]+m.value.y+.46*q[2]),d.pose(u,b*.69+f.value.z-.65*q[3],g.value[0]+f.value.y+.34*q[3]),i.pose(a.guestTime.value,a.cheers.value,m.value,f.value,r.uniforms)},c.onBeforeRender=(u,p,v)=>{let g=a.compact?.value||v.position.z>3.24;G(o,c.userData.background,g,v.position.z<3.24,fe(o,u,v,1.8,1.46,.94))},e.add(c),!0}var Ro,Wo=`
+#ifdef STAFF_TILE
+const bool bar=true;
+const bool cafe=false;
+#else
+const bool bar=false;
+uniform bool cafe;
+#endif
+`,Jo=`
+${Xe}
+${Le}
+${Se}
+${Re}
+${_t}
+${Ne}
+${He}
+uniform vec4 motion, speech, attention, fixation;
+uniform vec4 pelvis,upperBody,leftStep,rightStep;
+uniform float phonation;
+${Wo}
+attribute vec2 rig;
+attribute vec4 tint;
+uniform float time,since;
+varying vec4 textile;
+varying vec3 p,n,rest;
+flat varying float kind,bone;
+mat2 turn(float a){
+  // Independent trig approximations compound through neck and grip
+  // chains. Keep the two columns orthonormal even on ANGLE backends.
+  vec2 cs=normalize(vec2(cos(a),sin(a)));
+  return mat2(cs.x,cs.y,-cs.y,cs.x);
+}
+float hold(float t,float a,float b,float c,float d){
+  return smoothstep(a,b,t)*(1.-smoothstep(c,d,t));
+}
+${we}
+${Me}
+${ze}
+${ke}
+${Jt}
+void main(){
+  throat=vec2(0.);
+  blocker=vec3(0.);
+  textile=tint;
+  eyes=vec4(0.);
+  kind=rig.y;
+  bone=rig.x;
+  palette=patchUV(tint.rgb,bar?0.:cafe?4.:2.);
+  if(kind==1.)palette.xy=vec2(0.);
+  float joint=rig.x;
+  vec3 v=position,N=normal;
+  rest=position;
+  serviceDrape(v,N,joint,kind);
+  float t=time*(cafe?.94:1.);
+  float bow=clamp(motion.x/.236,0.,1.);
+  float greet=hold(since,0.,.256,1.63,2.24);
+  if(kind>=32.){
+    digitFlex(v,N,kind,textile.rgb,joint,t,greet,bar?0.:cafe?2.:1.);
+    kind=1.;
+  }
+  float listen=hold(mod(t,11.31),5.01,5.61,7.26,8.06)*(1.-greet);
+  vec3 headAngles=vec3(0.);
+  bool neckSkin=joint==1.&&kind==1.;
+  float polish=(1.-greet)*(.67+.33*sin(t*1.73));
+  float circle=bar?4.26*t:6.26*t;
+  if(joint==1. && (kind==0.||kind==5.)){
+    vec3 vessel=bar?vec3(.031,1.16,.318):vec3(0.,1.122,.319);
+    // Shadow of the held vessel and forearm in the torso's frame.
+    vec2 arm=vec2(.196,.093);
+    vessel.xz=arm+turn(-.023*polish*sin(circle))*(vessel.xz-arm);
+    vessel.y+=.008*polish*cos(circle);
+    blocker=vessel-v;
+  }
+  if(neckSkin||joint==2.||joint==3.||joint>=7.){
+    // Resolve the viewer in the actor frame, including the move to prep.
+    vec3 delta=cameraPosition-modelMatrix[3].xyz;
+    float facing=dot(delta,modelMatrix[2].xyz)-.17;
+    float viewer=clamp(atan(dot(delta,modelMatrix[0].xyz),max(.2,facing)),-.68,.68);
+    float horizon=clamp((delta.y-1.509)/max(.84,facing),-.14,.115);
+    float meet=attention.z;
+    float pitch=attention.x-(bar?.016:cafe?.022:.087)*(1.-meet)+ motion.y-horizon*meet*.7+.014*phonation;
+    float yaw=attention.y+(.87*viewer+upperBody.z)*meet+motion.z;
+    if(!neckSkin){
+      float blink=max(blinkCycle(t,cafe?.44:bar?3.98:6.72)*(1.-greet),blinkAt(since,cafe?.914:bar?.327:.569));
+      float smile=(bar?.25:cafe?.14:.21)+(bar?.409:cafe?.495:.331)*greet+.14*listen+.227*hold(since,1.12,1.47,1.96,2.39);
+      float narrow=.023+.115*smile+.24*bow;
+      float brow=(bar?.196:cafe?.123:.31)+.29*hold(since,.024,.221,.32,.57)+.26*hold(since,.928,1.24,1.61,1.889)-.2*bow;
+      vec3 pivot=vec3(0.,1.508,.099);
+      vec3 q=v-pivot;
+      vec2 look=fixation.xy;
+      look.x+=.00049*glance(t)+.0058*viewer*fixation.z+.0016*viewer*meet;
+      look.y+=.00123*bow-.0038*horizon*meet;
+      if(!bar&&!cafe) look.y=mix(.00145,look.y,max(listen,meet));
+      vec4 mood=vec4(blink,narrow,brow,smile);
+      if(kind>=10.) articulate(q,N,speech,mood,kind,look*2.34,t);
+      #ifdef LEGACY_HEAD
+      else expression(q,N,joint,speech,mood);
+      #endif
+      v=pivot+q;
+    }
+    float carry=neckSkin?smoothstep(1.357,1.466,v.y):1.;
+    v+=carry*((v-vec3(0.,1.508,.099))*(portraitScale(palette.z)-1.)+vec3(0.,.007,0.));
+    vec3 angles=vec3(pitch,yaw,motion.w+fixation.w);
+    headAngles=angles;
+    neckBend(v,N,angles,neckSkin,attention.w,phonation);
+    if(neckSkin)chinAnchor(v,angles,speech.x*(1.-speech.w));
+    seatSkull(v,neckSkin,palette.z,rest.y);
+  }else if(joint==4.||joint==5.){
+    // The cloth traces a small oval inside the cup. Ease the movement
+    // to rest as the master makes eye contact, then resume.
+    if(joint==5.)blocker=workingPoint(bar,polish,circle)-v;
+    float side=joint==4.?1.:-1.;
+    vec3 elbow=vec3(-side*.196,1.068+.03*side,.093);
+    // Hold the contact between rolled cuff and upper arm. Let the radius
+    // turn along the bare forearm, before the rigid wrist and handled prop.
+    float radius=smoothstep(.101,.202,v.z);
+    mat2 wrist=turn(side*polish*radius*sin(circle)*(side>0.?(bar?.066:.124):.023));
+    v-=elbow;
+    v.xz=wrist*v.xz;N.xz=wrist*N.xz;
+    v.y+=radius*polish*.008*cos(circle);
+    if(bar&&side>0.) v.z+=radius*polish*.016*cos(circle);
+    v+=elbow;
+  }
+  if(bindMix>0. && joint!=0.){
+    // Scapular glide follows the actual wipe and bow. Do not feed any
+    // motion into the cuff, utensil or cup.
+    float effort=polish*sin(circle)*sign(rest.x);
+    vec2 shift=vec2(.021*effort-.039*bow+.029*phonation,
+                    .066*bow-.032*effort+.027*greet);
+    girdle(v,N,clamp(shift,vec2(-.083),vec2(.083)));
+  }
+  vec3 prior=v;
+  breathePose(v,N,rest,joint,0.,breathing(0.),false);
+  if(joint==1.&&!neckSkin)blocker+=prior-v;
+  if(joint==0.){
+    // Both soles stay fixed during the bow. The knee path is measured
+    // independently for each leg. Above the knee blend into the apron.
+    bool left=rest.x>0.;
+    float shin=smoothstep(.128,.455,rest.y);
+    float thigh=smoothstep(.455,.78,rest.y);
+    float knee=shin*(1.-thigh);
+    // Keep the planted ankle and femur fixed while the leg takes weight.
+    knee*=1.+.26*bindMix*(1.-bindMix);
+    vec3 base=vec3(.51*pelvis.x,.37*pelvis.y,left?pelvis.w:upperBody.x);
+    if(bar){
+      // For a side-step, rotate the entire shoe around its own ankle.
+      vec4 foot=left?leftStep:rightStep;
+      vec2 ankle=vec2(left?.125:-.125,-.035);
+      mat2 toe=turn(foot.w*(1.-shin));
+      v.xz=ankle+toe*(v.xz-ankle); N.xz=toe*N.xz;
+      v+=foot.xyz*(1.-shin);
+      base+=vec3(.48*foot.x,.26*foot.y,.48*foot.z+1.23*foot.y);
+    }
+    v+=knee*base+thigh*pelvis.xyz;
+  }else{
+    // The collar and shoulders follow the measured counterturn. The
+    // grip frame rotates as one unit, independent of finger height.
+    float w=joint==1.?smoothstep(.835,1.062,rest.y):1.;
+    float bend=.033+motion.x-.031*greet;
+    if(joint==4.||joint==5.){
+      // Compensate for the trunk tilt about a *common* vessel centre.
+      // Only blend on the forearms, well before the rim or hand contacts.
+      mat2 steady=turn(-.83*bend*smoothstep(.115,.207,rest.z));
+      vec2 centre=vec2(bar?1.16:1.122,.319);
+      v.yz=centre+steady*(v.yz-centre); N.yz=steady*N.yz;
+    }
+    mat2 incline=turn(w*bend);
+    mat2 tilt=turn(w*upperBody.w);
+    mat2 swivel=turn(w*upperBody.z);
+    v.yz=vec2(.9,0.)+incline*(v.yz-vec2(.9,0.)); N.yz=incline*N.yz;
+    v.xy=vec2(0.,1.24)+tilt*(v.xy-vec2(0.,1.24)); N.xy=tilt*N.xy;
+    v.xz=vec2(0.,.057)+swivel*(v.xz-vec2(0.,.057)); N.xz=swivel*N.xz;
+    v+=pelvis.xyz+w*vec3(upperBody.y,.0042*phonation,.0055*phonation);
+    if(kind==10.||kind==13.){
+      vec3 lamp=bar?vec3(.016,1.89,-.31):cafe?vec3(2.25,1.39,.71):vec3(.31,1.88,.314);
+      vec3 source=(lamp-modelMatrix[3].xyz)*mat3(modelMatrix)-v;
+      source.xz=source.xz*swivel;
+      source.xy=source.xy*tilt;
+      source.yz=source.yz*incline;
+      blocker=headRay(source,headAngles);
+    }
+  }
+  n=mat3(modelMatrix)*N;
+  vec4 w=modelMatrix*vec4(v,1.);
+  p=w.xyz;
+  gl_Position=projectionMatrix*viewMatrix*w;
+}`,No=`
+${Ae}
+${Fe}
+${Te}
+${We}
+${Ye}
+${Je}
+${Ve}
+${Wo}
+varying vec4 textile;
+varying vec3 p,n,rest;
+flat varying float kind,bone;
+uniform sampler2D clothMap;
+${le}
+void main(){
+  vec3 N=normalize(n),V=normalize(cameraPosition-p),R=reflect(-V,N);
+  vec3 lamp=cafe?vec3(2.25,1.39,.71):vec3(.31,1.88,.314);
+  if(bar) lamp=vec3(.016,1.89,-.31);
+  vec3 L=normalize(lamp-p);
+  vec3 counter=vec3(1.,.64,.32);
+  vec3 rim=cafe?vec3(1.,.61,.26):vec3(.22,.65,.84);
+  float edge=pow(1.-clamp(dot(N,V),0.,1.),3.);
+  float wrap=max(0.,.22+.81*dot(N,L));
+  float key=max(0.,dot(N,L));
+  float side=max(0.,dot(N,vec3(-.87,.19,.41)));
+  float fresnel=pow(max(0.,dot(R,L)),28.);
+  float grain=texture2D(clothMap,rest.xy*3.2+rest.z*.57).r;
+  vec3 light=vec3(.27,.231,.207)+.21*rim*side+counter*max(0.,-N.y)*.22;
+  vec3 C=textile.rgb;
+  if(kind==12.) C=mouthLight(p,N,V,L);
+  else if(kind==10.||kind==13.) C=headLight(rest-vec3(0.,1.508,.099),p,N,V,L,counter,rim,grain,kind,blocker);
+  else if(kind==1.||kind==6.||kind==8.||kind==9.){
+    C*=light+vec3(1.,.77,.58)*wrap*.86;
+    C+=counter*(.113*fresnel+.081*edge);
+      #ifdef LEGACY_HEAD
+    if(kind==8.||kind==9.||(kind==1.&&bone!=1.&&rest.y>1.402)){
+      vec3 q=rest-vec3(0.,1.508,.099);
+      vec3 skylight=normalize(cafe?vec3(-.46,.23,.88):vec3(.66,.11,.74));
+      vec3 wash=vec3(.124,.13,.155)+rim*side*.16+
+        vec3(.241,.229,.226)*max(0.,dot(N,skylight));
+      C=skinLight(p,q,N,V,L,counter,kind==9.?faceInk(q):textile.rgb,vec3(.86,.667,.505),wash,grain,kind==9.?2.:float(kind==1.),palette.z);
+      // Shade from fringe and jaw stays attached to the head, even during a bow.
+      float fringe=smoothstep(.004,.055,q.y+.21*q.x);
+      float temple=smoothstep(.038,.089,abs(q.x));
+      float spill=smoothstep(-.051,.046,(cafe?-1.:1.)*q.x);
+      C*=1.-.32*fringe-.112*temple;
+      C*=mix(vec3(.78,.82,.93),vec3(1.08,1.026,.96),spill);
+      if(cafe)C+=vec3(.038,.017,.011)*max(0.,-N.y);
+      C+=rim*edge*side*(.062+.135*temple);
+    }
+      #endif
+    if(kind==1.&&(rest.y<=1.402||bone==1.)){
+      vec3 skin=complexionAt(textile.rgb,rest);
+      C=palmLight(skin,N,V,L,vec3(.93,.76,.66),rim,grain);
+      if(bone==1.){
+        C=throatLight(skin,N,V,L,rim,rest,grain);
+        // Shallow cafe light can otherwise illuminate the throat from
+        // inside the jaw. Keep the grazing light on the sides of the neck.
+        if(cafe){
+          float contact=smoothstep(1.354,1.409,rest.y+.24*rest.z-.028);
+          float collar=1.-smoothstep(1.362,1.387,rest.y);
+          C*=1.-(.13+.18*contact+.092*collar)*smoothstep(.013,.112,rest.z);
+        }
+      }
+      else {
+        // Finger pads sit in the object's shadow. Centre and radius follow
+        // the axial coordinates used by the grip fitter in Blender.
+        vec2 delta=rest.xz-(bar?vec2(.031,.318):vec2(0.,.319));
+        float rad=bar?.045:cafe?.049:.085;
+        float pressure=1.-smoothstep(.0,.022,abs(length(delta)-rad));
+        C=mix(C,skin*vec3(.847,.799,.756),.265);
+        C*=mix(vec3(1.,.966,.986),vec3(.745,.65,.648),pressure);
+        C+=.025*rim*(.5+.5*grain)*edge;
+        C=handFinish(C,textile.rgb,N,V,L,palette.xy);
+      }
+    }
+    if(kind==6.) {
+      #ifdef LEGACY_HEAD
+      if(bone==7.||bone==14.)C=eyeLight(textile.rgb,bone,rest-vec3(0.,1.508,.099),N,V,L);
+      else
+      #endif
+      C+=vec3(1.,.86,.63)*pow(max(0.,dot(R,L)),54.)*.32;
+    }
+  }else if(kind==4.){
+    float strip=1.-smoothstep(.013,.069,abs(abs(R.x)-.54));
+    C=C*(.53+.45*key)+vec3(1.,.8,.47)*(fresnel+.44*strip+.32*edge);
+    if(bar){
+      // A cut crystal tumbler. The facets live in vessel space, while the
+      // brass shelf and blue shoji highlights slide with the view.
+      vec2 q=rest.xz-vec2(.031,.318);
+      float phi=atan(q.x,q.y+.000001);
+      float h=(rest.y-1.099)/.122;
+      float facing=abs(dot(V,N));
+      float wall=smoothstep(.036,.042,length(q));
+      float flute=cos(12.*phi+.084*sin(h*6.));
+      float rail=pow(max(0.,flute),9.)*(1.-smoothstep(.27,.73,fwidth(phi)*12.));
+      float meniscus=1.-smoothstep(.005,.024,abs(h-.813-.01*sin(6.*phi)));
+      float liquid=1.-smoothstep(.8,.83,h);
+      vec3 whisky=mix(vec3(.061,.073,.084),vec3(.235,.085,.028),liquid);
+      whisky+=vec3(.49,.174,.021)*liquid*pow(facing,3.)*(.51+.36*flute);
+      vec3 shoji=vec3(.43,.76,.85)*smoothstep(.87,.998,cos(8.7*R.x+.32))*wall;
+      vec3 shelf=vec3(.9,.6,.31)*(.1+.6*strip+.57*rail+.44*meniscus);
+      vec3 crystal=whisky+shoji*.42+shelf*(.6+.23*h)+.19*rim*edge;
+      crystal+=vec3(1.,.73,.38)*pow(max(0.,cos(44.*h+.39*flute)),14.)*.121;
+      float bevel=max(1.-smoothstep(.09,.16,h),smoothstep(.94,.98,h));
+      C=mix(crystal,C,.08+.66*bevel)+.145*edge;
+    }
+  #ifdef SEPARATE_LOCKS
+  }else if(kind==2.){
+    C=locks(C,rest-vec3(0.,1.508,.099),N,V,L,counter,rim,grain);
+    if(bone==8.) C=mix(C,vec3(.235,.126,.092),.336);
+  #endif
+  }else{
+    C*=light+vec3(1.,.815,.62)*key*.86;
+    float grainY=rest.y+.27*rest.x;
+    float weave=(1.-smoothstep(.001,.004,fwidth(grainY)))*sin(1104.*grainY);
+    C*=.927+.15*grain+.027*weave;
+    if(kind==0.||kind==5.){
+      C=tailoring(C,rest,N,V,L,counter);
+      C=clothLight(C,rest,N,V,L,grain);
+      C*=vec3(.873,.898,.927)+interiorLight(N,floor(palette.z+.5))*.11;
+      vec2 under=vec2(rest.x*9.8,(rest.y-1.345)*13.);
+      float drop=exp(-dot(under,under));
+      // Contact under the jaw, crossed collar, and narrow shadow at the cuff.
+      float arm=smoothstep(.123,.202,abs(rest.x));
+      float crease=arm*(1.-smoothstep(.018,.063,abs(rest.y-1.062)));
+      C*=1.-.318*drop-.15*crease;
+      C*=mix(vec3(.762,.812,.919),vec3(1.01,.968,.92),smoothstep(-.267,.159,rest.x));
+      if(bar)C*=.95;
+    }
+    C+=edge*.18*rim+counter*fresnel*(kind==3.?.73:.061);
+  }
+  C=roomGlint(C,p,N,V,portraitTile(),kind,palette.xy,eyes.z,car);
+  if(bar && car.y>0. && kind!=12.){
+    // The same car crosses the paper screen, the sleeves and the glass.
+    // Diffuse spill continues even when the narrow reflection misses us.
+    C+=shaft(p)*(.16+.58*max(0.,N.x))*(1.-.51*C);
+  }
+  C=castShadows(C,rest,portraitTile(),bone,kind);
+  C=collarContact(C,rest,N,V,L,grain,bone,kind,palette.z);
+  C*=((bone==3.||bone>=7.)?max(.77,textile.a):kind==10.?max(.936,textile.a):kind==13.?max(.79,textile.a):kind==1.?max(.86,textile.a):textile.a)*(.37+.63*smoothstep(.88,1.21,rest.y));
+  float air=smoothstep(.84,5.,length(cameraPosition-p));
+  if(bar){
+    float gloss=kind==10.||kind==1.||kind==12.||kind==13.?.36:1.;
+    C+=gloss*(vec3(.76,.34,.094)*edge*key*.47+vec3(.13,.33,.38)*side*edge);
+    gl_FragColor=vec4(C,1.);
+  }else if(cafe){
+    C+=vec3(.08,.054,.028)*air;
+    gl_FragColor=vec4(C,1.);
+  }else{
+    C=mix(pow(max(C,vec3(0.)),vec3(2.2)),vec3(.047,.031,.028),air*.57);
+    gl_FragColor=vec4(C,1.);
+    #include <colorspace_fragment>
+  }
+}`;function Ts(e,t,a,o){let i=et(),r=lt(o?N.kaede:N.hotaru),n=de(o?N.kaede:N.hotaru);Object.assign(r.uniforms,n.uniforms);let s=Oe(r),l={value:-1},h={value:new ae},d;return Ro??=De("chef"),Ro.then(m=>{if(!m||m.byteLength<24)return;let f=new DataView(m),c=f.getUint32(4,!0)+8;if(f.getUint32(0)!==1263096881||c>m.byteLength-8)return;let u=Ue(o?m.slice(c):m.slice(8,c),o?4:2);if(!u)return;let p=new K(u,new C({defines:u.userData.headDefines,vertexShader:Jo,fragmentShader:No,uniforms:{time:t,since:l,motion:h,...ce(),...i.uniforms,...r.uniforms,speech:o?N.kaede:N.hotaru,cafe:{value:o},bar:{value:!1},clothMap:{value:a},car:{value:new E}},side:O}));p.name=o?"Kaede barista":"Hotaru master",p.position.set(o?.016:.058,o?-.902:.094,o?-.828:-.345),p.rotation.y=o?.035:-.046,p.onBeforeRender=(v,g,Z)=>{let q=Z.aspect<.84||Z.position.z>2.81;G(u,!1,q,Z.position.z<2.81,fe(u,v,Z,p.position.x,p.position.y+1.49,p.position.z+.13))},e.add(p)}),m=>{m<=0&&(d=void 0),d===void 0&&m>(o?.043:0)&&m<.25&&(d=t.value),l.value=d===void 0?-1:t.value-d,at(l.value,h.value),r.pose(t.value,l.value,o),n.pose(t.value),s(t.value,h.value),i.pose(t.value,l.value,h.value,!1,o,r.uniforms)}}function Xs(e,t,a,o,i=De("bartender")){let r=et(),n=lt(N.bar,!0),s=de(N.bar);Object.assign(n.uniforms,s.uniforms);let l=Oe(n),h={value:-1},d={value:0},m={value:new ae},f,c;return i.then(async u=>{let p=Ue(u,0);if(!p){a.dataset.bartender="base";return}f=new K(p,new C({defines:{...p.userData.headDefines,STAFF_TILE:0},vertexShader:Jo,fragmentShader:No,uniforms:{since:h,motion:m,...ce(),...r.uniforms,...n.uniforms,speech:N.bar,cafe:{value:!1},bar:{value:!0},time:d,clothMap:t.noise,car:t.car},side:O})),f.name="House bartender",f.onBeforeRender=(v,g,Z)=>{p.userData.hostClose&&G(p,!1,t.compact.value,!0,fe(p,v,Z,f.position.x,f.position.y+1.5,f.position.z+.14))},f.position.set(.38,.103,-1.02),f.rotation.y=-.19,o?await o(f):e.add(f),a.dataset.bartender="ready"}).catch(()=>{a.dataset.bartender="base"}),(u,p)=>{if(!f)return;f.visible=u<1.51||u>1.894;let v=f.geometry;d.value=p?.time??0,u<1.19&&(c=void 0),(f.parent||a.dataset.company==="posed")&&c===void 0&&u>=1.308&&u<1.48&&p&&(c=d.value),h.value=c===void 0?-1:d.value-c,at(h.value,m.value);let g=re.smoothstep(u,1.421,1.611);n.pose(d.value,h.value,!1,g),s.pose(d.value),l(d.value,m.value),r.pose(d.value,h.value,m.value,!0,!1,n.uniforms),n.place(f,g),v.userData.hostClose=u>=1.28&&u<=1.49,G(v,u<1.23||u>1.5,t.compact.value||u<1.28||u>1.49,u>=1.28&&u<=1.49)}}export{Mt as a,la as b,ca as c,pa as d,De as e,va as f,qa as g,Za as h,Xa as i,xe as j,Tt as k,Ht as l,Ct as m,Bt as n,Re as o,Mi as p,ba as q,le as r,Ja as s,Qe as t,ce as u,Le as v,Fe as w,li as x,ci as y,Xe as z,Ae as A,Se as B,Ue as C,ps as D,xa as E,wa as F,za as G,ka as H,Va as I,Ts as J,Xs as K};

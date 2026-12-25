@@ -1,13 +1,13 @@
 /* ساختار بر پایه‌ی Mapletree (بخش‌های شماره‌دار، کارِ برگزیده و آرشیو، مطالعه‌ی موردی، صفحه‌ی شهر، فرمِ سه‌مرحله‌ای)؛ تمِ سرمه‌ای و کهربایی */
 :root {
-  --paper: #FBF7EF;
+  --paper: #F5EFE2;
   --paper-2: #F2ECE0;
   --card: #FFFDF8;
-  --ink: #14213D;
-  --ink-2: #44506A;
+  --ink: #1B2024;
+  --ink-2: #203650;
   --muted: #5F677B;
   --amber: #F2A93B;
-  --amber-2: #9E6309;
+  --amber-2: #AB392B;
   --sky: #E8EDF6;
   --ok: #2E9E63;
   --line: rgba(20, 33, 61, .12);
@@ -899,3 +899,38 @@ html:not([lang="ja"]) .lx-card-body b { font: 700 22px/1.2 var(--display); lette
 .lx-home { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 20px; margin: 48px 0 18px; padding-top: 28px; border-top: 1px solid var(--line); }
 .lx-home h3 { margin: 0; font: 700 21px/1.5 var(--jp-display); }
 html:not([lang="ja"]) .lx-home h3 { font: 700 26px/1.2 var(--display); letter-spacing: -.01em; }
+
+.bh-icon {align-self:center; margin-right:9px}
+.logo {align-items:center;font-family:'DM Sans',sans-serif;letter-spacing:-.05em}
+.logo small {letter-spacing:.1em;text-transform:uppercase}
+.top {background:rgba(245,239,226,.96)}
+.top .btn {background:#ab392b;color:#f5efe2}
+.nav {gap:clamp(12px,1.35vw,22px)}
+.foot-mark {font-size:clamp(38px,12vw,204px)}
+.clocks {display:flex;justify-content:center}
+@media(max-width:1150px){.top .avail-mini,.top .logo small{display:none}.top .logo{font-size:18px}}
+@media(max-width:540px){.top .btn{display:none}.top{gap:7px;padding-inline:12px}.top .logo{font-size:17px}.bh-icon{width:26px;height:26px}}
+
+/* Tokyo night • shared studio pages */
+@font-face{font-family:BH;src:url(assets/bh/fonts/unbounded-latin-800-normal.woff2);font-weight:800;font-display:swap}
+@font-face{font-family:Space;src:url(assets/bh/fonts/space-grotesk-latin-wght-normal.woff2);font-weight:300 700;font-display:swap}
+:root {
+ color-scheme:dark; --paper:#030c11;--paper-2:#0a1820;--card:#0d2028;
+ --ink:#fff8ec;--ink-2:#cfdee3;--muted:#a3b6c0;--amber:#62f5f2;--amber-2:#61dfdd;
+ --sky:#112932;--ok:#60f6aa;--line:#b6e4ff30;
+ --display:Space, sans-serif;--body:Space,'Zen Kaku Gothic New',system-ui,sans-serif;--jp-display:var(--jp);
+}
+.top{background:#030c11f5}
+.logo,.top .logo{font:800 clamp(12px,1.1vw,17px)/1.2 BH,sans-serif;text-transform:uppercase;letter-spacing:-.03em}
+.logo small{font-size:9px}
+.top .btn,.dock,.btn:not(.ghost):not(.light){border-radius:5px;background:#ff344e;color:#030c11}
+.contact-card,.plan.star,.band-in,.big-clock .clock.solo,.city-cols article:first-child,.jart,.foot,.svc-ic {background:#08191f;color:var(--ink);border:1px solid var(--line)}
+.contact-card h2,.foot .logo,.foot .foot-mark,.band-in h2,.plan.star :is(h3,.price),.band-line{color:var(--ink)}
+.plan.star{border-color:var(--amber)}
+.badge,.btn.light,.steps li:before{color:#030c11}
+.steps li:before{background:var(--amber)}
+.band-in::before{background:radial-gradient(circle,#ff344e30,transparent 70%)}
+.enquiry{border:1px solid var(--line)}
+.top .btn:hover,.btn:not(.ghost):not(.light):hover,.dock:hover{background:#ff6574;color:var(--paper)}
+:focus-visible{outline-color:#62f5f2}
+@media(max-width:540px){.top .logo{font-size:11px}}

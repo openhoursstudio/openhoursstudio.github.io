@@ -197,7 +197,8 @@
       var missing = Array.prototype.filter.call(steps[at].querySelectorAll('input[required]'), function (i) { return !i.value.trim() || (i.type === 'email' && !/.+@.+\..+/.test(i.value)); });
       if (missing.length) { missing.forEach(function (m) { m.setAttribute('aria-invalid', 'true'); }); missing[0].focus(); return; }
       var v = function (n) { return (form.elements[n].value || '').trim(); };
-      var city = form.elements.city.options[form.elements.city.selectedIndex].textContent;
+      var area = form.elements.city;
+      var city = area.options ? area.options[area.selectedIndex].textContent : picked('city');
       summary.textContent = [picked('need'), picked('when'), v('name') + (v('shop') ? ' · ' + v('shop') : '') + ' · ' + city, v('email')].join('\n');
       steps.forEach(function (s) { s.hidden = true; });
       form.querySelector('.form-nav').hidden = true;
@@ -205,7 +206,7 @@
       done.hidden = false;
       // ایمیلِ آماده با موضوع و متن
       var mailto = form.querySelector('[data-mailto]');
-      if (mailto) mailto.href = 'mailto:' + form.dataset.mail + '?subject=' + encodeURIComponent('Open Hours Studio · ' + (v('shop') || v('name'))) + '&body=' + encodeURIComponent(summary.textContent);
+      if (mailto) mailto.href = 'mailto:' + form.dataset.mail + '?subject=' + encodeURIComponent('Beyond Hours Studio · ' + (v('shop') || v('name'))) + '&body=' + encodeURIComponent(summary.textContent);
     });
     form.addEventListener('input', function (e) { if (e.target.getAttribute('aria-invalid')) e.target.removeAttribute('aria-invalid'); });
     back.addEventListener('click', function () { if (at > 0) show(at - 1); });

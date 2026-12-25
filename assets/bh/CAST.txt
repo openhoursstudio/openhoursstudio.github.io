@@ -1,0 +1,81 @@
+BEYOND HOURS STUDIO  /  Tokyo cast
+
+HSRD-100 by Digital Reality Lab (www.digitalrealitylab.com), 2025
+https://huggingface.co/datasets/digitalrealitylab/HSRD-100
+Licensed under CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+HSR0028-Body-010 and HSR0040-Body-012 (Scan LOD1).
+Beyond Hours reduced the meshes, remapped the supplied colour plates, fitted
+a handset case, and added lighting and motion. The two people in the lane
+are part of a fictional scene. No affiliation or endorsement is implied.
+
+Indoor cast from HSRD-100 by Digital Reality Lab (2025), Scan LOD1
+https://huggingface.co/datasets/digitalrealitylab/HSRD-100
+Licensed under CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+kanpai.bin     HSR0015-Body-023 (Nao) and HSR0040-Body-037 (Kei)
+kissaten.bin   HSR0015-Body-023 (Nao, returning café guest, adapted from the seated capture above)
+chef.bin       HSR0023-Body-017 (Hotaru) and HSR0028-Body-058 (Kaede)
+bartender.bin  HSR0042-Body-018 (bartender)
+
+The two umbrella crossings reuse the registered heads of Nao and Kaede.
+Beyond Hours fitted those heads to the walking rig, transferred the curves
+for speech and gaze and lit the faces under the paper canopies. The five
+indoor close views use additional relief extracted from the same scans.
+In the Omote pass Beyond Hours adjusted the brow, nose, cheeks, chin and
+exposed ear profiles in Blender while retaining the original vertex indices.
+The Akari look uses new skin, iris, eyelid and hair shading on those heads.
+傘を差して通りを歩く二人にも、ナオとカエデの頭部を使用しています。
+歩行用の骨格に合わせ、会話や視線に応じた表情と傘の下の照明を加えました。
+店内のクローズアップには、同じスキャンから抽出した顔の凹凸を使っています。
+
+Beyond Hours remeshed the five heads and projected the original surface
+colours onto the new geometry. The shared colour maps are counter.webp
+and counter-small.webp. Their last panel stores the surface slopes and
+curvature derived from the same five facial scans. We fitted sections of the scanned chests and legs
+to the characters' clothing and staff uniforms, then animated and lit the
+scenes. The characters and dialogue are fictional. No affiliation with or
+endorsement of the businesses by the people in the scans is implied.
+
+店内の登場人物には、上記の全身スキャン5点を使用しています。頭部のメッシュを
+作り直し、元のスキャンの色を新しい形状に投影しました。顔の表面の傾きや
+曲率も同じスキャンから抽出し、光の表現に使いました。胸元や脚の形状を
+登場人物の服やスタッフの制服に合わせ、動きと照明を加えました。
+登場人物とセリフは架空のもので、モデルご本人と各店舗との関係や推薦を
+示すものではありません。
+
+Infinite, 3D Head Scan by Lee Perry-Smith
+https://github.com/keijiro/InfiniteScan/tree/150b6c46ebb6a011b93ed2e0fee9b612df78281b/Assets/InfiniteScan
+Creative Commons Attribution 3.0 Unported
+https://creativecommons.org/licenses/by/3.0/
+Based on a work at www.triplegangers.com. Morgan McGuire and Guedis Cardenas
+converted the original scan. Keijiro Takahashi adapted it for Unity.
+Beyond Hours projected the surface to a facial depth grid, blended it into
+six original characters, and extracted partial relief from the displacement
+and colour maps. The original scan and source images are not distributed here.
+
+ICT FaceKit, copyright (c) 2020 USC Institute for Creative Technologies
+https://github.com/USC-ICT/ICT-FaceKit/tree/da5f95a607f5e6b37755b38d3385d7f2853732e5
+MIT license in ICT-LICENSE.txt
+Neutral-to-expression displacements were aligned to the existing heads,
+masked near eye and speech apertures, reduced to four fields and mixed
+with local controls. Characters, gestures and dialogue are fictional.
+
+MakeHuman HM08, CC0. Copyright 2020 Data Collection AB, Joel Palmius and Jonas Hauquier.
+https://github.com/makehumancommunity/makehuman/blob/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data/3dobjs/base.obj
+Cropped and adapted head with six facial skin maps from MakeHuman system assets (CC0).
+https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html
+
+Rough Linen by colormass and Rico Cilliers, Poly Haven, CC0.
+https://polyhaven.com/a/rough_linen
+Relief and colour variation packed for cloth shading.
+
+Yoru, December 2026
+Existing cast models with revised eye, skin and hair shading. The bar-host
+and bar-guests stills are rendered from this scene for slow connections.
+The six fictional Japanese portraits in neighbours.webp were generated
+with OpenAI image generation for the recommendation and cafe interfaces.
+They are illustrations of the characters, not their source meshes.
+
+Three Japanese voice cues in amayo.mp3 were synthesized in Google AI
+Studio with the Fola voice. The morning score (asane.mp3) and rain
+ambience (kosame.mp3) were generated with OpenAI Sound and mixed for
+this scene. No audio plays until the visitor chooses sound.

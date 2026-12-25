@@ -1,4 +1,28 @@
 [
+ {"file":"../bh/source/asa/pour.webp","title":"Copper and crane | the opening gesture","creator":"Beyond Hours Studio","source":"OpenAI ImageGen for this project, based on the shopkeeper in akari.webp","license":"project artwork","landing":null},
+ {"file":"../bh/source/asa/empty.webp","title":"Counter between takes","creator":"Beyond Hours Studio","source":"OpenAI ImageGen clean plate from pour.webp","license":"project artwork","landing":null},
+ {"file":"../bh/ichiban.mp4","title":"First cup | morning at the kissaten","creator":"Beyond Hours Studio","source":"Original animation of the copper server and liquid on camera-fitted geometry · assets/bh/source/asa/first_cup.py","license":"project artwork","landing":null},
+ {"file":"../bh/ichiban-mobile.mp4","title":"First cup | handheld edition","creator":"Beyond Hours Studio","source":"Original animation · assets/bh/source/asa/first_cup.py","license":"project artwork","landing":null},
+ {"file":"../bh/ichiban-start.webp","title":"First cup | first frame","creator":"Beyond Hours Studio","source":"Opening frame extracted from ichiban-mobile.mp4","license":"project artwork","landing":null},
+ {"file":"../bh/ichiban.webp","title":"First cup | pouring from the spout","creator":"Beyond Hours Studio","source":"Still from the first cup, frame 160","license":"project artwork","landing":null},
+ {"file":"../bh/ichiban.mp3","title":"Cotton, ceramic, steam and pour","creator":"Beyond Hours Studio","source":"OpenAI Sound · original generated effects, mixed and edited for this scene","license":"project artwork","landing":null},
+ {"file":"../bh/source/asa/shop.webp","title":"Empty cedar doorway for the animated shop","creator":"Beyond Hours Studio","source":"OpenAI ImageGen edit of akari.webp for this project","license":"project artwork","landing":null},
+ {"file":"../bh/asa.mp4","title":"First light | Shopkeeper and four-panel noren","creator":"Beyond Hours Studio","source":"Camera-fitted geometry and original cycling animation · assets/bh/source/asa/","license":"project artwork","landing":null},
+ {"file":"../bh/asa-mobile.mp4","title":"First light | Phone edition","creator":"Beyond Hours Studio","source":"Camera-fitted geometry and original cycling animation · assets/bh/source/asa/","license":"project artwork","landing":null},
+ {"file":"../bh/asagao.mp3","title":"Cedar door and early Tokyo lane | illustrative soundscape","creator":"Beyond Hours Studio","source":"OpenAI Sound · two original generated effects, edited for this scene","license":"project artwork","landing":null},
+ {"file":"../bh/akari-joinery.webp","title":"Opening shoji at dawn","creator":"Beyond Hours Studio","source":"Procedural Blender 5.3 Cycles render · assets/bh/source/akari-joinery.py","license":"project artwork","landing":null},
+ {"file":"../bh/akari.webp","title":"The shop opens at seven","creator":"Beyond Hours Studio","source":"OpenAI image generation for this site","license":"project artwork","landing":null},
+ {"file":"../bh/akari-days.webp","title":"Four stages at the kissaten (illustrative concept)","creator":"Beyond Hours Studio","source":"OpenAI image generation for this site","license":"project artwork","landing":null},
+ {"file":"../bh/shop-atlas.webp","title":"Yokocho storefront materials","creator":"Beyond Hours Studio","source":"OpenAI image generation for this site","license":"project artwork","landing":null},
+ {"file":"../bh/stone.webp","title":"Rain on stone paving material","creator":"Beyond Hours Studio","source":"OpenAI image generation for this site","license":"project artwork","landing":null},
+ {"file":"../bh/alley.webp","title":"After midnight","creator":"Beyond Hours Studio","source":"OpenAI image generation for this site","license":"project artwork","landing":null},
+ {"file":"../bh/dawn.webp","title":"Opening the shop","creator":"Beyond Hours Studio","source":"OpenAI image generation for this site","license":"project artwork","landing":null},
+ {"file":"../bh/coffee.webp","title":"Kaede & Kettle concept","creator":"Beyond Hours Studio","source":"OpenAI image generation for this site","license":"project artwork","landing":null},
+ {"file":"../bh/ramen.webp","title":"Menya Hotaru concept","creator":"Beyond Hours Studio","source":"OpenAI image generation for this site","license":"project artwork","landing":null},
+ {"file":"../bh/sky3.webp","title":"Tokyo from above","creator":"Beyond Hours Studio","source":"OpenAI image generation for this site","license":"project artwork","landing":null},
+ {"file":"../bh/gate.webp","title":"Tokyo torii at night","creator":"Beyond Hours Studio","source":"OpenAI image generation for this site","license":"project artwork","landing":null},
+ {"file":"../bh/gate-mobile.webp","title":"Torii at night, portrait","creator":"Beyond Hours Studio","source":"OpenAI image generation for this site","license":"project artwork","landing":null},
+ {"file":"../bh/bar.webp","title":"Izakaya counter","creator":"Beyond Hours Studio","source":"OpenAI image generation for this site","license":"project artwork","landing":null},
  {
   "file": "cafe-espresso-machine.webp",
   "title": "Dials lights coffee machine",
@@ -1830,5 +1854,154 @@
   "source": "Wikimedia Commons",
   "license": "CC BY 4.0",
   "landing": "https://commons.wikimedia.org/wiki/File:Sushi_Masa_by_Ki-setsu_Singapore_Omakase_Restaurant.jpg"
+ },
+ {
+  "file": "../bh/urushi.webp",
+  "title": "Wood Table, lacquered counter PBR channels",
+  "creator": "Dimitrios Savva",
+  "source": "Poly Haven",
+  "license": "CC0 1.0",
+  "landing": "https://polyhaven.com/a/wood_table"
+ },
+ {
+  "file": "../bh/asphalt.webp",
+  "title": "Asphalt 01, wet alley normal and roughness data",
+  "creator": "Charlotte Baglioni and Dario Barresi",
+  "source": "Poly Haven",
+  "license": "CC0 1.0",
+  "landing": "https://polyhaven.com/a/asphalt_01"
+ },
+ {
+  "file": "../bh/complexions.webp",
+  "title": "System assets, six cropped HM08 face maps, colour atlas",
+  "creator": "MakeHuman Community",
+  "source": "MakeHuman system assets (CC0 pack)",
+  "license": "CC0 1.0",
+  "landing": "https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html"
+ },
+ {
+  "file": "../bh/tailoring.webp",
+  "title": "Rough Linen, packed weave relief and roughness",
+  "creator": "colormass and Rico Cilliers",
+  "source": "Poly Haven",
+  "license": "CC0 1.0",
+  "landing": "https://polyhaven.com/a/rough_linen"
+ },
+ {
+  "file": "../bh/relief.webp",
+  "title": "Infinite, 3D Head Scan. Surface relief and depth retargeted to six characters",
+  "creator": "Lee Perry-Smith. Source conversions by Morgan McGuire, Guedis Cardenas and Keijiro Takahashi",
+  "source": "Infinite Scan",
+  "license": "CC BY 3.0",
+  "landing": "https://github.com/keijiro/InfiniteScan/tree/150b6c46ebb6a011b93ed2e0fee9b612df78281b/Assets/InfiniteScan",
+  "terms": "https://creativecommons.org/licenses/by/3.0/"
+ },
+ {
+  "file": "../bh/mimic.webp",
+  "title": "Four retargeted surface displacement fields derived from ICT FaceKit",
+  "creator": "USC Institute for Creative Technologies",
+  "source": "ICT FaceKit",
+  "license": "MIT",
+  "landing": "https://github.com/USC-ICT/ICT-FaceKit/tree/da5f95a607f5e6b37755b38d3385d7f2853732e5",
+  "terms": "../bh/ICT-LICENSE.txt"
+ },
+ {
+  "file": "../bh/message.webp",
+  "title": "Retopologized and retextured pedestrian HSR0028-Body-010 (with message.bin)",
+  "creator": "Digital Reality Lab (2025)",
+  "source": "HSRD-100",
+  "license": "CC BY 4.0",
+  "landing": "https://huggingface.co/datasets/digitalrealitylab/HSRD-100",
+  "terms": "https://creativecommons.org/licenses/by/4.0/"
+ },
+ {
+  "file": "../bh/call.webp",
+  "title": "Retopologized and retextured pedestrian HSR0040-Body-012 (with call.bin)",
+  "creator": "Digital Reality Lab (2025)",
+  "source": "HSRD-100",
+  "license": "CC BY 4.0",
+  "landing": "https://huggingface.co/datasets/digitalrealitylab/HSRD-100",
+  "terms": "https://creativecommons.org/licenses/by/4.0/"
+ },
+ {
+  "file": "../bh/counter.webp",
+  "title": "Projected surface colours for five fictional indoor characters, HSR0015-Body-023, HSR0023-Body-017, HSR0028-Body-058, HSR0040-Body-037 and HSR0042-Body-018",
+  "creator": "Digital Reality Lab (2025)",
+  "source": "HSRD-100",
+  "license": "CC BY 4.0",
+  "landing": "https://huggingface.co/datasets/digitalrealitylab/HSRD-100",
+  "terms": "https://creativecommons.org/licenses/by/4.0/"
+ },
+ {
+  "file": "../bh/counter-small.webp",
+  "title": "Reduced indoor cast colour atlas, HSR0015-Body-023, HSR0023-Body-017, HSR0028-Body-058, HSR0040-Body-037 and HSR0042-Body-018",
+  "creator": "Digital Reality Lab (2025)",
+  "source": "HSRD-100",
+  "license": "CC BY 4.0",
+  "landing": "https://huggingface.co/datasets/digitalrealitylab/HSRD-100",
+  "terms": "https://creativecommons.org/licenses/by/4.0/"
+ },
+ {
+  "file": "../bh/kanpai.bin",
+  "title": "Bar guests Nao and Kei, remeshed heads and fitted clothing from HSR0015-Body-023 and HSR0040-Body-037",
+  "creator": "Digital Reality Lab (2025)",
+  "source": "HSRD-100",
+  "license": "CC BY 4.0",
+  "landing": "https://huggingface.co/datasets/digitalrealitylab/HSRD-100",
+  "terms": "https://creativecommons.org/licenses/by/4.0/"
+ },
+ {
+  "file": "../bh/chef.bin",
+  "title": "Ramen and café staff, remeshed heads and fitted uniforms from HSR0023-Body-017 and HSR0028-Body-058",
+  "creator": "Digital Reality Lab (2025)",
+  "source": "HSRD-100",
+  "license": "CC BY 4.0",
+  "landing": "https://huggingface.co/datasets/digitalrealitylab/HSRD-100",
+  "terms": "https://creativecommons.org/licenses/by/4.0/"
+ },
+ {
+  "file": "../bh/bartender.bin",
+  "title": "Bartender, remeshed head and fitted uniform from HSR0042-Body-018",
+  "creator": "Digital Reality Lab (2025)",
+  "source": "HSRD-100",
+  "license": "CC BY 4.0",
+  "landing": "https://huggingface.co/datasets/digitalrealitylab/HSRD-100",
+  "terms": "https://creativecommons.org/licenses/by/4.0/"
+ },
+ {
+  "file": "../bh/pine.webp",
+  "title": "Wood Table, coated pine facade grain, combined reflectance/roughness and OpenGL normal channels",
+  "creator": "Dimitrios Savva",
+  "source": "Poly Haven",
+  "license": "CC0 1.0",
+  "landing": "https://polyhaven.com/a/wood_table",
+  "terms": "https://polyhaven.com/license"
+ },
+ {
+  "file": "../bh/source/radiance.js",
+  "title": "Cobblestone Street Night / preintegrated light from 1K HDRI",
+  "creator": "Greg Zaal",
+  "source": "Poly Haven",
+  "license": "CC0 1.0",
+  "landing": "https://polyhaven.com/a/cobblestone_street_night",
+  "terms": "https://polyhaven.com/license"
+ },
+ {
+  "file": "../bh/source/radiance.js",
+  "title": "Warm Restaurant Night / preintegrated light from 1K HDRI",
+  "creator": "Greg Zaal, Jarod Guest",
+  "source": "Poly Haven",
+  "license": "CC0 1.0",
+  "landing": "https://polyhaven.com/a/warm_restaurant_night",
+  "terms": "https://polyhaven.com/license"
+ },
+ {
+  "file": "../bh/source/radiance.js",
+  "title": "Comfy Café / preintegrated light from 1K HDRI",
+  "creator": "Sergej Majboroda",
+  "source": "Poly Haven",
+  "license": "CC0 1.0",
+  "landing": "https://polyhaven.com/a/comfy_cafe",
+  "terms": "https://polyhaven.com/license"
  }
 ]

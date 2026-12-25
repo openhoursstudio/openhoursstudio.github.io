@@ -1,0 +1,2 @@
+﻿# Bundled WebGL includes upstream shader strings. Preserve their original whitespace.
+assets/bh/runtime/* -whitespace linguist-generated=true

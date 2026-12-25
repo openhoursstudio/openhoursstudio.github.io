@@ -1,0 +1,178 @@
+/* 喫茶 • threshold, before the first guest */
+.dawn-track { position:absolute; inset:0 auto 0 0; width:100%; pointer-events:none; }
+.kissa { position:absolute; inset:0; pointer-events:none; }
+.kissa button { pointer-events:auto; color:#fff6e2; }
+.kissa button:focus-visible { outline:2px solid #ffdb91; outline-offset:4px; }
+.noren-handle,.lane-cue,.brew-close,.brew-replay {
+  display:inline-flex; align-items:center; justify-content:center;
+  gap:10px; white-space:nowrap; min-height:46px; font-size:14px; line-height:1.35;
+}
+.brew-close,.lane-cue {
+  background:#190e08b8; border:1px solid #ffe6bc78; border-radius:32px;
+  padding:0 18px; position:absolute;
+}
+.lane-cue { right:6.4%; top:34%; }
+.brew-close b,.lane-cue b { font:20px/1 Space; }
+.play .kissa button { transition:opacity .22s ease-out,background-color .2s ease-out,scale .19s var(--ease); }
+.noren-handle {
+  position:absolute; left:81%; top:35%; padding:0 14px 0 6px; min-height:47px;
+  translate:-50% -50%; border-radius:48px; background:#230d07e6;
+  box-shadow:0 3px 14px #1e080638, inset 0 0 0 1px #ffdeb480;
+  user-select:none; -webkit-user-select:none; touch-action:pan-y pinch-zoom;
+  cursor:grab; -webkit-tap-highlight-color:transparent;
+}
+.noren-handle i {
+  border-radius:50%; display:grid; place-items:center;
+  background:#f6e3bc; width:35px; height:35px; color:#811e12;
+}
+.noren-handle svg { width:24px; }
+.noren-handle:before {
+  content:""; position:absolute; bottom:0; right:0; width:max(100%,16vw); height:clamp(94px,21svh,200px);
+}
+.noren-handle:active { cursor:grabbing; }
+.kissa .noren-handle:disabled,.daybreak[data-brewing] .noren-handle {
+  pointer-events:none; opacity:0;
+}
+.noren-handle:disabled:before { pointer-events:none; }
+.kissa .noren-sweep {
+  position:absolute; width:100%; height:100%; inset:0; z-index:3; pointer-events:none;
+}
+.noren-sweep { overflow:hidden; contain:strict; }
+.noren-sweep canvas {
+  display:block; position:absolute; top:-6%; width:60%; height:112%;
+  max-width:none; transform-origin:50% 0; pointer-events:none;
+  box-shadow:0 12px 24px #17080470;
+}
+.noren-sweep canvas:first-child { right:50%; transform-origin:100% 0; }
+.noren-sweep canvas:last-child { left:50%; transform-origin:0 0; }
+.play .daybreak .lightwell:after,.play .daybreak .opening {
+  transition:opacity .5s cubic-bezier(.22,1,.36,1);
+}
+@media(min-width:761px) and (min-aspect-ratio:4/5) {
+  /* No lettering on the cyclist. Restore the story on the window side. */
+  .daybreak.passing .lightwell:after { opacity:.11; }
+  .daybreak.passing .opening:not(:focus-within) { opacity:0; pointer-events:none; }
+}
+.brew {
+  position:absolute; inset:0; overflow:hidden; background:#160e0a; color:#fff4db;
+  z-index:1; visibility:hidden; opacity:0;
+}
+.brew.entering { visibility:visible; pointer-events:none; }
+.brew.inside { visibility:visible; opacity:1; }
+/* Retire the other layers only after the seam covers the whole lens.
+   Keep the lane in layout so its observer can resume it on the way out. */
+.daybreak:has(.brew.inside) :is(.lightwell,.opening) { visibility:hidden; }
+.brew-shot:has(.first-pour.visible) .brew-still {
+  visibility:hidden; transition:visibility 0s .12s;
+}
+.brew-shot { position:absolute; inset:0; overflow:hidden; }
+/* Continue the lens movement across frame zero without holding the cut
+   or animating the text, controls or the two media layers separately. */
+@media (prefers-reduced-motion:no-preference) {
+  .play .brew.arriving.inside .brew-shot {
+    animation:kissa-arrival 2500ms cubic-bezier(.18,.48,.35,1) both;
+  }
+}
+@keyframes kissa-arrival {
+  from { transform:translate3d(1.7%,.6%,0) scale(1.048); }
+  to { transform:translate3d(0,0,0) scale(1); }
+}
+.brew-shot :is(img,video) {
+  display:block; position:absolute; inset:0;
+  width:100%; height:100%; object-fit:cover; object-position:50% 58%;
+}
+.brew-shot video { opacity:0; max-width:none; }
+.brew-shot .brew-still { max-width:none; }
+.play .brew-shot video { transition:opacity .1s linear; }
+.brew-shot video.visible { opacity:1; }
+.brew-shot:after {
+  content:""; position:absolute; inset:0; pointer-events:none;
+  background:linear-gradient(0deg,#16090582,transparent 28%),
+             radial-gradient(ellipse 42% 60% at 2% 94%,#100704ed 6%,#1b080477 53%,transparent),
+             linear-gradient(#1b100673,transparent 18%);
+}
+.brew-close { top:max(92px,12%); right:var(--pad); }
+.brew-card { position:absolute; left:var(--pad); bottom:9%; color:#fff6e4; }
+.brew-time { display:flex; align-items:center; gap:11px; color:#ffe4b9; font:12px/1.3 var(--type); letter-spacing:.12em; }
+.brew-time i { width:10px; height:10px; background:#f25532; border-radius:50%; box-shadow:0 0 13px #d34328; }
+.studio #process .brew-card h2 {
+  font:700 clamp(38px,4.35vw,84px)/1.34 var(--mincho); margin:10px 0 2px; letter-spacing:-.04em;
+}
+:lang(en) .studio #process .brew-card h2 { font-family:inherit; font-weight:550; letter-spacing:-.05em; }
+.pour-foot { min-height:46px; display:flex; align-items:center; }
+.studio .brew-word { margin:0; font-size:clamp(14px,1.14vw,20px); }
+.brew-replay { border-bottom:1px solid #ffd09e; }
+.brew.served:has(.brew-replay:not([hidden])) .brew-word { display:none; }
+@media (hover:hover) and (pointer:fine) {
+  .noren-handle:hover,.lane-cue:hover,.brew-close:hover { background:#58190df5; scale:1.036; }
+  .brew-replay:hover { color:#ffc495; }
+}
+@media(max-width:760px),(max-aspect-ratio:4/5) {
+  .noren-handle { padding-right:11px; min-height:44px; font-size:12px; gap:7px; }
+  .noren-handle:before { height:clamp(65px,12svh,114px); }
+  .noren-handle i { width:32px; height:32px; }
+  .lane-cue { right:5%; top:42%; }
+  .brew-shot { top:11%; height:59%; }
+  .brew-shot :is(img,video) { object-position:44% 50%; }
+  .brew-shot:after {
+    background:linear-gradient(#160e0a,transparent 16%,transparent 77%,#160e0a);
+  }
+  .brew-close { top:max(65px,8%); right:var(--pad); }
+  .brew-card { bottom:auto; top:71%; right:var(--pad); }
+  .studio #process .brew-card h2 { font-size:clamp(35px,10.4vw,60px); }
+  .brew-time { font-size:11px; }
+}
+@media(max-height:660px) and (min-width:761px) {
+  .brew-close { top:79px; }
+  .brew-shot { height: min(105svh,100%); }
+  .brew-shot:after { background:linear-gradient(0deg,#160e0a,transparent 15%); }
+  .brew-card { bottom:7%; }
+}
+
+/* Local playback sheet, requested only on the device-check URL. */
+.cup-check {
+  position:absolute; z-index:2; top:43%; left:50%; translate:-50% -50%;
+  width:min(312px,90%); padding:15px 19px 16px; pointer-events:auto;
+  border:1px solid #facb8f5c; border-radius:17px; color:#fff5e3;
+  box-shadow:0 10px 38px #21110350; background:#22140ef7; line-height:1.55;
+  font-size:13px; font-variant-numeric:tabular-nums;
+}
+.cup-check strong { font-size:15px; color:#ffcb91; }
+.cup-check dl { display:grid; grid-template-columns:1fr auto; margin:9px 0 0; gap:3px 4px; }
+.cup-check dd { margin:0; text-align:right; }
+.cup-check button { position:absolute; top:4px; right:4px; width:44px; height:44px; font-size:22px; }
+.cup-check button:active { scale:.96; }
+@media(max-height:500px) { .cup-check { top:50%; } }
+
+/* Short web views: keep the spout, caption and replay in the same shot.
+   The lane remains the same height when entering, so scrollY stays put. */
+@media(max-height:660px) and (min-aspect-ratio: 6/5) {
+  .daybreak .sunrise { height:100svh; min-height:310px; padding-block:63px 9px; align-items:center; }
+  .daybreak .lightwell :is(img,video) { top:0; height:100%; object-position:65% 24%; mask-image:none; }
+  .daybreak .lightwell:after { background:linear-gradient(90deg,#0d0e0ef0, #14110ee6 15%, #21151196 39%, transparent 62%); }
+  .studio .daybreak .opening { width:52%; }
+  .studio #process .opening h2 { font-size:clamp(23px,7.8svh,40px); margin-block:7px; }
+  :lang(en) .studio #process .opening h2 { font-size:clamp(29px,9svh,45px); }
+  #process .opening p:not(.label) { font-size:clamp(12px,3.55svh,15px); line-height:1.55; }
+  #process .opening a { margin-top:4px; font-size:13px; }
+  .brew-shot { top:0; height:100%; }
+  .brew-shot :is(img,video) { object-position:48% 66%; }
+  .brew-shot:after { background:linear-gradient(28deg,#140a06eb 2%,#190c0794 28%,transparent 56%); }
+  .brew-card { top:auto; bottom:max(6%,env(safe-area-inset-bottom)); width:auto; right:auto; }
+  .studio #process .brew-card h2 { font-size:clamp(27px,8.5svh,44px); margin:4px 0 0; }
+  .brew-close { top:clamp(64px,18svh,84px); }
+  .brew-close,.brew-replay { font-size:13px; }
+  .brew-time { font-size:10px; }
+  .brew-word { max-width:36vw; text-wrap:balance; }
+  .studio .brew-word { font-size:clamp(12px,1.9vw,14px); }
+  .cup-check { left:53%; top:53%; width:min(278px,56%); }
+}
+@media(max-height:660px) and (max-aspect-ratio: 4/5) {
+  .daybreak .sunrise { height:100svh; min-height:545px; padding-bottom:max(16px,4svh); }
+  .studio #process .opening h2 { font-size:clamp(25px,4.6svh,31px); margin-block:7px; }
+  :lang(en) .studio #process .opening h2 { font-size:clamp(32px,5.6svh,39px); }
+  #process .opening p:not(.label) { font-size:13px; line-height:1.5; }
+  #process .opening a { margin-top:4px; }
+  .brew-card { top:70%; }
+  .studio #process .brew-card h2 { font-size:32px; }
+}
