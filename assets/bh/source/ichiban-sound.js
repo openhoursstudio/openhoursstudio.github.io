@@ -1,5 +1,48 @@
 import { morningRecording as recording } from "./morning-media";
 
+// AudioContext.currentTime leads the sample currently reaching the output.
+// Measure that lead while the opt-in soundscape is already running. A stamp
+// describes an earlier instant, so project it to the same point as the video.
+function outputClock(ctx) {
+  const leads = [];
+  let stampAt = 0, sampledAt = -Infinity, reliable;
+  function reset() {
+    leads.length = 0;
+    stampAt = 0;
+    sampledAt = -Infinity;
+    reliable = undefined;
+  }
+  function sample() {
+    if (!ctx.getOutputTimestamp) return;
+    const now = ctx.currentTime;
+    if (now - sampledAt > .4) reset();
+    let stamp;
+    try { stamp = ctx.getOutputTimestamp(); } catch { return }
+    if (!(stamp?.performanceTime > stampAt) || !(stamp.contextTime > 0)) return;
+    const age = (performance.now() - stamp.performanceTime) / 1000;
+    if (age < -.05 || age > .25) return;
+    const lead = now - (stamp.contextTime + age);
+    if (!Number.isFinite(lead)) return;
+    stampAt = stamp.performanceTime;
+    if (now - sampledAt >= .035 && lead >= 0 && lead <= .18) {
+      sampledAt = now;
+      leads.push(lead);
+      if (leads.length > 5) leads.shift();
+      const sorted = leads.slice().sort((a,b) => a-b);
+      const median = sorted[Math.floor(sorted.length / 2)];
+      if (sorted.filter(value => Math.abs(value - median) <= .012).length >= 3)
+        reliable = median;
+    }
+    // Keep diagnostics independent of filtering and correction.
+    return lead;
+  }
+  function latency() {
+    const reported = (ctx.baseLatency || 0) + (ctx.outputLatency || 0);
+    return reliable ?? Math.max(0, Math.min(.18, reported));
+  }
+  return {sample, latency, reset, ready: () => reliable !== undefined};
+}
+
 // Single stereo reel: cotton at 0–.86, then the nine-second film at 1.
 // The stream and ceramic contact are cut to film times 1.20–5.85 and 7.60.
 export function firstCoffee(ctx, destination) {
@@ -7,20 +50,18 @@ export function firstCoffee(ctx, destination) {
   if (!section) return;
   const film = section.querySelector(".first-pour");
   if (!film) return;
+  const clock = outputClock(ctx);
   const stopEvents = ["pause", "waiting", "seeking", "ended", "error"];
   let clip, requested = false, listening = false, armed = false;
   let cloth, pour, high = 0, resumeAt = 0, lastGesture = -Infinity;
   let activatedAt = -Infinity, readyAt = .08, sampleAt = 0;
   // Only for the local playback check. This estimates output clock
   // alignment, not propagation time to a listener's ears.
-  function sampleOutput(time) {
+  function sampleOutput(time, lead) {
+    if (lead === undefined) return;
     if (!document.documentElement?.hasAttribute("data-cup-check") || ctx.currentTime < sampleAt) return;
     sampleAt = ctx.currentTime + .2;
-    const stamp = ctx.getOutputTimestamp?.();
-    if (!stamp?.performanceTime || !stamp.contextTime) return;
-    const age = (performance.now() - stamp.performanceTime) / 1000;
-    if (age < -.05 || age > .25) return;
-    const delta = pour.start + (stamp.contextTime + age - pour.from) * pour.speed - time;
+    const delta = pour.start + (ctx.currentTime - lead - pour.from) * pour.speed - time;
     if (Number.isFinite(delta)) document.dispatchEvent(new CustomEvent("bh:cup-offset", {detail: delta}));
   }
 
@@ -62,6 +103,7 @@ export function firstCoffee(ctx, destination) {
   }
   function stateChanged() {
     if (ctx.state !== "running") {
+      clock.reset();
       readyAt = ctx.currentTime + .08;
       cloth?.stop();
       cloth = undefined;
@@ -83,6 +125,7 @@ export function firstCoffee(ctx, destination) {
   }
   function pause() {
     if (!listening) return;
+    clock.reset();
     // The score detaches us before suspending the context on pagehide.
     // Its next resume can precede the device's first output timestamp.
     readyAt = ctx.currentTime + .08;
@@ -121,8 +164,9 @@ export function firstCoffee(ctx, destination) {
     sync();
   }
   function sync() {
-    if (!armed) return;
     if (document.hidden || ctx.state !== "running") return quiet();
+    const lead = ctx.currentTime >= readyAt ? clock.sample() : undefined;
+    if (!armed) return;
     const time = film.currentTime;
     // On a deliberate replay the prior frame may still be visible until
     // the decoder completes its seek. Don't count it as a new finish.
@@ -140,11 +184,13 @@ export function firstCoffee(ctx, destination) {
         film.readyState < 3 || !(speed > 0)) return quiet();
     // The muted film has its own clock. Start at the sample that belongs
     // to the frame expected when this buffer reaches the output device.
-    // Bound unreliable route-change estimates and use zero when absent.
-    const latency = Math.min(.18, Math.max(0, (ctx.baseLatency || 0) + (ctx.outputLatency || 0)));
+    // If the visitor taps immediately, use the quiet lead-in to collect a
+    // few stamps. This never delays the cloth or the video itself.
+    if (!pour && ctx.getOutputTimestamp && !clock.ready() && time < .24) return;
+    const latency = clock.latency();
     const at = time + latency * speed;
     const drift = pour ? pour.start + (ctx.currentTime - pour.from - latency) * pour.speed - time : null;
-    if (pour && pour.speed === speed && Math.abs(drift) < .075) return sampleOutput(time);
+    if (pour && pour.speed === speed && Math.abs(drift) < .075) return sampleOutput(time, lead);
     quiet();
     if (at < resumeAt || at >= 9) return;
     pour = sound(1 + at, 9 - at, .15, speed);

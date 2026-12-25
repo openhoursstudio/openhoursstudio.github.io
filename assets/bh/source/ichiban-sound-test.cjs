@@ -31,10 +31,11 @@ function fixture(offline=false) {
     currentTime: 3, state:"running",
     createBufferSource:node, createGain:node, decodeAudioData:async value=>value,
   });
-  new Function("module","document","fetch",source)(mod,doc,async url=>{
+  const performance = {now:()=>ctx.currentTime*1000};
+  new Function("module","document","fetch","performance",source)(mod,doc,async url=>{
     requests.push(url);
     return {ok:!offline, arrayBuffer:async()=>({duration:10.2})};
-  });
+  },performance);
   const audio = mod.exports.firstCoffee(ctx, node());
   function gesture(detail) {
     section.brewing = detail !== "close";
@@ -48,7 +49,64 @@ function fixture(offline=false) {
   return {audio, doc, film, ctx, requests, starts, gesture, step};
 }
 
+// Simulate different output routes. The machine's driver advertises 58 ms
+// in every case. The real sample clock can be either ahead or behind that.
+async function calibrated(actual, mode) {
+  const f=fixture(), offsets=[], starts=[];
+  f.ctx.baseLatency=.01;
+  f.ctx.outputLatency=.048;
+  f.doc.documentElement={hasAttribute:key=>key==="data-cup-check"};
+  f.doc.addEventListener("bh:cup-clock",e=>starts.push(e.detail));
+  f.doc.addEventListener("bh:cup-offset",e=>offsets.push(e.detail));
+  let probes=0, lead=actual;
+  f.ctx.getOutputTimestamp=()=>{
+    const now=f.ctx.currentTime;
+    probes++;
+    if(mode==="throws")throw Error("unavailable output clock");
+    if(mode==="zero")return {contextTime:0,performanceTime:0};
+    if(mode==="frozen")return {contextTime:2.9,performanceTime:3000};
+    const age=mode==="stale" ? .8 : .018;
+    // Include a transient bad reading during warmup.
+    const lag=probes===2 ? .14 : lead;
+    return {contextTime:now-age-lag,performanceTime:(now-age)*1000};
+  };
+  f.film.paused=true;
+  f.step(.01);
+  await flush();
+  for(let i=0;i<6;i++)f.step(.055);
+  f.gesture("open");
+  f.film.paused=false;
+  for(let i=0;i<18;i++)f.step(.055);
+  assert.equal(starts.length,1,"do not restart the reel to follow jitter");
+  const expected=mode ? .058 : actual;
+  assert(Math.abs(starts[0].latency-expected)<1e-6,"calibrated or fallback lead");
+  assert(Math.abs(starts[0].offset-1-starts[0].time-expected)<1e-6);
+  if(mode)return;
+  assert(offsets.length>1 && offsets.every(v=>Math.abs(v)<.001),"signed bias corrected");
+  lead=.17;
+  f.step(.055);
+  lead=actual;
+  f.step(.055);
+  assert.equal(starts.length,1,"isolated bad output stamp never retriggers a cue");
+  // An interruption can change the output route. Never reuse the old offset.
+  f.ctx.state="interrupted";
+  f.ctx.dispatchEvent(new Event("statechange"));
+  f.film.paused=true;
+  lead=.045;
+  f.ctx.state="running";
+  f.ctx.dispatchEvent(new Event("statechange"));
+  for(let i=0;i<6;i++)f.step(.055);
+  f.film.paused=false;
+  f.step(.055);
+  assert.equal(starts.length,2);
+  assert(Math.abs(starts[1].latency-lead)<1e-6,"recalibrate on resume");
+}
+
 (async()=>{
+  await calibrated(.09);
+  await calibrated(.037);
+  for(const mode of ["throws","zero","stale","frozen","negative","outlier"])
+    await calibrated(mode==="negative" ? -.015 : .8, mode);
   const {audio,doc,film,ctx,requests,starts,gesture,step} = fixture();
   gesture("open");
   audio.tick();

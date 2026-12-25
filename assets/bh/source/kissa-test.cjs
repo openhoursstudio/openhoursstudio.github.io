@@ -47,7 +47,11 @@ async function check(browser,width,height,still=false) {
     await ready();
     assert.equal(await page.evaluate(()=>document.documentElement.lang),lang);
     await capture("street");
-    assert(!requests.some(r=>coffee.test(r)),"coffee video fetched before opening");
+    assert(await pour.evaluate(v=>v.paused && !v.played.length && v.currentTime<.08),"preloading must not play the film");
+    if(phone && !still) {
+      assert(await pour.evaluate(v=>v.preload==="auto" && v.src.endsWith("ichiban-mobile.mp4")));
+      assert(!requests.some(r=>r.endsWith("/ichiban.mp4")),"desktop clip fetched on phone");
+    } else assert(!requests.some(r=>coffee.test(r)),"no speculative video on desktop or reduced motion");
     await use(handle);
     await active.waitFor({state:"attached"});
     if (still) {

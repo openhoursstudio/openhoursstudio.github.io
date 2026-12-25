@@ -66,6 +66,17 @@
   visibility:hidden; transition:visibility 0s .12s;
 }
 .brew-shot { position:absolute; inset:0; overflow:hidden; }
+/* Continue the lens movement across frame zero without holding the cut
+   or animating the text, controls or the two media layers separately. */
+@media (prefers-reduced-motion:no-preference) {
+  .play .brew.arriving.inside .brew-shot {
+    animation:kissa-arrival 2500ms cubic-bezier(.18,.48,.35,1) both;
+  }
+}
+@keyframes kissa-arrival {
+  from { transform:translate3d(1.7%,.6%,0) scale(1.048); }
+  to { transform:translate3d(0,0,0) scale(1); }
+}
 .brew-shot :is(img,video) {
   display:block; position:absolute; inset:0;
   width:100%; height:100%; object-fit:cover; object-position:50% 58%;

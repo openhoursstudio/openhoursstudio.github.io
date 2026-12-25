@@ -19,7 +19,11 @@ function sounds() {
   };
   AudioBufferSourceNode.prototype.start=function(...args) {
     if(clips.has(this.buffer)) {
-      const latency=Math.min(.18,(this.context.baseLatency||0)+(this.context.outputLatency||0));
+      const stamp=this.context.getOutputTimestamp?.();
+      const lead=stamp?.performanceTime && stamp.contextTime ?
+        this.context.currentTime-stamp.contextTime-(performance.now()-stamp.performanceTime)/1000 : NaN;
+      const latency=lead>=0 && lead<=.18 ? lead :
+        Math.min(.18,(this.context.baseLatency||0)+(this.context.outputLatency||0));
       const fx={at:document.querySelector(".first-pour").currentTime, offset:args[1],latency,ended:false};
       window.effects.push(fx);
       this.addEventListener("ended",()=>fx.ended=true);
@@ -53,10 +57,19 @@ function sounds() {
     await page.locator(".noren-handle:enabled").tap();
     await page.waitForFunction(()=>effects.some(f=>f.offset>=1));
     await page.waitForFunction(()=>document.querySelector(".first-pour").currentTime>2);
-    const drift=await page.evaluate(()=>window.cupClock?.());
-    if (Number.isFinite(drift)) {
-      console.log("Estimated output minus media time during pour (ms)",Math.round(drift*1000));
-      assert(Math.abs(drift)<.1,"output estimate should follow the pour");
+    const drift=await page.evaluate(async()=>{
+      const samples=[];
+      for (let i=0;i<9;i++) {
+        const offset=window.cupClock?.();
+        if (Number.isFinite(offset)) samples.push(Math.abs(offset));
+        await new Promise(resolve=>setTimeout(resolve,65));
+      }
+      return samples.sort((a,b)=>a-b);
+    });
+    if (drift.length) {
+      const median=drift[Math.floor(drift.length/2)];
+      console.log("Estimated median absolute output gap during pour (ms)",Math.round(median*1000));
+      assert(median<.04,"output clock should follow video within 40 ms");
     }
     const film=page.locator(".first-pour");
     await film.evaluate(v=>v.pause());

@@ -66,7 +66,7 @@ function dye(aspect, dir) {
 }
 
 export function crossing(layer) {
-  let panels=[], ratio=0, fraction=0, side=1, runs=[], tick, returning;
+  let panels=[], ratio=0, fraction=0, side=1, runs=[], tick, returning, tapped;
   function warm() {
     if(!layer.hidden) return;
     const {clientWidth:w,clientHeight:h}=layer.parentElement;
@@ -76,21 +76,33 @@ export function crossing(layer) {
     ratio=next;
     panels=[dye(ratio,-1),dye(ratio,1)];
     layer.replaceChildren(...panels);
+    // Construct the common tap trajectory before the video starts.
+    tapped=keyframes(0,1,1);
   }
 
   // The nearer hem leads the other one slightly. At the cut both
   // panels cover the lens, including the seam and the corners.
-  function pose(p,dir) {
-    const down=ease(p/.32), lift=ease((p-.37)/(dir===side ? .55 : .63));
+  function pose(p,dir,direction=side) {
+    const down=ease(p/.31), lift=ease((p-.39)/(dir===direction ? .54 : .61));
     const turn=Math.sin(lift*Math.PI), tug=Math.sin(down*Math.PI);
-    const x=dir*(105*lift-1.6)+side*(tug*5+turn*6);
+    const x=dir*(105*lift-1.6)+direction*(tug*5+turn*6);
     const y=-101*(1-down)-3*turn;
     const angle=dir*(tug*2.8+turn*9);
     return 'translate3d('+x+'%,'+y+'%,0) skewX('+angle+'deg) scaleX('+(1-.32*lift)+')';
   }
+  function value(start,to,u) {
+    return to ? start+(1-start)*(1-(1-u)**1.17) : start*(1-u)**3;
+  }
+  function keyframes(start,to,direction) {
+    const steps=to ? 42 : 10;
+    return [-1,1].map(dir=>Array.from({length:steps+1},(_,k)=>({
+      transform:pose(value(start,to,k/steps),dir,direction)
+    })));
+  }
+  new ResizeObserver(()=>{if(panels.length)warm()}).observe(layer.parentElement);
   function stop() {
     cancelAnimationFrame(tick);
-    for(const run of runs) run.cancel();
+    for(const run of runs) {run.onfinish=null;run.cancel()}
     runs=[];
     returning=false;
   }
@@ -104,32 +116,41 @@ export function crossing(layer) {
     stop();
     const start=fraction;
     if(!start && !to) return clear();
-    warm();
+    if(!panels.length)warm();
     if(!panels.length || !layer.animate) {clear();covered?.();done();return}
     const duration=to ? (778-Math.min(120,speed*105))*(1-start) : 164;
-    const value=u=>to ? start+(1-start)*(1-(1-u)**1.17) : start*(1-u)**3;
+    const frames=to && !start && side===1 ? tapped : keyframes(start,to,side);
     let switched=false;
     layer.hidden=false;
-    returning=!to;
-    runs=panels.map((panel,i)=>{
-      const steps=to ? 42 : 10;
-      return panel.animate(Array.from({length:steps+1},(_,k)=>({transform:pose(value(k/steps),i?1:-1)})),
-        {duration,fill:"both",easing:"linear"});
-    });
-    function update(){
-      fraction=value(clamp((runs[0].currentTime||0)/duration));
-      if(to && !switched && fraction>=.32){switched=true;covered()}
-      if(runs[0].playState==="finished" || runs[0].currentTime>=duration) {
-        clear();
-        done();
-      } else tick=requestAnimationFrame(update);
+    runs=panels.map((panel,i)=>panel.animate(frames[i],{duration,fill:"both",easing:"linear"}));
+    const leader=runs[0];
+    function cut(){
+      if(switched || !to) return;
+      switched=true;
+      covered();
     }
-    tick=requestAnimationFrame(update);
+    function update(){
+      if(runs[0]!==leader) return;
+      fraction=value(start,to,clamp((leader.currentTime||0)/duration));
+      if(to && fraction>=.31) cut();
+      // Once the lens is covered the compositor completes both panels
+      // independently of decode, focus, layout or a busy main thread.
+      else if(to) tick=requestAnimationFrame(update);
+    }
+    leader.onfinish=()=>{
+      if(runs[0]!==leader) return;
+      cut();
+      clear();
+      done();
+    };
+    if(to)tick=requestAnimationFrame(update);
+    else returning={start,duration};
   }
   return {
     clear, warm, move,
     catchReturn() {
       if(!returning) return 0;
+      fraction=value(returning.start,0,clamp((runs[0].currentTime||0)/returning.duration));
       const distance=fraction/.296*90*side;
       stop();
       panels.forEach((p,i)=>p.style.transform=pose(fraction,i?1:-1));
@@ -137,7 +158,7 @@ export function crossing(layer) {
     },
     drag(x) {
       stop();
-      warm();
+      if(!panels.length)warm();
       side=Math.sign(x)||1;
       fraction=.296*Math.min(1,Math.abs(x)/90);
       panels.forEach((p,i)=>p.style.transform=pose(fraction,i?1:-1));

@@ -101,7 +101,33 @@ export function firstCup(section, street) {
     import("./cup-check").then(({inspect})=>inspect(room,pour,el(".noren-sweep")))
       .catch(()=>{}); // The film also works if this optional module is offline.
   }
-  let push, attempt=0, frameRequest, watchdog;
+  const mobile=matchMedia("(max-width:760px), (pointer:coarse)");
+  let push, attempt=0, frameRequest, watchdog, warmTimer, lens;
+  // The same muted decoder is reused on release. Warming the film must
+  // never move the playhead, start an audio graph or delay the lane.
+  function source() {
+    pour.muted=true;
+    pour.preload="auto";
+    pour.src=mobile.matches ? pour.dataset.mobile : pour.dataset.src;
+  }
+  function prime(intent=false) {
+    if(!exposed || open || document.hidden || !canMove() || pour.hasAttribute("src") ||
+        !pour.canPlayType("video/mp4") || navigator.onLine===false) return;
+    if(!intent && (!mobile.matches || street.paused || street.readyState<3 ||
+        /^(slow-)?2g$/.test(navigator.connection?.effectiveType))) return;
+    source();
+    pour.load();
+  }
+  function schedulePrime() {
+    clearTimeout(warmTimer);
+    if(!exposed || open || street.paused || !mobile.matches || pour.hasAttribute("src")) return;
+    // The rider passes for 6.8s in portrait. Give the first seconds of
+    // the exterior priority before filling the one inline player.
+    warmTimer=setTimeout(()=>prime(),950);
+  }
+  street.addEventListener("playing",schedulePrime);
+  skip.addEventListener("pointerdown",()=>prime(true));
+  handle.addEventListener("pointerenter",e=>{if(e.pointerType==="mouse")prime(true)});
   function poster(source) {
     if(still.getAttribute("src")!==source) still.src=source;
   }
@@ -109,6 +135,7 @@ export function firstCup(section, street) {
     if(!exposed || open || !canMove()) return;
     cloth.warm();
     poster(still.dataset.first);
+    schedulePrime();
   }
   // On a phone the same shot starts on the wrist, travels along the
   // spout and comes to rest with the little crane centred on the cup.
@@ -117,7 +144,8 @@ export function firstCup(section, street) {
     push=null;
     // The poster is frame zero. The same crop on both layers avoids
     // cutting from a full cup back to the kettle on a cold connection.
-    const w=frame.clientWidth,h=frame.clientHeight;
+    // ResizeObserver measures while the exterior is still on screen.
+    const w=lens?.width || frame.clientWidth, h=lens?.height || frame.clientHeight;
     still.style.width=still.style.transform="";
     const over=Math.max(0,Math.round(h*1.75)-w);
     if(!over || !canMove() || !pour.animate) {
@@ -168,6 +196,7 @@ export function firstCup(section, street) {
     still.style.width=still.style.transform="";
     pour.pause();
     pour.classList.remove("visible");
+    room.classList.remove("arriving");
     poster(still.dataset.src);
     finish();
   }
@@ -194,11 +223,11 @@ export function firstCup(section, street) {
     if(!canMove() || !pour.canPlayType("video/mp4")) return showStill();
     poster(still.dataset.first);
     pour.classList.remove("visible");
-    if(!pour.hasAttribute("src") || pour.error) {
-      pour.muted=true;
-      pour.src=matchMedia("(max-width:760px), (pointer:coarse)").matches ?
-        pour.dataset.mobile : pour.dataset.src;
-    } else if(pour.readyState>0) pour.currentTime=0;
+    // A seek to 0 on a freshly primed player can discard its first
+    // decoded frame. Only rewind a film that actually advanced.
+    if(!pour.hasAttribute("src") || pour.error) source();
+    else if(pour.readyState>0 && (pour.played.length || pour.currentTime>.08 || pour.ended))
+      pour.currentTime=0;
     followPour();
     playNow();
   }
@@ -213,6 +242,7 @@ export function firstCup(section, street) {
   }
   function enter(instant=false,speed=0) {
     if(open || !exposed) return;
+    clearTimeout(warmTimer);
     outside.settle();
     open=true;
     pauseLane();
@@ -221,6 +251,9 @@ export function firstCup(section, street) {
     room.classList.add("entering");
     run();
     if(instant || !canMove()) {cloth.clear();reveal();return}
+    // One continuous short camera move across the matching poster and
+    // video layers if the browser declined preload. Never hold the curtain.
+    if(pour.readyState<3 && !room.classList.contains("served")) room.classList.add("arriving");
     effect=true;
     cloth.move(1,reveal,()=>{effect=false},speed);
   }
@@ -236,7 +269,7 @@ export function firstCup(section, street) {
     pour.pause();
     push?.cancel();
     room.inert=true;
-    room.classList.remove("entering","inside");
+    room.classList.remove("entering","inside","arriving");
     pour.classList.remove("visible");
     section.removeAttribute("data-brewing");
     intro.inert=!exposed;
@@ -245,7 +278,10 @@ export function firstCup(section, street) {
     resumeLane();
     if(focus && exposed) handle.focus({preventScroll:true});
   }
-  new ResizeObserver(()=>{if(open)followPour()}).observe(frame);
+  new ResizeObserver(([entry])=>{
+    lens=entry.contentRect;
+    if(open)followPour();
+  }).observe(frame);
   pour.addEventListener("waiting",()=>{
     push?.pause();
     if(open && !held)guardPlayback();
@@ -258,7 +294,11 @@ export function firstCup(section, street) {
   }
   pour.addEventListener("playing",()=>{
     if(!open || held || document.hidden) return pour.pause();
-    followPour();
+    if(push) {
+      push.playbackRate=pour.playbackRate;
+      push.currentTime=pour.currentTime*1000;
+      if(pour.currentTime<7.9) push.play();
+    }
     const id=attempt;
     if(pour.requestVideoFrameCallback) {
       frameRequest=pour.requestVideoFrameCallback(()=>{if(id===attempt)showFrame()});
@@ -293,6 +333,7 @@ export function firstCup(section, street) {
   // LINE can background the web view without unloading the document.
   // Never overwrite the resume intent on a second pagehide / visibilitychange.
   function suspend(){
+    clearTimeout(warmTimer);
     gesture=null;
     cloth.clear();
     if(!open) return;
@@ -302,6 +343,7 @@ export function firstCup(section, street) {
     if(effect){effect=false;reveal()}
   }
   function resume(){
+    if(exposed && !open) schedulePrime();
     if(!document.hidden && open && held && exposed && canMove()){
       held=false;
       playNow();
@@ -313,6 +355,7 @@ export function firstCup(section, street) {
   handle.addEventListener("keydown",()=>{skipClick=false});
   handle.addEventListener("pointerdown",e=>{
     if(!e.isPrimary || e.button!==0 || open)return;
+    prime(true);
     skipClick=false;
     const carry=cloth.catchReturn();
     gesture={id:e.pointerId,x:e.clientX,y:e.clientY,carry,
@@ -353,7 +396,7 @@ export function firstCup(section, street) {
   return visible=>{
     if(exposed!==visible) {
       exposed=visible;
-      if(!visible) close(false);
+      if(!visible) {clearTimeout(warmTimer);close(false)}
       outside.enable(visible);
       if(visible) requestAnimationFrame(prepareOpening);
     }
