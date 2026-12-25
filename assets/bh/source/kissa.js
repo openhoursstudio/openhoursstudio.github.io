@@ -118,14 +118,27 @@ export function firstCup(section, street) {
     source();
     pour.load();
   }
+  // The pan ends at 6.8s. Once that stretch has arrived, warming
+  // the cup won't compete with the rider. Only use the active range.
+  function laneBuffered() {
+    if(!exposed || open || street.paused || !mobile.matches || pour.hasAttribute("src")) return;
+    const ranges=street.buffered, now=street.currentTime;
+    for(let i=0;i<ranges.length;i++) {
+      if(ranges.start(i)<=now && ranges.end(i)>=Math.max(now,6.8)) {
+        prime();
+        return;
+      }
+    }
+  }
   function schedulePrime() {
     clearTimeout(warmTimer);
     if(!exposed || open || street.paused || !mobile.matches || pour.hasAttribute("src")) return;
-    // The rider passes for 6.8s in portrait. Give the first seconds of
-    // the exterior priority before filling the one inline player.
-    warmTimer=setTimeout(()=>prime(),950);
+    laneBuffered();
+    // Progressive streams and browsers without a reliable buffer report.
+    if(!pour.hasAttribute("src")) warmTimer=setTimeout(()=>prime(),950);
   }
   street.addEventListener("playing",schedulePrime);
+  street.addEventListener("progress",laneBuffered);
   skip.addEventListener("pointerdown",()=>prime(true));
   handle.addEventListener("pointerenter",e=>{if(e.pointerType==="mouse")prime(true)});
   function poster(source) {
@@ -137,8 +150,8 @@ export function firstCup(section, street) {
     poster(still.dataset.first);
     schedulePrime();
   }
-  // On a phone the same shot starts on the wrist, travels along the
-  // spout and comes to rest with the little crane centred on the cup.
+  // The Cycles camera already pushes into the cup. A small off-axis
+  // crop follows the outlet, keeping the landing point in the safe area.
   function followPour() {
     push?.cancel();
     push=null;
@@ -153,15 +166,15 @@ export function firstCup(section, street) {
       return;
     }
     pour.style.width=w+over+"px";
-    const start=Math.min(over*.5,Math.max(0,over*.5-w*.39));
+    const start=Math.max(0,over*.5-w*.035);
+    const finish=Math.min(over,over*.5+w*.072);
     if(still.getAttribute("src")===still.dataset.first) {
       still.style.width=pour.style.width;
       still.style.transform="translate3d("+(-start)+"px,0,0)";
     }
     push=pour.animate([
-      {transform:"translate3d("+(-start)+"px,0,0)",offset:0,easing:"cubic-bezier(.44,.02,.22,.99)"},
-      {transform:"translate3d("+(-over*.453)+"px,0,0)",offset:.54,easing:"ease-out"},
-      {transform:"translate3d("+(-over*.5)+"px,0,0)"}
+      {transform:"translate3d("+(-start)+"px,0,0)",offset:0,easing:"cubic-bezier(.33,0,.32,1)"},
+      {transform:"translate3d("+(-finish)+"px,0,0)"}
     ],{duration:7900,fill:"both"});
     push.currentTime=pour.currentTime*1000;
     if(pour.paused || pour.readyState<3 || pour.seeking) push.pause();

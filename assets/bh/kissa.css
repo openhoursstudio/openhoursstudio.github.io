@@ -117,7 +117,7 @@
   .brew-shot:after {
     background:linear-gradient(#160e0a,transparent 16%,transparent 77%,#160e0a);
   }
-  .brew-close { top:max(76px,10%); right:var(--pad); }
+  .brew-close { top:max(65px,8%); right:var(--pad); }
   .brew-card { bottom:auto; top:71%; right:var(--pad); }
   .studio #process .brew-card h2 { font-size:clamp(35px,10.4vw,60px); }
   .brew-time { font-size:11px; }
