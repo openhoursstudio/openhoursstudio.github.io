@@ -315,7 +315,7 @@ async function study() {
     return;
   const points = new Float32Array(count * 3),
     normal = new Int8Array(count * 3),
-    parts = new Uint8Array(count),
+    parts = new Float32Array(count),
     indices = new Uint16Array(n);
   let off = 12;
   for (let i = 0; i < count; i++, off += 10) {

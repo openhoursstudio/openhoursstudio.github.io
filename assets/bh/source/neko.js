@@ -17,7 +17,7 @@ export function alleyCat(scene, raw, shared, haze) {
     positions = new Float32Array(n * 3),
     normals = new Int8Array(n * 3),
     color = new Uint8Array(n * 4),
-    zone = new Uint8Array(n);
+    zone = new Float32Array(n);
   for (let i = 0, k = 8; i < n; i++, k += 14) {
     for (let j = 0; j < 3; j++) {
       positions[3 * i + j] = d.getInt16(k + j * 2, true) / 60000;

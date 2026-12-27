@@ -23,6 +23,8 @@ indoor close views use additional relief extracted from the same scans.
 In the Omote pass Beyond Hours adjusted the brow, nose, cheeks, chin and
 exposed ear profiles in Blender while retaining the original vertex indices.
 The Akari look uses new skin, iris, eyelid and hair shading on those heads.
+Beyond Hours registered and relit those five HSRD-100 heads in Blender
+Cycles for portrait-film.webp.
 Beyond Hours baked portrait-transport.webp from those five HSRD-100 meshes
 in Blender, measuring local occlusion and short paths through the surface.
 同じ5人のスキャンから、遮蔽と光の透過の目安をBlenderで計算しました。

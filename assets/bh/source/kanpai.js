@@ -1,3 +1,4 @@
+import { wireSkin } from "./skin-layout";
 import { locks } from "./hair-inertia.mjs";
 import { readWeights, shoulderBlade } from "./tsugi";
 import { headProjection } from "./portrait-key";
@@ -7,7 +8,9 @@ import { createRespiration, respiration } from "./respiration";
 import { eyelines } from "./eyelines";
 import { anchors, castContact } from "./cast-contact";
 import { cervical, neckLight } from "./cervical";
-import { counterPose, counterLight } from "./counter-face";
+import { counterPose } from "./counter-face";
+import { filmSkin } from "./film-skin";
+import { counterHands } from "./counter-skin";
 import { roomReflection } from "./room-reflection";
 import { digitPose } from "./digits";
 import { shapeHighballs } from "./highball-grip.mjs";
@@ -247,7 +250,8 @@ ${tissue}
 ${fittings}
 ${tailoredFabric}
 ${sleeveLight}
-${counterLight}
+${filmSkin}
+${counterHands}
 ${neckLight}
 ${roomReflection}
 ${castContact}
@@ -535,6 +539,7 @@ export function patrons(room, raw, props) {
       side: T.DoubleSide,
     }),
   );
+  wireSkin(geo);
   pair.name = "Late regulars";
   pair.userData.preparePose = () => {
     sampleConversation(props.guestTime.value, guestA.value, guestB.value);

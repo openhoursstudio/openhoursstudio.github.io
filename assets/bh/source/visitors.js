@@ -242,7 +242,7 @@ export function streetVisitors(scene, shared, haze, target, install) {
         );
         g.setAttribute("dye", new T.BufferAttribute(payload.dye, 3, true));
         g.setAttribute("uv", new T.BufferAttribute(payload.uv, 2, true));
-        g.setAttribute("pleat", new T.BufferAttribute(payload.pleat, 4));
+        g.setAttribute("pleat", new T.BufferAttribute(payload.pleat, 4, true));
         g.setAttribute("flex", new T.BufferAttribute(payload.flex, 4, true));
         g.setIndex(new T.BufferAttribute(payload.indices, 1));
         g.computeBoundingSphere();

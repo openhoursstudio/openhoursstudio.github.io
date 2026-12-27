@@ -58,7 +58,7 @@ export async function makeRamen(noise) {
   const geo = new T.BufferGeometry();
   geo.setAttribute("position", new T.BufferAttribute(p, 3));
   geo.setAttribute("normal", new T.BufferAttribute(ns, 3, true));
-  geo.setAttribute("ingredient", new T.BufferAttribute(tags, 4));
+  geo.setAttribute("ingredient", new T.BufferAttribute(tags, 4, true));
   geo.setIndex(
     new T.BufferAttribute(new Uint16Array(data.slice(8 + n * 13)), 1),
   );
@@ -75,7 +75,7 @@ export async function makeRamen(noise) {
         P=position*1000.;
         V=cameraPosition-(modelMatrix*vec4(position,1.)).xyz;
         N=normal;
-        info=ingredient;
+        info=floor(ingredient*255.+.5);
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
       }`,
       fragmentShader: `

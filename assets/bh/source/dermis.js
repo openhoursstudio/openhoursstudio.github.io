@@ -2,7 +2,7 @@
 // The slope atlas resolves planes of the cheek. Break up only the thin
 // reflective film at a finer scale. A footprint test takes this entire
 // branch out once the pores no longer span a pixel.
-export const dermis = `
+export const skinTransport = `
 uniform sampler2D portraitTransport;
 uniform bool transportReady;
 // Blender visibility in registered coordinates: overhead, hemisphere,
@@ -18,6 +18,9 @@ vec3 skinTransport(vec2 uv,float id,float footprint){
   vec3 light=textureLod(portraitTransport,px/vec2(672.,352.),lod).rgb;
   return max(vec3(0.),light-.009)*(1.-smoothstep(.00048,.0024,footprint));
 }
+`;
+export const dermis = `
+${skinTransport}
 vec3 skinFilm(vec3 c,vec2 uv,float id,float footprint,vec3 n,vec3 v,vec3 l,
                 float visibility,float cavity){
   float resolve=1.-smoothstep(.000041,.00034,footprint);

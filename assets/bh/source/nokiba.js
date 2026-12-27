@@ -106,7 +106,7 @@ export function shopEaves(scene, raw, shared, haze) {
   }
   const geo = new T.BufferGeometry();
   geo.setAttribute("position", new T.BufferAttribute(coords, 3));
-  geo.setAttribute("finish", new T.BufferAttribute(pigment, 4));
+  geo.setAttribute("finish", new T.BufferAttribute(pigment, 4, true));
   geo.setAttribute("uv", new T.BufferAttribute(ink, 2, true));
   geo.setIndex(new T.BufferAttribute(indices, 1));
   const mat = new T.ShaderMaterial({
@@ -120,9 +120,9 @@ export function shopEaves(scene, raw, shared, haze) {
       varying float kind;
       void main(){
         p=position;
-        base=finish.rgb*(1./255.);
+        base=finish.rgb;
         base*=base;
-        kind=finish.w;
+        kind=floor(finish.w*255.+.5);
         float tile=kind-8.;
         sheet=(vec2(mod(tile,8.),1.-floor(tile/8.))+mix(vec2(.042,.018),vec2(.958,.982),uv))/vec2(8.,2.);
         // The bottom hem and three loose noren panels lift in the same gust.

@@ -24,7 +24,7 @@ async function compare() {
     new DecompressionStream("gzip"))).arrayBuffer(), props);
   for (let n = 0; ; n++) {
     if (scene.children.length === 4 && scene.children.every(o =>
-      ["houseReady","scanned","woven","acting"].every(k => o.material.uniforms[k].value))) break;
+      o.material.uniforms.filmWeight.value === 1 && ["houseReady","scanned","woven","acting"].every(k => o.material.uniforms[k].value))) break;
     if (n > 600) throw Error("Incomplete material or geometry");
     await new Promise(resolve => setTimeout(resolve, 20));
   }
@@ -76,15 +76,19 @@ async function compare() {
       if (tile === 4) coffee(.12);
     }
     const a = pixels(actor, refs.get(actor)), b = pixels(actor, fixed);
-    let diff = 0, active = 0, peak = 0;
+    fixed.uniforms.filmWeight.value = 0;
+    const unlit = pixels(actor, fixed);
+    fixed.uniforms.filmWeight.value = 1;
+    let diff = 0, active = 0, peak = 0, relit = 0;
     for (let i=0; i<a.length; i++) {
       if ((i & 3) === 3) continue;
       const d = Math.abs(a[i] - b[i]);
       if (a[i] > 4) active++;
+      if (Math.abs(b[i] - unlit[i]) > 2) relit++;
       diff += d;
       peak = Math.max(peak,d);
     }
-    stats.push({name, active, peak, mean: diff / Math.max(active, 1)});
+    stats.push({name, active, peak, relit, mean: diff / Math.max(active, 1)});
   }
   if (gl.getError() !== gl.NO_ERROR) throw Error("WebGL error during material comparison");
   return stats;
@@ -115,8 +119,9 @@ async function compare() {
       const stats = await page.evaluate(compare);
       console.log(width, stats);
       assert.deepEqual(issues, []);
-      for (const {active,mean} of stats) {
+      for (const {name,active,mean,relit} of stats) {
         assert(active > 8000);
+        assert(relit > 10, "No visible Cycles contribution on " + name);
         // Allow sub-code-value driver rounding, never visible recoloring.
         assert(mean < .2);
       }

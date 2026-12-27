@@ -130,7 +130,7 @@ export function perform(layers, scene, florist, grain, clock) {
     ["kind", kind, 1],
     ["role", role, 1],
   ])
-    geo.setAttribute(key, new T.BufferAttribute(data, width));
+    geo.setAttribute(key, new T.BufferAttribute(data, width, key === "role"));
   geo.setIndex(new T.BufferAttribute(index, 1));
   const mat = new T.ShaderMaterial({
     vertexColors: true,
@@ -165,8 +165,9 @@ const vertexShader = `
    return 1.-smoothstep(0.,width,abs(t));
  }
  void main(){
-   extra=step(4.5,role);
-   float guest=mod(role-1.,2.)*(1.-extra);
+   float identity=floor(role*255.+.5);
+   extra=step(4.5,identity);
+   float guest=mod(identity-1.,2.)*(1.-extra);
    float signX=1.-guest*2.;
    float woman=abs(florist-guest);
    vec3 pivot=vec3(-.235+.5*guest,.758-.072*woman,-.72-.11*florist);
@@ -192,7 +193,7 @@ const vertexShader = `
      pitch=.124+.069*greet-.12*reply+.03*sin(t*1.95);
    }
    vec3 pivotLocal=vec3(0.,-.084,-.014);
-   float head=step(2.5,role)-float(role==5.);
+   float head=step(2.5,identity)-float(identity==5.);
    float neck=kind==26.?smoothstep(-.151,-.071,p.y)*(1.-smoothstep(.059,.092,length(p.xz))):0.;
    float w=max(head,neck);
    float blink=pulse(mod(t+guest*1.42,3.81+.35*guest)-1.96,.144);

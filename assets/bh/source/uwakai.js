@@ -36,7 +36,7 @@ export function upperFloors(scene, raw, shared, haze) {
       if (data.getUint8(offset + 3) > 10) return false;
       const v = q * 4;
       index.set([v, v + 1, v + 2, v, v + 2, v + 3], q * 6);
-      uv.set([0, 0, 1, 0, 1, 1, 0, 1], q * 8);
+      uv.set([0, 0, 255, 0, 255, 255, 0, 255], q * 8);
       for (let j = 0; j < 4; j++) {
         const a = (v + j) * 3,
           k = offset + 4 + j * 6;
@@ -49,8 +49,8 @@ export function upperFloors(scene, raw, shared, haze) {
     }
   }
   geo.setAttribute("position", new T.BufferAttribute(xyz, 3));
-  geo.setAttribute("uv", new T.BufferAttribute(uv, 2));
-  geo.setAttribute("finish", new T.BufferAttribute(pigments, 4));
+  geo.setAttribute("uv", new T.BufferAttribute(uv, 2, true));
+  geo.setAttribute("finish", new T.BufferAttribute(pigments, 4, true));
   geo.setIndex(new T.BufferAttribute(index, 1));
   geo.computeVertexNormals();
   const material = new T.ShaderMaterial({
@@ -62,7 +62,7 @@ export function upperFloors(scene, raw, shared, haze) {
       varying vec4 pigment;
       varying vec2 st;
       void main(){
-        p=position; N=normal; st=uv; pigment=vec4(finish.rgb/255.,finish.w);
+        p=position; N=normal; st=uv; pigment=vec4(finish.rgb,floor(finish.w*255.+.5));
         gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);
       }`,
     fragmentShader:

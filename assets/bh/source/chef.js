@@ -1,10 +1,13 @@
+import { wireSkin } from "./skin-layout";
 import { staffLocks } from "./hair-inertia.mjs";
 import { shoulderBlade } from "./tsugi";
 import { headProjection } from "./portrait-key";
 import { traffic } from "./night-air";
 import { anchors, wristContact, castContact } from "./cast-contact";
 import { cervical, neckLight } from "./cervical";
-import { counterPose, counterLight } from "./counter-face";
+import { counterPose } from "./counter-face";
+import { filmSkin } from "./film-skin";
+import { counterHands } from "./counter-skin";
 import { roomReflection } from "./room-reflection";
 import { digitPose } from "./digits";
 import * as T from "three/src/Three.js";
@@ -214,7 +217,8 @@ const fragment = `
 ${tissue}
 ${fittings}
 ${tailoredFabric}
-${counterLight}
+${filmSkin}
+${counterHands}
 ${neckLight}
 ${roomReflection}
 ${castContact}
@@ -406,6 +410,7 @@ export function attendant(scene, time, grain, cafe) {
         side: T.DoubleSide,
       }),
     );
+    wireSkin(geo);
     host.name = cafe ? "Kaede barista" : "Hotaru master";
     host.position.set(
       cafe ? 0.016 : 0.058,
@@ -475,6 +480,7 @@ export function bartender(scene, props, canvas, mount, host = plate("bartender")
           side: T.DoubleSide,
         }),
       );
+      wireSkin(geo);
       cast.name = "House bartender";
       cast.onBeforeRender = (renderer, __, cam) => {
         if(geo.userData.hostClose)

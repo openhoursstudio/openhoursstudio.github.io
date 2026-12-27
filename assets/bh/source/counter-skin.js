@@ -4,9 +4,7 @@ import { profileLight } from "./portrait-key";
 // The rightmost lower panel of the wardrobe atlas is divided into six
 // squares. Five contain U/V residual slopes and signed curvature measured
 // before simplifying each scan. A neutral gutter protects the mip chain.
-export const skinResponse = `
-${profileLight}
-${dermis}
+export const counterHands = `
 ${barCapture}
 ${cafeCapture}
 // Partially occlude the dome with the key-side divider. Kitchen faces its
@@ -47,6 +45,11 @@ vec3 handFinish(vec3 skin,vec3 ink,vec3 N,vec3 V,vec3 L,vec2 tissue){
   lit+=vec3(1.,.843,.718)*(satin*(.52+ridge*.34)+plate*varnish)*lamp;
   return lit+vec3(.027,.023,.017)*fog*(.45+edge+plate);
 }
+`;
+export const skinResponse = `
+${profileLight}
+${dermis}
+${counterHands}
 // A thin, curved rim admits more warm light than the cheek or brow.
 // uv is the registered scan chart, including the mirrored seat. This is
 // an optical thickness approximation, not a screen-space blur or a second

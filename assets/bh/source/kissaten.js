@@ -16,7 +16,7 @@ async function geometry(idle) {
   const mesh = new T.BufferGeometry();
   mesh.setAttribute("position", new T.BufferAttribute(pos, 3));
   mesh.setAttribute("normal", new T.BufferAttribute(normal, 3, true));
-  mesh.setAttribute("finish", new T.BufferAttribute(finish, 4, false));
+  mesh.setAttribute("finish", new T.BufferAttribute(finish, 4, true));
   const shadows = new T.DataTexture(
     new Uint8Array(bytes, mapOffset),
     512,
@@ -909,7 +909,7 @@ export async function kissaten(idle = () => Promise.resolve()) {
    uniform float time;
    varying float K;
    void main(){
-     P=position;N=normal;C=finish.rgb/255.;K=finish.a;
+     P=position;N=normal;C=finish.rgb;K=floor(finish.a*255.+.5);
      if(K>30.){
        float neck=smoothstep(.381,.484,P.y);
        float tilt=neck*(.14*sin(time*1.28)+.055*sin(time*.45));

@@ -29,7 +29,7 @@ function compactBackBar(mesh, end) {
   let first = end;
   for (let i = end - 3; i >= 0; i -= 3) {
     const id = indices[i];
-    const kind = ink.getX(id);
+    const kind = ink.array[id * ink.itemSize];
     if (kind !== 5 && kind !== 6 && kind !== 15 && kind !== 16) {
       a.fromBufferAttribute(position, id);
       b.fromBufferAttribute(position, indices[i + 1]).sub(a);
@@ -115,7 +115,7 @@ async function geometry() {
     mesh.setAttribute("position", new T.BufferAttribute(point, 3));
     mesh.setAttribute("normal", new T.BufferAttribute(normal, 3, true));
     mesh.setAttribute("uv", new T.BufferAttribute(uv, 2, true));
-    mesh.setAttribute("ink", new T.BufferAttribute(data, 4));
+    mesh.setAttribute("ink", new T.BufferAttribute(data, 4, true));
     mesh.setIndex(new T.BufferAttribute(index, 1));
     mesh.computeBoundingSphere();
     return mesh;
@@ -167,7 +167,7 @@ function dispenser(cabinet) {
     ink.set([34, 235, 231, 220], i * 4);
     tin.attributes.uv.setY(i, tin.attributes.position.getY(i) / .16 + .5);
   }
-  tin.setAttribute("ink", new T.BufferAttribute(ink, 4));
+  tin.setAttribute("ink", new T.BufferAttribute(ink, 4, true));
   tin.setAttribute("visibilityField", new T.BufferAttribute(new Float32Array(count * 3).fill(1), 3));
   const can = new T.Mesh(tin, cabinet.material);
   can.visible = false;
@@ -231,7 +231,7 @@ varying vec3 p,n,base;
 varying vec2 st;
 flat varying float kind;
 void main(){
- ambient=visibilityField;p=position; n=normal; base=ink.yzw/255.; st=uv; kind=ink.x;
+ ambient=visibilityField;p=position; n=normal; base=ink.yzw; st=uv; kind=floor(ink.x*255.+.5);
  if(kind==34.){
    p=(modelMatrix*vec4(position,1.)).xyz;
    n=mat3(modelMatrix)*normal;

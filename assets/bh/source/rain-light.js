@@ -666,7 +666,10 @@ export function wetStreet(
       probe.position.set(0, 1.49, z + 1.2);
       probe.lookAt(x, 1.32, z);
       probe.layers.set(0);
-      primeDraw(renderer, visitor, probe, optics.film, scene);
+      // Keep the installed scan in its group. A detached proxy uses the
+      // street light/fog variant and cannot advance the live pose hook.
+      const mesh = visitor.parent ? new T.Mesh(visitor.geometry, visitor.material) : visitor;
+      primeDraw(renderer, mesh, probe, optics.film, scene);
     }
     scene.add(...group.children);
   }

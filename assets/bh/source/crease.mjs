@@ -24,7 +24,8 @@ export const tug = `
 attribute vec4 pleat;
 varying float ridge;
 void compressWool(inout vec3 v, float load){
-  vec4 shift=pleat*(clamp(load,0.,1.)/24000.);
+  // Signed normalised bytes. Our baked field never uses the -128 alias.
+  vec4 shift=pleat*(127.*clamp(load,0.,1.)/24000.);
   v+=shift.xyz;
   ridge=shift.w;
 }

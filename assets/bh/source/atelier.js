@@ -16,6 +16,8 @@ export function wardrobe() {
     houseMap: { value: null },
     houseReady: { value: false },
     portraitTransport: { value: null },
+    portraitFilm: { value: null },
+    filmWeight: { value: 0 },
     transportReady: { value: false },
     complexions: { value: null },
     tailors: { value: null },
@@ -33,6 +35,28 @@ export function wardrobe() {
     t.flipY = false;
     maps.houseMap.value = t;
     maps.houseReady.value = true;
+    // A single Cycles pass for five actors. Defer it behind base colour,
+    // keep the first pose intact over a failed decode, ease across late IO.
+    if (!navigator.connection?.saveData) {
+      load.load("assets/bh/portrait-film.webp", (film) => {
+        if (film.image.width !== 1968 || film.image.height !== 896) {
+          film.dispose();
+          return;
+        }
+        film.flipY = false;
+        film.colorSpace = SRGBColorSpace;
+        maps.portraitFilm.value = film;
+        const start = performance.now();
+        function blend(now) {
+          const t = Math.max(0, Math.min(1, (now - start) / 210));
+          maps.filmWeight.value = t * t * (3 - 2 * t);
+          if (t < 1) requestAnimationFrame(blend);
+        }
+        if (matchMedia("(prefers-reduced-motion: reduce)").matches)
+          maps.filmWeight.value = 1;
+        else requestAnimationFrame(blend);
+      }, undefined, () => { /* Keep the registered pigment. */ });
+    }
     // Let colour arrive first. Missing or partial studies retain the
     // analytic response, without compiling a second material variant.
     load.load("assets/bh/portrait-transport.webp", (field) => {

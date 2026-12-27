@@ -113,7 +113,7 @@ export async function dress(night, time, grainMap) {
   const geo = new T.BufferGeometry();
   geo.setAttribute("position", new T.BufferAttribute(p, 3));
   geo.setAttribute("normal", new T.BufferAttribute(ns, 3, true));
-  geo.setAttribute("finish", new T.BufferAttribute(tags, 4));
+  geo.setAttribute("finish", new T.BufferAttribute(tags, 4, true));
   geo.setIndex(
     new T.BufferAttribute(new Uint16Array(data.slice(8 + n * 13)), 1),
   );
@@ -141,8 +141,8 @@ export async function dress(night, time, grainMap) {
        attribute vec4 finish;
        varying vec3 P,N,C; varying vec4 tag;
        void main(){
-        tag=finish;
-        int k=int(finish.x+.5);
+        tag=floor(finish*255.+.5);
+        int k=int(tag.x);
         C=palette[k];
         P=position;N=normal;
         if(k==11){

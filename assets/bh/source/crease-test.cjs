@@ -83,6 +83,7 @@ async function probe(save) {
     for (const child of scene.children) child.visible = child === obj;
     const geo = obj.geometry;
     const field = geo.attributes.pleat;
+    if (!field.normalized || field.array.includes(-128)) throw Error("Invalid signed-normalized fold");
     if (field.count !== geo.attributes.position.count)
       throw Error("Missing corrective point");
     const baked = field.array.slice();
