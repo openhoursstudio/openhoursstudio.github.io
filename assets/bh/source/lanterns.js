@@ -588,6 +588,7 @@ export async function enterAlley(stage) {
     // An opaque native insert owns the counter until the lens changes.
     // Always draw moving doors and the first pose behind a dissolve.
     if (!preparing && (document.getElementById("yoin")?.open ||
+        (still && stage.hasAttribute("data-komichi")) ||
         (still && x >= 0 && document.body.dataset.yoinCover ===
           place[i]))) return;
     const secs = stamp ? Math.min(0.22, Math.max(0, (now - stamp) / 1000)) : 0;

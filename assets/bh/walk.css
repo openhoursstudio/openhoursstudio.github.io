@@ -33,7 +33,7 @@
   opacity: var(--outro);
 }
 .walk[data-view="lane"] {
-  --plate: url(alley.webp);
+  --plate: url(komichi/lane.webp);
 }
 .walk[data-view="hotaru"],
 [data-example="hotaru"] {

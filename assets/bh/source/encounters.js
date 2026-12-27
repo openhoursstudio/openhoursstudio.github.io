@@ -306,7 +306,7 @@ export function encounters(canvas, stage, camera, life, shade, request) {
     const visitor = cast[route];
     // A cold GPU may still be linking the umbrella shader. Never let a
     // walk run offscreen (and finish) before the figure can actually draw.
-    if (data.amagasa === "ready" &&
+    if (!stage.hasAttribute("data-insert") && data.amagasa === "ready" &&
         ((approach && t > 0.072) || (i === 3 && x > 6.74))) {
       const u = life.greet;
       const walk = 1 - smooth((u - 0.04) / 0.36) + smooth((u - 1.92) / 0.46);
@@ -367,6 +367,8 @@ export function encounters(canvas, stage, camera, life, shade, request) {
     articulate(life.time, seconds);
   }
   function show(x) {
+    // Defer both the greeting and its hit target until the person is visible.
+    if (stage.hasAttribute("data-insert")) return off();
     ready = true;
     spot =
       (approach || shot === 3) &&

@@ -1,5 +1,6 @@
 // 余韻 • One native player, shared by the five shop stops, train and studio.
 // Leave the 3D room and its hit targets intact during a swipe or failed decode.
+import { komichi, streetFilms, streetRoot } from "./komichi";
 const films = [
   ["rocks","00:15","氷の音","On the rocks","PROPAGANDA"],
   ["noodle","00:40","湯気の向こう","A midnight bowl","MENYA HOTARU"],
@@ -9,7 +10,7 @@ const films = [
   ["fold","07:00","一枚の紙から","From a single fold","BEYOND HOURS"]
 ];
 const labels = {
-  expand:["映像を開く","View film"],close:["閉じる","Close"],prev:["前の映像","Previous film"],
+  inside:["店内","Inside"],outside:["路地","Street"],expand:["映像を開く","View film"],close:["閉じる","Close"],prev:["前の映像","Previous film"],
   next:["次の映像","Next film"],play:["再生","Play"],pause:["一時停止","Pause"],
   room:["店内へ","Shop view"],noodle:["ラーメン","Ramen"],latte:["ラテ","Latte"],film:["短編を見る","Watch films"]
 };
@@ -35,13 +36,13 @@ export function yoin(){
   const host=document.createElement("dialog");
   host.id="yoin";
   host.setAttribute("aria-labelledby","yoin-name");
-  host.innerHTML='<div class="yoin-view"></div><div class="yoin-head"><span>余韻　/　BEYOND HOURS</span><button type="button" class="dismiss" autofocus>'+art("close")+'</button></div>'+
+  host.innerHTML='<div class="yoin-view"></div><div class="yoin-head"><div class="yoin-switch"><button type="button" class="outside"></button><button type="button" class="inside"></button></div><span>余韻　/　BEYOND HOURS</span><button type="button" class="dismiss" autofocus>'+art("close")+'</button></div>'+
     '<div class="yoin-controls"><p class="yoin-time"></p><h2 id="yoin-name" aria-live="polite"></h2><div class="yoin-track"></div>'+
     '<div class="yoin-row"><span class="yoin-counter"></span><button type="button" class="prev">'+art("prev")+'</button><button type="button" class="transport"></button><button type="button" class="next">'+art("next")+'</button></div></div>';
   document.body.append(host);
   const el=q=>host.querySelector(q);
   const view=el(".yoin-view"),toggle=el(".transport");
-  for(const _ of films)el(".yoin-track").append(document.createElement('i'));
+  let collection=films, streetItem=null;
   const player=document.createElement("video");
   player.className="yoin-player";
   player.loop=player.muted=player.defaultMuted=player.playsInline=true;
@@ -103,16 +104,17 @@ export function yoin(){
     const {slot,i}=item;
     const id=++generation;
     clearTimeout(standby);
-    const name=films[i][0];
+    const name=(item.street?streetFilms:films)[i][0];
+    const dir=item.street?streetRoot:base;
     const phone=mobile.matches;
-    const url=base+name+(phone?"-m":"")+".mp4";
+    const url=dir+name+(phone?"-m":"")+".mp4";
     function reveal(){
       if(id!==generation||current!==item)return;
       slot.dataset.projected="";
       if(item.switcher)item.switcher.hidden=false;
     }
     if(host.open){
-      slot.style.backgroundImage='url("'+base+name+'.webp")';
+      slot.style.backgroundImage='url("'+dir+name+'.webp")';
       if(!manual&&(!moving()||userPause)){ transport("play"); return; }
       transport("pause");
     }
@@ -143,26 +145,36 @@ export function yoin(){
     });
   }
   function show(i){
-    reel=(i+films.length)%films.length;
-    const [name,time,ja,en,shop]=films[reel];
+    reel=(i+collection.length)%collection.length;
+    const [name,time,ja,en,shop]=collection[reel];
+    host.classList.toggle("street-film",collection===streetFilms);
+    el(".outside").setAttribute("aria-pressed",String(collection===streetFilms));
+    el(".inside").setAttribute("aria-pressed",String(collection===films));
+    const track=el(".yoin-track");
+    if(track.childElementCount!==collection.length)track.replaceChildren(...collection.map(()=>document.createElement("i")));
     el("#yoin-name").textContent=inline()?en:ja;
     el(".yoin-time").textContent=time+"　/　"+shop;
-    el(".yoin-counter").textContent="0"+(reel+1)+"　/　0"+films.length;
+    el(".yoin-counter").textContent="0"+(reel+1)+"　/　0"+collection.length;
     [...el(".yoin-track").children].forEach((tick,k)=>tick.classList.toggle("current",k===reel));
     view.dataset.reel=name;
     userPause=false;
-    start({slot:view,i:reel});
+    start({slot:view,i:reel,street:collection===streetFilms});
   }
-  function open(i){
+  function open(i,series=films){
     if(document.hidden)return;
     if(!host.open){
       clearTimeout(activate);
       pending=null;
       host.showModal();
     }
+    collection=series;
     show(i);
   }
+  el(".outside").onclick=()=>{if(collection!==streetFilms)open(reel+1,streetFilms)};
+  el(".inside").onclick=()=>{if(collection!==films)open(Math.max(0,reel-1))};
   function label(){
+    watch.querySelector("span").textContent=t("film");
+    for(const k of ["outside","inside"])el("."+k).textContent=t(k);
     for(const [b,i] of listeners){
       const what=t("expand")+" · "+films[i][inline()+2];
       b.title=what;
@@ -176,7 +188,7 @@ export function yoin(){
     el(".dismiss").setAttribute("aria-label",t("close"));
     for(const k of ["prev","next"])el("."+k).setAttribute("aria-label",t(k));
     if(host.open){
-      el("#yoin-name").textContent=films[reel][inline()+2];
+      el("#yoin-name").textContent=collection[reel][inline()+2];
       transport(player.paused?"play":"pause");
     }
   }
@@ -199,7 +211,10 @@ export function yoin(){
     else start(current,true);
   }
   toggle.onclick=pause;
-  host.addEventListener("keydown",ev=>{
+  // A #walk fragment can move focus to the body after the modal opens.
+  // Handle the very first arrow key on a deep link as well as button focus.
+  document.addEventListener("keydown",ev=>{
+    if(!host.open||ev.defaultPrevented||ev.altKey||ev.ctrlKey||ev.metaKey)return;
     if(ev.key==="ArrowLeft"||ev.key==="ArrowRight"){
       ev.preventDefault();
       show(reel+(ev.key==="ArrowLeft"?-1:1));
@@ -215,6 +230,7 @@ export function yoin(){
   };
   host.addEventListener("close",()=>{stop();view.style.backgroundImage="";update()});
   function pick(){
+    if(streetItem)return streetItem;
     let best=null,area=.16;
     for(const [node,item] of sources){
       const ratio=ratios.get(node)||0;
@@ -236,7 +252,7 @@ export function yoin(){
     pending=next;
     if(current&&current!==next){
       const room=current.wide||current.lens?.dataset.detail==="no"||current.lens?.dataset.detail==="display";
-      stop(room&&!next&&moving()&&!document.hidden);
+      stop((room||current.street)&&!next&&moving()&&!document.hidden);
     }
     if(next)activate=setTimeout(()=>{
       if(next===pending&&!host.open&&!document.hidden)start(next);
@@ -287,6 +303,14 @@ export function yoin(){
     }
     label();
   }
+  const watch=document.createElement("button");
+  watch.className="komichi-open yoin-open";
+  watch.hidden=true;
+  watch.type="button";
+  watch.setAttribute("aria-haspopup","dialog");
+  watch.innerHTML=art("expand")+"<span></span>";
+  watch.onclick=()=>open(Number(watch.dataset.index),streetFilms);
+  document.body.append(watch);
   document.addEventListener("walkready",stores);
   stores();
   document.querySelectorAll(".asagiri-shot").forEach((node,k)=>{
@@ -309,7 +333,12 @@ export function yoin(){
   }
   label();
   document.addEventListener("langchange",label);
+  const refreshStreet=komichi(host,moving,item=>{
+    streetItem=item;
+    update();
+  },watch);
   const sync=()=>{
+    refreshStreet();
     for(const item of sources.values())if(item.switcher)item.switcher.hidden=!moving()||(!item.wide&&item!==current);
     if(!host.open)return update();
     if(document.hidden||userPause||!moving()){player.pause();transport("play")}
@@ -321,11 +350,19 @@ export function yoin(){
   navigator.connection?.addEventListener("change",sync);
   window.addEventListener("pagehide",()=>player.pause());
   window.addEventListener("pageshow",()=>{if(current&&!userPause&&moving()&&!document.hidden)start(current)});
-  const entry=films.findIndex(row=>row[0]===new URLSearchParams(location.search).get("film"));
+  const requested=new URLSearchParams(location.search).get("film");
+  const series=streetFilms.some(row=>row[0]===requested)?streetFilms:films;
+  const entry=series.findIndex(row=>row[0]===requested);
   if(entry!==-1){
     const check=()=>{
       if(document.querySelector("#andon[open]")||document.documentElement.dataset.dusk==="waiting")return;
-      gate.disconnect();open(entry);
+      gate.disconnect();
+      open(entry,series);
+      const refocus=()=>requestAnimationFrame(()=>{
+        if(host.open&&!host.contains(document.activeElement))el(".dismiss").focus({preventScroll:true});
+      });
+      if(document.readyState==="complete")refocus();
+      else window.addEventListener("load",refocus,{once:true});
     };
     const gate=new MutationObserver(check);
     gate.observe(document.documentElement,{attributes:true,attributeFilter:["data-dusk"]});

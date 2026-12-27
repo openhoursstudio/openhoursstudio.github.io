@@ -58,7 +58,7 @@ summary:focus-visible {
 .alley {
   background:
     linear-gradient(90deg, #02090dc9, transparent 72%),
-    url(alley.webp) 74% center/cover no-repeat;
+    url(komichi/lane.webp) 50% center/cover no-repeat;
   transform-origin: 72% 55%;
 }
 .late,
@@ -671,7 +671,7 @@ summary:after {
   .alley {
     background:
       linear-gradient(transparent 37%, #030c11eb 70%, #030c11),
-      url(alley.webp) 74% center/cover;
+      url(komichi/lane.webp) 50% center/cover;
   }
   .late,
   .opening {
