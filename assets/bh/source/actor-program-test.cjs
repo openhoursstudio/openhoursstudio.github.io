@@ -32,9 +32,9 @@ async function compare() {
     const source = actor.material, uniforms = source.uniforms;
     if(source.defines.FITTED_ORBIT!==1)throw Error("Missing eyelid geometry on "+actor.name);
     const multi = text => text
-      .replace("const bool bar=false;", "uniform bool bar;")
+      .replace("uniform bool bar;", "const bool bar=" + !!uniforms.bar?.value + ";")
       .replace("const float table=1.;", "float table=palette.z;")
-      .replaceAll("float(STAFF_TILE)", "palette.z");
+      .replace("return floor(palette.z+.5);", uniforms.bar?.value ? "return 0.;" : "return floor(palette.z+.5);");
     return new A.ShaderMaterial({
       vertexShader: multi(source.vertexShader),
       fragmentShader: multi(source.fragmentShader),
@@ -60,7 +60,7 @@ async function compare() {
     for (const o of scene.children) o.visible = o.name === name;
     const actor = scene.children.find(o => o.visible);
     const fixed = actor.material, def = fixed.defines;
-    if (tile === null ? def.COUNTER_PAIR !== 1 : def.STAFF_TILE !== (tile === 0 ? 0 : undefined))
+    if (tile === null ? def.COUNTER_PAIR !== 1 : def.STAFF_TILE !== undefined || fixed.uniforms.bar.value !== (tile === 0))
       throw Error("Wrong portrait program for " + name);
     if (tile && fixed.uniforms.cafe.value !== (tile === 4)) throw Error("Wrong service station");
     if (def.SEPARATE_LOCKS || def.LEGACY_HEAD) throw Error("Unexpected legacy model");

@@ -61,24 +61,23 @@ def plaza(root):
             for ext,q in [('webp',88),('avif',76)]:
                 im.save(out/(stem+'.'+ext),quality=q)
 
-def run(root,idx):
+def run(root,idx,portrait=False):
     ff=get_ffmpeg_exe()
     name=SHOPS[idx+1]
-    folder=root/'principal'
-    n,fps,focus,crf=60,24,.5,20
-    dest=root/'web'
+    folder=root/('phone-master' if portrait else 'principal')
+    n,fps,crf=60,24,20
+    dest=root/('phone' if portrait else 'web')
     dest.mkdir(exist_ok=True,parents=True)
     with Image.open(folder/f'{idx}_000.png') as im:w,h=im.size
     assert (folder/f'{idx}_{n-1:03}.png').is_file(),name
-    left=round((w*focus-h*.50)/2)*2
     args=[ff,'-hide_banner','-loglevel','error','-y','-f','rawvideo','-pix_fmt','rgb24',
           '-s',f'{w}x{h}','-r',str(fps),'-i','-']
     paths=[]
-    for phone in (False,True):
+    for phone in [portrait]:
         path=dest/(name+('-m' if phone else '')+'.mp4')
         paths.append(path)
         res=f'scale={w}:{h}'
-        if phone:res=f'crop={h}:{h}:{left}:0,scale=768:768'
+        assert (h>w)==phone,"Use the portrait lens to render phone masters"
         args+=['-an','-vcodec','libx264','-threads','3','-preset','medium','-g',str(fps*2),
                '-maxrate','1440k' if phone else '3460k','-bufsize','950k' if phone else '2200k','-crf',str(crf+int(phone)),'-vf',res+':flags=lanczos:out_color_matrix=bt709,format=yuv420p,hqdn3d=3:2:5.4:4.2',
                '-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709',
@@ -89,7 +88,8 @@ def run(root,idx):
                 assert original.size==(w,h)
                 im=grade(original.convert('RGB'),name,i/n)
             if not i:
-                im.resize((1120,700),Image.Resampling.LANCZOS).save(dest/(name+'.webp'),quality=83)
+                image=im.resize((540,990) if portrait else (1120,700),Image.Resampling.LANCZOS)
+                image.save(dest/(name+('-m.webp' if portrait else '.webp')),quality=82 if portrait else 83)
             enc.stdin.write(im.tobytes())
         enc.stdin.close()
         if enc.wait():raise RuntimeError('encode failed')
@@ -108,7 +108,8 @@ def run(root,idx):
 if __name__=='__main__':
     p=argparse.ArgumentParser()
     p.add_argument('root',type=Path)
+    p.add_argument('--portrait',action='store_true')
     p.add_argument('take',choices=['torii']+SHOPS)
     arg=p.parse_args()
     if arg.take=='torii':plaza(arg.root)
-    else:run(arg.root,SHOPS.index(arg.take)-1)
+    else:run(arg.root,SHOPS.index(arg.take)-1,arg.portrait)

@@ -1,3 +1,4 @@
+import { nightSurvey, sampleStreet } from "./night-survey";
 import { primeDraw } from "./first-draw";
 import { timberScan } from "./timber-scan";
 import { glazing } from "./glazing";
@@ -33,6 +34,7 @@ vec3 mist(vec3 c,vec3 p){
 export function streetMaterial(shops, signs, grain, noise, light, print) {
   return facadeMaterial({
     ...light,
+    ...nightSurvey(),
     noise: { value: noise },
     shops: { value: shops },
     displayPaper: { value: displayPrint() },
@@ -60,6 +62,7 @@ function facadeMaterial(uniforms) {
     fragmentShader:
       haze + wetWindow + glazing + gardenShade + timberScan +
       `
+    ${sampleStreet}
     varying vec3 vPos,vNormal,vTint;
     varying vec2 vUV;
     varying float style;
@@ -91,6 +94,8 @@ function facadeMaterial(uniforms) {
         fresnel=paneReflectance(abs(v.x));
         vec3 ray=reflect(-v,warped);
         reflection=glassReturn(p,ray,offset,.36-.12*drops.w,fresnel,lampX,dawn);
+        vec3 opposite=reflectedBay(p,ray,1.08+min(2.4,span*23.));
+        reflection=reflection*(1.-.33*surveyWeight)+opposite*(.145+.68*fresnel);
         // Map tangent metres to the aperture. The shaded inside stop
         // prevents a grazing view from seeing an adjacent atlas tile.
         shiftUV=(offset+drops.xy*.26)*vec2(sign(p.x)/3.64,1./2.46);
@@ -177,6 +182,15 @@ function facadeMaterial(uniforms) {
           float head=length(person*vec2(1.23,1.))-.15;
           float shoulders=length(vec2(person.x*1.16,max(0.,person.y+.396)))-.29;
           c*=.24+.76*smoothstep(-.056,.094,min(head,shoulders));
+        }
+        // Stock and shelving from Cycles sit just behind the live grille.
+        // Doors themselves remain transparent to the real moving shop.
+        float faceOn=smoothstep(.35,.8,abs(n.x));
+        if(faceOn>0. && p.y<2.64 && abs(p.x)>2.17){
+          vec3 pos=p-vec3(0.,v.y,v.z)*(.087/max(.35,abs(v.x)));
+          vec3 shelf=elevation(pos,clamp(log2(max(.99,span*43.)),0.,3.));
+          float mask=streetZone(pos.z)*faceOn*smoothstep(.04,.18,inset);
+          c=mix(c,shelf*vec3(1.38,1.25,1.22),mask*.79);
         }
         float level=sin(p.z*1.72+ray.z*3.1+wet*.13);
         float glint=exp(-19.*abs(level-.36));
@@ -385,6 +399,7 @@ function pavementMaterial(uniforms) {
     fragmentShader:
       haze +
       `
+   ${sampleStreet}
    varying vec3 ground;
    varying vec4 projected;
    uniform sampler2D pavement,image,noise,iron,sumi,roadScan;
@@ -458,10 +473,20 @@ function pavementMaterial(uniforms) {
      float grit=mix(height,aggregate,.34);
      float blurWidth=.047*roughWet*roughWet+.011*roughWet;
      vec3 reflectance=wetImage(image,projected,mirrorVP,V,bend,distanceToEye,blurWidth,compact);
+     // The live planar mirror still carries people, hand ripples and moving
+     // lights. Restore the fine luminous shop edges lost in the half-res pass.
+     vec3 r=reflect(-V,normalize(N+vec3(bend.x,0.,bend.y)*.52));
+     vec3 windows=reflectedBay(ground,r,.97+min(3.,6.4*roughWet+distanceToEye*.094));
+     reflectance+=windows*(.33+.93*glass);
+     vec2 uv=vec2((6.-ground.z)/36.,(552.+clamp(.5+ground.x/6.,.06,.94)*96.)/768.);
+     vec3 key=textureLod(survey,uv,.5).rgb;
+     if(dawn>.01)key=mix(key,textureLod(survey,uv+vec2(0.,112./768.),.5).rgb,dawn*dawn);
+     key*=streetZone(ground.z);
      float wet=waterReturn(dot(N,V),pool,roughWet,smoothstep(.032,.32,grit));
      wet*=.86+.19*smoothstep(.27,.65,aggregate)+.035*meniscus;
      float edge=1.-smoothstep(1.975,2.34,abs(ground.x));
      vec3 c=vec3(.018,.031,.043)*height*height+reflectance*wet;
+     c+=key*(.02+.089*grit)*(1.-.51*glass);
      // Diffuse horizon and two far practicals beyond the mirrored set.
      vec3 panorama=streetBounce(N);
      c+=panorama*(.003+.006*height)*(.93-.47*pool);
@@ -587,6 +612,7 @@ export function wetStreet(
   });
   const project = new T.Matrix4();
   const uniforms = {
+    ...nightSurvey(),
     pavement: { value: stone },
     walkingMark: { value: new T.Vector3() },
     roadScan: { value: stone },
@@ -640,7 +666,7 @@ export function wetStreet(
       probe.position.set(0, 1.49, z + 1.2);
       probe.lookAt(x, 1.32, z);
       probe.layers.set(0);
-      primeDraw(renderer, visitor, probe, optics.film);
+      primeDraw(renderer, visitor, probe, optics.film, scene);
     }
     scene.add(...group.children);
   }

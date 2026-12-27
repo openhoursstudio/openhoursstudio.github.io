@@ -7,7 +7,7 @@ const { readFileSync } = require("node:fs");
 const path = require("node:path");
 const assert = require("node:assert/strict");
 
-async function sample({ source, projection, pixels, relief }) {
+async function sample({ source, projection, pixels, relief, transport }) {
   const canvas = document.createElement("canvas");
   const size = 192;
   canvas.width = canvas.height = size;
@@ -87,10 +87,16 @@ async function sample({ source, projection, pixels, relief }) {
   gl.useProgram(program);
   gl.disable(gl.DITHER);
   const loc = (n) => gl.getUniformLocation(program, n);
-  for (const [unit, name, data] of [[0, "houseMap", pixels], [1, "captured", relief]]) {
+  for (const [unit, name, data] of [
+    [0, "houseMap", pixels],
+    [1, "captured", relief],
+    [2, "portraitTransport", transport],
+  ]) {
     const image = new Image();
     image.src = "data:image/webp;base64," + data;
     await image.decode();
+    if (name === "portraitTransport" && (image.width !== 672 || image.height !== 352))
+      throw Error("Transport study does not match the live UV chart");
     gl.activeTexture(gl.TEXTURE0 + unit);
     gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
     gl.uniform1i(loc(name), unit);
@@ -143,6 +149,20 @@ async function sample({ source, projection, pixels, relief }) {
       }
     }
     if(responsive<500)throw Error("Missing skin film in close-up");
+    // Nao and Kaede use livingSkin() under the umbrellas as well.
+    // Exercise that shared branch separately from the interior response.
+    if (i >= 3) {
+      gl.uniform1i(loc("transportReady"), 1);
+      gl.uniform1f(loc("grainScale"), .000004);
+      const canopy = draw(i, .74, true, size);
+      gl.uniform1f(loc("grainScale"), .0024);
+      const canopyFar = draw(i, .74, true, 12);
+      gl.uniform1i(loc("transportReady"), 0);
+      if (!canopy.some((v,j) => Math.abs(v - portrait[j]) > 2))
+        throw Error("Street portrait lost its baked light");
+      if (canopyFar.some((v,j) => j%4 !== 3 && v))
+        throw Error("Street shading remained active outside portrait range");
+    }
     gl.uniform1f(loc("grainScale"),0);
     gl.uniform1i(loc("blockers"),1);
     gl.uniform1f(loc("rotated"),0);
@@ -177,6 +197,27 @@ async function sample({ source, projection, pixels, relief }) {
     const close = draw(i, .74, true, size);
     const again = draw(i, .74, true, size);
     const distant = draw(i, .74, true, 12);
+    // Same program with the actual Blender visibility and thickness
+    // study bound. A missing map must restore the same relief exactly.
+    gl.uniform1i(loc("transportReady"), 1);
+    const lit = draw(i, .74, true, size);
+    const repeatLit = draw(i, .74, true, size);
+    const distantLit = draw(i, .74, true, 12);
+    gl.uniform1i(loc("transportReady"), 0);
+    const fallback = draw(i, .74, true, size);
+    if (lit.some((v,j) => v !== repeatLit[j])) throw Error("Unstable portrait transport");
+    if (distantLit.some((v,j) => v !== distant[j])) throw Error("Unresolved portrait transport");
+    if (fallback.some((v,j) => v !== close[j])) throw Error("Missing portrait map changed relief");
+    let shaded = 0, peak = 0, saturated = 0;
+    for (let k = 0; k < lit.length; k++) {
+      if (k % 4 === 3) continue;
+      const step = Math.abs(lit[k] - close[k]);
+      if (step > 2) shaded++;
+      peak = Math.max(peak, step);
+      if (lit[k] === 255) saturated++;
+    }
+    if (shaded < 500 || peak > 36 || saturated >= 350)
+      throw Error("Portrait transport out of range " + JSON.stringify({i, shaded, peak, saturated}));
     gl.uniform1i(loc("scanned"), 0);
     if (again.some((v,j) => v !== close[j])) throw Error("Unstable skin relief");
     if (distant.some((v,j) => v !== far[j])) throw Error("Distant skin relief did not fade");
@@ -187,7 +228,8 @@ async function sample({ source, projection, pixels, relief }) {
     }
     if (resolved < 500 || clipped >= 350)
       throw Error("Invalid skin relief " + JSON.stringify({i, resolved, clipped}));
-    results.push({ responsive, changed, lamps, hot, resolved, clipped, quiet: far.every((v,j) => v === flat[j]) });
+    results.push({ responsive, changed, lamps, hot, resolved, clipped, shaded, peak, saturated,
+      quiet: far.every((v,j) => v === flat[j]) });
   }
   return results;
 }
@@ -208,9 +250,13 @@ async function sample({ source, projection, pixels, relief }) {
   try {
     const page = await browser.newPage();
     const relief = readFileSync(path.join(__dirname, "..", "relief.webp")).toString("base64");
+    const data = readFileSync(path.join(__dirname, "..", "portrait-transport.webp"));
+    assert(data.length < 100000, "Portrait transport exceeds the mobile budget");
+    const transport = data.toString("base64");
     for (const name of ["counter", "counter-small"]) {
       const pixels = readFileSync(path.join(__dirname,"..",name+".webp")).toString("base64");
-      const results = await page.evaluate(sample, { source: m.exports.skinResponse, projection: m.exports.headProjection, pixels, relief });
+      const results = await page.evaluate(sample, { source: m.exports.skinResponse,
+        projection: m.exports.headProjection, pixels, relief, transport });
       console.log(name, results);
       for (const { changed, lamps, hot, quiet } of results) {
         assert(changed > 900 && lamps > 8000, "missing relief or direct light");

@@ -16,11 +16,13 @@ p.add_argument('--samples',type=int,default=10)
 p.add_argument('--width',type=int,default=880)
 p.add_argument('--frames',type=int,default=1)
 p.add_argument('--pack',type=Path)
+p.add_argument('--portrait',action='store_true')
 p.add_argument('--exr',action='store_true')
 a=p.parse_args(sys.argv[sys.argv.index('--')+1:])
 a.stage.mkdir(exist_ok=True,parents=True)
 s=settings(a.samples,a.width)
 s.render.resolution_y=round(a.width*5/16)*2
+if a.portrait:s.render.resolution_y=round(a.width*11/12)*2
 s.render.fps=24
 s.cycles.max_bounces=4
 s.cycles.glossy_bounces=2
@@ -34,6 +36,14 @@ if a.exr:
     s.render.image_settings.exr_codec='ZIP'
     s.render.image_settings.color_depth='32'
 cam=machi.build(s,a.assets)
+def pose(n,u):
+    machi.aim(cam,n,u)
+    if a.portrait:
+        # Keep the shop front in the middle and expose sky and stone beyond
+        # the landscape gate instead of cropping the noren out of frame.
+        cam.data.lens=40 if n<0 else 31
+        cam.data.shift_y=.085 if n<0 else -.072
+        cam.data.dof.aperture_fstop=2.4
 print('built',len(s.objects),flush=True)
 for n in a.shots:
     for frame in range(a.frames):
@@ -41,7 +51,7 @@ for n in a.shots:
         out=dest.with_suffix('.exr' if a.exr else '.png')
         if out.exists():continue
         then=time.perf_counter()
-        machi.aim(cam,n,frame/a.frames)
+        pose(n,frame/a.frames)
         s.render.filepath=str(out)
         bpy.ops.render.render(write_still=True)
         print(n,frame,round(time.perf_counter()-then,3),flush=True)
@@ -52,7 +62,7 @@ if a.pack:
         s.timeline_markers.new('Lane' if n<0 else machi.names[n],frame=start)
         for f in range(a.frames):
             u=f/a.frames
-            machi.aim(cam,n,u)
+            pose(n,u)
             for obj in [cam,*machi.lampRig]:
                 obj.keyframe_insert(data_path='rotation_euler',frame=start+f)
             cam.keyframe_insert(data_path='location',frame=start+f)

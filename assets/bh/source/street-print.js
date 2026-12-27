@@ -62,6 +62,125 @@ function ironwork(g) {
   g.restore();
 }
 
+// Match front.py's six fasciae and drapes without allocating another atlas.
+// Labels are painted in physical sign proportions, even for the short last cell.
+const shops = [
+  ["PROPAGANDA", "WHISKY     &     COCKTAILS", "#ffae85", "#211a19", 0x232327, 0xffac57, 0, 780, 1024, 134],
+  ["麺  屋   蛍", "自 家 製 麺", "#ffdeae", "#35211b", 0x663219, 0xffb468, 512, 0, 512, 96],
+  ["楓", "珈 琲 と 菓 子", "#ffe4b4", "#132d2e", 0x573321, 0xffcc89, 512, 96, 512, 96],
+  ["花  日  和", "F L O W E R S", "#ffdac6", "#506b61", 0x3f806f, 0xffdcb9, 0, 512, 1024, 134],
+  ["音  景", "ONKEI    RECORDS", "#e4faff", "#132738", 0x1e252b, 0x87faff, 0, 646, 1024, 134],
+  ["喫  茶  店", "自 家 焙 煎", "#ffdeae", "#2a2520", 0x633924, 0xffc97c, 0, 914, 1024, 110],
+];
+const drapes = [
+  [1, "#bd271a", 4, .58],
+  [2, "#1a7062", 3, .454],
+  [5, "#75452e", 4, .465],
+];
+
+function fascias(g) {
+  const circle = (x, y, r, color, stroke = 0) => {
+    g.beginPath();
+    g.arc(x, y, r, 0, 2 * Math.PI);
+    if (stroke) {
+      g.strokeStyle = color;
+      g.lineWidth = stroke;
+      g.stroke();
+    } else {
+      g.fillStyle = color;
+      g.fill();
+    }
+  };
+  shops.forEach(([title, sub, ink, enamel, , , sx, sy, w, h], shop) => {
+    g.save();
+    g.translate(sx, sy);
+    g.scale(w / 840, h / 100);
+    g.beginPath();
+    g.rect(0, 0, 840, 100);
+    g.clip();
+    g.fillStyle = enamel;
+    g.fillRect(0, 0, 840, 100);
+    const wash = g.createLinearGradient(0, 0, 840, 76);
+    wash.addColorStop(0, "#080302b5");
+    wash.addColorStop(.24, "#0b111765");
+    wash.addColorStop(.69, "#01121852");
+    wash.addColorStop(.86, "#568ba12e");
+    wash.addColorStop(1, "#03040796");
+    g.fillStyle = wash;
+    g.fillRect(0, 0, 840, 100);
+    g.strokeStyle = "#cca26e";
+    g.lineWidth = 1.15;
+    g.strokeRect(10, 5, 820, 90);
+    for (const x of [22, 818]) {
+      for (const y of [15, 85]) circle(x, y, 2, "#b69e6e");
+    }
+    if (shop === 4) {
+      for (const s of [-1, 1]) {
+        const x = 420 + s*285;
+        circle(x, 50, 37, "#0b121b");
+        circle(x, 50, 31, "#8eeeff", 2);
+        circle(x, 50, 12, "#ff6d43");
+        g.fillStyle = "#8eeeff";
+        for (const y of [42, 54]) g.fillRect(420 + s*188 - 45, y, 90, 3);
+      }
+    }
+    g.shadowColor = ink;
+    g.shadowBlur = 7;
+    g.fillStyle = ink;
+    g.font = shop === 0
+      ? '600 49px "Helvetica Neue", Arial, sans-serif'
+      : '700 54px "Yu Gothic","Hiragino Kaku Gothic ProN",sans-serif';
+    g.fillText(title, 420, 40, 738);
+    g.shadowBlur = 0;
+    g.fillStyle = "#ffcf98";
+    g.font = '600 14px "Yu Gothic","Hiragino Kaku Gothic ProN",sans-serif';
+    g.fillText(sub, 420, 80);
+    g.restore();
+  });
+  // Each panel has its own UV island. The printed roundels and folded
+  // hems move with the timber rail's cloth pass in the existing shader.
+  drapes.forEach(([, dye, count, h], row) => {
+    const length = h * 200;
+    const width = 342 / count;
+    for (let j = 0; j < count; j++) {
+      g.save();
+      g.translate(512 + row * 168 + j * 168 / count, 192);
+      g.scale(168 / count / width, 140 / length);
+      g.fillStyle = dye;
+      g.fillRect(0, 0, width + .5, length);
+      if (j > 0 && j < count - 1) {
+        g.save();
+        g.translate(width / 2, length * .53);
+        const linen = "#ffebc1";
+        circle(0, 0, 19, linen, 2);
+        circle(0, 0, 14, linen, .9);
+        g.fillStyle = linen;
+        for (let p = 0; p < 8; p++) {
+          g.rotate(Math.PI / 4);
+          g.beginPath();
+          g.moveTo(0, 1);
+          g.lineTo(-2, 6);
+          g.lineTo(0, 12);
+          g.lineTo(2, 6);
+          g.fill();
+        }
+        g.restore();
+      }
+      g.fillStyle = "#ffe6b7";
+      g.fillRect(0, length-7, width, 1.6);
+      g.fillRect(0, length-4, width, .75);
+      const folds = g.createLinearGradient(0, 0, width, 0);
+      for (let k=0;k<=18;k++) {
+        const shade = Math.pow(.5+.5*Math.cos(k*.94+j*1.4),3);
+        folds.addColorStop(k/18, "rgba(25,6,3,"+(.31*shade)+")");
+      }
+      g.fillStyle = folds;
+      g.fillRect(0, 0, width, length);
+      g.restore();
+    }
+  });
+}
+
 export function streetPrint() {
   const c = document.createElement("canvas");
   c.width = 2048;
@@ -71,25 +190,7 @@ export function streetPrint() {
   ironwork(g);
   g.textAlign = "center";
   g.textBaseline = "middle";
-  for (const cafe of [false, true]) {
-    const y = cafe ? 96 : 0;
-    g.fillStyle = cafe ? "#083637" : "#b01009";
-    g.fillRect(512, y, 512, 96);
-    g.strokeStyle = g.fillStyle = cafe ? "#f8d69c" : "#ffeed0";
-    g.lineWidth = 2;
-    g.strokeRect(520, y + 7, 496, 82);
-    g.font = cafe ? "bold 53px Georgia, serif" : 'bold 61px "Yu Mincho", serif';
-    g.fillText(cafe ? "Kaede & Kettle" : "麺 屋 ほ た る", 768, y + 50, 440);
-    const x = cafe ? 768 : 512;
-    g.fillStyle = cafe ? "#09373c" : "#97211c";
-    g.fillRect(x, 192, 256, 140);
-    g.fillStyle = "#ffebcc";
-    g.font = 'bold 67px "Yu Mincho", serif';
-    [...(cafe ? "珈琲" : "中華そば")].forEach((ch, i) =>
-      g.fillText(ch, x + (cafe ? 96 : 32) + 64 * i, 261, 53),
-    );
-    for (const v of [207, 316]) g.fillRect(x, v, 256, 2);
-  }
+  fascias(g);
   for (let i = 0; i < 4; i++) {
     const x = 512 + 128 * i;
     g.fillStyle = "#13212e";
@@ -129,21 +230,7 @@ export function streetPrint() {
   g.font = "bold 18px monospace";
   g.fillText("H O T", 844, 488);
   g.fillText("C O L D", 964, 488);
-  for (const [i, title, bg, ink] of [
-    [0, "花 日 和", "#643d38", "#ffe9c9"],
-    [1, "ONKEI   RECORDS", "#16233b", "#ffc892"],
-    [3, "純喫茶　朝霧", "#34281f", "#ffe7b3"],
-    [2, "P R O P A G A N D A", "#551a20", "#ffc989"],
-  ]) {
-    const y = i === 3 ? 914 : 512 + i * 134;
-    g.fillStyle = bg;
-    g.fillRect(0, y, 1024, 134);
-    g.strokeStyle = g.fillStyle = ink;
-    g.lineWidth = 2;
-    g.strokeRect(12, y + 7, 1000, 120);
-    g.font = i === 0 ? '700 92px "Yu Mincho",serif' : "700 76px Georgia,serif";
-    g.fillText(title, 512, y + (i === 3 ? 55 : 68), 940);
-  }
+  // Fasciae occupy the lower four rows of the existing print sheet.
   const map = new T.CanvasTexture(c);
   map.colorSpace = T.SRGBColorSpace;
   map.anisotropy = 2;
@@ -158,7 +245,7 @@ const uv = (x, y, w, h) => [
 ];
 
 export function shopDoor(town, details, side, z) {
-  const cafe = side > 0;
+  const shop = z > -6 ? 0 : z > -11 ? 1 : z > -16 ? 2 : z > -21 ? 3 : z > -25 ? 4 : 5;
   const panel = (u, y, depth, width, height, ink) => {
     const x = side * depth;
     const l = z + side * (u - width * 0.5),
@@ -173,22 +260,16 @@ export function shopDoor(town, details, side, z) {
       ink,
     );
   };
-  const timber = cafe ? 0x684636 : 0x54211b;
-  town.box(side * 2.67, 2.48, z, 0.15, 0.46, 2.48, timber);
-  panel(
-    0,
-    2.271,
-    2.588,
-    2.378,
-    0.415,
-    z < -25
-      ? uv(0, 914, 1024, 110)
-      : z < -16
-        ? uv(0, cafe ? 646 : 512, 1024, 134)
-        : z > -6
-          ? uv(0, 780, 1024, 134)
-          : uv(512, cafe ? 96 : 0, 512, 96),
-  );
+  const [, , , , timber, lamp, sx, sy, sw, sh] = shops[shop];
+  // Continuous lintel and a thin undercut on the brass lip. Keep the
+  // sliding doorway and its entire clear aperture free of fixed geometry.
+  town.box(side * 2.60, 2.48, z, .218, .465, 3.46, timber);
+  panel(0, 2.272, 2.483, 3.35, .406, uv(sx, sy, sw, sh));
+  details.box(side * 2.50, 2.252, z, .07, .017, 3.40, 0x987049);
+  for (const a of [-1.47, -.55, .55, 1.47]) {
+    details.box(side*2.554, 2.241, z+a, .106, .016, .106, 0x1d1412);
+    details.box(side*2.554, 2.227, z+a, .074, .013, .074, lamp, 3);
+  }
   // Inset sliding doors and a heavy threshold behind separated noren strips.
   town.box(side * 2.664, 0.18, z, 0.68, 0.06, 1.91, 0x817773);
   for (const s of [-1, 1]) {
@@ -211,22 +292,81 @@ export function shopDoor(town, details, side, z) {
       0xebb969,
     );
   }
-  if (z < -16 || z > -6) return;
-  town.rod(
-    [side * 2.491, 2.202, z - 1.026],
-    [side * 2.491, 2.202, z + 1.026],
-    0.027,
-    timber,
-  );
-  for (let i = 0; i < 4; i++)
-    panel(
-      (i - 1.5) * 0.417,
-      1.593 + 0.015 * Math.cos(i * 4),
-      2.489 - 0.012 * i,
-      0.404,
-      0.622,
-      uv((cafe ? 768 : 512) + i * 64, 192, 64, 140),
+  // Three shops have a woven noren. Fold the hem and cording into the
+  // live vertex motion, preserving uninterrupted UVs across each pleat.
+  const row = drapes.findIndex(([id]) => id === shop);
+  if (row !== -1) {
+    town.rod(
+      [side * 2.491, 2.202, z - 1.026],
+      [side * 2.491, 2.202, z + 1.026],
+      .021, timber,
     );
+    const [, , count, height] = drapes[row];
+    for (let i=0;i<count;i++) {
+      const w=1.74/count, left=w*(i-count*.5);
+      const [x0, y0, x1, y1]=uv(512+168*row+i*168/count,192,168/count,140);
+      const at = (u, top) => {
+        const wave = Math.sin(u*11+i*1.6);
+        const d = 2.495-.022*wave;
+        const y = top ? 2.205 : 2.205-height+.013*wave+.012*Math.cos(i*4);
+        return [side*d, y, z+side*(left+.009+(w-.018)*u)];
+      };
+      for(let j=0;j<9;j++) {
+        const start=j/9, end=(j+1)/9;
+        town.face(at(start,false), at(end,false), at(end,true), at(start,true),
+          0xffffff,5,[x0+(x1-x0)*start,y0,x0+(x1-x0)*end,y1]);
+      }
+    }
+  }
+  if (shop === 0) {
+    // Amber transom, with the same thin fins as the backlit whisky case.
+    town.box(side*2.518,2.139,z,.064,.143,1.874,0xff9638,3);
+    for(let i=0;i<20;i++)
+      details.box(side*2.469,2.139,z+(i-9.5)*.094,.038,.153,.024,0x68401e);
+    details.box(side*2.472,2.06,z,.067,.018,1.92,0xb18448);
+    for(const dir of [-1,1]) {
+      for(const y of [.72,1.14,1.56,2.106])
+        details.box(side*2.558,y,z+1.314*dir,.043,.013,.78,0xff974d,3);
+    }
+  }
+  if (shop === 3) {
+    // A projecting sage-and-canvas shade, with a folded scalloped edge.
+    const tip=(u,y)=>[side*2.18,y,z+u*side];
+    const root=u=>[side*2.545,2.243,z+u*side];
+    for(let i=0;i<15;i++) {
+      const a=(i-7.5)*.238, b=a+.238;
+      const col=i%2 ? 0x4d8c79 : 0xffe6bf;
+      town.face(tip(a,2.119),tip(b,2.119),root(b),root(a),col);
+      town.face(root(a),root(b),tip(b,2.119),tip(a,2.119),col);
+      const hem=t=>tip(a+.238*t,2.058-.066*Math.sin(t*Math.PI));
+      for(let j=0;j<6;j++)
+        town.face(hem(j/6),hem((j+1)/6),tip(a+.238*(j+1)/6,2.119),
+          tip(a+.238*j/6,2.119),col);
+    }
+    details.box(side*2.202,2.112,z,.034,.029,3.588,0x446257);
+  }
+  if (shop === 4) {
+    // Neon blade returns stand clear of the mobile slider.
+    for(const s of [-1,1])
+      town.box(side*2.548,1.223,z+.901*s,.021,1.945,.013,lamp,3);
+    town.box(side*2.548,2.198,z,.026,.014,1.824,lamp,3);
+  }
+  if (shop === 2 || shop === 3 || shop === 5) {
+    for(const sign of [-1,1]) {
+      const x=side*2.365, mid=z+sign*1.013, top=shop===3?1.792:1.955;
+      details.rod([x,top+.085,mid],[x,2.249,mid],.008,0x47372b,4);
+      details.rod([x,top+.09,mid],[x,top+.123,mid],.047,0xbb8b57,8);
+      // Four profiled ceramic sections, all submitted with nearby trim.
+      const bead=(a,b)=>[x+.105*Math.cos(a)*Math.cos(b),top+.107*Math.sin(a),
+        mid+.105*Math.cos(a)*Math.sin(b)];
+      for(let i=0;i<4;i++)for(let j=0;j<9;j++) {
+        const a=(i-2)*.73,b=j*Math.PI*2/9;
+        const next=(j+1)*Math.PI*2/9;
+        details.face(bead(a,b),bead(a+.73,b),bead(a+.73,next),bead(a,next),
+          i===0 ? 0xfeb464 : 0xffdda4,3);
+      }
+    }
+  }
 }
 
 // Match the Blender prop's coordinate frame. Add the inserts only once the

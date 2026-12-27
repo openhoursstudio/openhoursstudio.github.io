@@ -1,3 +1,4 @@
+import { lanternStrings } from "./night-survey";
 import { lanternSites } from "./alley-lamps.mjs";
 import { timberSurface } from "./timber-scan";
 import { bambooMask } from "./street-shadow";
@@ -142,17 +143,17 @@ function shopSigns() {
   g.textBaseline = "middle";
   const copy = [
     "居酒屋",
-    "らーめん",
+    "麺屋蛍",
     "焼鳥",
     "酒",
     "食堂",
-    "喫茶",
+    "楓",
     "横丁",
     "串焼",
     "花日和",
-    "音盤",
+    "音景",
     "洋酒",
-    "純喫茶",
+    "喫茶店",
     "おでん",
     "立呑み",
     "寿司",
@@ -162,17 +163,17 @@ function shopSigns() {
     const x = i * 128;
     const bg = [
       "#ff2b29",
-      "#ffdeb0",
+      "#ffe4b9",
       "#101013",
       "#ffe8cb",
       "#0d2028",
-      "#e6511e",
+      "#185044",
       "#062534",
       "#fb3620",
-      "#3f4e42",
-      "#131d3c",
-      "#231118",
-      "#4b332a",
+      "#426c5c",
+      "#152b3c",
+      "#221917",
+      "#ffe9c3",
       "#203346",
       "#fff2c3",
       "#254452",
@@ -188,9 +189,9 @@ function shopSigns() {
       "#ff7157",
       "#220d08",
       "#ffddcf",
-      "#ffcb88",
-      "#f94927",
-      "#fff4d2",
+      "#b0f4ff",
+      "#ffb363",
+      "#582916",
       "#f8e3ac",
       "#231912",
       "#f8f8df",
@@ -234,23 +235,32 @@ function shopSigns() {
       }
     }
     if (i === 3 || i === 5) {
-      // The brewery's round crest and a tiny counter seal.
+      // Brewery crest and a cup in profile above Kaede's single glyph.
       g.beginPath();
       g.arc(x + 64, i === 3 ? 261 : 91, i === 3 ? 56 : 27, 0, Math.PI * 2);
       g.stroke();
-      if (i === 5) g.fillRect(x + 51, 84, 26, 14);
+      if (i === 5) {
+        g.fillRect(x + 49, 84, 23, 14);
+        g.fillRect(x + 45, 102, 36, 2);
+        g.strokeRect(x + 71, 86, 8, 8);
+        g.font = "600 21px Georgia, serif";
+        g.fillText("KAEDE", x + 64, 345);
+      }
     }
     if (i === 2 || i === 4) {
       g.shadowColor = ink;
       g.shadowBlur = 8;
     }
-    g.font = "bold 91px 'Yu Mincho','Hiragino Mincho ProN',serif";
+    const tenant = i === 1 || i === 5 || (i >= 8 && i <= 11);
+    g.font = tenant
+      ? '700 87px "Yu Gothic","Hiragino Kaku Gothic ProN",sans-serif'
+      : "bold 91px 'Yu Mincho','Hiragino Mincho ProN',serif";
     const crest = i >= 8 && i <= 10;
     const step = Math.min(138, (crest ? 321 : 435) / s.length);
     [...s].forEach((ch, j) => {
       const y = (crest ? 296 : 261) + (j - (s.length - 1) / 2) * step;
       if (ch === "ー") g.fillRect(x + 60, y - 31, 8, 66);
-      else g.fillText(ch, x + 64, y);
+      else g.fillText(ch, x + 64, y, 97);
     });
     g.shadowBlur = 0;
     if (i === 7 || i === 3) {
@@ -272,6 +282,7 @@ export function build(scene, material) {
   const town = batch(material),
     details = batch(material);
   const { box, face, rod } = town;
+  lanternStrings(town);
   const lights = [];
   const cedar = 0x5c3023,
     metal = 0x3f5154,
@@ -329,11 +340,12 @@ export function build(scene, material) {
             : [3, 0, 1, 3, 2, 1, 0, 2, 3, 1, 0]
         )[i];
       const high = 6.2 + Math.cos(i * 25.8 + S) * 0.7;
+      const bar = S === 1 && i === 3;
       const feature =
         (S < 0 && (i === 4 || i === 7 || i === 9)) ||
         (S > 0 && (i === 6 || i === 8));
       if (feature) shopDoor(town, details, S, z);
-      if (S === 1 && i === 3) shopDoor(town, details, S, -3.75);
+      if (bar) shopDoor(town, details, S, -3.75);
       box(
         x + S * 0.84,
         high / 2,
@@ -428,7 +440,8 @@ export function build(scene, material) {
         0.065,
         0.044,
         2.96,
-        i % 4 === 0 ? blue : lit,
+        feature ? (S === 1 && i === 8 ? 0x8febff : 0xffc583)
+          : i % 4 === 0 ? blue : lit,
         3,
       );
       // Upper apartments, lintels, mullions and rusted downpipes.
@@ -459,7 +472,9 @@ export function build(scene, material) {
             (S === 1 && i === 3) || (S === -1 && i === 1)
               ? 3.72
               : 2.99 + 0.47 * Math.sin(12 * i + S),
-          sz = z - 1.12;
+          // The first shop has an offset door. The return sign and the
+          // coloured bounce belong beside its actual jamb, not its centre.
+          sz = bar ? -5.31 : z - (feature ? 1.52 : 1.12);
         // Each tenant's blade and curb lantern agree with its actual door.
         const ix = (
           S < 0
@@ -473,8 +488,8 @@ export function build(scene, material) {
           2.1,
           3.4,
           [
-            0xff4122, 0xffbb60, 0xff2518, 0xff8520, 0x10efff, 0xff5611,
-            0xff4320, 0xff3108, 0xff8f72, 0x7c97ff, 0xff3421, 0xffad56,
+            0xff4122, 0xffbb60, 0xff2518, 0xff8520, 0x10efff, 0xffc487,
+            0xff4320, 0xff3108, 0xffad97, 0x72dbff, 0xff793c, 0xffad56,
             0xe27332, 0xffbe56, 0x66dcff, 0xff4823,
           ][ix],
         ]);

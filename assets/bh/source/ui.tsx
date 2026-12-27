@@ -128,7 +128,17 @@ if (street) {
   if (performance.getEntriesByName("bh:arrival", "mark").length) {
     // Fetch during the entrance. A skip, timeout or an unusually late UI
     // module must not strand the first street render until the next scroll.
-    const ready = () => document.dispatchEvent(new Event("bh:foyer"));
+    const ready = () => {
+      document.dispatchEvent(new Event("bh:foyer"));
+      // Overlap the street with the existing umbrella animation. No
+      // new startup gate, no second GL context on reduced/short pages.
+      if (innerHeight > 660 && window.DecompressionStream && !document.hidden &&
+          !location.hash && scrollY <= innerHeight && !navigator.connection?.saveData &&
+          !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        nearby = true;
+        prepare();
+      }
+    };
     if (innerHeight > 660 && window.DecompressionStream) {
       import("./lanterns")
         .then(({ primeStreet }) => loaded ? undefined : primeStreet(street))

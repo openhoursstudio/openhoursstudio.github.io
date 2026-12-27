@@ -28,6 +28,16 @@ async function run(browser,width,mode="normal"){
       return v&&v.currentSrc.endsWith("/"+url)&&v.currentTime>0&&!v.paused&&v.muted&&v.playsInline&&v.loop;
     },[modal?"#yoin [data-projected] video":".passage[data-komichi] .komichi-take[data-projected] video",name+(mobile?"-m":"")+".mp4"]);
     assert.equal(await page.locator("video.yoin-player").count(),1);
+    const dimensions=await page.locator("video.yoin-player").evaluate(v=>[v.videoWidth,v.videoHeight]);
+    if(stops.some(([take])=>take===name)){
+      if(mobile)assert.deepEqual(dimensions,[648,1188],"Expected the portrait master for "+name);
+      else assert(dimensions[0]>dimensions[1],"Expected landscape for "+name);
+    }
+    // A decoded frame can still be dissolving over the previous poster.
+    if(!modal)await page.waitForFunction(()=> {
+      const shot=document.querySelector(".komichi-take[data-projected]");
+      return shot && getComputedStyle(shot).opacity==="1";
+    });
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
   };
   try{

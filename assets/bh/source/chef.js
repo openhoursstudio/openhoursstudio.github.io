@@ -23,18 +23,12 @@ import { inFocus } from "./close-focus.mjs";
 // Staff are a single shared optional plate. Each room uploads just its own
 // half. Let frustum culling account for each aspect ratio. Keep the same clock
 // as the steam so an interrupted scroll can also stop at the threshold.
-// The bar has a dedicated light, glass and car pass. Share the other
-// program across the kitchen and café so a second driver pipeline does
-// not need to be created during the barista's first line.
+// Use one program for all three staff. A uniform selects the light,
+// grip and portrait, keeping the bar's shader hot at the ramen door.
 let kitchen;
 const station = `
-#ifdef STAFF_TILE
-const bool bar=true;
-const bool cafe=false;
-#else
-const bool bar=false;
+uniform bool bar;
 uniform bool cafe;
-#endif
 `;
 const vertex = `
 ${facial}
@@ -462,7 +456,7 @@ export function bartender(scene, props, canvas, mount, host = plate("bartender")
       cast = new T.Mesh(
         geo,
         new T.ShaderMaterial({
-          defines: { ...geo.userData.headDefines, STAFF_TILE: 0 },
+          defines: geo.userData.headDefines,
           vertexShader: vertex,
           fragmentShader: fragment,
           uniforms: {

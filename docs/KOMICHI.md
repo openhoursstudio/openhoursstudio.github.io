@@ -1,5 +1,7 @@
 # 小径 · از دروازه تا کافه
 
+> این گزارش مربوط به اولین انتشار است. در [نسخهٔ بعدی](UTSURI.md) ویدیوهای مربعی موبایل با رندر عمودی ۶۴۸×۱۱۸۸ و پوستر مجزا جایگزین شدند.
+
 [ورودی ژاپنی](https://bh-motion-c31bcfb8864c.bitter-studio.workers.dev/?lang=ja) · [هفت نمای کوچه](https://bh-motion-c31bcfb8864c.bitter-studio.workers.dev/?lang=ja&film=lane#walk) · [گالری انگلیسی](https://bh-motion-c31bcfb8864c.bitter-studio.workers.dev/?lang=en&film=lane#walk)
 
 این نسخه روی سرور آزمایشی است. سایت اصلی از شاخهٔ main منتشر می‌شود و در این مرحله تغییر نکرده است.

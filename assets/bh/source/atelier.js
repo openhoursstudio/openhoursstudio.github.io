@@ -15,6 +15,8 @@ export function wardrobe() {
   const maps = (library = {
     houseMap: { value: null },
     houseReady: { value: false },
+    portraitTransport: { value: null },
+    transportReady: { value: false },
     complexions: { value: null },
     tailors: { value: null },
     painted: { value: false },
@@ -31,6 +33,14 @@ export function wardrobe() {
     t.flipY = false;
     maps.houseMap.value = t;
     maps.houseReady.value = true;
+    // Let colour arrive first. Missing or partial studies retain the
+    // analytic response, without compiling a second material variant.
+    load.load("assets/bh/portrait-transport.webp", (field) => {
+      if (field.image.width !== 672 || field.image.height !== 352) return;
+      field.flipY = false;
+      maps.portraitTransport.value = field;
+      maps.transportReady.value = true;
+    }, undefined, () => { /* Optional, including during offline playback. */ });
   });
   load.load("assets/bh/complexions.webp", (t) => {
     t.flipY = false;

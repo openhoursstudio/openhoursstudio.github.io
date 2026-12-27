@@ -78,6 +78,7 @@ export async function makeDoor(renderer, grain, world, probe) {
     blend: { value: 0 },
     tone: { value: new T.Color() },
     stain: { value: new T.Color() },
+    paper: { value: new T.Vector4() },
     sun: { value: 0 },
     seconds: { value: 0 },
     lamp: { value: 1.33 },
@@ -110,10 +111,19 @@ export async function makeDoor(renderer, grain, world, probe) {
     uniform sampler2D room,noise,cedar;
     uniform vec2 pixels;
     uniform vec3 tone,stain;
+    uniform vec4 paper;
     uniform float slide,blend,sun,seconds,lamp,rain,rack;
     ${wetWindow}
     ${glazing}
     ${timberScan}
+    // The grab is an untagged copy of the display framebuffer, including
+    // Kaede's authored response. Decode only for linear optical operations.
+    vec3 transmitted(vec2 st){
+      return sRGBTransferEOTF(texture2D(room,st)).rgb;
+    }
+    vec3 toPane(vec3 radiance){
+      return sRGBTransferOETF(vec4(max(vec3(0.),radiance),1.)).rgb;
+    }
     void main(){
       vec2 uv=gl_FragCoord.xy/pixels;
       float lead=pow(1.-slide,1.3);
@@ -127,20 +137,27 @@ export async function makeDoor(renderer, grain, world, probe) {
       vec3 r=reflect(-v,n);
       vec3 c;
       if(finish>3.5){
-        c=texture2D(room,pane).rgb;
+        // The last unobstructed draw must be identical to omitting the
+        // entire door pass, even with a non-integer device pixel ratio.
+        if(slide>=1. && rack<=0.){
+          gl_FragColor=vec4(texelFetch(room,ivec2(gl_FragCoord.xy),0).rgb,blend);
+          return;
+        }
+        c=transmitted(pane);
         // Rack from the moving cedar to the counter. The shallow blur
         // only runs on the exposed opening, using the existing grab.
         if(rack>0.){
           vec2 d=vec2(rack)/pixels;
-          c=.32*c+.17*(texture2D(room,pane+d).rgb+texture2D(room,pane-d).rgb+
-                 texture2D(room,pane+vec2(d.x,-d.y)).rgb+texture2D(room,pane+vec2(-d.x,d.y)).rgb);
+          c=.32*c+.17*(transmitted(pane+d)+transmitted(pane-d)+
+                 transmitted(pane+vec2(d.x,-d.y))+transmitted(pane+vec2(-d.x,d.y)));
         }
         // Adapt to tungsten on the dark side of the sill. Fade the
         // recessed jamb shadow independently from the leaf's travel.
         float gap=max(.0,.793*slide-abs(p.x));
         float shadow=1.-smoothstep(.0,.105,gap);
-        c*=1.-lead*(.13+.06*sun+.18*edge+.095*shadow);
-        c+=lead*(.028+.043*shadow)*tone;
+        c*=1.-lead*(.16+.065*sun+.22*edge+.16*shadow);
+        c+=lead*(.003+.009*shadow)*tone;
+        c=toPane(c);
       }else if(finish>2.5){
         float width=max(pixelSpan.x,pixelSpan.y);
         float rib=sin(447.*p.x)*(1.-smoothstep(.003,.011,pixelSpan.x));
@@ -153,27 +170,50 @@ export async function makeDoor(renderer, grain, world, probe) {
         float joint=min(abs(p.y-1.11),abs(p.y-1.899));
         float cavity=1.-smoothstep(.006,.087,min(end,joint));
         float haze=clamp(.12+.22*frost+.24*cavity-.14*water.w,0.,.65);
-        float reflectivity=paneReflectance(abs(view.x));
         vec3 normal=normalize(vec3(-side,water.y,side*(water.x+.019*rib)));
+        float reflectivity=paneReflectance(abs(dot(view,normal)));
+        // Two air/glass interfaces, including the internal return.
+        float reflected=2.*reflectivity/(1.+reflectivity);
         vec3 ray=reflect(-view,normal);
         // Screen transmission uses the captured room. The outdoor radiance
         // stays in world space, independent of which leaf slides past it.
-        vec2 slope=vec2(rib*.005,0.)+water.xy*.16+path*vec2(side,1.)*.039;
-        vec2 offset=vec2(.0019+.0071*haze,.0027)*(.44+lead);
-        vec2 st=pane+slope*(.48+lead);
-        vec3 behind=texture2D(room,st+offset).rgb;
-        behind=mix(behind,texture2D(room,st-offset).rgb,.48);
-        vec3 sky=mix(vec3(.039,.135,.17),vec3(.41,.249,.136),sun);
+        // Express refraction in screen heights. Limit the displacement to
+        // actual available pixels so glancing views don't smear the border.
+        vec2 aspect=vec2(pixels.y/pixels.x,1.);
+        vec2 slope=(vec2(rib*.0041,0.)+water.xy*.135+path*vec2(side,1.)*.037)*(.48+lead);
+        vec2 scatter=vec2(.0016+.006*haze,.0024)*(.44+lead);
+        vec2 available=max(vec2(0.),min(pane,1.-pane)-.5/pixels);
+        vec2 travel=min(aspect,available/(abs(slope)+scatter));
+        vec2 st=pane+slope*travel,offset=scatter*travel;
+        vec3 behind=mix(transmitted(st+offset),transmitted(st-offset),.48);
+        vec3 sky=mix(vec3(.021,.071,.115),vec3(.217,.163,.106),sun);
         vec3 image=glassReturn(street,ray,path,haze,reflectivity,lamp,sun);
+        // The nearer lantern sits in front of this doorway, not in the
+        // opposite facade. Project the same hanger as the Cycles shot.
+        // Only the droplet normals travel with the sliding leaf.
+        float across=-side*ray.x;
+        float distanceToPaper=(paper.w-p.z)/max(.18,across);
+        vec2 hit=p.xy+vec2(.793*slide*sign(p.x)+1.58,-1.935)
+                     +distanceToPaper*vec2(side*ray.z,ray.y);
+        vec2 ellipse=hit*vec2(5.47,3.54);
+        float radius=dot(ellipse,ellipse);
+        float blur=.17+.79*haze+min(.52,width*32.);
+        float lobe=1.-smoothstep(.97-blur,1.03+blur,radius);
+        float paperLight=(lobe*.88+.21/(.45+radius))*smoothstep(.16,.42,across);
+        image+=paper.rgb*paperLight*(.082+.84*reflected)*(1.-.49*haze);
         // A recessed surface receives a short, soft shadow from the grille.
         float lattice=abs(mod(abs(p.x)-.092+.0415+.009,.083)-.0415);
-        float shade=1.-smoothstep(.006,.016+pixelSpan.x,lattice);
+        float shade=(1.-smoothstep(.006,.016+pixelSpan.x,lattice))
+                  *(1.-smoothstep(.012,.035,pixelSpan.x));
         float rimLight=smoothstep(.002,.068,end);
-        vec3 clear=behind*vec3(.94,.959,.971)*(.96-.24*reflectivity);
-        c=mix(clear,sky,haze*.71)+sqrt(max(vec3(0.),image))*.46;
-        c+=vec3(.21,.317,.35)*reflectivity+.092*water.z+.018*water.w+.012*rib;
-        c*=.84+.16*rimLight;
-        c*=1.-.205*shade;
+        vec3 clear=behind*vec3(.92,.966,.951)*(1.-reflected)*(1.-.33*haze);
+        clear*=1.-.28*shade-.126*(1.-rimLight);
+        // glassReturn already integrates its Fresnel response. Preserve
+        // warm highlights in the darks without adding two display curves.
+        c=clear+sky*(.56*reflected+.086*haze)+image*.60;
+        c+=mix(vec3(.042,.083,.101),paper.rgb*.153,min(1.,paperLight))*water.z;
+        c*=1.+.026*rib;
+        c=toPane(c/(1.+max(vec3(0.),c-.67)*.54));
       }else{
         float x=abs(p.x);
         float rail=min(min(abs(p.y-.28),abs(p.y-.626)),min(abs(p.y-1.11),min(abs(p.y-1.899),abs(p.y-2.154))));
@@ -261,6 +301,10 @@ export async function makeDoor(renderer, grain, world, probe) {
       door.position.set(2.435 * side, 0, z);
       uniforms.tone.value.set(color);
       uniforms.stain.value.set(stain).convertLinearToSRGB();
+      const paper = uniforms.paper.value;
+      if (shop === "bar" || shop === "hotaru") paper.set(1, .092, .021, .694);
+      else if (shop === "bloom") paper.set(1, .43, .34, .871);
+      else paper.set(1, .59, .257, .694);
       uniforms.slide.value = fade(t, 0.16, 0.9);
       uniforms.blend.value = fade(t, 0, 0.2);
       const el = renderer.domElement,

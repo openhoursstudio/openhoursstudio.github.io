@@ -89,6 +89,7 @@ vec3 roomSkin(vec3 pigment,vec2 uv,float id,vec2 tile,vec3 q,vec3 world,
   // Leave the fringe and temples in the skin pass so their opacity has
   // a correctly shaded bed. Gradients above remain defined across quads.
   if(v<.111 || (u>.387 && v<.325)) return pigment;
+  vec3 transport=skinTransport(uv,id,area);
   float inset=min(min(st.x,1.-st.x),min(st.y,1.-st.y));
   float face=smoothstep(.004,.082,inset);
   float socket=softSpot((vec2(u,v)-vec2(.125,.494))*vec2(15.,23.));
@@ -237,6 +238,10 @@ vec3 roomSkin(vec3 pigment,vec2 uv,float id,vec2 tile,vec3 q,vec3 world,
   // The key-side door acts as a stripbox, the opposite cheek falls
   // towards the wall. Preserve natural scan detail in that penumbra.
   diffuse*=vec3(.779,.798,.861)+vec3(.317,.291,.263)*fill;
+  // The key moves independently of upper-hemisphere exposure. Leave
+  // direct light on the cheek, extinguish blue first in tight creases.
+  float shelter=.15*transport.r+.21*transport.g;
+  diffuse*=1.-vec3(.64,.91,1.)*shelter*(1.-.49*fill);
   // Epidermis reflects the small frequencies. Beneath it the red channel
   // spreads across fine wrinkles more readily than the blue. Reuse the
   // resolved scan field, already filtered down at phone scale.
@@ -250,6 +255,7 @@ vec3 roomSkin(vec3 pigment,vec2 uv,float id,vec2 tile,vec3 q,vec3 world,
   float h=clamp(dot(localN,normalize(V+L+vec3(.0001))),0.,1.);
   float f=clamp(dot(localN,normalize(V+F)),0.,1.);
   float veil=soft*(1.-.81*socket)*(1.-.48*chin);
+  veil*=1.-.216*transport.g;
   vec3 ray=reflect(-V,localN);
   float exponent=9.+oil*14.;
   vec3 reflected=roomID==4.?cafeLights(ray,exponent):barLights(interiorNormal(ray,roomID),exponent);
@@ -267,13 +273,15 @@ vec3 roomSkin(vec3 pigment,vec2 uv,float id,vec2 tile,vec3 q,vec3 world,
   // narrow amber edge where the contour leaves the field of the doorway.
   vec3 shelf=normalize(vec3(0.,id==4.?1.16:2.04,-1.86)-world);
   // Warm spill is tied to the face, independent of the camera rig.
-  c+=transmittedSkin(uv,id,N,V,L,shelf,1.-shadeKey,lip,bowl,dye);
+  vec3 through=transmittedSkin(uv,id,N,V,L,shelf,1.-shadeKey,lip,bowl,dye);
+  // Inward BVH chords modulate only the view-dependent lamp response.
+  c+=through*(1.+vec3(.49,.26,.13)*transport.b*(.35+.65*edge));
   float nearRim=max(.0,dot(shelf,n));
   c+=vec3(.29,.169,.108)*nearRim*edge*(.48+.52*veil);
   c+=rim*.043*edge*edge*smoothstep(-.47,.71,n.x)*(.7+.3*veil);
   vec2 medial=vec2(u-.125,v-.5)*vec2(16.7,44.);
   float tissueMask=face*smoothstep(.73,1.44,dot(medial,medial));
-  c=livingSkin(c,uv,id,area,localN,V,L,tissueMask,cavity);
+  c=skinFilm(c,uv,id,area,localN,V,L,tissueMask,cavity);
   // Compress only highlights. Retain the measured shadows on dark skin.
   // A soft shoulder on the practical keeps the colour of the key.
   // Leave the lower two thirds open to the scanned tonal variation.

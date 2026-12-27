@@ -587,10 +587,19 @@ export async function enterAlley(stage) {
     if (still && !live) return;
     // An opaque native insert owns the counter until the lens changes.
     // Always draw moving doors and the first pose behind a dissolve.
-    if (!preparing && (document.getElementById("yoin")?.open ||
-        (still && stage.hasAttribute("data-komichi")) ||
-        (still && x >= 0 && document.body.dataset.yoinCover ===
-          place[i]))) return;
+    if (!preparing) {
+      if (document.getElementById("yoin")?.open) return;
+      if (stage.hasAttribute("data-komichi") && stage.hasAttribute("data-insert")) {
+        // Keep the next room streaming without rasterising the invisible
+        // street and its planar mirror. A reveal invalidates the first pose.
+        if (progress > 1.3) second.prepare(x);
+        last = -1;
+        stamp = 0;
+        friends.off();
+        return;
+      }
+      if (still && x >= 0 && document.body.dataset.yoinCover === place[i]) return;
+    }
     const secs = stamp ? Math.min(0.22, Math.max(0, (now - stamp) / 1000)) : 0;
     stamp = now;
     clock += secs;

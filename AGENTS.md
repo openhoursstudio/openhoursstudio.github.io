@@ -59,6 +59,8 @@ Each page has a **base language** in the HTML text and **English in `data-en="‚Ä
 
 ## How to work
 
+For the cinematic walk, Cycles/WebGL lighting, character shaders or mobile handoffs, follow the project [Beyond Hours Cinematic Web skill](skills/beyond-hours-cinematic-web/SKILL.md) and its measurement guide.
+
 1. Read `docs/PLAN.md`. Items marked ‚è≥ wait on the owner: remind, don't do.
 2. Work on a branch, never push straight to `main`. Open a PR and let the owner merge it.
 3. Keep changes focused: one topic per PR.

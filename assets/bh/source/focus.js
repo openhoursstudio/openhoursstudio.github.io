@@ -41,11 +41,26 @@ export function takingLens(renderer) {
       float defocus(vec2 st){
         return 1.-optics.z*mix(optics.x,optics.y,texture2D(depth,st).r);
       }
+      // Work on display values once, after the room's authored response.
+      // Keep practical whites and warm skin while dropping the grey pedestal
+      // between the sign and the door. Same response on compact and eco modes.
+      vec3 printLight(vec3 c){
+        float l=dot(c,vec3(.2126,.7152,.0722));
+        float low=1.-smoothstep(.07,.53,l);
+        vec2 st=uv0-.5;
+        float falloff=1.-dot(st,st)*(lane?.38:.255);
+        float toe=lane?.073:.046;
+        vec3 shade=mix(vec3(.64,.90,1.04),vec3(.90,.99,1.),smoothstep(.03,.19,l));
+        vec3 wash=mix(vec3(1.),shade,low*.68);
+        vec3 ink=(c-toe*low)*wash;
+        ink=ink*(1.+.072*smoothstep(.19,.62,l))+vec3(.011,.024,.038)*low;
+        return clamp(ink*mix(falloff,1.,smoothstep(.45,.97,l)),0.,1.);
+      }
       void main(){
         vec3 clean=textureLod(image,uv0,0.).rgb;
         if(economy){
           vec4 base=vec4(max(clean,vec3(0.)),1.);
-          gl_FragColor=display?base:sRGBTransferOETF(base);
+          gl_FragColor=vec4(printLight(display?base.rgb:sRGBTransferOETF(base).rgb),1.);
           return;
         }
         float delta=defocus(uv0);
@@ -102,7 +117,7 @@ export function takingLens(renderer) {
         vec3 shoulder=max(vec3(0.),col-.79);
         col-=shoulder*shoulder/(.229+shoulder);
         if(!display)col=sRGBTransferOETF(vec4(max(col,vec3(0.)),1.)).rgb;
-        gl_FragColor=vec4(col,1.);
+        gl_FragColor=vec4(printLight(col),1.);
       }`,
     }),
   );

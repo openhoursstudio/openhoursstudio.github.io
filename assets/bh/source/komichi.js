@@ -40,6 +40,7 @@ export function komichi(host, enabled, change, watch){
     document.dispatchEvent(new Event("bh-merchandise"));
   }
   // A poster is the first frame of its take, not a second video player.
+  const portrait=matchMedia("(max-width:760px) and (orientation:portrait)");
   const plates=new Map();
   let active=-1, presented=null, visible=false, choice=null, timer=0, settled=false;
   let dissolved=false;
@@ -75,7 +76,7 @@ export function komichi(host, enabled, change, watch){
       frame.ready=true;
       if(i===active)paint();
     };
-    frame.src=streetRoot+streetFilms[i][0]+".webp";
+    frame.src=streetRoot+streetFilms[i][0]+(portrait.matches?"-m.webp":".webp");
   }
   // Release idle WebGL only after an opaque, decoded layer has taken over.
   shotBox.addEventListener("animationend",e=>{
@@ -113,7 +114,11 @@ export function komichi(host, enabled, change, watch){
     }
     if(index>=0){
       mount.style.opacity=visible?"1":"0";
-      shotBox.style.transform="scale("+(1+.118*distance).toFixed(4)+")";
+      // Start the pull toward the live doorway in the last third of
+      // the shot. Use the same axis in reverse, never a delayed scroll tween.
+      const close=fade(distance,.5,1);
+      const zoom=index===0 ? .146*distance:.104*distance+.414*close;
+      shotBox.style.transform="scale("+(1+zoom).toFixed(4)+")";
     }
     if(index<0)cover(false);
     else paint();
@@ -170,6 +175,10 @@ export function komichi(host, enabled, change, watch){
   new MutationObserver(travel).observe(host,{attributes:true,attributeFilter:["open"]});
   document.addEventListener("visibilitychange",travel);
   window.addEventListener("pageshow",travel);
+  portrait.addEventListener("change",()=>{
+    plates.clear();
+    if(active>=0)load(active);
+  });
   travel();
   return travel;
 }

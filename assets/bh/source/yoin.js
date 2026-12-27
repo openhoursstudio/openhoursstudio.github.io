@@ -114,7 +114,7 @@ export function yoin(){
       if(item.switcher)item.switcher.hidden=false;
     }
     if(host.open){
-      slot.style.backgroundImage='url("'+dir+name+'.webp")';
+      slot.style.backgroundImage='url("'+dir+name+(phone&&item.street?'-m':'')+'.webp")';
       if(!manual&&(!moving()||userPause)){ transport("play"); return; }
       transport("pause");
     }
@@ -346,6 +346,12 @@ export function yoin(){
   };
   document.addEventListener("visibilitychange",sync);
   document.addEventListener("motion",()=>requestAnimationFrame(sync));
+  mobile.addEventListener("change",()=>{
+    if(!current||document.hidden)return;
+    const keepPause=userPause;
+    start(current);
+    if(keepPause)player.pause();
+  });
   reduced.addEventListener("change",sync);
   navigator.connection?.addEventListener("change",sync);
   window.addEventListener("pagehide",()=>player.pause());

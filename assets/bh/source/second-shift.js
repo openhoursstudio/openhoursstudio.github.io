@@ -19,12 +19,12 @@ import {
 // Every pivot is a point on one horizontal plane. The height is also
 // the target height, including the first and last centimetre of travel.
 export const doors = [
-  [1, -3.75, 0xff6826, 0x96462d, "bar"],
-  [-1, -7.4, 0xff4221, 0x951e11, "hotaru"],
-  [1, -14.42, 0xeca462, 0x50321e, "kaede"],
-  [-1, -18.95, 0xff9f86, 0x356856, "bloom"],
-  [1, -22.12, 0xffab68, 0x202c41, "vinyl"],
-  [-1, -26.65, 0xffcb82, 0x603825, "kissaten"],
+  [1, -3.75, 0xff6826, 0x201c1a, "bar"],
+  [-1, -7.4, 0xff4221, 0x7d361a, "hotaru"],
+  [1, -14.42, 0xeca462, 0x5c3726, "kaede"],
+  [-1, -18.95, 0xff9f86, 0x43816e, "bloom"],
+  [1, -22.12, 0xffab68, 0x19262f, "vinyl"],
+  [-1, -26.65, 0xffcb82, 0x704128, "kissaten"],
 ];
 function lane([side, z], [s, d]) {
   const turn = z + .303 * (d - z);

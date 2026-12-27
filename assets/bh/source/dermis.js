@@ -3,7 +3,22 @@
 // reflective film at a finer scale. A footprint test takes this entire
 // branch out once the pores no longer span a pixel.
 export const dermis = `
-vec3 livingSkin(vec3 c,vec2 uv,float id,float footprint,vec3 n,vec3 v,vec3 l,
+uniform sampler2D portraitTransport;
+uniform bool transportReady;
+// Blender visibility in registered coordinates: overhead, hemisphere,
+// interior short paths. Linear data, V down, 4 pixels between skin and
+// the cell boundary. Explicit LOD keeps a branch-independent footprint.
+vec3 skinTransport(vec2 uv,float id,float footprint){
+  if(!transportReady || footprint>=.0024)return vec3(0.);
+  vec2 chart=(uv-vec2(.1,.25))/vec2(.8,.6);
+  if(any(greaterThan(abs(chart-.5),vec2(.5))))return vec3(0.);
+  vec2 cell=vec2(mod(id,3.),floor(id/3.));
+  vec2 px=cell*vec2(224.,176.)+vec2(4.)+chart*vec2(216.,168.);
+  float lod=min(2.5,.5*log2(max(1.,28224.*footprint)));
+  vec3 light=textureLod(portraitTransport,px/vec2(672.,352.),lod).rgb;
+  return max(vec3(0.),light-.009)*(1.-smoothstep(.00048,.0024,footprint));
+}
+vec3 skinFilm(vec3 c,vec2 uv,float id,float footprint,vec3 n,vec3 v,vec3 l,
                 float visibility,float cavity){
   float resolve=1.-smoothstep(.000041,.00034,footprint);
   if(resolve*visibility<=.001)return c;
@@ -61,5 +76,17 @@ vec3 livingSkin(vec3 c,vec2 uv,float id,float footprint,vec3 n,vec3 v,vec3 l,
   base+=vec3(1.,.945,.858)*glimmer*(.26+.74*cosine);
   base+=vec3(.089,.062,.047)*lower*ridges*(.22+.78*cosine);
   return mix(c,base,resolve*visibility);
+}
+// The umbrella portraits share the same registration as the two indoor
+// actors. Their source is the canopy overhead rather than a key and shelf.
+vec3 livingSkin(vec3 c,vec2 uv,float id,float footprint,vec3 n,vec3 v,vec3 l,
+                float visibility,float cavity){
+  vec3 field=skinTransport(uv,id,footprint)*visibility;
+  float shade=.117*field.r+.136*field.g;
+  float edge=1.-clamp(dot(n,v),0.,1.);
+  float back=clamp(.19-.81*dot(n,l),0.,1.);
+  c*=1.-vec3(.69,.93,1.)*shade;
+  c+=vec3(.070,.016,.006)*field.b*back*edge;
+  return skinFilm(c,uv,id,footprint,n,v,l,visibility,cavity);
 }
 `;

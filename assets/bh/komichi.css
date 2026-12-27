@@ -1,17 +1,17 @@
-/* 小径 · Full bleed in the lane, negative space at the edges of a portrait
-   storefront so the name, noren and sill stay inside the frame together. */
+/* Both master lenses are open-gate. Crop the outside edge of the
+   architecture only, leaving the door and the reflection on one axis. */
 .komichi,.komichi-lens,.komichi-take,.komichi-lens > img {
   position:absolute; inset:0; width:100%; height:100%; pointer-events:none;
 }
-.komichi {z-index:-1;overflow:hidden;opacity:0;transition:opacity .205s cubic-bezier(.22,.61,.36,1)}
+.komichi {z-index:-1;overflow:hidden;opacity:0;transition:opacity .215s cubic-bezier(.36,.02,.25,1)}
 .komichi[hidden],.flight:not(.night-run) .komichi {display:none}
-.komichi-lens {transform-origin:50% 45%}
+.komichi-lens {transform-origin:50% 49%}
 .komichi-lens > img {object-fit:cover}
 .komichi-take {opacity:0}
 .komichi-take[data-projected],.komichi-take.leaving {opacity:1}
-.komichi-take[data-projected],.komichi-lens > img {animation:komichi-in .24s ease-out both}
+.komichi-take[data-projected],.komichi-lens > img {animation:komichi-in .21s cubic-bezier(.22,.61,.36,1) both}
 @keyframes komichi-in {from {opacity:0}to {opacity:1}}
-.komichi[data-shot="propaganda"] .komichi-lens {transform-origin:64% 52%}
+.komichi[data-shot=propaganda] .komichi-lens {transform-origin:54% 51%}
 #yoin .yoin-switch {
   display:flex; padding:3px; border-radius:30px; background:#0b0c0ed1;
   box-shadow:inset 0 0 0 1px #ffebca44;
@@ -25,22 +25,14 @@
   #yoin .yoin-switch button[aria-pressed=false]:hover {background:#ffeac021;color:#fff4e0}
 }
 @media(max-width:680px) {#yoin .yoin-head>span {display:none}}
-@media(orientation:portrait){
-  .komichi:not([data-shot=lane]) .komichi-lens:has(img, [data-projected], .leaving):before {
+@media (max-width:760px) and (orientation:portrait){
+  #yoin.street-film .yoin-view {height:100%;top:0;mask-image:none}
+  #yoin.street-film .yoin-view:after {background:linear-gradient(#03080bc9,transparent 23%,transparent 51%,#040709cc 85%,#040709f5)}
+  .komichi[data-shot=propaganda] .komichi-lens {transform-origin:50% 44%}
+  .komichi[data-shot=propaganda] .komichi-lens:has(img,[data-projected]):after {
     content:""; position:absolute; inset:0;
-    background:linear-gradient(180deg,#071119,#191316 74%,#0b0d12);
-    animation:komichi-in .24s ease-out both;
-  }
-  .komichi:not([data-shot=lane]) .komichi-lens > img,
-  .komichi:not([data-shot=lane]) .komichi-take,
-  #yoin.street-film .yoin-view:not([data-reel=lane]){
-    height:min(100%,117vw);top:calc(46% - min(46%,58.5vw));
-    mask-image:linear-gradient(transparent,black 13%,black 82%,transparent);
-  }
-  .komichi[data-shot=propaganda] .komichi-lens > img,
-  .komichi[data-shot=propaganda] .komichi-take {top:calc(34% - min(34%,58.5vw))}
-  #yoin.street-film .yoin-view:not([data-reel=lane]){
-    top:calc(42% - min(42%,58.5vw)); height:min(80%,117vw)
+    background:linear-gradient(transparent 46%,#0a0a0b40 59%,#06090ed1 76%,#060b11ed);
+    animation:komichi-in .22s cubic-bezier(.22,.61,.36,1) both;
   }
 }
 @media(prefers-reduced-motion:reduce){.komichi {display:none}}

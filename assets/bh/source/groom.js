@@ -56,9 +56,11 @@ void settleHair(inout vec3 q,inout vec3 N,float role,float clockSec,vec4 mood){
 }
 `;
 
-// UV combs fitted to the five scans. No additional texture, animation clock
-// or transparent pass. KNP 13 uses the same chart as the underlying scalp.
-export const groomLight = `
+// The street, house scans and supporting cast use different UV charts.
+// Share one filtered fibre profile, even when both shaders are linked.
+export const combNoise = `
+#ifndef BH_COMB_NOISE
+#define BH_COMB_NOISE
 // Continuous rest-space noise. Interpolating adjoining roots keeps each
 // clump coherent down its length without the cadence of a sine comb.
 vec3 rootVariation(vec3 cell){
@@ -66,19 +68,29 @@ vec3 rootVariation(vec3 cell){
   p*=p+33.33;
   return 2.*fract((p+p)*p)-1.;
 }
-vec3 combTexture(float s,float footprint,float wave,float phase){
-  vec3 count=vec3(71.,179.,488.);
-  vec3 x=count*s+phase+vec3(.14,.39,.67)*wave;
+vec3 combProfile(vec3 x,vec3 pitch){
   vec3 cell=floor(x), blend=fract(x);
   blend=blend*blend*(3.-2.*blend);
   vec3 noise=mix(rootVariation(cell),rootVariation(cell+1.),blend);
-  return noise*(1.-smoothstep(vec3(.32),vec3(.97),count*footprint));
+  return noise*(1.-smoothstep(vec3(.32),vec3(.97),pitch));
+}
+#endif
+`;
+
+// UV combs fitted to the five scans. No additional texture, animation clock
+// or transparent pass. KNP 13 uses the same chart as the underlying scalp.
+export const groomLight = `
+${combNoise}
+vec3 combTexture(float s,float footprint,float wave,float phase){
+  vec3 count=vec3(71.,179.,488.);
+  return combProfile(count*s+phase+vec3(.14,.39,.67)*wave,count*footprint);
 }
 vec3 styleHair(vec3 c,vec3 pigment,vec2 uv,float id,vec3 world,vec3 N,
                vec3 V,vec3 L,vec3 gold,vec3 rim,float part,vec3 card,vec3 head){
   vec2 vertical=vec2(dFdx(uv.y),dFdy(uv.y));
   vec3 px=dFdx(world),py=dFdy(world);
   vec2 ribbon=vec2(dFdx(card.x),dFdy(card.x));
+  vec2 downGuide=vec2(dFdx(card.y),dFdy(card.y));
   bool lock=part==13.,bob=id>2.5,grey=id==1.||id==2.;
   float u=uv.x-.5,x=abs(u),v=uv.y;
   // Follow the hairline of each actor. Exclude the eyes, ears and cheeks.
@@ -152,7 +164,10 @@ vec3 styleHair(vec3 c,vec3 pigment,vec2 uv,float id,vec3 world,vec3 N,
   vec3 raw=px*dy-py*dx;
   raw-=N*dot(raw,N);
   vec3 T=raw*inversesqrt(max(1.e-19,dot(raw,raw)));
-  if(T.y>.0)T=-T;
+  // Orient the tangent with the root-to-tip chart. Testing world up
+  // flips both glints whenever the hair curls under or the wearer bows.
+  vec2 flow=guided?downGuide:vertical;
+  if(flow.x*dy<flow.y*dx)T=-T;
   // Two incommensurate widths and independent pixel filters. Thin fibres
   // merge into the photographic scalp as the camera leaves the counter.
   float strand=dot(textureTone.yz,vec2(.72,.58));
@@ -162,15 +177,17 @@ vec3 styleHair(vec3 c,vec3 pigment,vec2 uv,float id,vec3 world,vec3 N,
     float seed=6.2831853*card.z*(fringe?4.81:1.83);
     float drift=sin(5.1*card.y+seed);
     float arc=card.x+.065*drift+.034*sin(11.*card.y+seed);
-    vec2 pitch=vec2(10.2,22.8);
-    vec2 lines=sin(arc*pitch+seed+vec2(.37*drift,.83*drift));
-    lines*=1.-smoothstep(vec2(.8),vec2(3.),pitch*width);
+    // Independent bundles fork near the tips rather than producing a
+    // regular stripe on every ribbon. Include axial bend in pixel width.
+    vec3 count=vec3(2.7,5.6,11.3);
+    float spread=width+.49*length(downGuide);
+    vec3 lines=combProfile(arc*count+seed+vec3(.0,.13,.28)*drift,count*spread);
     float crest=1.-abs(2.*card.x-1.);
     float tip=smoothstep(.22,.93,card.y);
     body=smoothstep(.0,.49,crest+.21*lines.y)*(1.-.81*smoothstep(.57,1.,card.y));
     float resolved=1.-smoothstep(.17,.62,width);
     taper=mix(.86,.66+.34*crest,resolved)*(.86+.21*tip);
-    strand=.66*dot(lines,vec2(.67,.33))+.34*strand;
+    strand=.72*dot(lines,vec3(.65,.46,.31))+.34*strand;
     group=.4*group+.39*sin(seed)+.21*drift;
   }
   float lengthwise=smoothstep(.027,.13,v);
@@ -187,10 +204,14 @@ vec3 styleHair(vec3 c,vec3 pigment,vec2 uv,float id,vec3 world,vec3 N,
   float veil=lock?0.:smoothstep(-.051,-.006,border)*(1.-smoothstep(-.006,.032,border));
   if(density+veil<=0.)return c;
   vec3 H=normalize(L+V+vec3(.0001));
-  float tilt=dot(H,T)+.044*group+.018*strand;
+  // Broad reflection through the pigment under a narrower cuticle.
+  // Slide the glint with the local fibre slope, retaining diffuse colour
+  // where adjacent tufts occlude each other.
+  float facing=dot(H,N);
+  float tilt=dot(H,T)+.044*group+.032*strand+.028*hairGrain;
   // White cuticle reflection, then a wider, dye-filtered internal bounce
   // displaced towards the roots. Both follow the same fibres.
-  vec2 lobe=tilt+dot(H,N)*vec2(.139,-.224);
+  vec2 lobe=tilt+facing*vec2(.139,-.224);
   vec2 gloss=max(vec2(0.),1.-lobe*lobe);
   gloss*=gloss;gloss*=gloss;gloss*=gloss;
   float primary=gloss.x*gloss.x;
@@ -226,9 +247,11 @@ vec3 styleHair(vec3 c,vec3 pigment,vec2 uv,float id,vec3 world,vec3 N,
   }
   vec3 base=dye*(vec3(.36,.375,.426)+(.156+.54*key)*gold+rim*.17*crown);
   float polish=id==3.?.86:id==4.?.93:grey?.66:.51;
-  vec3 sheen=mix(vec3(1.),gold,.29)*(.008+.139*primary*polish);
+  float recess=clamp(.5-.48*group-.24*strand,0.,1.);
+  base*=1.-.145*recess*recess;
+  vec3 sheen=mix(vec3(1.),gold,.29)*(.008+.154*primary*polish);
   sheen+=gold*(.039+.103*dye)*gloss.y;
-  sheen*=.29+.71*key;
+  sheen*=(.29+.71*key)*(1.-.26*recess);
   sheen+=rim*(.043+.087*gloss.y)*edge*edge*(.51+.49*crown);
   // The long practical above the bar rolls across the part as the head
   // turns. Shift and roughen the strip along combed groups instead of
@@ -343,11 +366,13 @@ vec3 styleHair(vec3 c,vec3 pigment,vec2 uv,float id,vec3 world,vec3 N,
   float breakUp=clamp(.53+.33*hairGrain+.41*strand+.17*group,.0,1.32);
   float energy=(id==0.?.069:grey?.066:.157)*(.49+.51*key);
   vec3 shine=mix(vec3(.615,.784,1.),gold,.187);
-  float cuticle=guided?(.38+.62*body)*smoothstep(.0,.23,card.y):1.;
+  // Apply the same coverage to the moving window as to the key. Even
+  // a nearly invisible tip used to carry a full-width white glint.
+  float cuticle=guided?(.38+.62*body)*smoothstep(.0,.23,card.y)*cover:1.;
   result+=shine*energy*density*band*breakUp*cuticle;
   // Tint light leaking through the curled ends, keeping the skin clear.
   float flank=smoothstep(.14,.37,x)*(1.-smoothstep(.76,.91,v));
-  result+=gold*.067*flank*breakUp*edge*density*(.48+.52*abs(fall));
+  result+=gold*.067*flank*breakUp*edge*density*cover*(.48+.52*abs(fall));
   // The finest hairs blend over warm skin at the temple. Fade their
   // footprint smoothly as the counter moves away from the visitor.
   return result*(1.-wisp*(grey?.083:.237));
