@@ -83,6 +83,14 @@ The six fictional Japanese portraits in neighbours.webp were generated
 with OpenAI image generation for the recommendation and cafe interfaces.
 They are illustrations of the characters, not their source meshes.
 
+The Hito portrait films (assets/bh/hito) are original fictional cast
+studies generated with Higgsfield. Portrait references were made with
+Soul 2, the Kaede counter still with Seedream 5.5, and six silent shots
+with Seedance 2.6. The poster frames and round thumbnails come from the
+same shots. The separate Kaede GLB was generated with Meshy 7 through
+Higgsfield, then posed, animated and optimised in Blender. It uses no
+HSRD surface or likeness. The live street characters above remain in use.
+
 Three Japanese voice cues in amayo.mp3 were synthesized in Google AI
 Studio with the Fola voice. The morning score (asane.mp3) and rain
 ambience (kosame.mp3) were generated with OpenAI Sound and mixed for

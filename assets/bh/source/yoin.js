@@ -1,6 +1,8 @@
 // 余韻 • One native player, shared by the five shop stops, train and studio.
 // Leave the 3D room and its hit targets intact during a swipe or failed decode.
 import { komichi, streetFilms, streetRoot } from "./komichi";
+import {portraits,hitoRoot,invitations} from "./hito/people";
+import {turntable} from "./hito/turntable";
 const films = [
   ["rocks","00:15","氷の音","On the rocks","PROPAGANDA"],
   ["noodle","00:40","湯気の向こう","A midnight bowl","MENYA HOTARU"],
@@ -10,7 +12,7 @@ const films = [
   ["fold","07:00","一枚の紙から","From a single fold","BEYOND HOURS"]
 ];
 const labels = {
-  inside:["店内","Inside"],outside:["路地","Street"],expand:["映像を開く","View film"],close:["閉じる","Close"],prev:["前の映像","Previous film"],
+  people:["人々","People"],inside:["店内","Inside"],outside:["路地","Street"],expand:["映像を開く","View film"],close:["閉じる","Close"],prev:["前の映像","Previous film"],
   next:["次の映像","Next film"],play:["再生","Play"],pause:["一時停止","Pause"],
   room:["店内へ","Shop view"],noodle:["ラーメン","Ramen"],latte:["ラテ","Latte"],film:["短編を見る","Watch films"]
 };
@@ -36,7 +38,7 @@ export function yoin(){
   const host=document.createElement("dialog");
   host.id="yoin";
   host.setAttribute("aria-labelledby","yoin-name");
-  host.innerHTML='<div class="yoin-view"></div><div class="yoin-head"><div class="yoin-switch"><button type="button" class="outside"></button><button type="button" class="inside"></button></div><span>余韻　/　BEYOND HOURS</span><button type="button" class="dismiss" autofocus>'+art("close")+'</button></div>'+
+  host.innerHTML='<div class="yoin-view"></div><div class="yoin-head"><div class="yoin-switch"><button type="button" class="outside"></button><button type="button" class="inside"></button><button type="button" class="people"></button></div><span>余韻　/　BEYOND HOURS</span><button type="button" class="dismiss" autofocus>'+art("close")+'</button></div>'+
     '<div class="yoin-controls"><p class="yoin-time"></p><h2 id="yoin-name" aria-live="polite"></h2><div class="yoin-track"></div>'+
     '<div class="yoin-row"><span class="yoin-counter"></span><button type="button" class="prev">'+art("prev")+'</button><button type="button" class="transport"></button><button type="button" class="next">'+art("next")+'</button></div></div>';
   document.body.append(host);
@@ -50,6 +52,11 @@ export function yoin(){
   player.setAttribute("playsinline","");
   player.setAttribute("aria-hidden","true");
   player.preload="none";
+  const portraitMode=turntable(host,view,()=>{
+    userPause=true;
+    player.pause();
+    transport("play");
+  },()=>{ userPause=false;start(current,true); });
   const mobile=matchMedia("(max-width:760px) and (orientation:portrait)");
   const reduced=matchMedia("(prefers-reduced-motion: reduce)");
   const moving=()=>document.body.classList.contains("play")&&!reduced.matches&&
@@ -76,7 +83,7 @@ export function yoin(){
     clearTimeout(standby);
     frame=null;
     player.pause();
-    player.onplaying=player.onerror=null;
+    player.onplaying=player.onerror=player.onended=null;
     if(dissolve&&current&&current.slot.hasAttribute("data-projected")){
       const slot=current.slot;
       slot.classList.add("leaving");
@@ -104,10 +111,16 @@ export function yoin(){
     const {slot,i}=item;
     const id=++generation;
     clearTimeout(standby);
-    const name=(item.street?streetFilms:films)[i][0];
-    const dir=item.street?streetRoot:base;
+    const name=(item.people?portraits:item.street?streetFilms:films)[i][0];
+    const dir=item.people?hitoRoot:item.street?streetRoot:base;
     const phone=mobile.matches;
-    const url=dir+name+(phone?"-m":"")+".mp4";
+    const url=dir+name+(phone&&!item.people?"-m":"")+".mp4";
+    player.loop=!item.people;
+    // Finish a gesture once. Avoid a hard cut from a returned smile
+    // to the first, downward glance. Replay still uses the same decoder.
+    player.onended=item.people?()=>{
+      if(id===generation && current===item){userPause=true;transport("play")}
+    }:null;
     function reveal(){
       if(id!==generation||current!==item)return;
       slot.dataset.projected="";
@@ -145,9 +158,13 @@ export function yoin(){
     });
   }
   function show(i){
+    portraitMode.leave();
     reel=(i+collection.length)%collection.length;
     const [name,time,ja,en,shop]=collection[reel];
     host.classList.toggle("street-film",collection===streetFilms);
+    host.classList.toggle("people-film",collection===portraits);
+    el(".people").setAttribute("aria-pressed",String(collection===portraits));
+    portraitMode.select(collection===portraits&&name==="kaede");
     el(".outside").setAttribute("aria-pressed",String(collection===streetFilms));
     el(".inside").setAttribute("aria-pressed",String(collection===films));
     const track=el(".yoin-track");
@@ -158,7 +175,7 @@ export function yoin(){
     [...el(".yoin-track").children].forEach((tick,k)=>tick.classList.toggle("current",k===reel));
     view.dataset.reel=name;
     userPause=false;
-    start({slot:view,i:reel,street:collection===streetFilms});
+    start({slot:view,i:reel,street:collection===streetFilms,people:collection===portraits});
   }
   function open(i,series=films){
     if(document.hidden)return;
@@ -170,11 +187,18 @@ export function yoin(){
     collection=series;
     show(i);
   }
-  el(".outside").onclick=()=>{if(collection!==streetFilms)open(reel+1,streetFilms)};
+  // Two portraits are in the bar. The opening lane and final paper
+  // sequence have no individual sitter. Keep the same shop on tab changes.
+  el(".outside").onclick=()=>{if(collection!==streetFilms)open(collection===portraits?Math.max(1,reel):reel+1,streetFilms)};
   el(".inside").onclick=()=>{if(collection!==films)open(Math.max(0,reel-1))};
+  el(".people").onclick=()=>{
+    if(collection===portraits)return;
+    const shop=collection===streetFilms?Math.max(0,reel-1):reel;
+    open(shop===0?0:Math.min(5,shop+1),portraits);
+  };
   function label(){
     watch.querySelector("span").textContent=t("film");
-    for(const k of ["outside","inside"])el("."+k).textContent=t(k);
+    for(const k of ["outside","inside","people"])el("."+k).textContent=t(k);
     for(const [b,i] of listeners){
       const what=t("expand")+" · "+films[i][inline()+2];
       b.title=what;
@@ -185,6 +209,7 @@ export function yoin(){
     for(const item of sources.values()){
       if(item.switcher)item.switcher.querySelector("span").textContent=t(item.wide?films[item.i][0]:"room");
     }
+    portraitMode.label();
     el(".dismiss").setAttribute("aria-label",t("close"));
     for(const k of ["prev","next"])el("."+k).setAttribute("aria-label",t(k));
     if(host.open){
@@ -206,6 +231,7 @@ export function yoin(){
   el(".prev").onclick=()=>show(reel-1);
   el(".next").onclick=()=>show(reel+1);
   function pause(){
+    if(portraitMode.active){portraitMode.leave();userPause=true}
     userPause=!player.paused;
     if(userPause){player.pause();transport("play")}
     else start(current,true);
@@ -228,7 +254,7 @@ export function yoin(){
     const dx=e.clientX-swipe[0],dy=e.clientY-swipe[1];swipe=null;
     if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.5)show(reel+(dx>0?-1:1));
   };
-  host.addEventListener("close",()=>{stop();view.style.backgroundImage="";update()});
+  host.addEventListener("close",()=>{portraitMode.leave();stop();view.style.backgroundImage="";update()});
   function pick(){
     if(streetItem)return streetItem;
     let best=null,area=.16;
@@ -333,6 +359,7 @@ export function yoin(){
   }
   label();
   document.addEventListener("langchange",label);
+  invitations(host,open);
   const refreshStreet=komichi(host,moving,item=>{
     streetItem=item;
     update();
@@ -347,7 +374,7 @@ export function yoin(){
   document.addEventListener("visibilitychange",sync);
   document.addEventListener("motion",()=>requestAnimationFrame(sync));
   mobile.addEventListener("change",()=>{
-    if(!current||document.hidden)return;
+    if(!current||document.hidden||current.people)return;
     const keepPause=userPause;
     start(current);
     if(keepPause)player.pause();
@@ -357,8 +384,9 @@ export function yoin(){
   window.addEventListener("pagehide",()=>player.pause());
   window.addEventListener("pageshow",()=>{if(current&&!userPause&&moving()&&!document.hidden)start(current)});
   const requested=new URLSearchParams(location.search).get("film");
-  const series=streetFilms.some(row=>row[0]===requested)?streetFilms:films;
-  const entry=series.findIndex(row=>row[0]===requested);
+  const person=requested?.startsWith("people-");
+  const series=person?portraits:streetFilms.some(row=>row[0]===requested)?streetFilms:films;
+  const entry=series.findIndex(row=>row[0]===(person?requested.slice(7):requested));
   if(entry!==-1){
     const check=()=>{
       if(document.querySelector("#andon[open]")||document.documentElement.dataset.dusk==="waiting")return;

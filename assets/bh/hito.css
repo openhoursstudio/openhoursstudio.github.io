@@ -1,0 +1,88 @@
+/* 人々 · lobby and live character portraits */
+.studio .hito-open {
+  position:fixed; z-index:4; top:max(16px,env(safe-area-inset-top)); left:max(4vw,16px);
+  display:inline-flex; align-items:center; gap:10px; height:48px; padding:5px 15px 5px 6px;
+  color:#fff5e0; background:#10100fda; box-shadow:inset 0 0 0 1px #ffdeb547,0 6px 21px #10090030;
+  border:none; border-radius:28px; font-size:14px; letter-spacing:.04em;
+  font-weight:550; cursor:pointer; touch-action:manipulation;
+}
+.studio .hito-open i {
+  width:36px; height:36px; border-radius:50%; background:#403323 center/cover;
+  box-shadow:inset 0 0 0 1px #ffe2bd57;
+}
+.studio .hito-open svg {color:#ffd39e}
+.studio .hito-open[hidden],.studio:has(header nav.open,.walk.running [data-example]:not([inert]):not([hidden])) .hito-open,
+.studio:not(.play) .hito-open {display:none}
+body.play .hito-open:not([hidden]) {
+  animation:hito-rise .26s cubic-bezier(.22,.74,.24,1) both;
+  transition:scale .16s ease-out,background-color .2s ease-out;
+}
+@keyframes hito-rise {from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:none}}
+.studio .hito-open:active {scale:.966}
+.studio .hito-open:focus-visible,#yoin .hito-place:focus-visible {outline:2px solid #ffc883;outline-offset:3px}
+@media (hover:hover) {.studio .hito-open:hover {background:#302418}}
+#yoin .hito-model[hidden],#yoin .hito-place[hidden] {display:none}
+#yoin .hito-model {font:550 14px/1 Code,monospace;width:auto;min-width:46px;padding:0 12px;color:#ffca91}
+#yoin .hito-model[aria-pressed=true] {background:#fbe6c9;color:#2d1f15}
+#yoin.people-film {
+  --ink:#100f0e;
+  background:radial-gradient(ellipse at 68% 32%,#453225 0%,#1d1916 46%,var(--ink) 82%);
+}
+#yoin.people-film .yoin-view {
+  top:0;left:auto;right:0;height:100%;width:min(100vw,133.33dvh);
+  mask-image:linear-gradient(to right,transparent,#000 22%,#000);
+  background-size:cover;
+}
+#yoin.people-film .yoin-view:after {background:linear-gradient(180deg,#100f0e70,transparent 23%,transparent 65%,#0b0703cd 100%)}
+#yoin.people-film .yoin-head>span {color:#fff3dd;text-shadow:0 1px 5px #140704}
+#yoin .hito-place {
+  position:absolute; inset:10% 18% 15% 34%; touch-action:none; cursor:grab;
+  background:radial-gradient(ellipse farthest-side at 50% 63%,#b6875e35,transparent 74%);
+}
+#yoin .hito-place:active {cursor:grabbing}
+#yoin .hito-place canvas {display:block;width:100%;height:100%}
+#yoin .hito-status {
+  position:absolute; top:15%; right:var(--gutter); color:#ffeacf; font-size:13px;
+  border-radius:18px; background:#17110cbe; padding:6px 13px;pointer-events:none;
+}
+#yoin .hito-status:empty {display:none}
+#yoin[data-model] .yoin-view,#yoin[data-model] .transport {display:none}
+#yoin[data-model] .yoin-controls {pointer-events:none}
+#yoin[data-model] .yoin-controls button {pointer-events:auto}
+#yoin.people-film #yoin-name {text-wrap:balance;text-shadow:0 2px 22px #09050373}
+#yoin.people-film .yoin-time {text-shadow:0 1px 6px #050403}
+@media(max-width:930px){#yoin .yoin-head>span {display:none}}
+@media(max-width:500px){
+  #yoin .yoin-switch button {min-width:0;padding:0 clamp(10px,3.8vw,16px);font-size:13px}
+  #yoin {--gutter:5vw}
+  #yoin .yoin-row {gap:7px}
+}
+@media(max-width:345px){
+  #yoin .yoin-switch button {padding:0 10px}
+  #yoin .yoin-row {gap:5px}
+  #yoin .yoin-counter {letter-spacing:.04em}
+}
+@media(orientation:portrait){
+  #yoin.people-film .yoin-view {
+    top:42%; width:100%; height:min(64%,99vw); transform:translateY(-50%);
+    mask-image:linear-gradient(transparent,#000 10%,#000 85%,transparent);
+  }
+  #yoin.people-film .yoin-view[data-reel=kanpai] {height:min(60%,76vw)}
+  #yoin.people-film .yoin-view:after {background:linear-gradient(transparent 78%,#130e095c)}
+  #yoin .hito-place {inset:10% 3% 25%}
+  #yoin .hito-status {top:max(11%,76px);right:50%;transform:translateX(50%);white-space:nowrap;font-size:12px}
+  #yoin .hito-place {top:max(15%,100px)}
+  #yoin.people-film #yoin-name {font-size:clamp(29px,8.5vw,47px)}
+  #yoin.people-film .yoin-track {margin-top:2.7svh}
+  #yoin.people-film .yoin-time {font-size:clamp(10px,2.7vw,12px)}
+}
+@media (max-height:520px) and (orientation:landscape) {
+  #yoin.people-film .yoin-head>span {display:none}
+  #yoin.people-film .yoin-view {width:65%;mask-image:linear-gradient(90deg,transparent,#000 15%);background-size:contain}
+  #yoin.people-film .yoin-view video {object-fit:contain}
+  #yoin .hito-place {inset:0 12% 13% 38%}
+  #yoin .hito-status {top:25%;left:5%;right:auto}
+}
+@media(prefers-reduced-motion:reduce) {
+  body.play .hito-open:not([hidden]) {transition:none;animation:none}
+}

@@ -1,6 +1,8 @@
 // Preview only. The static binding can return the complete file even for
 // a two-byte media probe. Restrict the adapter to our native films and morning sound effects.
 const media = /^\/assets\/bh\/(?:(?:asa|ichiban)(?:-mobile)?\.mp4|(?:ichiban|asagao)\.mp3|(?:yoin\/(?:rocks|noodle|latte|petals|needle|fold)|komichi\/(?:lane|propaganda|hotaru|kaede|hanabiyori|onkei|asa))(?:-m)?\.mp4)$/;
+// The six character portraits share one 4:3 encode across both layouts.
+const hito = /^\/assets\/bh\/hito\/(?:kaede|bar|hotaru|kanpai|hanabiyori|onkei)\.mp4$/;
 const limit = 5 * 1024 * 1024;
 
 function matches(value, headers) {
@@ -37,7 +39,8 @@ async function read(body, through) {
 
 export default {
   async fetch(request, { ASSETS }) {
-    if (!media.test(new URL(request.url).pathname) ||
+    const path = new URL(request.url).pathname;
+    if ((!media.test(path) && !hito.test(path)) ||
         (request.method !== "GET" && request.method !== "HEAD")) return ASSETS.fetch(request);
 
     const range = /^bytes=(\d*)-(\d*)$/i.exec(request.headers.get("range"));

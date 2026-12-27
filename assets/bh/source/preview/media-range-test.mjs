@@ -7,9 +7,13 @@ const size = source.length;
 const path = "/assets/bh/ichiban-mobile.mp4";
 const komichi = ["lane","propaganda","hotaru","kaede","hanabiyori","onkei","asa"]
   .flatMap(n=>["komichi/"+n,"komichi/"+n+"-m"]);
+const hito = ["kaede","bar","hotaru","kanpai","hanabiyori","onkei"]
+  .map(name=>"/assets/bh/hito/"+name+".mp4");
 const preview = JSON.parse(await readFile(new URL("./wrangler.preview.json",import.meta.url),"utf8"));
 assert.deepEqual(preview.assets.run_worker_first.filter(p=>p.startsWith("/assets/bh/komichi/")).sort(),
   komichi.map(n=>"/assets/bh/"+n+".mp4").sort());
+assert.deepEqual(preview.assets.run_worker_first.filter(p=>p.startsWith("/assets/bh/hito/")).sort(),
+  [...hito].sort());
 const modified = "Fri, 25 Dec 2026 10:00:00 GMT";
 async function get(range, { file=path, method="GET", status=200, known=true, validator, type="video/mp4" } = {}) {
   const headers = {};
@@ -30,6 +34,11 @@ for (const [range,begin,end,opts] of [
   ["bytes=-100",size-100,size-1], ["bytes=200-",200,size-1],
   ["bytes=120-99999999",120,size-1], ["bytes=-99999999",0,size-1],
   ["bytes=0-",0,size-1,{validator:'"take1"'}], ["bytes=7-7",7,7,{validator:modified}],
+  // Simulate the iOS probe and a suffix seek using the same MP4 fixture.
+  ...hito.flatMap(file=>[
+    ["bytes=0-1",0,1,{file:file+"?v=1"}],
+    ["bytes=-16384",size-16384,size-1,{file,known:false}],
+  ]),
   ...["asa","asa-mobile","ichiban","ichiban-mobile",...komichi,
       ...["rocks","noodle","latte","petals","needle","fold"].flatMap(n=>["yoin/"+n,"yoin/"+n+"-m"])].map(name=>
     ["bytes=1-7",1,7,{file:"/assets/bh/"+name+".mp4?v=1"}])
@@ -61,6 +70,8 @@ assert.equal(+head.headers.get("content-length"),size);
 for (const opts of [{validator:'"take2"'},{validator:'W/"take1"'},{file:"/other.mp4"},
   {file:"/assets/bh/komichi/asa-mobile.mp4"},{file:"/assets/bh/komichi/rocks.mp4"},
   {file:"/assets/bh/komichi/lane.webp"},{file:"/assets/bh/yoin/lane-m.mp4"},
+  {file:"/assets/bh/hito/kaede-m.mp4"},{file:"/assets/bh/hito/onkei.webp"},
+  {file:"/assets/bh/hito/propaganda.mp4"},{file:"/assets/bh/hito/kanpai.mp4.bak"},
   {file:"/index.html"},{method:"POST"},{type:"text/html"},{status:404},{status:304},{status:500}])
   assert.equal((await get("bytes=0-1",opts)).status,opts.status||200);
 console.log("Pass: exact MP4 ranges, validators, missing length, HEAD, full files, bad ranges and errors.");
