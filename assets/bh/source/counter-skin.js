@@ -22,7 +22,9 @@ float areaLobe(float nh, float width) {
 }
 // A wider reflection on joints, a sharper one on the arched nail bed.
 // Both are modulated by the same warm lamp and do not slide over the grip.
-vec3 handFinish(vec3 skin,vec3 ink,vec3 N,vec3 V,vec3 L,vec2 tissue){
+vec3 handFinish(vec3 skin,vec3 ink,vec3 N,vec3 V,vec3 L,vec2 tissue,vec2 surface){
+  float occlusion=surface.x;
+  float roughness=surface.y>0.?surface.y:.54;
   float plate=max(0.,tissue.x);
   float pad=clamp(-tissue.x,0.,1.);
   float ridge=max(0.,tissue.y);
@@ -30,8 +32,8 @@ vec3 handFinish(vec3 skin,vec3 ink,vec3 N,vec3 V,vec3 L,vec2 tissue){
   float lamp=clamp(dot(N,L)+.18,0.,1.);
   vec3 H=normalize(L+V+vec3(.0001));
   float nh=clamp(dot(H,N),0.,1.);
-  float satin=areaLobe(nh,.41)*.011;
-  float varnish=.009*areaLobe(nh,.19);
+  float satin=areaLobe(nh,.84*roughness)*.009;
+  float varnish=.0054*areaLobe(nh,max(.18,.625*roughness));
   float edge=1.-abs(dot(N,V));
   vec3 lit=mix(skin,ink*vec3(.96,.801,.763),.51*plate);
   lit*=1.-.11*plate*max(0.,-tissue.y);
@@ -41,9 +43,14 @@ vec3 handFinish(vec3 skin,vec3 ink,vec3 N,vec3 V,vec3 L,vec2 tissue){
   float fine=1.-smoothstep(.068,.233,fwidth(pad));
   lit*=1.-.045*fine*crease-.067*knuckle;
   lit+=vec3(.053,.016,.009)*ridge*lightWrap;
-  lit+=vec3(.067,.018,.013)*pad*(.42+.64*edge);
+  lit+=vec3(.049,.016,.009)*pad*(.39+.61*edge);
   lit+=vec3(1.,.843,.718)*(satin*(.52+ridge*.34)+plate*varnish)*lamp;
-  return lit+vec3(.027,.023,.017)*fog*(.45+edge+plate);
+  // Diffuse return off the opposite wall, then the short-range
+  // occlusion from the actual fingers, rim, cloth and utensils.
+  float sky=clamp(.24+dot(N,vec3(-.72,.38,.26)),0.,1.);
+  lit+=vec3(.027,.037,.057)*sky*(.52+roughness)*(1.-.54*lamp);
+  lit+=vec3(.025,.027,.033)*fog*(.48+edge+plate);
+  return lit*(1.-vec3(.484,.549,.585)*occlusion);
 }
 `;
 export const skinResponse = `

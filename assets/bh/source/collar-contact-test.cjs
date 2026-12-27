@@ -43,9 +43,9 @@ function sample() {
       int i=int(gl_FragCoord.y*.5);
       float id=float(i);
       // Front contact samples at z=122 mm on the five dipped necklines.
-      float tops[5]=float[](1.3671,1.3632,1.3431,1.3771,1.3602);
+      float tops[5]=float[](1.3691,1.3652,1.3541,1.3791,1.3662);
       // Heights at the nape follow the fitted roll, not the lower throat.
-      float rear[5]=float[](1.389,1.397,1.370,1.400,1.395);
+      float rear[5]=float[](1.391,1.399,1.375,1.402,1.397);
       float y=back?rear[i]:tops[i];
       vec3 q=vec3(.0,y+pitch*(gl_FragCoord.x-.5),back?.008:.122);
       vec3 v=vec3(.0,.0,1.);

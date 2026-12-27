@@ -117,20 +117,21 @@ def wipe(scene,prop):
     print(prop,'48 full-amplitude wiping poses clear')
 
 
-bar=actor('Bartender')
-check(bar,5,'Mixing glass',('Knuckles and fingers','Thumb'),('Rim',))
-check(bar,4,'Spoon',('Knuckles and fingers.001','Thumb.001'))
-stir(bar)
-for title,prop in [('Hotaru','Donburi'),('Kaede','Coffee')]:
-    staff=actor(title)
-    wipe(staff,prop)
-    check(staff,5,prop,('Knuckles and fingers','Thumb'),('Glaze',))
-pair=actor('Kanpai')
-check(pair,5,'Cut crystal',('Knuckles and fingers','Thumb.001'),('Foot','Cap'))
-check(pair,21,'Cut crystal.001',('Knuckles and fingers.001','Thumb.003'),('Foot.001','Cap.001'))
-passer=actor('Amagasa')
-check(passer,5,'Rosewood grip',('Knuckles and fingers','Thumb'),('Shaft',),'zone')
-for name in ('Raised cuff','Grip cuff lining','Cuff tab'):
-    for part in ('Shaft','Rosewood grip'):
-        assert not tree(passer[name]).overlap(tree(passer[part])), (name,part)
-print('Seven grips checked')
+if __name__ == "__main__":
+    bar=actor('Bartender')
+    check(bar,5,'Mixing glass',('Knuckles and fingers','Thumb'),('Rim',))
+    check(bar,4,'Spoon',('Knuckles and fingers.001','Thumb.001'))
+    stir(bar)
+    for title,prop in [('Hotaru','Donburi'),('Kaede','Coffee')]:
+        staff=actor(title)
+        wipe(staff,prop)
+        check(staff,5,prop,('Knuckles and fingers','Thumb'),('Glaze',))
+    pair=actor('Kanpai')
+    check(pair,5,'Cut crystal',('Knuckles and fingers','Thumb.001'),('Foot','Cap'))
+    check(pair,21,'Cut crystal.001',('Knuckles and fingers.001','Thumb.003'),('Foot.001','Cap.001'))
+    passer=actor('Amagasa')
+    check(passer,5,'Rosewood grip',('Knuckles and fingers','Thumb'),('Shaft',),'zone')
+    for name in ('Raised cuff','Grip cuff lining','Cuff tab'):
+        for part in ('Shaft','Rosewood grip'):
+            assert not tree(passer[name]).overlap(tree(passer[part])), (name,part)
+    print('Seven grips checked')

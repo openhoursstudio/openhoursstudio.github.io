@@ -1,3 +1,7 @@
+import { fitSurface } from "./te-light/field.mjs";
+import { fitHands } from "./te/hands.mjs";
+import { fitEri } from "./eri/fit.mjs";
+import { applyGroom } from "./groom/fit";
 import { wireSkin } from "./skin-layout";
 import { locks } from "./hair-inertia.mjs";
 import { readWeights, shoulderBlade } from "./tsugi";
@@ -241,6 +245,7 @@ void main(){
   // The counter is 1.03 m above the floor for both guests. Compensate
   // for the 7% shorter seated rig below the elbow, keeping the gesture.
   if(joint==6.)p.y+=mix(-.004,.015,b)*smoothstep(.325,.446,-rest.z);
+  if(kind==1.) eyes.xy=guide.xy;
   n=N*vec3(f,1.,1.);
   gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
 }`;
@@ -303,6 +308,7 @@ void main(){
       c=palmLight(skin,N,V,L,vec3(.86,.703,.562),T,detail);
       if(bone==1.){
         c=throatLight(skin,N,V,L,T,rest.zyx+vec3(.025,0.,0.),detail);
+        c*=1.-vec3(.24,.284,.31)*eyes.x;
         // The rear neck passes under the occiput when he turns to the
         // dish. Roll off the key into the scanned hairline at that seam.
         float nape=(1.-smoothstep(.044,.098,rest.x))*smoothstep(1.393,1.45,rest.y);
@@ -324,7 +330,7 @@ void main(){
         c+=vec3(.076,.045,.032)*ao;
         c+=skin*(.118+.115*max(0.,dot(N,F)))*vec3(1.,.95,.93);
         c*=mix(vec3(.81,.731,.739),vec3(1.),smoothstep(.001,.019,gap));
-        c=handFinish(c,base,N,V,L,palette.xy);
+        c=handFinish(c,base,N,V,L,palette.xy,eyes.xy);
       }
     }
     #ifdef LEGACY_HEAD
@@ -465,8 +471,10 @@ export function characterMesh(bytes,role) {
     for (let j = 0; j < 4; j++) tint[i * 4 + j] = d.getUint8(k + 11 + j);
   }
   shapeHighballs(pos, normal, rig, count);
+  fitHands(pos, normal, rig, tint, count);
   const cards = hairVertices / 14;
   roundNape(pos, rig, count, cards);
+  fitEri(pos, normal, rig, role);
   const geo = new T.BufferGeometry();
   // Tiny accessories are the final index range, never another draw.
   geo.userData.headDefines = legacyFace ? { LEGACY_HEAD: 1 } : {};
@@ -501,6 +509,8 @@ export function characterMesh(bytes,role) {
   geo.setAttribute("bindMix", new T.BufferAttribute(readWeights(d, plate, count, pos.length / 3), 1, true));
   geo.setIndex(new T.BufferAttribute(curved, 1));
   fitRoots(geo, count, cards);
+  applyGroom(geo, cards);
+  fitSurface(geo, role);
   geo.computeBoundingSphere();
   geo.boundingSphere.radius += 0.16;
   frameActor(geo, false, false);

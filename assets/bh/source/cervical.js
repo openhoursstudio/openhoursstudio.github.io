@@ -127,103 +127,47 @@ void neckBend(inout vec3 v,inout vec3 N,vec3 angle,bool skin,float lift,float vo
 }
 `;
 
+// The rest coordinate is centred in front of the cervical column even on
+// the mirrored seats. The jaw occludes the top of the throat. Keep the
+// wood return and the two shoulders of the neck out of that full shadow.
 export const neckLight = `
 varying vec2 throat;
 vec3 throatLight(vec3 base,vec3 N,vec3 V,vec3 L,vec3 rim,vec3 q,float grain){
-  float lean=q.y-1.39;
-  float under=smoothstep(1.378,1.436,q.y);
-  // The sternomastoid heads travel from behind each ear to the sternum.
-  // Parameterise the ridge in both depth and height so it reads in
-  // profile. Only the side under tension picks up the raised edge.
-  float front=smoothstep(.048,.121,q.z);
-  float sidePlane=smoothstep(.009,.048,abs(q.x));
-  float muscle=q.z-.106+.48*lean+.003*throat.x;
-  float band=sidePlane*smoothstep(.02,.056,q.z);
-  float h=(1.-smoothstep(.003,.024,abs(muscle)))*band;
-  float recess=(1.-smoothstep(.001,.027,abs(muscle+.02)))*band;
-  // A shallow, curved flexion fold softens towards the nape. The
-  // larynx rises within the fold independently during a swallow.
-  float crease=lean+.007+.98*q.x*q.x-.004*throat.y+.0006*(grain-.5);
-  float groove=1.-smoothstep(.0005,.0031,abs(crease));
-  float roll=1.-smoothstep(.0007,.0061,abs(crease-.0036));
-  float edge=max(0.,1.-abs(dot(N,V)));
-  edge*=edge*edge;
-  float collar=smoothstep(-.061,-.012,lean);
-  float wrap=smoothstep(-.63,1.,dot(N,L));
-  vec3 c=base*(vec3(.576,.552,.604)+vec3(.44,.309,.217)*wrap+rim*edge*.184);
-  c+=vec3(.051,.023,.017)*throat.x+vec3(.046,.027,.016)*throat.y;
-  float contact=smoothstep(1.37,1.432,q.y)*smoothstep(-.067,.018,q.z);
-  float rear=smoothstep(.007,.099,-q.z+.051);
-  vec3 side=vec3(.215,.177,.13)*max(0.,dot(N,vec3(.31,.2,.875)))*(.54+.73*rear);
-  c+=base*side;
-  c*=mix(vec3(1.),vec3(.74,.683,.66),contact*(1.-.52*rear));
-  c+=base*vec3(.074,.061,.052)*rear*(1.-.714*under);
-  float tissue=.93+.23*smoothstep(.015,.06,abs(q.x));
-  c+=base*vec3(.218,.205,.193)*(.87+.38*rear)*tissue;
-  c+=vec3(.046,.031,.02)*wrap*(1.-.83*under);
-  float rimWrap=smoothstep(-.54,.91,dot(N,L)+.32*edge);
-  float softness=(1.-.57*under)*(.53+.47*front);
-  float fold=softness*(.034*roll-.083*groove);
-  float ridge=(.129+.074*rimWrap)*h-.149*recess;
-  // Broad bounce from the shoulder and lamp around the angle of the
-  // jaw. Keep the throat recessed so the animated chin still occludes it.
-  float back=1.-smoothstep(.011,.111,q.z);
-  float fill=(.65+.35*rimWrap)*back*(.54+.46*under);
-  c+=base*vec3(.229,.201,.19)*fill;
-  c+=vec3(.029,.018,.011)*front*rimWrap*(1.-under);
-  // A curved shadow follows the underside of the mandible. Keep the
-  // lower reflected band visible on the side facing the doorway.
-  float wrapJaw=lean+.27*(q.z-.067)+1.41*q.x*q.x+.004*throat.x;
-  float shade=smoothstep(.002,.045,wrapJaw)*(.12+.186*front);
-  float scatter=(1.-smoothstep(-.008,.027,wrapJaw))*(.5+.5*wrap);
-  // Occlusion from the jaw widens towards the ear. Keep the lit
-  // sternomastoid against the softer underside of the chin.
-  float bevel=q.y-1.395-.63*(.11-q.z)-.15*abs(q.x);
-  float occluded=smoothstep(-.039,.018,bevel)*smoothstep(.069,.118,q.z);
-  c*=vec3(1.)-occluded*vec3(.245,.29,.306);
-  c=c*(1.-shade)+base*vec3(.121,.107,.098)*scatter;
-  // Light grazes the two oblique tendons. As the chin comes down
-  // the central throat falls into the soft shadow just below the jaw.
-  float hollow=smoothstep(.015,.060,abs(q.x))*(1.-smoothstep(.066,.083,abs(q.x)));
-  float chinCover=smoothstep(.002,.043,lean+.30*(q.z-.084)+.008*throat.y);
-  float spine=1.-smoothstep(.006,.026,abs(abs(q.x)-.022-.46*lean));
-  c+=base*vec3(.076,.048,.036)*hollow*rimWrap;
-  c*=1.+.069*spine*front*rimWrap-.166*chinCover*(.31+.69*front);
-  // Material-space strip running obliquely from each mastoid process
-  // towards the clavicle. Keep the centre beneath the chin in penumbra
-  // while either side receives the cooler return from the doorway.
-  float arc=abs(q.x)-.026-.46*lean;
-  float muscleLine=1.-smoothstep(.002,.021,abs(arc+.005*throat.x));
-  float furrow=1.-smoothstep(.0,.016,abs(arc+.011));
-  float projection=smoothstep(.014,.056,abs(q.x));
-  float openSide=projection*(.51+.49*wrap);
-  float bounce=smoothstep(-.044,.004,lean+.48*abs(q.x))*
-               (1.-smoothstep(.008,.05,lean-.47*abs(q.x)));
-  float collarContact=1.-smoothstep(-.04,-.017,lean+.16*abs(q.x));
-  c*=1.-.117*collarContact+.098*openSide+.076*muscleLine-.068*furrow;
-  c+=base*vec3(.128,.156,.186)*openSide*bounce;
-  c+=base*vec3(.085,.041,.039)*bounce*(.74+.26*muscleLine);
-  // From below the ear to the root of the neck the tendon separates
-  // the cooler light from the door and reflected light off the shirt.
-  // Widen contact towards the nape, but retain a soft warm penumbra
-  // beneath the chin. The same millimetre chart bends with the head.
-  float turn=clamp(.46-.52*N.x+.18*N.y,.0,1.);
-  float bend=lean+.44*(q.z-.106)-1.78*q.x*q.x;
-  float jaw=smoothstep(-.014,.045,bend);
-  float tissueEdge=front*(1.-smoothstep(.007,.032,abs(bend-.011)));
-  float bandLight=(.122*muscleLine-.090*furrow)*bounce;
-  // The cut behind the ear faces away from the practical. Carry a
-  // narrow, cool return down to the trapezius with no rim on the chin.
-  float mastoid=smoothstep(.018,.056,abs(q.x))*(1.-smoothstep(.064,.12,q.z));
-  c*=1.+bandLight-.169*jaw+.047*tissueEdge-.163*mastoid*under;
-  c+=vec3(.018,.026,.031)*mastoid*edge;
-  c+=base*vec3(.092,.127,.179)*turn*(.21+.79*openSide);
-  c+=base*vec3(.082,.036,.027)*tissueEdge;
-  // Carry the reflected collar colour through the softer tissue below
-  // the chin. Attenuate the reference cheek's excess red and soften the
-  // horizontal fold as its projected width approaches one pixel.
-  float resolved=1.-smoothstep(.0016,.0048,fwidth(crease));
-  c*=vec3(.935,1.039,1.076)+vec3(.019,.026,.053)*under;
-  return c*(.768+.189*collar+ridge+.75*fold*resolved-.083*under)*(.844+.312*grain);
+  float x=abs(q.x);
+  float h=q.y-1.39;
+  float front=smoothstep(.04,.119,q.z);
+  float lateral=smoothstep(.008,.066,x);
+  float under=smoothstep(-.009,.037,h+.21*(q.z-.09)-.22*x);
+  float shelter=under*(.44+.56*front)*(1.-.41*lateral);
+  float wrap=smoothstep(-.58,.95,dot(N,L));
+  float facing=clamp(dot(N,V),0.,1.);
+  float soft=1.-facing;
+  float rise=throat.y;
+  // The travelling fold under the larynx widens as it passes behind
+  // a tendon. Integrate the fine double line over a fragment footprint.
+  float skinFold=h+.009+1.41*x*x-.0036*rise;
+  float span=fwidth(skinFold);
+  float line=1.-smoothstep(.0,.0036+.5*span,abs(skinFold));
+  float roll=1.-smoothstep(.0008,.0055+.5*span,abs(skinFold-.004));
+  float detail=front*(1.-smoothstep(.0012,.0045,span));
+  float path=x-.025-.43*h-.007*throat.x;
+  float tendon=1.-smoothstep(.003,.022,abs(path));
+  float trench=1.-smoothstep(.002,.021,abs(path+.014));
+  float tension=(.074+.092*throat.x)*tendon-.057*trench;
+  float form=1.+(.68+.32*wrap)*front*tension+detail*(.037*roll-.066*line);
+  vec3 lamp=vec3(.951,.766,.633)*wrap*(1.-.73*shelter);
+  vec3 fill=vec3(.333,.343,.383)+vec3(.129,.082,.051)*max(.0,-N.y);
+  vec3 c=base*sqrt(fill+lamp)*form;
+  c*=1.-shelter*vec3(.208,.248,.273);
+  c+=vec3(.032,.009,.005)*front*(.57*throat.x+.54*rise+.65*shelter);
+  float returnLight=max(.0,dot(N,vec3(-.72,.24,.576)));
+  c+=rim*(.042+.034*soft)*returnLight+base*vec3(.089,.078,.073)*lateral;
+  // No textile noise on skin. One shallow band of roughness, faded
+  // near the subpixel edge, keeps the moving neck from sparkling.
+  float rollOff=smoothstep(.008,.066,x)*(.42+.58*soft);
+  c+=mix(vec3(.169,.192,.224),rim,.12)*rollOff*(.48+.33*wrap);
+  c*=1.+(.135*tendon-.066*trench)*front*(.83+.24*throat.x);
+  c+=base*vec3(.137,.165,.197)*(.54+.46*wrap)*(1.-.56*shelter);
+  return c*(.952+.096*grain);
 }
 `;

@@ -207,6 +207,7 @@ void main(){
       blocker=headRay(source,headAngles);
     }
   }
+  if(kind==1.) eyes.xy=guide.xy;
   n=mat3(modelMatrix)*N;
   vec4 w=modelMatrix*vec4(v,1.);
   p=w.xyz;
@@ -270,12 +271,13 @@ void main(){
       C=palmLight(skin,N,V,L,vec3(.93,.76,.66),rim,grain);
       if(bone==1.){
         C=throatLight(skin,N,V,L,rim,rest,grain);
+        C*=1.-vec3(.239,.269,.292)*eyes.x;
         // Shallow cafe light can otherwise illuminate the throat from
         // inside the jaw. Keep the grazing light on the sides of the neck.
         if(cafe){
           float contact=smoothstep(1.354,1.409,rest.y+.24*rest.z-.028);
           float collar=1.-smoothstep(1.362,1.387,rest.y);
-          C*=1.-(.13+.18*contact+.092*collar)*smoothstep(.013,.112,rest.z);
+          C*=1.-(.072+.094*contact+.068*collar)*smoothstep(.013,.112,rest.z);
         }
       }
       else {
@@ -287,7 +289,7 @@ void main(){
         C=mix(C,skin*vec3(.847,.799,.756),.265);
         C*=mix(vec3(1.,.966,.986),vec3(.745,.65,.648),pressure);
         C+=.025*rim*(.5+.5*grain)*edge;
-        C=handFinish(C,textile.rgb,N,V,L,palette.xy);
+        C=handFinish(C,textile.rgb,N,V,L,palette.xy,eyes.xy);
       }
     }
     if(kind==6.) {

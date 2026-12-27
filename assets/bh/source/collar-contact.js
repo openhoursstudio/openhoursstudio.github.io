@@ -5,11 +5,11 @@ export const garmentJoin = `
 // Top ring, radius at the collar stand, top radius, fore/aft origin.
 // Measured from the KNP ring vertices after the seated guests' scale undo.
 vec4 collarCut(float role){
-  if(role==0.)return vec4(1.377,.076,.061,.069);
-  if(role==1.)return vec4(1.379,.072,.062,.066);
-  if(role==2.)return vec4(1.356,.074,.066,.059);
-  if(role==3.)return vec4(1.388,.073,.060,.065);
-  return vec4(1.381,.073,.062,.068);
+  if(role==0.)return vec4(1.379,.076,.061,.069);
+  if(role==1.)return vec4(1.381,.072,.062,.066);
+  if(role==2.)return vec4(1.364,.074,.066,.059);
+  if(role==3.)return vec4(1.390,.073,.060,.065);
+  return vec4(1.385,.073,.062,.068);
 }
 vec3 collarContact(vec3 c,vec3 q,vec3 N,vec3 V,vec3 L,float grain,float bone,float kind,float id){
   // Derivatives precede the per-material branches. Keep the rolled lip
@@ -22,8 +22,8 @@ vec3 collarContact(vec3 c,vec3 q,vec3 N,vec3 V,vec3 L,float grain,float bone,flo
   if(seated)q.x+=.025;
   vec4 cut=collarCut(role);
   // Follow the dipped front and the raised nape of each tailored stand.
-  float depth=role==0.?.010:role==1.?.016:role==2.?.013:role==3.?.011:.021;
-  float raise=role==0.?.005:role==1.?.010:role==2.?.004:role==3.?.004:.006;
+  float depth=role==0.?.010:role==1.?.016:role==2.?.010:role==3.?.011:.019;
+  float raise=role==0.?.005:role==1.?.010:role==2.?.001:role==3.?.004:.004;
   float fall=raise*(1.-smoothstep(0.,.073,q.z))-depth*smoothstep(.031,.128,q.z);
   fall+=.002*sin(50.*q.x)*smoothstep(.024,.075,abs(q.x));
   // Match the raised rear stand and swept sides of tsugi-neck.py.

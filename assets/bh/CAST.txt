@@ -23,6 +23,9 @@ indoor close views use additional relief extracted from the same scans.
 In the Omote pass Beyond Hours adjusted the brow, nose, cheeks, chin and
 exposed ear profiles in Blender while retaining the original vertex indices.
 The Akari look uses new skin, iris, eyelid and hair shading on those heads.
+Beyond Hours reshaped the five necks, collars, hands and hair strips in
+Blender. Fit offsets, comb directions and skin contact with the props
+are embedded in the character module for these same five performers.
 Beyond Hours registered and relit those five HSRD-100 heads in Blender
 Cycles for portrait-film.webp.
 Beyond Hours baked portrait-transport.webp from those five HSRD-100 meshes

@@ -10,6 +10,12 @@ import { fitTissue } from "./tissue-shape.mjs";
 const m = {};
 const compiled=buildSync({entryPoints:[fileURLToPath(new URL("./kanpai.js", import.meta.url))],bundle:true,platform:"node",format:"cjs",write:false});
 new Function("module",compiled.outputFiles[0].text)(m);
+// Build the same rig with only face subdivision disabled. Collar fitting
+// must precede contour splitting in both meshes to keep seam normals equal.
+const ref={};
+const rigSource=readFileSync(new URL("./kanpai.js",import.meta.url),"utf8");
+const plain=buildSync({stdin:{contents:rigSource.replace("const stage=role!==undefined","const stage=false"),resolveDir:fileURLToPath(new URL(".",import.meta.url))},bundle:true,format:"cjs",platform:"node",write:false});
+new Function("module",plain.outputFiles[0].text)(ref);
 const unpack = name => Uint8Array.from(gunzipSync(readFileSync(new URL("../"+name+".bin",import.meta.url)))).buffer;
 const kit=unpack("chef"), split=new DataView(kit).getUint32(4,true)+8;
 
@@ -51,11 +57,12 @@ function verifyFit(role,{position,normal,tint,rig},before) {
 }
 
 for(const [role,raw] of [[0,unpack("bartender")],[1,unpack("kanpai")],[2,kit.slice(8,split)],[4,kit.slice(split)]]){
-  const g=m.exports.characterMesh(raw,role), base=m.exports.characterMesh(raw);
+  const g=m.exports.characterMesh(raw,role), base=ref.exports.characterMesh(raw,role);
   assert(g);
   const {focus,focusFull,focusShort,end,near}=g.userData;
   assert.equal(focus,end+near);
   assert.equal(focus+focusFull,g.index.count);
+  assert(!base.userData.focus && base.userData.contactPoints>0);
   assert.deepEqual(g.index.array.subarray(0,focus),base.index.array);
   assert.equal(g.userData.headDefines.FITTED_ORBIT,1);
   assert.equal(base.userData.headDefines.FITTED_ORBIT,undefined);
