@@ -1,0 +1,4 @@
+interface:
+  display_name: "Beyond Hours Cinematic Web"
+  short_description: "Match Cycles and interactive WebGL on a scroll journey"
+  default_prompt: "Use $beyond-hours-cinematic-web to match the live street, characters and rendered scenes while keeping touch interactions responsive."

@@ -1,0 +1,712 @@
+/* Akachochin — the two cloth panels move independently of the pendulum. */
+#andon {
+  --outer: clamp(24px, 4.1vw, 88px);
+  --light: #ff583e;
+  --brass: #f7c295;
+  --exit: cubic-bezier(0.72, 0.02, 0.22, 1);
+  --pendant: min(41svh, 51vw);
+  --lift: 41%;
+  inset: 0;
+  position: fixed;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  overscroll-behavior: contain;
+  color: #fff4e5;
+  background: transparent;
+  border: 0;
+  user-select: none;
+  isolation: isolate;
+  z-index: 200;
+  cursor: auto;
+  font:
+    500 12px/1 Code,
+    monospace;
+}
+#andon:not([open]) {
+  display: none;
+}
+html[data-dusk="waiting"] #andon:not([open]) {
+  display: block;
+}
+#andon .andon-paper {
+  background: url(chouchin-small.webp) center / contain no-repeat;
+}
+html[data-dusk="waiting"] .andon-paper {
+  opacity: 0.73;
+}
+#andon .andon-pass {
+  background: transparent;
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+}
+html[data-dusk="waiting"] .andon-label::before {
+  content: "開店準備中";
+}
+html[data-dusk="waiting"] #andon[lang="en"] .andon-label::before {
+  content: "Setting up";
+}
+#andon::backdrop {
+  background: transparent;
+}
+html[data-dusk="lit"] {
+  overflow: hidden;
+}
+#andon .noren,
+.andon-air,
+.andon-rain {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.noren i {
+  position: absolute;
+  inset: 0 calc(50% - 1px) 0 0;
+  background: #04121a;
+  overflow: hidden;
+  transition: transform 820ms var(--exit) 135ms;
+}
+.noren i + i {
+  inset: 0 0 0 calc(50% - 1px);
+}
+.noren i:before,
+.noren i:after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 100vw;
+}
+.noren i + i:before,
+.noren i + i:after {
+  left: auto;
+  right: 0;
+}
+.noren i:before {
+  background: #04141b 50% 54% / cover;
+  opacity: 0.46;
+  transform: scale(1.05);
+  filter: blur(7px);
+}
+.noren i:after {
+  background:
+    linear-gradient(#01080be8, transparent 39%, #02121933 59%, #010b10f7 94%),
+    radial-gradient(
+      ellipse at 50% 40%,
+      #03141f60,
+      #020b1240 41%,
+      #020b10aa 87%
+    ),
+    linear-gradient(90deg, #013f563f, transparent 52%, #32130833);
+}
+.andon-air {
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 32% 56% at 50% 44%, #051015b0, transparent 83%),
+    radial-gradient(ellipse 160% 45% at 48% 106%, #061920d9, transparent);
+}
+.andon-rain {
+  left: -11vh;
+  right: -11vh;
+  transform-origin: 50% 50%;
+  rotate: 6deg;
+  top: calc(-245px - 6vw);
+  bottom: -6vw;
+  opacity: 0.64;
+  background-image: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="207" height="245"><path d="M37 24l-3 17m60 43-2 12m85-44-5 29M14 153l-3 17m79 8-2 10m45-57-1 6m27 78-3 18M201 161l-2 12" fill="none" stroke="%23c2e6ee" stroke-opacity=".23" stroke-width=".66"/></svg>');
+  animation: andon-rain 660ms linear infinite;
+}
+.andon-rain:before {
+  position: absolute;
+  inset: -245px 0 0;
+  content: "";
+  background: inherit;
+  background-size: 307px 245px;
+  animation: andon-far 1.66s linear infinite;
+  opacity: 0.47;
+}
+@keyframes andon-rain {
+  to {
+    transform: translate3d(0, 245px, 0);
+  }
+}
+@keyframes andon-far {
+  to {
+    transform: translate3d(0, 245px, 0);
+  }
+}
+.andon-air b {
+  position: absolute;
+  border-radius: 100%;
+  background: radial-gradient(
+    circle,
+    #fffbe9,
+    currentColor 50%,
+    transparent 73%
+  );
+  box-shadow: 0 0 12px currentColor;
+  animation: andon-bokeh 3s ease-in-out infinite alternate;
+}
+@keyframes andon-bokeh {
+  to {
+    opacity: 0.09;
+    transform: translate(1px, 4px) scale(0.91);
+  }
+}
+.andon-halo {
+  position: absolute;
+  inset: 0;
+  opacity: 0.22;
+  background:
+    radial-gradient(
+      ellipse calc(var(--pendant) * 1.02) calc(var(--pendant) * 0.96) at 50%
+        var(--lift),
+      #ff451688,
+      #ff3b121f 55%,
+      transparent 89%
+    ),
+    radial-gradient(ellipse 18% 8% at 50% 73%, #f9552424, transparent);
+  transition: opacity 0.6s ease-out;
+  pointer-events: none;
+}
+.andon-water {
+  position: absolute;
+  top: 74%;
+  left: 50%;
+  width: min(30vw, 340px);
+  aspect-ratio: 1;
+  transform-origin: top;
+  transform: translateX(-50%) rotateX(81deg) translateY(-42%);
+}
+.andon-water i {
+  position: absolute;
+  inset: 0;
+  border: 2px solid #fc9a715e;
+  border-radius: 50%;
+  animation: andon-drop 3.2s cubic-bezier(0.14, 0.55, 0.44, 0.88) infinite both;
+}
+.andon-water i:nth-child(2) {
+  animation-delay: -2.95s;
+}
+.andon-water i:nth-child(3) {
+  animation-delay: -1.55s;
+}
+@keyframes andon-drop {
+  0% {
+    transform: scale(0.06);
+    opacity: 0;
+  }
+  13% {
+    opacity: 1;
+  }
+  to {
+    transform: scale(1.18);
+    opacity: 0;
+  }
+}
+.andon-hook {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transition:
+    transform 0.65s var(--exit),
+    opacity 0.39s ease-in 0.11s;
+}
+.andon-line {
+  position: absolute;
+  width: var(--pendant);
+  height: 100%;
+  top: 0;
+  left: calc(50% - var(--pendant) * 0.5);
+  transform-origin: 50% 0;
+  animation: andon-sway 6.8s ease-in-out infinite;
+}
+@keyframes andon-sway {
+  0%,
+  100% {
+    transform: rotate(1.7deg);
+  }
+  50% {
+    transform: rotate(-1.7deg);
+  }
+}
+.andon-paper {
+  position: absolute;
+  width: 100%;
+  aspect-ratio: 2/3;
+  top: var(--lift);
+  margin-top: -75%;
+  transform-origin: 50% 0;
+  perspective: 750px;
+  pointer-events: auto;
+}
+.andon-paper:before {
+  content: "";
+  position: absolute;
+  width: 1.32%;
+  height: 100vh;
+  bottom: 99%;
+  left: 49.34%;
+  background: repeating-linear-gradient(
+    35deg,
+    #261710,
+    #55351d 3px,
+    #342119 4px,
+    #110f10 6px
+  );
+  box-shadow:
+    inset 2px 0 #70989e2e,
+    inset -2px 0 #0f14186b;
+}
+.andon-paper img {
+  display: block;
+  position: absolute;
+  width: 100%;
+  height: auto;
+  opacity: 0;
+  transform-origin: 50% 0;
+  transition:
+    opacity 0.55s ease,
+    transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.andon-flame {
+  position: absolute;
+  inset: 20% 27%;
+  border-radius: 50%;
+  background: radial-gradient(
+    ellipse,
+    #ff795238,
+    #ff48310a 63%,
+    transparent 73%
+  );
+  opacity: 0.2;
+  transition: opacity 0.6s ease;
+}
+.andon-meta,
+.andon-base {
+  position: absolute;
+  left: max(var(--outer), env(safe-area-inset-left));
+  right: max(var(--outer), env(safe-area-inset-right));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.andon-meta {
+  top: max(22px, env(safe-area-inset-top), 4svh);
+}
+.andon-meta b {
+  font:
+    800 clamp(12px, 1vw, 17px)/1.2 BH,
+    sans-serif;
+  letter-spacing: -0.03em;
+}
+.andon-meta b span {
+  display: block;
+  margin-top: 5px;
+  font:
+    10px/1.1 Code,
+    monospace;
+  letter-spacing: 0.43em;
+}
+.andon-pass {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: inherit;
+  min-height: 44px;
+  font:
+    500 12px/1.2 Space,
+    sans-serif;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.andon-pass svg {
+  width: 17px;
+  transition: transform 0.22s var(--ease);
+  color: var(--brass);
+}
+@media (hover: hover) and (pointer: fine) {
+  .andon-pass:hover svg {
+    transform: translateX(4px);
+  }
+}
+#andon:not([data-keys]) .andon-pass:focus {
+  outline: none;
+}
+.andon-pass:focus-visible {
+  outline: 2px solid var(--brass);
+  outline-offset: 4px;
+}
+.andon-poem {
+  position: absolute;
+  top: var(--lift);
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: row-reverse;
+  width: min(calc(var(--pendant) + 10vw), 80vw);
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+  font:
+    500 clamp(15px, 1.35vw, 22px)/1.3 "Yu Mincho",
+    "Hiragino Mincho ProN",
+    "Noto Serif JP",
+    serif;
+  letter-spacing: 0.37em;
+  text-shadow: 0 1px 9px #000;
+}
+.andon-poem span {
+  writing-mode: vertical-rl;
+}
+.andon-poem span:first-child:before,
+.andon-poem span:last-child:after {
+  content: "";
+  display: inline-block;
+  width: 1px;
+  height: 2.6em;
+  background: #d6a8819c;
+  vertical-align: middle;
+}
+.andon-poem span:first-child:before {
+  margin-bottom: 1.2em;
+}
+.andon-poem span:last-child:after {
+  margin-top: 0.86em;
+}
+#andon[lang="en"] .andon-poem {
+  width: 100%;
+  top: 75%;
+  justify-content: center;
+  align-items: baseline;
+  flex-direction: row;
+  flex-wrap: wrap;
+  font:
+    500 clamp(18px, 2vw, 28px)/1.3 Space,
+    sans-serif;
+  letter-spacing: -0.04em;
+}
+#andon[lang="en"] .andon-poem span {
+  writing-mode: horizontal-tb;
+}
+#andon[lang="en"] .andon-poem span:before,
+#andon[lang="en"] .andon-poem span:after {
+  display: none;
+}
+#andon[lang="en"] .andon-poem span:first-child:after {
+  display: inline;
+  content: ".\00a0";
+}
+#andon[lang="en"] .andon-poem span:last-child:after {
+  display: inline;
+  background: none;
+  margin: 0;
+  content: ".";
+}
+#andon[lang="en"] .andon-poem span:last-child {
+  color: var(--brass);
+}
+.andon-base {
+  bottom: max(calc(14px + env(safe-area-inset-bottom)), 5.6svh);
+  align-items: baseline;
+  padding-bottom: 19px;
+  letter-spacing: 0.06em;
+}
+.andon-where:before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  vertical-align: middle;
+  background: var(--light);
+  margin: 0 10px 2px 0;
+  border-radius: 50%;
+  box-shadow: 0 0 9px #fc5538;
+}
+.andon-time {
+  color: #b6c8cb;
+  margin-left: 0.68em;
+}
+.andon-label {
+  position: absolute;
+  width: 52%;
+  left: 24%;
+  text-align: center;
+  bottom: 19px;
+  font-size: 12px;
+  line-height: 1.5;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.andon-count {
+  font:
+    500 clamp(34px, 4vw, 70px)/1 Space,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.07em;
+}
+.andon-count small {
+  font-size: 0.44em;
+  margin-left: 0.19em;
+  color: var(--brass);
+  vertical-align: top;
+  line-height: 1.45;
+}
+.andon-meter {
+  position: absolute;
+  height: 1px;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: #b8c2c943;
+}
+.andon-meter i {
+  display: block;
+  height: 100%;
+  transform-origin: 0 50%;
+  background: linear-gradient(90deg, #eb402e, #ffb174);
+  transform: scaleX(0);
+}
+.andon-meter i:after {
+  position: absolute;
+  right: 0;
+  top: -1px;
+  width: 28px;
+  height: 3px;
+  content: "";
+  background: linear-gradient(90deg, transparent, #ffd6a2);
+  box-shadow: 0 0 12px #ff692e;
+}
+.andon-meta,
+.andon-base,
+.andon-poem,
+.andon-air {
+  transition: opacity 0.28s ease;
+}
+#andon.opening .noren i:first-child {
+  transform: translateX(-101%);
+}
+#andon.opening .noren i:last-child {
+  transform: translateX(101%);
+}
+#andon.opening .andon-hook {
+  transform: translateY(-76%);
+  opacity: 0;
+}
+#andon.opening
+  :is(.andon-meta, .andon-base, .andon-poem, .andon-air, .andon-halo) {
+  opacity: 0 !important;
+}
+@media (max-width: 740px) {
+  #andon {
+    --outer: 6.25vw;
+    --pendant: min(54vw, 37svh);
+    --lift: 42%;
+    font-size: 10px;
+  }
+  .andon-meta {
+    top: max(18px, env(safe-area-inset-top));
+  }
+  .andon-meta b {
+    font-size: 11px;
+  }
+  .andon-meta b span {
+    font-size: 8px;
+  }
+  .andon-pass {
+    font-size: 11px;
+    gap: 6px;
+  }
+  .andon-poem {
+    width: min(78vw, 59svh);
+    font-size: clamp(14px, 4.2vw, 19px);
+  }
+  .andon-water {
+    width: 48vw;
+    top: 69%;
+  }
+  #andon[lang="en"] .andon-poem {
+    top: 72%;
+  }
+  .andon-label {
+    position: static;
+    width: auto;
+    font-size: 10px;
+    letter-spacing: 0.07em;
+  }
+  .andon-base {
+    padding-bottom: 14px;
+  }
+  .andon-where {
+    display: none;
+  }
+  .andon-time {
+    margin-left: 0;
+  }
+}
+@media (max-height: 520px) {
+  #andon {
+    --pendant: 36svh;
+    --lift: 37%;
+  }
+  .andon-poem {
+    font-size: 13px;
+    width: 60svh;
+    letter-spacing: 0.25em;
+  }
+  #andon[lang="en"] .andon-poem {
+    top: 69%;
+    font-size: 14px;
+  }
+  .andon-where {
+    display: none;
+  }
+  .andon-count {
+    font-size: 27px;
+  }
+  .andon-base {
+    padding-bottom: 10px;
+  }
+  .andon-label {
+    font-size: 10px;
+    bottom: 10px;
+  }
+}
+
+/* Sumida at dusk. The skyline & its reflection share one horizon. */
+.andon-sumida,.andon-river {
+  position:absolute; left:0; width:100%; pointer-events:none;
+}
+.andon-sumida {
+  inset-block-start:0; height:100%; opacity:.92;
+  mask-image:linear-gradient(transparent 2%, #000 29%);
+}
+.andon-river {
+  top:68.5%; height:31.5%;
+  mask-image:linear-gradient(black, #0009 40%,transparent 86%);
+}
+.andon-water {top:77%;opacity:.73}
+#andon .andon-air {
+  background:radial-gradient(ellipse at 50% 108%,#0b354a,#02101c77 63%,#01090dcc);
+  transform-origin:50% 67%;
+  transition:transform 930ms var(--exit),opacity .54s ease-in .22s;
+}
+#andon .andon-halo {mix-blend-mode:screen;transition:opacity .55s ease,transform .93s var(--exit)}
+#andon .andon-poem {text-shadow:0 2px 6px #03080f,0 1px 14px #000}
+#andon .andon-hook {transform-origin:50% var(--lift);animation:and-rise 990ms cubic-bezier(.15,.65,.24,1) backwards}
+#andon .andon-line:before {
+  content:""; position:absolute; top:var(--lift); left:0; width:100%; aspect-ratio:1;
+  background:radial-gradient(closest-side,#fe4b224f,transparent);transform:translateY(-50%) scale(1.7)
+}
+#andon .andon-poem span {animation:and-letters 940ms cubic-bezier(.16,.76,.29,1) .18s backwards}
+#andon .andon-poem span+span {animation-delay:.31s}
+#andon .andon-line .andon-flame {z-index:1;mix-blend-mode:screen;animation:and-flicker 2.85s ease-in-out infinite alternate}
+@keyframes and-flicker {0%,48%,68%{opacity:.15}45%,55%,100%{opacity:.7}}
+@keyframes and-letters {from{opacity:0;transform:translateY(12px)}}
+@keyframes and-rise {from{opacity:.3;transform:translateY(-4%) scale(1.17)}}
+#andon.opening .andon-hook {
+  animation:none;
+  transition:transform .79s cubic-bezier(.5,0,.4,1), opacity .32s ease .21s;
+  transform:translate3d(0,-5%,0) scale(2.26);
+}
+#andon.opening .andon-air {transform:scale(1.23)}
+#andon.opening .andon-halo {transform:scale(2.05)}
+#andon .noren i {transition:transform 730ms var(--exit) 210ms}
+#andon[lang=en] .andon-poem {top:80%}
+@media (max-width:740px) {#andon .andon-water {top:75%}#andon[lang=en] .andon-poem{top:78%}}
+@media (max-height:520px) {#andon[lang=en] .andon-poem{top:75%}}
+
+/* The last train crosses the Sumida. The consist and its reflection share
+   one compositor transform. Mask the endpoints at opposite abutments. */
+.andon-rail {
+  --run: 34vw;
+  position: absolute;
+  top: 64.34%;
+  left: calc(100% - var(--run));
+  width: var(--run);
+  height: 12%;
+  overflow: hidden;
+  mask-image: linear-gradient(90deg, transparent, black 7%, black 97%);
+}
+.andon-rail::before, .andon-rail::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 52%;
+  height: 11%;
+  border-radius: 0 7px 0 0;
+  background:
+    linear-gradient(#1b222a 16%, transparent 16% 61%, #7a3928 62% 74%, #09121a 75%),
+    repeating-linear-gradient(90deg,#ffdf94 0 1.65%, #fa7545 1.7% 2.6%, #0c202a 2.6% 3.64%);
+  box-shadow: 4px 1px 5px -1px #ffc87e;
+  animation: last-train 6.7s linear -1.6s infinite both;
+}
+.andon-rail::after {
+  top: 57%;
+  opacity: .43;
+  scale: 1 -2;
+  filter: blur(2px);
+}
+@keyframes last-train {
+  from { transform: translateX(-105%); }
+  to { transform: translateX(205%); }
+}
+/* Warm rim light along the lacquered paper. */
+#andon .andon-line::before {
+  background: radial-gradient(closest-side, #ff6c223f, #f4451e20 64%, transparent);
+}
+#andon .andon-air b {
+  opacity: .6;
+  scale: .58;
+}
+#andon .andon-poem {
+  width: min(calc(var(--pendant) + 22vw), 86vw);
+  font-weight: 500;
+  letter-spacing: .38em;
+}
+#andon[lang=en] .andon-poem {
+  width: 100%;
+  font-family: Georgia, "Noto Serif JP", serif;
+  font-weight: 400;
+  font-size: clamp(18px, 2.15vw, 36px);
+  letter-spacing: -.025em;
+}
+#andon[lang=en] .andon-poem span:last-child {
+  font-style: italic;
+}
+#andon .andon-paper::after {
+  position: absolute;
+  content: "";
+  inset: 12% 18% 15%;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 29% 42%, #ffeece47, #ffbc4800 56%);
+  mix-blend-mode: screen;
+  animation: lacquer-glint 3.4s ease-in-out alternate infinite;
+}
+@keyframes lacquer-glint {
+  to { opacity:.28; transform:translateX(6%); }
+}
+@media (max-width:740px) {
+  .andon-rail { --run: 44vw; }
+  #andon .andon-poem { width: min(81vw,68svh); }
+  #andon[lang=en] .andon-poem { width: 100%; }
+}
+@media (max-height:520px) {
+  #andon[lang=en] .andon-poem {font-size: 15px}
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #andon *,
+  #andon *:before,
+  #andon *:after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

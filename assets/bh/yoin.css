@@ -1,0 +1,141 @@
+/* 余韻 — projected over the live counter only after the decoder presents. */
+.yoin-frame,.yoin-player,.yoin-view {
+  position:absolute; inset:0; width:100%; height:100%;
+  object-fit:cover; pointer-events:none; overflow:hidden;
+}
+.yoin-frame { z-index:-2; opacity:0 }
+.yoin-frame[data-projected] { opacity:1 }
+body.play .yoin-frame[data-projected] { animation:yoin-expose .62s cubic-bezier(.22,.72,.24,1) both }
+@keyframes yoin-expose { from {opacity:0;transform:scale(1.025)} to {opacity:1;transform:none} }
+.walk .mini-cover { position:relative; isolation:isolate; overflow:hidden }
+.glass-take { z-index:-1 }
+.glass-take:after {
+  content:""; position:absolute; inset:0;
+  background:linear-gradient(180deg,#0d050326 0%,#0a0403a6 90%),linear-gradient(150deg,var(--dye),transparent 75%);
+  opacity:.78;
+}
+.mini-cover strong,.mini-address {text-shadow:0 2px 6px #050200}
+.train-take {z-index:0}
+.counter-take {background:#100c0b}
+.counter-take .yoin-player {width:87%;left:13%; mask-image:linear-gradient(90deg,transparent,#000 22%)}
+.counter-take[data-reel="petals"] .yoin-player,.counter-take[data-reel="needle"] .yoin-player {left:20%;width:80%}
+[data-example="bloom"]:has(.bouquet-ink[aria-pressed=true]) .counter-take {filter:hue-rotate(-48deg)}
+.counter-take.leaving {animation:yoin-return .275s ease-out both}
+@keyframes yoin-return {from {opacity:1}to {opacity:0}}
+.walk.running .yoin-return:not([hidden]) {
+  display:inline-flex; align-items:center; justify-content:center;
+  gap:7px; color:#fff6e6; border:1px solid #ffe6bf4f; border-radius:40px;
+  min-height:46px; background:#0b141ce6; box-shadow:inset 0 1px #fff1;
+  padding:0 15px; font-size:14px; font-weight:550;
+}
+.walk .yoin-return svg {color:#ffd4a2;width:20px;height:20px}
+.walk:not(.running) .yoin-return,.walk .yoin-return[hidden] {display:none}
+.walk .regular {display:flex;align-items:center;gap:8px}
+.studio .yoin-open,#yoin button {
+  display:inline-flex; align-items:center;justify-content:center; padding:0; margin:0;
+  width:46px; height:46px; border-radius:60px;
+  color:#fff6e6; background:#0b141ce6; box-shadow:inset 0 1px #fff1,0 5px 16px #02050840;
+  border:1px solid #ffe6bf4f; cursor:pointer; touch-action:manipulation;
+}
+.studio .yoin-open svg {color:#ffd4a2}
+.yoin-open svg,#yoin button svg {flex:none;pointer-events:none}
+#yoin button:focus-visible,.studio .yoin-open:focus-visible {outline:2px solid #ffbd82;outline-offset:3px}
+#studio.atelier {padding-top:0}
+.yoin-fold {
+  position:relative; isolation:isolate;
+  margin:0 calc(-1 * var(--pad)) clamp(34px,4.7vw,85px); overflow:hidden;
+  height:clamp(380px,58vw,85svh); background:#160e0a;
+}
+.yoin-fold img {position:absolute;width:100%;height:100%;object-fit:cover;object-position:center 46%;z-index:-3}
+.yoin-fold:after {
+  content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;
+  background:linear-gradient(transparent 62%,#211311 100%);
+}
+.yoin-fold .paper-take .yoin-player {object-position:center 46%}
+.studio .yoin-fold .yoin-open {
+  position:absolute; bottom:6%; left:var(--pad);
+  width:auto; padding:0 19px 0 13px; gap:9px; font-size:14px; font-weight:550;
+  background:#190e0dbf; border-color:#ffe6bf59;
+}
+html:has(#yoin[open]) {overflow:hidden;overscroll-behavior:none}
+#yoin {
+  position:fixed;inset:0;margin:0;padding:0;
+  width:100%;height:100%;height:100dvh;max-width:none;max-height:none;
+  background:#080909;color:#fff4e1;border:none;overflow:hidden;
+  --gutter:max(5vw,24px);
+}
+#yoin::backdrop {background:#080909}
+#yoin .yoin-view {
+  isolation:isolate;pointer-events:auto;background-position:50% 50%;
+  background-repeat:no-repeat;background-size:cover; touch-action:pan-y;
+}
+#yoin .yoin-player {opacity:0}
+#yoin [data-projected] .yoin-player {opacity:1}
+#yoin .yoin-view:after {
+  content:"";position:absolute;inset:0;
+  background:linear-gradient(#03080b88,transparent 23%,transparent 55%,#040709cc 90%,#040709eb);
+}
+.yoin-head,.yoin-controls {position:absolute;inset-inline:var(--gutter)}
+.yoin-head {top:max(22px,env(safe-area-inset-top));display:flex;align-items:center;justify-content:space-between}
+.yoin-head span,.yoin-counter,#yoin .yoin-time {font:500 13px/1.5 Code,monospace;letter-spacing:.11em}
+.yoin-controls {bottom:max(4.5svh,calc(env(safe-area-inset-bottom) + 10px))}
+#yoin .yoin-time {color:#ffcb98; margin:0 0 .6em}
+#yoin #yoin-name {font:500 clamp(39px,5vw,94px)/1.16 "Yu Mincho","Hiragino Mincho ProN",serif;letter-spacing:.015em;margin:0}
+:lang(en) #yoin #yoin-name {font-family:Georgia,serif;letter-spacing:-.043em;font-weight:400}
+.yoin-track {display:flex;gap:5px;margin:clamp(16px,3.8vh,44px) 0 15px}
+.yoin-track i {height:2px;flex:1;background:#fff0d250;border-radius:4px}
+.yoin-track .current {background:#ffbc83}
+.yoin-row {display:flex;align-items:center;gap:10px}
+.yoin-counter {margin-right:auto}
+#yoin button {border-color:#f7d8af64;background:#170f0e70}
+#yoin .transport {background:#ffe9cd;color:#1b1005}
+#yoin .transport path{stroke-width:2.5}
+body.play :is(#yoin button,.yoin-open) {transition:transform .16s var(--ease), background-color .18s ease, color .18s ease}
+body.play #yoin[open] {animation:yoin-in .24s cubic-bezier(.23,1,.32,1) both}
+@keyframes yoin-in {from {opacity:0;transform:scale(.987)}to {opacity:1;transform:none}}
+@media (hover:hover) {
+  #yoin button:hover,.studio .yoin-open:hover {background:#43271f;color:#ffd2aa}
+  #yoin .transport:hover {background:#ffca91;color:#160f09}
+}
+#yoin button:active,.studio .yoin-open:active {transform:scale(.965)}
+@media(min-width:940px) and (max-width:1460px) {
+  .walk.running article:is([data-example=kaede],[data-example=hotaru]) .regular {inset:max(16px,env(safe-area-inset-top)) 92px auto auto}
+}
+@media(min-width:721px) {
+  .studio .walk.running [data-example=bar] .regular {inset:max(16px,env(safe-area-inset-top)) 92px auto auto}
+}
+@media(max-width:720px) {
+  .studio .walk.running [data-example=bar] .regular .yoin-open {position:absolute;bottom:calc(100% + 15px);right:50px}
+}
+@media(max-width:939px) {
+  .walk.running :is([data-example=kaede],[data-example=hotaru]) .regular {top:max(13px,env(safe-area-inset-top));left:4vw;right:auto}
+  .walk.running :is([data-example=kaede],[data-example=hotaru]) .advice {padding:4px;min-height:44px;width:44px;justify-content:center}
+  .walk.running :is([data-example=kaede],[data-example=hotaru]) .advice span {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .walk.running .yoin-return:not([hidden]) {padding:0 11px;font-size:13px;min-height:44px}
+  .walk.running article:is([data-example=bloom],[data-example=vinyl]) .regular {flex-direction:column;align-items:start}
+  .studio .yoin-open {width:44px;height:44px}
+}
+@media(max-width:760px) and (orientation:portrait){
+  .walk [data-example] .counter-take .yoin-player {
+    inset:0; width:100%;height:65%;mask-image:linear-gradient(#000 72%,transparent 100%);
+  }
+  .walk [data-example=hotaru] .counter-take .yoin-player {height:58%}
+  #yoin .yoin-view {height:78%;top:6%;mask-image:linear-gradient(transparent,#000 16%,#000 82%,transparent)}
+  #yoin .yoin-view[data-reel=rocks] {height:min(78%,136vw);top:calc(45% - min(39%,68vw))}
+  #yoin .yoin-view[data-reel=fold] {height:57%;top:15%;background-size:120% auto}
+  #yoin .yoin-view[data-reel=fold] video {object-fit:contain; transform:scale(1.2)}
+  .yoin-head span,.yoin-counter,#yoin .yoin-time {font-size:11px}
+  .yoin-fold {height:auto;aspect-ratio:1.15;background-position:52% center}
+  .yoin-fold .paper-take .yoin-player {object-position:52% center}
+}
+@media(max-height:520px) {
+  .yoin-head {top:8px}
+  .yoin-controls {bottom:10px}
+  #yoin #yoin-name {font-size:29px}
+  .yoin-track {margin:9px 0}
+}
+@media(prefers-reduced-motion:reduce) {
+  body.play #yoin[open],body.play .yoin-frame[data-projected],body.play :is(#yoin button,.yoin-open) {
+    animation:none;transition:none;
+  }
+}

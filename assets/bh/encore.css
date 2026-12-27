@@ -1,0 +1,283 @@
+@font-face {
+  font-family: Afterglow;
+  src: url(fonts/shippori-closing.woff2) format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: Afterglow Latin;
+  src: url(fonts/cormorant-garamond-latin-600-italic.woff2) format("woff2");
+  font-style: italic;
+  font-weight: 600;
+  font-display: swap;
+}
+.walk[data-view="bloom"],
+.walk [data-example="bloom"] {
+  --plate: url(bloom.jpg);
+  --glow: #ffa69c;
+}
+.walk[data-view="vinyl"],
+.walk [data-example="vinyl"] {
+  --plate: url(vinyl.jpg);
+  --glow: #ffb36b;
+}
+.shop-ticket {
+  max-width: 385px;
+  margin-top: clamp(16px, 3svh, 32px);
+  font-size: clamp(13px, 1vw, 15px);
+  border-block: 1px solid #fff3;
+}
+.shop-ticket > div,
+.shop-ticket > button {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  justify-content: space-between;
+  padding: 8px 0;
+}
+.shop-ticket > div {
+  gap: 4px;
+  border-bottom: 1px solid #fff2;
+}
+.shop-ticket span {
+  font-variant-numeric: tabular-nums;
+}
+.shop-ticket button {
+  min-height: 44px;
+  transition:
+    background-color 0.2s,
+    color 0.2s,
+    transform 0.15s ease-out;
+}
+.shop-ticket button:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.shop-ticket > div button {
+  flex: 1;
+  border-radius: 4px;
+}
+.shop-ticket > div button[aria-pressed="true"] {
+  color: #111819;
+  background: var(--glow);
+}
+.shop-ticket b {
+  color: var(--glow);
+  font-weight: 500;
+}
+.shop-ticket > button {
+  min-height: 56px;
+}
+@media (hover: hover) {
+  .shop-ticket button:not([aria-pressed="true"]):enabled:hover {
+    background: #fff1;
+  }
+}
+@media (max-width: 720px) {
+  .walk[data-view="bloom"],
+  .walk [data-example="bloom"] {
+    --plate: url(bloom-mobile.jpg);
+  }
+  .walk[data-view="vinyl"],
+  .walk [data-example="vinyl"] {
+    --plate: url(vinyl-mobile.jpg);
+  }
+  .walk .walk-route button {
+    font-size: clamp(11px, 3.3vw, 14px);
+    padding-inline: clamp(3px, 1.8vw, 11px);
+    gap: 0;
+  }
+  .walk .walk-route i {
+    display: none;
+  }
+}
+@media (max-width: 360px) {
+  .walk .walk-route button {
+    padding-inline: 3px;
+  }
+  .shop-ticket {
+    font-size: 12px;
+  }
+}
+.studio footer#contact {
+  isolation: isolate;
+  overflow: clip;
+  padding: 0 0 max(30px, env(safe-area-inset-bottom));
+  background:
+    radial-gradient(ellipse at 50% 64%, #230d13, transparent 58%), #030c11;
+}
+.studio.play:has(.night-run) .final-reel {
+  height: 209svh;
+}
+.reel-cue {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  font:
+    500 clamp(13px, 1vw, 20px)/1.5 Code,
+    sans-serif;
+  letter-spacing: 0.08em;
+  padding: 16px 24px;
+  color: #ffe0cb;
+  white-space: nowrap;
+  z-index: 2;
+}
+.reel-cue[hidden],
+.final-frame:has(.final-lines:focus-within) .reel-cue {
+  display: none;
+}
+.final-frame {
+  position: sticky;
+  top: 0;
+  isolation: isolate;
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+  overflow: clip;
+}
+.studio footer#contact #eclipse {
+  position: absolute;
+  pointer-events: auto;
+  top: 31%;
+  left: 50%;
+  right: auto;
+  translate: -50% -50%;
+  width: min(87svh, 124vw);
+  height: min(87svh, 124vw);
+  opacity: 1;
+  transform: translateY(var(--sink, 0)) scale(var(--distance, 1));
+  z-index: -1;
+  mask-image: radial-gradient(closest-side, black 62%, transparent 99%);
+  filter: hue-rotate(-14deg) saturate(1.15);
+}
+.studio footer#contact .final-lines {
+  margin-top: 54svh;
+  position: relative;
+  text-align: center;
+  padding: 0 3vw 2svh;
+}
+@media (min-width: 2200px) and (min-height: 1200px) {
+  .studio {
+    --cinema-type: 1.28;
+  }
+  #product .product-intro,
+  .shop-copy,
+  .walk .walk-route,
+  .final-lines :is(.action, .mail, .label),
+  #contact .foot,
+  #contact .brief {
+    zoom: var(--cinema-type);
+  }
+  .studio .walk .demo-handset,
+  .studio .walk [data-example="bar"] .demo-handset:hover,
+  .hs-phone {
+    width: min(35svh, 30vw, 820px);
+  }
+  .studio .walk .demo-handset :is(.book, .times button) {
+    min-height: 10cqw;
+  }
+}
+@media (min-width: 2800px) and (min-height: 1500px) {
+  .studio {
+    --cinema-type: 1.52;
+  }
+}
+@media (min-width: 3500px) and (min-height: 1800px) {
+  .studio {
+    --cinema-type: 1.84;
+  }
+}
+.studio .final-lines .label:before {
+  display: none;
+}
+.studio .final-lines .label {
+  justify-content: center;
+  font:
+    500 11px/1.5 Code,
+    monospace;
+  letter-spacing: 0.24em;
+  color: #ff977c;
+  opacity: clamp(0, calc(var(--write, 1) * 5), 1);
+  margin: 0;
+}
+.studio footer#contact h2 {
+  color: #fff3dd;
+  font:
+    700 min(7.7vw, 10svh)/1.12 Afterglow,
+    serif;
+  letter-spacing: -0.03em;
+  max-width: none;
+  margin: 1.75svh auto 3svh;
+  white-space: pre;
+}
+html[lang="en"] .studio footer#contact h2 {
+  font:
+    italic 600 min(11vw, 13svh)/1 "Afterglow Latin",
+    serif;
+  letter-spacing: -0.044em;
+}
+html[lang="ja"] .final-lines [lang="en"],
+html[lang="en"] .final-lines [lang="ja"] {
+  display: none;
+}
+.final-lines h2 > span > span {
+  --lit: clamp(0, calc((var(--write, 1) - var(--when)) * 3.85), 1);
+  display: inline-block;
+  opacity: var(--lit);
+  transform: translateY(calc((1 - var(--lit)) * 0.37em));
+}
+.final-lines :is(.action, .mail) {
+  opacity: var(--ask, 1);
+  translate: 0 calc((1 - var(--ask, 1)) * 15px);
+}
+.final-lines:focus-within {
+  --write: 1;
+  --ask: 1;
+}
+.studio .final-lines .action {
+  margin: 0 auto;
+}
+.studio .final-lines .mail {
+  display: block;
+  width: fit-content;
+  margin: 1.5svh auto 0;
+  font:
+    500 clamp(12px, 0.93vw, 16px)/1.7 Code,
+    monospace;
+  color: #e6d9d2;
+}
+#contact .brief {
+  margin: 0 auto;
+  max-width: min(565px, 88%);
+}
+#contact .foot {
+  margin: clamp(40px, 7vw, 120px) 6vw 0;
+}
+#contact .foot a:last-child {
+  margin-left: auto;
+  color: #ff987e;
+}
+@media (max-width: 720px) {
+  .studio footer#contact .final-lines {
+    margin-top: 41svh;
+  }
+  .studio footer#contact #eclipse {
+    top: 32%;
+  }
+  .studio footer#contact h2 {
+    margin-block: 2.5svh 4svh;
+  }
+}
+@media (max-height: 600px) {
+  .studio footer#contact .final-lines {
+    margin-top: 43svh;
+  }
+  .studio footer#contact #eclipse {
+    top: 26%;
+    width: 67svh;
+    height: 67svh;
+  }
+  .studio footer#contact h2 {
+    font-size: min(7vw, 8svh);
+  }
+}
