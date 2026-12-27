@@ -181,15 +181,31 @@ export function secondShift(renderer, world, camera, canvas, invalidate) {
       }
     }
   }
+  // Give the first close-up of the florist a clear GPU queue. Compiling
+  // both colour passes for the terminal café right after the record shop
+  // can stall a cold mobile driver. A fast scroll cancels this grace period.
+  let distance=-1, cafeTimer, cafeStarted=false;
+  function cafe(){
+    if(cafeStarted)return;
+    cafeStarted=true;
+    clearTimeout(cafeTimer);
+    load([10]);
+  }
   function prepare(x) {
+    distance=x;
     if (!first) {
       first = true;
       load([2, 4]);
     }
     if (x > 4 && !late) {
       late = true;
-      load([6, 8, 10]);
+      load([6, 8]).then(()=>{
+        if(cafeStarted)return;
+        if(distance>=cuts[6])cafe();
+        else cafeTimer=setTimeout(cafe,2200);
+      });
     }
+    if(x>=cuts[6])cafe();
   }
   function roomShot(index, t, mobile, eye, amount = 1) {
     eye.aspect = camera.aspect;

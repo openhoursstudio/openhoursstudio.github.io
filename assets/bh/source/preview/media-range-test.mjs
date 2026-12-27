@@ -25,7 +25,8 @@ for (const [range,begin,end,opts] of [
   ["bytes=-100",size-100,size-1], ["bytes=200-",200,size-1],
   ["bytes=120-99999999",120,size-1], ["bytes=-99999999",0,size-1],
   ["bytes=0-",0,size-1,{validator:'"take1"'}], ["bytes=7-7",7,7,{validator:modified}],
-  ...["asa","asa-mobile","ichiban","ichiban-mobile"].map(name=>
+  ...["asa","asa-mobile","ichiban","ichiban-mobile",
+      ...["rocks","noodle","latte","petals","needle","fold"].flatMap(n=>["yoin/"+n,"yoin/"+n+"-m"])].map(name=>
     ["bytes=1-7",1,7,{file:"/assets/bh/"+name+".mp4?v=1"}])
 ]) {
   const r = await get(range,opts);

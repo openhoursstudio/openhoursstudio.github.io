@@ -34,7 +34,7 @@ export function toggleDish(mask, i) {
 }
 
 export function printDrink(g, k) {
-  const [title, , , brand, bg, foil] = drinks[k];
+  const [title, , , brand, bg, paper] = drinks[k];
   g.save();
   g.textAlign = "center";
   g.textBaseline = "middle";
@@ -44,6 +44,15 @@ export function printDrink(g, k) {
   shade.addColorStop(1, ["#5e1911", "#061020", "#1280a1", "#051f1b"][k]);
   g.fillStyle = shade;
   g.fillRect(0, 0, 256, 256);
+  // The foil runs through the crest, print and neck band in one pass.
+  // Paint it just once into the existing atlas, also used by the touch UI.
+  const foil = g.createLinearGradient(0, 0, 240, 66);
+  const deep = ["#d88437", "#a66523", "#05354f", "#da9944"][k];
+  const flash = k === 2 ? "#176391" : "#fff8d5";
+  for (const [stop, ink] of [
+    [0, deep], [.25, paper], [.38, flash], [.5, paper],
+    [.67, k === 1 ? "#ffcd76" : paper], [.78, flash], [1, deep],
+  ]) foil.addColorStop(stop, ink);
   g.lineWidth = 2;
   g.fillStyle = g.strokeStyle = foil;
   const disc = (x, y, r) => {
@@ -107,6 +116,7 @@ export function printDrink(g, k) {
   g.fillRect(0, 39, 256, 1);
   g.fillRect(0, 204, 256, 2);
   g.fillRect(0, 229, 256, 1);
+  g.fillRect(0, 233, 256, 2);
   g.fillStyle = bg;
   g.font = "bold 19px Georgia";
   g.fillText(brand, 128, 24, 142);
@@ -134,5 +144,33 @@ export function printDrink(g, k) {
   g.fillText("宵", 176, 182);
   g.font = "bold 15px serif";
   g.fillText(["深煎り", "無糖", "炭酸", "国産茶葉"][k] + " ・ 東京", 128, 218);
+  // A pair of rolled seams above and below the labels, including an
+  // inset shadow under the crimp. Never bleed into a neighbouring tile.
+  const rim = g.createLinearGradient(0, 0, 256, 0);
+  for (const [stop, ink] of [
+    [0, "#504d4b"], [.13, "#a89f90"], [.33, "#fcf6ec"],
+    [.55, "#9d9a91"], [.69, "#716f6a"], [.85, "#e1ecef"], [1, "#555455"],
+  ]) rim.addColorStop(stop, ink);
+  for (const y of [0, 244]) {
+    g.fillStyle = rim;
+    g.fillRect(0, y, 256, 12);
+    g.fillStyle = "#14141799";
+    g.fillRect(0, y + 7, 256, 2);
+    g.fillStyle = "#fff9e987";
+    g.fillRect(0, y + 4, 256, 2);
+  }
+  if (k) {
+    // Condensation on the unprinted margins of the three chilled drinks.
+    // Seed each design independently so switching selection is stable.
+    for (let i = 0; i < 53; i++) {
+      const x = 14 + ((i * 43 + 29 * k) % 61) + (i % 2 ? 165 : 0);
+      const y = 41 + ((i * 57 + 3 * i * i + k * 19) % 160);
+      const r = .69 + ((i * 239 + 29 * k) % 13) * .17;
+      g.fillStyle = "#04101b59";
+      disc(x, y, r);
+      g.fillStyle = "#eaffffae";
+      disc(x - r * .27, y - .38 * r, .42 * r);
+    }
+  }
   g.restore();
 }

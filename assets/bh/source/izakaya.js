@@ -1,6 +1,6 @@
 import { primeDraw } from "./first-draw";
 import { decodeMesh } from "./kumiko.mjs";
-import { canChoice } from "./omakase";
+import { canChoice, drinks } from "./omakase";
 import { barReturn, candleReturn } from "./shop-light";
 import { shojiHem, shojiRail } from "./shop-shadow";
 import { patrons } from "./kanpai";
@@ -272,6 +272,24 @@ uniform float time,canChoice;
 uniform bool mirror;
 #ifdef VENDING
 const bool outside=true;
+// Only the little LCD needs the segmented glyphs. Compile the exact
+// yen values from the selection list rather than duplicating its prices.
+float vendingLCD(vec2 pos){
+ int index=clamp(int(canChoice),0,4);
+ int price=int[5](0,${drinks.map((d) => d[2]).join(",")})[index];
+ vec2 q=pos*vec2(23.93,24.8);
+ int digit=int(clamp(floor(q.x+1.5),0.,2.));
+ int n=(price/(digit==0 ? 100 : (digit==1 ? 10 : 1)))%10;
+ int lights=index==0 ? 64 : int[10](63,6,91,79,102,109,125,7,127,111)[n];
+ q.x-=float(digit)-1.+q.y*.067;
+ int side=q.x<0. ? (q.y>0. ? 32 : 16) : (q.y>0. ? 2 : 4);
+ q=abs(q);
+ int crossbar=q.y<.269 ? 64 : (pos.y>0. ? 1 : 8);
+ float a=length(vec2(max(0.,q.x-.183),q.y-(crossbar==64 ? 0. : .535)));
+ float b=length(vec2(q.x-.278,max(0.,abs(q.y-.268)-.154)));
+ return (1.-smoothstep(.049,.111,a))*((lights & crossbar)!=0 ? 1. : .095)
+       +(1.-smoothstep(.049,.111,b))*((lights & side)!=0 ? 1. : .095);
+}
 #else
 const bool outside=false;
 #endif
@@ -564,20 +582,60 @@ void main(){
    float variety=mod(rack*3.+floor(.5*bay),4.)+1.;
    float picked=1.-step(.4,abs(variety-canChoice));
    vec3 tint=variety<1.5 ? vec3(1.,.28,.074) : vec3(.12,.75,1.);
+   // The rail temperatures follow the printed tins, even before a tap.
+   // Spread the hot zone a little beyond each display cell into its neighbours.
+   float hotSlot=1.-step(1.5,variety);
+   float shelfHeat=hotSlot;
+   if(abs(slot)>.029 && rack>=0. && rack<3.){
+     float neighbour=mod(rack*3.+floor(.5*clamp(bay+sign(slot),0.,8.)),4.);
+     shelfHeat=mix(hotSlot,1.-step(.5,neighbour),.5*smoothstep(.029,.0545,abs(slot)));
+   }
+   vec3 rail=mix(vec3(.55,.834,1.),vec3(1.,.602,.246),shelfHeat);
+   float fine=1.-smoothstep(1.65,2.95,distanceToEye);
    if(kind==34.){
      float crown=step(.49,abs(st.y-.5));
      float top=max(0.,N.y);
-     c=mix(c,vec3(.69,.75,.76),crown)*(.49+.7*top);
-     c+=vec3(.56,.93,1.)*strip(N.y-.52,.044)*(.24+.27*crown);
+     vec3 pickedLight=canChoice==1. ? vec3(1.,.562,.171) : vec3(.352,.841,1.);
+     c=mix(c,vec3(.68,.69,.63),crown)*(.54+.51*top);
+     c+=pickedLight*(.165*edge+.285*strip(R.y-.746,.095));
+     c+=vec3(.92,.98,1.)*strip(N.y-.52,.039)*(.39+.38*crown);
+     if(canChoice>1.5 && fine>0.) {
+       vec3 bead=moisture(st*vec2(.237,.16),107.,V.y);
+       c+=pickedLight*bead.x*fine*.74*(1.-crown);
+     }
+   }
+   if(kind==3. && rack>=0. && rack<3. && bay>=0. && bay<9.){
+     // Stamped aluminium crown. Local coordinates are relative to the
+     // axis of each of the 27 bodies in the baked vending mesh.
+     vec2 lid=vec2(slot,dot(front,d)-.427);
+     float r=length(lid);
+     if(r<.0395 && row>.012 && row<.19){
+       c+=rail*(.21+.46*strip(abs(slot)-.024,.004));
+       if(N.y>.9 && row>.184){
+         float ring=strip(r-.034,.0016)-.71*strip(r-.03,.00115);
+         float tab=length((lid-vec2(.0,.004))*vec2(1.43,.79));
+         float sheen=strip(slot+.32*lid.y-.009,.005);
+         c=rail*(.53+.31*ring+.15*sheen);
+         c+=vec3(.29)*strip(tab-.009,.0023);
+         c*=.53+.47*smoothstep(.004,.009,tab);
+       }
+       if(canChoice>.5)c*=.72+.28*picked;
+     }
    }
    if(kind>=24. && kind<28.){
      float limb=smoothstep(.3,.99,abs(slot)*25.64);
      float top=smoothstep(.02,.183,row);
      float lobe=dot(V,side)*.016;
      float foil=strip(slot-.021-lobe,.0022)+strip(slot+.029-lobe,.0009);
-     c*=vec3(.91,.96,1.)*(.72+.42*top-.46*limb);
-     c+=vec3(.48,.72,.85)*limb*.28+vec3(.9,.98,1.)*foil*(.08+.22*top);
-     c+=vec3(.84,1.,1.)*strip(row-.177,.0015)*.45;
+     c*=mix(rail,vec3(1.),.796)*(.72+.42*top-.56*limb);
+     float band=strip(dot(R,side)+.69,.105)+strip(dot(R,side)-.78,.057);
+     c+=rail*limb*.255+vec3(.9,.98,1.)*foil*(.074+.15*top);
+     c+=rail*(band*.23+strip(row-.177,.0015)*.45);
+     if(hotSlot<.5 && fine>0.) {
+       // Bind microbeads to the curved label rather than the camera.
+       vec3 bead=moisture(st*vec2(.118,.16)+vec2(bay,rack),87.,dot(V,side));
+       c+=rail*bead.x*fine*(.23+.46*limb);
+     }
      c*=.69+.31*smoothstep(.019,.038,row);
      // Aluminium shoulder and a soft reflection of the illuminated rail.
      float rim=strip(row-.027,.0017)+strip(row-.174,.0019);
@@ -589,13 +647,14 @@ void main(){
      if(dot(front,d)<.39){
        float grille=strip(mod(d.y,.011)-.0055,.00062);
        float shadow=(1.-smoothstep(.01,.085,abs(slot)))*smoothstep(-.04,.09,row);
-       c=mix(vec3(.148,.3,.37),vec3(.76,1.16,1.19),smoothstep(-.045,.179,row));
+       c=rail*mix(.315,1.268,smoothstep(-.045,.179,row));
+       c+=vec3(.193,.183,.16)*strip(row-.189,.019);
        c*=1.-.31*shadow-.071*grille;
-       c+=picked*tint*.20;
+       c+=picked*tint*.15;
        c*=.48+.52*smoothstep(.0,.085,.513-abs(width));
      } else if(row>-.047 && row<.002){
        float lens=strip(row+.019,.003);
-       c=mix(tint*.55,tint*1.14+.26,lens)*(.91+.76*picked);
+       c=mix(tint*.55,tint*1.14+.26,lens)*(.91+.51*picked);
        if(canChoice>.5)c*=.46+.54*picked;
      }
    }
@@ -612,6 +671,7 @@ void main(){
      if(distanceToEye<2.8){
        vec3 dew=moisture(pane,47.,ray.x);
        rain=dew.x*(1.-smoothstep(2.1,2.8,distanceToEye));
+       ray+=dew.yz*.041*fine;
        streak+=.063*dew.y;
      }
      float fog=texture2D(noise,pane*.64).r;
@@ -626,7 +686,14 @@ void main(){
      float flare=disk((back-vec2(-.29,.01))*vec2(1.21,.56),36.);
      c+=vec3(1.,.51,.17)*flare*(.33-.19*timber);
      c+=coolGlass*strip(streak+.29,.04)*(.12+.19*rain);
-     c+=coolGlass*.59*rain;
+     // Gasket shadow and the two polished edges of the insulating pane.
+     float seal=min(.505-abs(pane.x),.446-abs(pane.y));
+     float rim=strip(seal-.007,.0019)+.37*strip(seal-.013,.0011);
+     c*=.53+.47*smoothstep(.001,.036,seal);
+     c+=mix(coolGlass,rail,.42)*(.39*rain+.22*rim);
+     // Contact shadows directly below each tin, including the near lip.
+     if(row<.018 && row>-.012 && kind!=10.)
+       c*=1.-.52*disk(vec2(slot*.42,row-.014),2950.);
    }
    // Recessed payment surround, brushed steel and a little pool of
    // indicator light under the return slot. Cool spill on brushed chrome.
@@ -634,6 +701,17 @@ void main(){
      float pickup=disk(vec2(width+.021,(d.y-.37)*3.),8.);
      float cash=disk(vec2(width-.30,d.y-.696),32.);
      c+=vec3(.04,.31,.38)*cash*.4 + vec3(.12,.33,.41)*pickup;
+     if(kind==10. && abs(width-.257)<.077 && abs(d.y-.753)<.032){
+       vec2 lcd=vec2(width-.257,d.y-.753);
+       vec3 led=canChoice==1. ? vec3(1.,.562,.13) : vec3(.39,.983,.928);
+       c=vec3(.017,.041,.046)+led*(.058+1.13*vendingLCD(lcd));
+       c+=vec3(.076,.097,.113)*strip(lcd.x+.56*lcd.y-.052,.009);
+     }
+     if(d.y<.377 && canChoice>.5){
+       vec3 spill=canChoice==1. ? vec3(1.,.516,.12) : vec3(.2,.72,1.);
+       c+=spill*disk(vec2(width+.033,(d.y-.315)*2.),29.)*.18;
+       c*=1.-.71*disk(vec2(max(0.,abs(width+.033)-.077),d.y-.284),2700.);
+     }
      c+=vec3(.41,.6,.71)*strip(d.y-.414,.0018)*pickup*1.3;
      if(canChoice>.5) c+=vec3(.43,.88,.61)*strip(d.y-.471,.003)*pickup;
    }

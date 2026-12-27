@@ -1,6 +1,6 @@
 // Preview only. The static binding can return the complete file even for
-// a two-byte media probe. Restrict the adapter to the six morning assets.
-const media = /^\/assets\/bh\/(?:(?:asa|ichiban)(?:-mobile)?\.mp4|(?:ichiban|asagao)\.mp3)$/;
+// a two-byte media probe. Restrict the adapter to our native films and morning sound effects.
+const media = /^\/assets\/bh\/(?:(?:asa|ichiban)(?:-mobile)?\.mp4|(?:ichiban|asagao)\.mp3|yoin\/(?:rocks|noodle|latte|petals|needle|fold)(?:-m)?\.mp4)$/;
 const limit = 5 * 1024 * 1024;
 
 function matches(value, headers) {

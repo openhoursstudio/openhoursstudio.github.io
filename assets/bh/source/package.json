@@ -14,6 +14,7 @@
     "test:visitors": "node visitors-test.mjs && node street-curves-test.mjs && node street-eyes-test.cjs && node crossing-test.mjs && node passing-test.mjs && node raglan-test.cjs && node sleeve-motion-test.cjs && node street-hands-test.mjs --gpu && node phone-rig-test.mjs && node ame-finish-test.cjs && node aruki-test.mjs && node matsuri-test.mjs && node crease-test.cjs",
     "test:asagiri": "node asagiri-test.cjs",
     "test:cup-check": "node cup-check-test.cjs",
+    "test:yoin": "node yoin-test.cjs",
     "test:kissa": "node ichiban-sound-test.cjs && node cup-audio-test.cjs && node kissa-test.cjs",
     "test:asa": "node morning-street-test.cjs --chrome && node asa-test.cjs",
     "test:akari": "node rain-room-test.cjs && node speech-window-test.cjs && node akari-test.cjs",

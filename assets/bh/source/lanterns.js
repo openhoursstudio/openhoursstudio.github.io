@@ -14,7 +14,7 @@ import { encounters } from "./encounters";
 import { filmCamera } from "./dolly";
 import { shopTaps } from "./taps";
 import { secondShift } from "./second-shift";
-import { cuts, shot, streetTime, last as routeEnd } from "./route";
+import { cuts, shot, place, streetTime, last as routeEnd } from "./route";
 import { district, lanternSites } from "./yokocho";
 import * as T from "three/src/Three.js";
 import { inDialogue } from "./performance";
@@ -585,6 +585,11 @@ export async function enterAlley(stage) {
         i === 8 ||
         i === 10);
     if (still && !live) return;
+    // An opaque native insert owns the counter until the lens changes.
+    // Always draw moving doors and the first pose behind a dissolve.
+    if (!preparing && (document.getElementById("yoin")?.open ||
+        (still && x >= 0 && document.body.dataset.yoinCover ===
+          place[i]))) return;
     const secs = stamp ? Math.min(0.22, Math.max(0, (now - stamp) / 1000)) : 0;
     stamp = now;
     clock += secs;

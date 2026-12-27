@@ -1,3 +1,4 @@
+import { yoin } from "./yoin";
 import { follow } from "./thread";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
@@ -105,6 +106,7 @@ document.addEventListener("motion", scrub);
 follow();
 const hero = document.querySelector(".studio .hero");
 if (hero && document.querySelector(".walk")) {
+  yoin();
   let ready = false;
   const prepare = () => {
     if (motion() && !ready) {

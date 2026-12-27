@@ -42,6 +42,7 @@ const uniforms = {
   drift: { value: new T.Vector2() },
   aspect: { value: 1 },
   ink: { value: 0 },
+  rainMap: { value: null },
 };
 function silk(reflected = false) {
   return new T.ShaderMaterial({
@@ -129,6 +130,69 @@ function silk(reflected = false) {
  varying vec3 P,N; varying float k;
  uniform float time,ink;
  float h(vec2 p){vec3 a=fract(vec3(p.xyx)*.1031);a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);}
+ #if !defined(REFLECTION) && !defined(USE_INSTANCING)
+ uniform sampler2D rainMap;
+ // A shallow lens magnifies the red below it and catches the cold sky on
+ // its upper edge. Keep the two highlights inside the anti-aliased lens.
+ vec3 bead(vec3 base, vec2 v, float aa, float strength){
+   float d=length(v);
+   float coverage=(1.-smoothstep(1.-aa,1.+aa,d))*strength;
+   vec2 l=v+vec2(.31,.38);
+   float pin=1.-smoothstep(.056,.196+aa*.37,dot(l,l));
+   float caustic=smoothstep(.03,.8,v.y)*(1.-smoothstep(.61,1.,d));
+   float fresnel=smoothstep(.62,1.,d);
+   vec3 tint=base*vec3(.69,.64,.59)+vec3(.019,.017,.024);
+   tint+=vec3(.91,.427,.141)*caustic+vec3(.78,.93,1.)*pin;
+   tint+=vec3(.46,.61,.72)*fresnel*clamp(.27-.52*v.y,0.,1.);
+   return mix(base,tint,coverage);
+ }
+ vec3 rainOnPaper(vec3 base,vec2 xz,float r,float a,float px){
+   // The lookup is in material space. Its seed is also the clock of the
+   // incident drop and three ballistic fragments, even while the rig tilts.
+   ivec2 tile=ivec2(clamp(floor(xz*48.+32.),0.,63.));
+   vec4 impact=texelFetch(rainMap,tile,0);
+   float age=(fract(time*impact.z+impact.w)-.51)/max(1.,impact.z);
+   float distanceToHit=length(xz-impact.xy);
+   float ring=abs(distanceToHit-.002-.144*age);
+   float burst=step(0.,age)*(1.-smoothstep(.012,.148,age));
+   float crown=burst*(1.-smoothstep(.00037,.0014+px,ring));
+   float pool=burst*(1.-smoothstep(.0008,.009+px,distanceToHit));
+   base=base*(1.-.24*pool)+vec3(.7,.82,.96)*crown*.73;
+
+   // Small lens beads form and recede at independent rates. Fade the
+   // entire band before the projected droplets shrink to a single pixel.
+   vec2 uv=xz*67.;
+   vec2 cell=floor(uv);
+   float seed=h(cell);
+   vec2 jitter=vec2(h(cell+17.),h(cell-27.))-.5;
+   float life=fract(seed*13.+time*(.17+.22*seed));
+   float grow=smoothstep(.0,.08,life)*(1.-smoothstep(.66,1.,life));
+   float radius=.049+.153*seed*seed*(.71+.29*grow);
+   vec2 lens=(fract(uv)-.5-.477*jitter)/radius;
+   float footprint=px*67./radius;
+   base=bead(base,lens,min(footprint,.85),
+     grow*smoothstep(.22,.58,seed)*(1.-smoothstep(.27,1.,footprint)));
+
+   // Drain beside the nearest raised bamboo spar. The winding runnel
+   // catches up with the suspended bead at the lip just before it falls.
+   float spar=a*4.45633841+.5;
+   int index=int(mod(floor(spar),28.));
+   vec4 cycle=texelFetch(rainMap,ivec2(index,64),0);
+   float phase=fract(time*cycle.x+cycle.y+.38);
+   float travel=min(1.,phase*1.12);
+   float front=.077+.566*travel*(.26+.74*travel);
+   float lateral=(fract(spar)-.5)*.22439948*r;
+   float bend=.0014*sin(71.*r+cycle.w)+.0023*sin(33.*r+cycle.w);
+   float gutter=lateral-(cycle.z+bend)*(1.-smoothstep(.57,.651,r));
+   float lag=front-r;
+   float trail=1.-smoothstep(.00042,.0016+px,abs(gutter));
+   trail*=smoothstep(-.002,.008,lag)*(1.-smoothstep(.01,.17,lag));
+   float alive=smoothstep(.0,.15,phase)*(1.-smoothstep(.969,1.,phase));
+   base+=vec3(.093,.113,.132)*trail*alive;
+   vec2 tip=vec2(gutter,lag)/vec2(.0036,.007);
+   return bead(base,tip,min(.9,px*239.),alive*(1.-smoothstep(.0022,.006,px)));
+ }
+ #endif
  void main(){
    vec3 n=normalize(N);
    if(n.z<0.)n=-n;
@@ -141,41 +205,27 @@ function silk(reflected = false) {
    if(k<.5){
       float a=atan(P.z,P.x+.00001),r=length(P.xz);
       float silk=.76+.111*cos(a*28.)+.118*cos(a*3.);
-      float rings=smoothstep(.002,.003,abs(r-.589)) * smoothstep(.0012,.003,abs(r-.572));
-      float warp=sin(a*1118.)*sin(r*1321.);
-      col=(red*(.84+.24*key)+.025)*silk*(.89+.09*fibre+.035*warp);
+      float px=max(.0001,length(fwidth(P.xz))*.53);
+      float rings=smoothstep(.002-px,.003+px,abs(r-.589)) * smoothstep(.0012-px,.003+px,abs(r-.572));
+      // Short and long fibres of oiled washi. The warp and the concentric
+      // threads have different projected spacing near the crown.
+      float weave=1.-smoothstep(.001,.00255,px);
+      float warp=sin(a*794.)*(1.-smoothstep(.001,.0025,px/max(.05,r)));
+      float weft=sin(r*1111.+.63*sin(a*37.))*weave;
+      vec2 strand=vec2(dot(P.xz,vec2(1.,.139)),dot(P.xz,vec2(-.139,1.)));
+      float pulp=h(floor(strand*vec2(74.,366.)))-.5;
+      float paper=.935+.052*weave*(fibre-.5)+.028*warp*weft;
+      paper+=pulp*.059*(1.-smoothstep(.0018,.0043,px));
+      col=(red*(.84+.24*key)+.025)*silk*paper;
       col+=vec3(.22,.033,.014)*r+.15*edge;
       col+=vec3(.41,.62,.76)*pow(max(0.,dot(n,normalize(vec3(-.23,.76,.62)))),48.);
-      vec2 uv=P.xz*112.;
-      vec2 cell=floor(uv);
-      vec2 q=fract(uv)-.5;
-      q+=vec2(.39,.28)*(h(cell+31.)-.5);
-      float rad=h(cell)*.21;
-      float wet=(1.-smoothstep(rad*.5,rad+.015,length(q)))*step(.36,h(cell));
-      // Small beads merge into streaks that collect between the bamboo ribs.
-      float panel=fract(a*4.45633841),row=floor(a*4.45633841);
-      float flow=fract(r*2.7-time*(.46+.47*h(vec2(row,97.)))+h(vec2(row,73.)));
-      float gutter=panel-.5+.071*sin(36.*r+row);
-      float d=length(vec2(gutter*r*29.,flow*11.));
-      float track=1.-smoothstep(.04,.27,d);
-      float run=(1.-smoothstep(.012,.036,abs(gutter)))*smoothstep(.35,1.,flow);
-      float water=(.22+.78*smoothstep(.09,.44,ink))*smoothstep(.08,.27,r);
-      wet*=1.-smoothstep(.21,.96,fwidth(uv.x)+fwidth(uv.y));
-      col+=water*((.063+vec3(.22,.32,.52)*step(.03,q.y))*wet+
-          vec3(.38,.57,.67)*track+vec3(.11,.087,.07)*run);
-      col-=water*vec3(.07,.01,.004)*wet*(1.-step(.03,q.y));
+      float panel=fract(a*4.45633841);
       col=mix(vec3(.91,.59,.22),col,.24+.76*rings);
-      // Wet lacquered washi: crescent sky reflections on water, softer
-      // transmitted vermilion light towards the seam, anti-aliased thread.
-      vec2 local=q/max(rad,.005);
-      float gloss=pow(clamp(1.-length(local-vec2(-.28,.31)),0.,1.),4.);
-      float nearField=1.-smoothstep(.15,.82,fwidth(uv.x)+fwidth(uv.y));
-      col+=vec3(.75,.93,1.)*gloss*wet*nearField;
-      col+=vec3(.62,.35,.12)*(1.-smoothstep(.0008,.0026,abs(r-.475)))*.48;
+      col+=vec3(.62,.35,.12)*(1.-smoothstep(.0008,.0026+px,abs(r-.475)))*.48;
       float scallop=length(vec2((panel-.5)*.135,r-.553));
       float lace=abs(fract(scallop*123.)-.5);
       float gold=(1.-smoothstep(.045,.13+fwidth(scallop)*85.,lace))*smoothstep(.48,.49,r)*(1.-smoothstep(.55,.561,r));
-      col+=vec3(.33,.22,.073)*gold;
+      col+=vec3(.33,.22,.073)*gold*(1.-smoothstep(.0015,.005,px));
       // A soft key rolls over the bamboo pleats; keep hot reflections
       // out of the diffuse red and let water catch the cool street fill.
       float rib=abs(panel-.5);
@@ -183,7 +233,13 @@ function silk(reflected = false) {
       float tension=smoothstep(.33,.51,rib)*smoothstep(.09,.44,r);
       col*=scallopShade*(1.-.32*tension);
       col+=vec3(.22,.53,.74)*(.27*pow(max(0.,dot(n,normalize(vec3(.35,.8,.42)))),14.))*r;
-      col+=vec3(.27,.12,.08)*pow(max(0.,dot(n,normalize(vec3(.49,.19,.85)))),74.)*(.4+fibre);
+      col+=vec3(.27,.12,.08)*pow(max(0.,dot(n,normalize(vec3(.49,.19,.85)))),74.)*(.9+weave*(fibre-.5));
+      #if !defined(REFLECTION) && !defined(USE_INSTANCING)
+        if(ink>.18){
+          float coverage=smoothstep(.18,.42,ink)*(1.-smoothstep(.003,.007,px));
+          col=mix(col,rainOnPaper(col,P.xz,r,a,px),coverage);
+        }
+      #endif
    } else if(k<1.5)col*=.53;
    else if(k<2.5)col=vec3(.64,.34,.12)*(.63+key)+.23*edge;
    else if(k<5.5){
@@ -236,6 +292,40 @@ function silk(reflected = false) {
 }
 const clamp = (x) => Math.min(1, Math.max(0, x));
 const rand = (i) => (((Math.sin(i * 717.03) * 7121.92) % 1) + 1) % 1;
+function canopyRain() {
+  // One fixed 65 KiB material lookup. Each texel names its nearest drop
+  // inside the impact radius, so the fragment never loops over 48 hits.
+  const cells = new Float32Array(64 * 65 * 4);
+  const hits = Array.from({ length: 48 }, (_, i) => {
+    const a = rand(i + 13) * Math.PI * 2;
+    const r = Math.sqrt(rand(i + 169)) * 0.985;
+    const frequency = 1.18 + rand(17 + i) * 0.64;
+    const phase = rand(i + 202);
+    const x0 = 0.65 * r * Math.cos(a), z0 = 0.65 * r * Math.sin(a);
+    const y = 0.075 - 0.198 * Math.pow(r, 1.56) - 0.008 * (1 - Math.cos(28 * a)) * r;
+    const cx = Math.floor(x0 * 48 + 32), cz = Math.floor(z0 * 48 + 32);
+    for (let k = Math.max(0, cz - 2); k <= Math.min(63, cz + 2); k++) {
+      for (let j = Math.max(0, cx - 2); j <= Math.min(63, cx + 2); j++) {
+        const n = 4 * (64 * k + j);
+        const x = (j - 31.5) / 48, z = (k - 31.5) / 48;
+        if (!cells[n + 2] ||
+            (x - x0) ** 2 + (z - z0) ** 2 < (x - cells[n]) ** 2 + (z - cells[n + 1]) ** 2)
+          cells.set([x0, z0, frequency, phase], n);
+      }
+    }
+    return { a, r, frequency, phase, x0, z0, y };
+  });
+  const ribs = Array.from({ length: 28 }, (_, i) => {
+    const rate = 0.48 + 0.65 * rand(i + 27), phase = rand(i + 35);
+    const offset = (rand(i + 333) < .5 ? -1 : 1) * .0065;
+    cells.set([rate, phase, offset, i * 4.64], 4 * (64 * 64 + i));
+    return { rate, phase, a: (i * Math.PI) / 14 };
+  });
+  const map = new T.DataTexture(cells, 64, 65, T.RGBAFormat, T.FloatType);
+  map.needsUpdate = true;
+  uniforms.rainMap.value = map;
+  return { hits, ribs };
+}
 function shower(n) {
   const g = new T.BufferGeometry(),
     pts = [];
@@ -321,6 +411,7 @@ export async function crossing() {
   )
     return;
   const [body, maple, bead] = await meshes();
+  const { hits, ribs } = canopyRain();
   if (document.documentElement.dataset.dusk === "lit") {
     document.dispatchEvent(new CustomEvent("bh:maple", {
       detail: maple.getAttribute("position").data,
@@ -519,19 +610,13 @@ export async function crossing() {
     // Drops meet the same curved paper profile as wagasa.py, then split
     // into three ballistic sprays and shrink as they fall back to the rim.
     for (let i = 0; i < 48; i++) {
-      const a = rand(i + 13) * Math.PI * 2,
-        r = Math.sqrt(rand(i + 169)) * 0.985;
-      const y =
-        0.075 - 0.198 * Math.pow(r, 1.56) - 0.008 * (1 - Math.cos(28 * a)) * r;
-      const frequency = 1.18 + rand(17 + i) * 0.64;
-      const u = (clock * frequency + rand(i + 202)) % 1;
+      const { a, r, y, x0, z0, frequency, phase } = hits[i];
+      const u = (clock * frequency + phase) % 1;
       const v = (u - 0.51) / frequency;
       if (t < 0.72 && i % 5 === 0 && v >= 0 && v < dt)
         document.dispatchEvent(
           new CustomEvent("canopy-hit", { detail: { pan: r * Math.cos(a) } }),
         );
-      const x0 = 0.65 * r * Math.cos(a),
-        z0 = 0.65 * r * Math.sin(a);
       for (let j = 0; j < 3; j++) {
         const f = i * 3 + j;
         const q = Math.max(v, 0);
@@ -566,9 +651,8 @@ export async function crossing() {
     }
     // Each actual rib has its own shedding period and a capillary pause.
     for (let i = 0; i < 28; i++) {
-      const a = (i * Math.PI) / 14,
-        u = (clock * (0.48 + 0.65 * rand(i + 27)) + rand(i + 35)) % 1;
-      const fall = Math.max(0, u - 0.62) / (0.48 + 0.65 * rand(i + 27)),
+      const { a, rate, phase } = ribs[i], u = (clock * rate + phase) % 1;
+      const fall = Math.max(0, u - 0.62) / rate,
         r = 0.65 + 0.082 * fall;
       const s = 0.0079 * fade(u, 0, 0.62) * (1 - fade(fall, 0.14, 0.36));
       tmp.position.set(
